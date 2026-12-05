@@ -10,23 +10,28 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
-import '../../../core/widgets/app_data_table.dart';
-import '../../../core/widgets/window_class.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
+import 'widgets/admin_ui.dart';
 
 // ─── Role meta ───────────────────────────────────────────────────────────────
 
 const _roles = ['admin', 'manager', 'cashier', 'waiter', 'kitchen'];
 
-Color _roleColor(String role) => switch (role.toLowerCase()) {
-  'admin' => const Color(0xFFD32F2F),
-  'manager' => const Color(0xFF5C6BC0),
-  'cashier' => const Color(0xFF388E3C),
-  'waiter' => const Color(0xFFFF8F00),
-  'kitchen' => const Color(0xFF00897B),
-  _ => AppColors.primaryAmber,
-};
+/// (background, foreground) for a role pill/avatar; readable in both themes.
+(Color, Color) _rolePalette(String role, bool isDark) {
+  final (Color light, Color dark) = switch (role.toLowerCase()) {
+    'admin' => (const Color(0xFF4527A0), const Color(0xFFB39DDB)),
+    'manager' => (const Color(0xFF283593), const Color(0xFF9FA8DA)),
+    'cashier' => (const Color(0xFF0D47A1), const Color(0xFF90CAF9)),
+    'waiter' => (const Color(0xFF00695C), const Color(0xFF80CBC4)),
+    'kitchen' => (const Color(0xFF8A3000), const Color(0xFFFFCC80)),
+    _ => (const Color(0xFF4A4540), const Color(0xFFD9CFC4)),
+  };
+  return isDark
+      ? (dark.withValues(alpha: 0.16), dark)
+      : (light.withValues(alpha: 0.10), light);
+}
 
 IconData _roleIcon(String role) => switch (role.toLowerCase()) {
   'admin' => Icons.admin_panel_settings_rounded,
@@ -115,8 +120,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   // ─── Data ──────────────────────────────────────────────────────────────────
 
+  // No `_isLoading` guard: _saveUser reloads while it is still true.
   Future<void> _loadUsers() async {
-    if (_isLoading) return;
     if (!await _checkNetworkAndWarn()) return;
     setState(() => _isLoading = true);
     try {
@@ -281,6 +286,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
               : 'User updated successfully.',
         );
         setState(() => _isEditing = false);
+        // Stock screens keep their own cached staff list.
+        ref.invalidate(companyUsersProvider(authUser.companyId));
         _loadUsers();
       }
     } on TimeoutException {
@@ -312,8 +319,11 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
                 color: AppColors.error.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.logout_rounded,
-                  color: AppColors.error, size: 20),
+              child: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.error,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 10),
             Text(
@@ -347,20 +357,26 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel',
-                style: GoogleFonts.inter(
-                    color: Theme.of(ctx).textTheme.bodySmall?.color)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(
+                color: Theme.of(ctx).textTheme.bodySmall?.color,
+              ),
+            ),
           ),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             icon: const Icon(Icons.logout_rounded, size: 16),
-            label: Text('Force Logout',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+            label: Text(
+              'Force Logout',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
@@ -379,8 +395,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       _showSuccess('${user.fullName} has been logged out and deactivated.');
       _loadUsers();
     } on TimeoutException {
-      _showError('Request timed out.',
-          onRetry: () => _forceLogoutUser(user));
+      _showError('Request timed out.', onRetry: () => _forceLogoutUser(user));
     } on SocketException {
       _showError('Network error.', onRetry: () => _forceLogoutUser(user));
     } catch (e) {
@@ -404,664 +419,307 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   // ─── Build ─────────────────────────────────────────────────────────────────
 
+  /// Role chip filter; null = all roles.
+  String? _roleFilter;
+  String _query = '';
+
+  static const _wideBreakpoint = 1100.0;
+
+  List<UserProfile> get _visibleUsers {
+    final q = _query.trim().toLowerCase();
+    return _users.where((u) {
+      if (_roleFilter != null && u.role.toLowerCase() != _roleFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return '${u.fullName} ${u.employeeCode} ${u.username ?? ''}'
+          .toLowerCase()
+          .contains(q);
+    }).toList();
+  }
+
+  void _closeEditor() => setState(() => _isEditing = false);
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final t = AdminTokens.of(context);
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : const Color(0xFFF0F2F5),
-      appBar: _buildAppBar(isDark),
-      body: _isLoading && !_isEditing
-          ? const Center(child: CircularProgressIndicator())
-          : _isEditing
-          ? _buildEditor(isDark)
-          : _buildList(isDark),
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar(bool isDark) {
-    return AppBar(
-      scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
-      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-      elevation: 0,
-      title: Text(
-        _isEditing
-            ? (_selectedUser == null ? 'New User' : 'Edit User')
-            : 'User Master',
-        style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 17),
-      ),
-      centerTitle: true,
-      leading: _isEditing
-          ? IconButton(
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => setState(() => _isEditing = false),
-            )
-          : null,
-      actions: [
-        if (_isEditing)
-          _isLoading
-              ? const Padding(
-                  padding: EdgeInsets.all(14),
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final wide = c.maxWidth >= _wideBreakpoint;
+            if (!wide && _isEditing) {
+              return Container(color: t.surface, child: _editorPanel());
+            }
+            final list = _listArea(c.maxWidth >= 600 ? 36 : 16, wide);
+            if (!wide) return list;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: list),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 24, 36, 24),
                   child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : IconButton(
-                  icon: const Icon(Icons.check_rounded),
-                  onPressed: _saveUser,
-                  tooltip: 'Save',
-                )
-        else ...[
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _loadUsers,
-            tooltip: 'Refresh',
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_add_rounded),
-            onPressed: _startCreate,
-            tooltip: 'Add User',
-          ),
-        ],
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Divider(
-          height: 1,
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
-      ),
-    );
-  }
-
-  // ─── List View ─────────────────────────────────────────────────────────────
-
-  Widget _buildList(bool isDark) {
-    if (_users.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: (isDark ? AppColors.darkSurface : Colors.white),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.people_outline_rounded,
-                size: 48,
-                color: isDark
-                    ? AppColors.textWhiteMuted
-                    : AppColors.textDarkMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No users found',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: isDark
-                    ? AppColors.textWhiteMuted
-                    : AppColors.textDarkMuted,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _startCreate,
-              icon: const Icon(Icons.person_add_rounded),
-              label: Text('Add first user', style: GoogleFonts.inter()),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final activeCount = _users.where((u) => u.isActive).length;
-
-    if (context.isWideWindow) {
-      return _buildWideList(isDark, activeCount);
-    }
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.of(context).padding.bottom,
-      ),
-      children: [
-        // Stats header
-        _buildStatsHeader(isDark, activeCount),
-        const SizedBox(height: 16),
-        // User cards
-        ..._users.map((u) => _buildUserCard(u, isDark)),
-      ],
-    );
-  }
-
-  /// Desktop/web layout: a searchable/sortable/paginated table instead of a
-  /// phone-style scrolling card list.
-  Widget _buildWideList(bool isDark, int activeCount) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildStatsHeader(isDark, activeCount),
-          const SizedBox(height: 20),
-          AppDataTable<UserProfile>(
-            title: 'All Users',
-            rows: _users,
-            searchText: (u) =>
-                '${u.fullName} ${u.employeeCode} ${u.username ?? ''} ${u.role}',
-            toolbar: [
-              FilledButton.icon(
-                onPressed: _startCreate,
-                icon: const Icon(Icons.person_add_rounded, size: 18),
-                label: Text('Add User', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
-                style: FilledButton.styleFrom(backgroundColor: AppColors.primaryOrange),
-              ),
-            ],
-            onRowTap: _startEdit,
-            actions: [
-              AppRowAction<UserProfile>('Edit', Icons.edit_outlined, _startEdit),
-              AppRowAction<UserProfile>(
-                'Force Logout',
-                Icons.logout_rounded,
-                (u) => _forceLogoutUser(u),
-              ),
-            ],
-            columns: [
-              AppColumn<UserProfile>(
-                label: 'Name',
-                value: (u) => u.fullName,
-                cell: (u) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildAvatar(u, _roleColor(u.role), radius: 14),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        u.fullName,
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                        overflow: TextOverflow.ellipsis,
+                    width: 420,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: t.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: t.border),
                       ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _isEditing ? _editorPanel() : _emptyPanel(),
                     ),
-                  ],
-                ),
-              ),
-              AppColumn<UserProfile>(
-                label: 'Code / Username',
-                value: (u) => u.employeeCode,
-                minWindow: WindowClass.medium,
-                cell: (u) => Text(
-                  u.username != null ? '${u.employeeCode} · @${u.username}' : u.employeeCode,
-                ),
-              ),
-              AppColumn<UserProfile>(
-                label: 'Role',
-                value: (u) => u.role,
-                size: ColumnSize.S,
-                cell: (u) => _roleChip(u.role, _roleColor(u.role)),
-              ),
-              AppColumn<UserProfile>(
-                label: 'Status',
-                value: (u) => u.isActive ? 'ACTIVE' : 'INACTIVE',
-                size: ColumnSize.S,
-                cell: (u) => _statusPill(u.isActive),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusPill(bool active) {
-    final color = active ? AppColors.success : AppColors.error;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        active ? 'ACTIVE' : 'INACTIVE',
-        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: color),
-      ),
-    );
-  }
-
-  Widget _buildStatsHeader(bool isDark, int activeCount) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primaryOrange.withValues(alpha: 0.85),
-            AppColors.primaryAmber.withValues(alpha: 0.9),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryOrange.withValues(alpha: 0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _statItem(
-              'Total',
-              _users.length.toString(),
-              Icons.people_rounded,
-            ),
-          ),
-          _statDivider(),
-          Expanded(
-            child: _statItem(
-              'Active',
-              activeCount.toString(),
-              Icons.check_circle_rounded,
-            ),
-          ),
-          _statDivider(),
-          Expanded(
-            child: _statItem(
-              'Inactive',
-              (_users.length - activeCount).toString(),
-              Icons.block_rounded,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statItem(String label, String value, IconData icon) => Column(
-    children: [
-      Icon(icon, size: 20, color: Colors.white70),
-      const SizedBox(height: 4),
-      Text(
-        value,
-        style: GoogleFonts.inter(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-        ),
-      ),
-      Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: Colors.white70,
-        ),
-      ),
-    ],
-  );
-
-  Widget _statDivider() => Container(
-    width: 1,
-    height: 50,
-    color: Colors.white.withValues(alpha: 0.3),
-  );
-
-  Widget _buildUserCard(UserProfile user, bool isDark) {
-    final rc = _roleColor(user.role);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
+                  ),
                 ),
               ],
+            );
+          },
+        ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              // Role accent bar
-              Container(width: 4, color: rc),
-              // Content
-              Expanded(
-                child: InkWell(
-                  onTap: () => _startEdit(user),
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(14),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        // Avatar
-                        _buildAvatar(user, rc, radius: 22),
-                        const SizedBox(width: 12),
-                        // Info
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      user.fullName,
-                                      style: GoogleFonts.inter(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                        color: isDark
-                                            ? AppColors.textWhite
-                                            : AppColors.textDark,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (!user.isActive)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.error.withValues(
-                                          alpha: 0.12,
-                                        ),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        'INACTIVE',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.error,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  _roleChip(user.role, rc),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      user.username != null
-                                          ? '${user.employeeCode}  ·  @${user.username}'
-                                          : user.employeeCode,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 11,
-                                        color: isDark
-                                            ? AppColors.textWhiteMuted
-                                            : AppColors.textDarkMuted,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'edit') _startEdit(user);
-                            if (value == 'logout') _forceLogoutUser(user);
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.edit_outlined,
-                                      size: 16,
-                                      color: isDark
-                                          ? AppColors.textWhiteMuted
-                                          : AppColors.textDarkMuted),
-                                  const SizedBox(width: 10),
-                                  Text('Edit User',
-                                      style: GoogleFonts.inter(fontSize: 13)),
-                                ],
-                              ),
-                            ),
-                            if (user.isActive)
-                              PopupMenuItem(
-                                value: 'logout',
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.logout_rounded,
-                                        size: 16, color: AppColors.error),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Force Logout',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        color: AppColors.error,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (!user.isActive)
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.person_add_outlined,
-                                        size: 16, color: AppColors.success),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Reactivate',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        color: AppColors.success,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                          icon: Icon(
-                            Icons.more_vert_rounded,
-                            size: 20,
-                            color: isDark
-                                ? AppColors.textWhiteMuted
-                                : AppColors.textDarkMuted,
-                          ),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          elevation: 4,
-                        ),
-                      ],
+    );
+  }
+
+  // ─── List ──────────────────────────────────────────────────────────────────
+
+  Widget _listArea(double pad, bool wide) {
+    final users = _visibleUsers;
+    return RefreshIndicator(
+      onRefresh: _loadUsers,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          pad,
+          24,
+          wide ? 22 : pad,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          AdminPageHeader(
+            title: 'User Master',
+            subtitle: 'Staff logins, roles and access to the POS.',
+            actions: [
+              AdminButton(
+                label: 'Refresh',
+                icon: Icons.refresh_rounded,
+                onPressed: _isLoading ? null : _loadUsers,
+              ),
+              AdminButton(
+                label: 'New user',
+                icon: Icons.person_add_alt_1_rounded,
+                primary: true,
+                onPressed: _startCreate,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (_isLoading && _users.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 80),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_users.isEmpty)
+            _emptyList()
+          else ...[
+            _filters(),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, c) => c.maxWidth >= 720
+                  ? _userTable(users)
+                  : Column(children: [for (final u in users) _userCard(u)]),
+            ),
+            if (users.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 24),
+                child: Center(
+                  child: Text(
+                    'No users match this filter.',
+                    style: GoogleFonts.inter(
+                      color: AdminTokens.of(context).muted,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildAvatar(UserProfile user, Color roleColor, {double radius = 24}) {
-    if (user.avatarUrl != null) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: NetworkImage(user.avatarUrl!),
+  Widget _filters() {
+    final t = AdminTokens.of(context);
+    Widget chip(String label, String? value) {
+      final selected = _roleFilter == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: (_) => setState(() => _roleFilter = value),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: selected ? Colors.white : t.text,
+        ),
+        selectedColor: const Color(0xFF1C1C1E),
+        backgroundColor: t.surface,
+        side: BorderSide(color: selected ? Colors.transparent : t.inputBorder),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       );
     }
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: roleColor.withValues(alpha: 0.12),
-      child: Text(
-        user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
-        style: GoogleFonts.inter(
-          fontWeight: FontWeight.w800,
-          fontSize: radius * 0.8,
-          color: roleColor,
-        ),
-      ),
-    );
-  }
 
-  Widget _roleChip(String role, Color rc) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(
-      color: rc.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(4),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
+    final counts = <String, int>{};
+    for (final u in _users) {
+      counts.update(u.role.toLowerCase(), (n) => n + 1, ifAbsent: () => 1);
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Icon(_roleIcon(role), size: 10, color: rc),
-        const SizedBox(width: 3),
-        Text(
-          role.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 9,
-            fontWeight: FontWeight.w800,
-            color: rc,
+        chip('All · ${_users.length}', null),
+        for (final r in _roles)
+          if (counts.containsKey(r)) chip('${_cap(r)} · ${counts[r]}', r),
+        SizedBox(
+          width: 260,
+          child: TextField(
+            onChanged: (v) => setState(() => _query = v),
+            style: GoogleFonts.inter(fontSize: 14, color: t.text),
+            decoration: adminInputDecoration(
+              t,
+              hint: 'Search name, code or username',
+            ).copyWith(prefixIcon: Icon(Icons.search_rounded, color: t.muted)),
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
 
-  // ─── Editor ────────────────────────────────────────────────────────────────
-
-  Widget _buildEditor(bool isDark) {
-    final rc = _roleColor(_selectedRole);
-    return Column(
-      children: [
-        // Gradient header with pill tabs
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? [AppColors.darkSurface, AppColors.darkSurface]
-                  : [rc.withValues(alpha: 0.08), const Color(0xFFF0F2F5)],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkBg : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-              ),
-              boxShadow: isDark
-                  ? []
-                  : [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-            ),
+  Widget _userTable(List<UserProfile> users) {
+    final t = AdminTokens.of(context);
+    TextStyle head = adminLabelStyle(t);
+    Widget headCell(String s, {int flex = 2}) => Expanded(
+      flex: flex,
+      child: Text(s.toUpperCase(), style: head),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            color: t.isDark ? AppColors.darkCard : const Color(0xFFFBF9F6),
+            padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
             child: Row(
               children: [
-                _pillTab(0, 'Basic Info', Icons.person_rounded, isDark, rc),
-                _pillTab(1, 'Permissions', Icons.security_rounded, isDark, rc),
+                headCell('Name', flex: 4),
+                headCell('Code'),
+                headCell('Username'),
+                headCell('Role'),
+                headCell('Status'),
+                const SizedBox(width: 40),
               ],
             ),
           ),
-        ),
-        Expanded(child: _buildEditorTabs(isDark)),
-      ],
-    );
-  }
-
-  /// The tab content, centered and width-capped on wide/web windows so a
-  /// single-column form doesn't stretch edge-to-edge on a desktop monitor.
-  Widget _buildEditorTabs(bool isDark) {
-    final tabs = IndexedStack(
-      index: _selectedTab,
-      children: [_buildBasicInfoTab(isDark), _buildPermissionsTab(isDark)],
-    );
-    if (!context.isWideWindow) return tabs;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: tabs,
+          for (final u in users) _userRow(u),
+        ],
       ),
     );
   }
 
-  Widget _pillTab(int idx, String label, IconData icon, bool isDark, Color rc) {
-    final selected = _selectedTab == idx;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedTab = idx),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
+  Widget _userRow(UserProfile u) {
+    final t = AdminTokens.of(context);
+    final selected = _isEditing && _selectedUser?.id == u.id;
+    final body = GoogleFonts.inter(
+      fontSize: 14,
+      color: u.isActive ? t.muted : t.muted.withValues(alpha: 0.7),
+    );
+    return Material(
+      color: selected ? t.selectedTint : Colors.transparent,
+      child: InkWell(
+        onTap: () => _startEdit(u),
+        child: Container(
           decoration: BoxDecoration(
-            color: selected
-                ? (isDark ? AppColors.darkElevated : rc.withValues(alpha: 0.12))
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: selected
-                    ? rc
-                    : (isDark
-                          ? AppColors.textWhiteMuted
-                          : AppColors.textDarkMuted),
+            border: Border(
+              top: BorderSide(color: t.border),
+              left: BorderSide(
+                color: selected ? AdminTokens.primary : Colors.transparent,
+                width: 3,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected
-                      ? rc
-                      : (isDark
-                            ? AppColors.textWhiteMuted
-                            : AppColors.textDarkMuted),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(17, 12, 12, 12),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: Row(
+                  children: [
+                    _avatar(u, size: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            u.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: u.isActive ? t.text : t.muted,
+                            ),
+                          ),
+                          if ((u.email ?? '').isNotEmpty)
+                            Text(
+                              u.email!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                color: t.muted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  u.employeeCode,
+                  style: GoogleFonts.spaceGrotesk(
+                    fontSize: 14,
+                    color: body.color,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  u.username ?? '—',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: body,
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _rolePill(u.role),
+                ),
+              ),
+              Expanded(flex: 2, child: _statusDot(u.isActive)),
+              _rowMenu(u),
             ],
           ),
         ),
@@ -1069,808 +727,655 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     );
   }
 
-  // ─── Basic Info Tab ────────────────────────────────────────────────────────
-
-  Widget _buildBasicInfoTab(bool isDark) {
-    final rc = _roleColor(_selectedRole);
-    final mq = MediaQuery.of(context);
-
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(0, 0, 0, 16 + mq.padding.bottom),
-        children: [
-          // Decorative profile header with circles
-          SizedBox(
-            height: 200,
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
+  Widget _userCard(UserProfile u) {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: t.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _startEdit(u),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+            child: Row(
               children: [
-                // Background gradient fill
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: isDark
-                            ? [AppColors.darkSurface, AppColors.darkBg]
-                            : [
-                                rc.withValues(alpha: 0.18),
-                                rc.withValues(alpha: 0.03),
-                              ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                  ),
-                ),
-                // Decorative circles — top right
-                Positioned(
-                  top: -55,
-                  right: -45,
-                  child: Container(
-                    width: 170,
-                    height: 170,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: rc.withValues(alpha: isDark ? 0.08 : 0.11),
-                    ),
-                  ),
-                ),
-                // Decorative circles — top left
-                Positioned(
-                  top: -35,
-                  left: -55,
-                  child: Container(
-                    width: 140,
-                    height: 140,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: rc.withValues(alpha: isDark ? 0.06 : 0.08),
-                    ),
-                  ),
-                ),
-                // Small dot — bottom right
-                Positioned(
-                  bottom: 24,
-                  right: 36,
-                  child: Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: rc.withValues(alpha: isDark ? 0.05 : 0.09),
-                    ),
-                  ),
-                ),
-                // Ring outline — bottom left
-                Positioned(
-                  bottom: -18,
-                  left: 24,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: rc.withValues(alpha: isDark ? 0.1 : 0.14),
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                ),
-                // Outer avatar halo ring
-                Center(
-                  child: Container(
-                    width: 114,
-                    height: 114,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: rc.withValues(alpha: 0.22),
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-                // Avatar + camera button
-                Center(
-                  child: Stack(
+                _avatar(u, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 92,
-                        height: 92,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: rc, width: 2.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: rc.withValues(alpha: 0.35),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: ClipOval(
-                          child: _pickedImageBytes != null
-                              ? Image.memory(
-                                  _pickedImageBytes!,
-                                  fit: BoxFit.cover,
-                                )
-                              : _avatarUrl != null
-                              ? Image.network(_avatarUrl!, fit: BoxFit.cover)
-                              : Container(
-                                  color: rc.withValues(
-                                    alpha: isDark ? 0.15 : 0.08,
-                                  ),
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    size: 46,
-                                    color: rc,
-                                  ),
-                                ),
+                      Text(
+                        u.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: u.isActive ? t.text : t.muted,
                         ),
                       ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: _pickImage,
-                          child: Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: rc,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isDark ? AppColors.darkBg : Colors.white,
-                                width: 2.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: rc.withValues(alpha: 0.4),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.camera_alt_rounded,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                          ),
+                      const SizedBox(height: 2),
+                      Text(
+                        u.username != null
+                            ? '${u.employeeCode} · @${u.username}'
+                            : u.employeeCode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: t.muted,
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          _rolePill(u.role),
+                          const SizedBox(width: 10),
+                          _statusDot(u.isActive),
+                        ],
                       ),
                     ],
                   ),
                 ),
+                _rowMenu(u),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-            child: Column(
-              children: [
-                const SizedBox(height: 16),
+        ),
+      ),
+    );
+  }
 
-                // Identity section
-                _EditorCard(
-                  title: 'Identity',
-                  icon: Icons.badge_rounded,
-                  accentColor: AppColors.primaryAmber,
-                  isDark: isDark,
-                  children: [
-                    _field(
-                      controller: _nameController,
-                      focusNode: _nameFocus,
-                      nextFocus: _codeFocus,
-                      label: 'Full Name',
-                      icon: Icons.person_outline_rounded,
-                      validator: (v) => v!.trim().isEmpty ? 'Required' : null,
-                      isDark: isDark,
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _field(
-                            controller: _codeController,
-                            focusNode: _codeFocus,
-                            nextFocus: _usernameFocus,
-                            label: 'Employee Code',
-                            icon: Icons.numbers_rounded,
-                            validator: (v) =>
-                                v!.trim().isEmpty ? 'Required' : null,
-                            isDark: isDark,
-                            formatters: [UpperCaseTextFormatter()],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: _roleDropdown(isDark)),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Login credentials section
-                _EditorCard(
-                  title: 'Login Credentials',
-                  icon: Icons.lock_rounded,
-                  accentColor: AppColors.info,
-                  isDark: isDark,
-                  children: [
-                    _field(
-                      controller: _usernameController,
-                      focusNode: _usernameFocus,
-                      nextFocus: _passwordFocus,
-                      label: 'Username',
-                      icon: Icons.alternate_email_rounded,
-                      validator: (v) => v!.trim().isEmpty ? 'Required' : null,
-                      isDark: isDark,
-                      formatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'[a-zA-Z0-9_.]'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _passwordField(isDark),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Contact section
-                _EditorCard(
-                  title: 'Contact',
-                  icon: Icons.contact_phone_rounded,
-                  accentColor: AppColors.accentTeal,
-                  isDark: isDark,
-                  children: [
-                    _field(
-                      controller: _phoneController,
-                      focusNode: _phoneFocus,
-                      nextFocus: _emailFocus,
-                      label: 'Phone Number',
-                      icon: Icons.phone_outlined,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 10,
-                      formatters: [FilteringTextInputFormatter.digitsOnly],
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        if (v.trim().length != 10) return '10 digits required';
-                        return null;
-                      },
-                      isDark: isDark,
-                    ),
-                    const SizedBox(height: 14),
-                    _field(
-                      controller: _emailController,
-                      focusNode: _emailFocus,
-                      label: 'Email Address',
-                      icon: Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (v) => v!.isNotEmpty && !v.contains('@')
-                          ? 'Invalid email'
-                          : null,
-                      isDark: isDark,
-                      textInputAction: TextInputAction.done,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Status section
-                _EditorCard(
-                  title: 'Account Status',
-                  icon: Icons.toggle_on_rounded,
-                  accentColor: _isActive ? AppColors.success : AppColors.error,
-                  isDark: isDark,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Active Member',
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? AppColors.textWhite
-                                      : AppColors.textDark,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Allow user to login and perform actions',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? AppColors.textWhiteMuted
-                                      : AppColors.textDarkMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _isActive,
-                          onChanged: (v) => setState(() => _isActive = v),
-                          activeThumbColor: AppColors.success,
-                          activeTrackColor: AppColors.success.withValues(
-                            alpha: 0.35,
-                          ),
-                          inactiveThumbColor: AppColors.error,
-                          inactiveTrackColor: AppColors.error.withValues(
-                            alpha: 0.25,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // Save button
-                SafeArea(
-                  top: false,
-                  child: SizedBox(
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _saveUser,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Ink(
-                        decoration: BoxDecoration(
-                          gradient: _isLoading
-                              ? LinearGradient(
-                                  colors: [
-                                    AppColors.primaryOrange.withValues(
-                                      alpha: 0.4,
-                                    ),
-                                    AppColors.primaryAmber.withValues(
-                                      alpha: 0.4,
-                                    ),
-                                  ],
-                                )
-                              : const LinearGradient(
-                                  colors: [
-                                    AppColors.primaryOrange,
-                                    AppColors.primaryAmber,
-                                  ],
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Container(
-                          alignment: Alignment.center,
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 18,
-                                      color: Colors.white,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      _selectedUser == null
-                                          ? 'CREATE USER'
-                                          : 'SAVE CHANGES',
-                                      style: GoogleFonts.inter(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 14,
-                                        letterSpacing: 1,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+  Widget _rowMenu(UserProfile u) {
+    final t = AdminTokens.of(context);
+    return PopupMenuButton<String>(
+      tooltip: 'More',
+      icon: Icon(Icons.more_vert_rounded, color: t.muted, size: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (v) {
+        if (v == 'edit') _startEdit(u);
+        if (v == 'logout') _forceLogoutUser(u);
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'edit',
+          child: Text(
+            u.isActive ? 'Edit user' : 'Reactivate',
+            style: GoogleFonts.inter(fontSize: 13),
+          ),
+        ),
+        if (u.isActive)
+          PopupMenuItem(
+            value: 'logout',
+            child: Text(
+              'Force logout',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AdminTokens.danger,
+              ),
             ),
-          ), // closes Padding
+          ),
+      ],
+    );
+  }
+
+  Widget _emptyList() {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 60),
+      child: Column(
+        children: [
+          Icon(Icons.people_outline_rounded, size: 48, color: t.muted),
+          const SizedBox(height: 14),
+          Text('No users yet', style: adminHeadingStyle(t)),
+          const SizedBox(height: 12),
+          AdminButton(
+            label: 'Add first user',
+            icon: Icons.person_add_alt_1_rounded,
+            primary: true,
+            onPressed: _startCreate,
+          ),
         ],
       ),
     );
   }
 
-  Widget _passwordField(bool isDark) {
-    return TextFormField(
-      controller: _passwordController,
-      focusNode: _passwordFocus,
-      obscureText: !_showPassword,
-      textInputAction: TextInputAction.next,
-      onFieldSubmitted: (_) => FocusScope.of(context).requestFocus(_phoneFocus),
-      validator: (v) => (_selectedUser == null && (v == null || v.isEmpty))
-          ? 'Required'
-          : null,
-      style: GoogleFonts.inter(fontSize: 14),
-      decoration: InputDecoration(
-        labelText: 'Password',
-        hintText: _selectedUser != null ? 'Leave blank to keep current' : null,
-        labelStyle: GoogleFonts.inter(fontSize: 13),
-        prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
-        suffixIcon: IconButton(
-          icon: Icon(
-            _showPassword
-                ? Icons.visibility_off_rounded
-                : Icons.visibility_rounded,
-            size: 18,
+  Widget _emptyPanel() {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.badge_outlined, size: 40, color: t.muted),
+          const SizedBox(height: 12),
+          Text('No user selected', style: adminHeadingStyle(t, size: 16)),
+          const SizedBox(height: 6),
+          Text(
+            'Pick someone on the left to edit their details and access, '
+            'or add a new user.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 13, color: t.muted),
           ),
-          onPressed: () => setState(() => _showPassword = !_showPassword),
-        ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          const SizedBox(height: 16),
+          AdminButton(
+            label: 'New user',
+            icon: Icons.person_add_alt_1_rounded,
+            primary: true,
+            onPressed: _startCreate,
           ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: AppColors.primaryAmber,
-            width: 1.5,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.error),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-        ),
-        filled: true,
-        fillColor: isDark ? AppColors.darkBg : Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+        ],
+      ),
+    );
+  }
+
+  // ─── Small pieces ──────────────────────────────────────────────────────────
+
+  static String _cap(String s) =>
+      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
+
+  Widget _avatar(UserProfile u, {double size = 38}) {
+    final (bg, fg) = _rolePalette(u.role, AdminTokens.of(context).isDark);
+    if (u.avatarUrl != null && u.avatarUrl!.isNotEmpty) {
+      return CircleAvatar(
+        radius: size / 2,
+        backgroundColor: bg,
+        backgroundImage: NetworkImage(u.avatarUrl!),
+      );
+    }
+    final initials = u.fullName
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: bg,
+      child: Text(
+        initials.isEmpty ? '?' : initials,
+        style: GoogleFonts.spaceGrotesk(
+          fontSize: size * 0.34,
+          fontWeight: FontWeight.w700,
+          color: fg,
         ),
       ),
     );
   }
 
-  Widget _roleDropdown(bool isDark) {
-    return DropdownButtonFormField<String>(
-      initialValue: _roles.contains(_selectedRole)
-          ? _selectedRole
-          : _roles.first,
-      isExpanded: true,
-      items: _roles
-          .map(
-            (r) => DropdownMenuItem(
-              value: r,
-              child: Row(
+  Widget _rolePill(String role) {
+    final (bg, fg) = _rolePalette(role, AdminTokens.of(context).isDark);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        _cap(role),
+        style: GoogleFonts.inter(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: fg,
+        ),
+      ),
+    );
+  }
+
+  Widget _statusDot(bool active) {
+    final t = AdminTokens.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: active ? AdminTokens.success : const Color(0xFF9E948A),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          active ? 'Active' : 'Inactive',
+          style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+        ),
+      ],
+    );
+  }
+
+  // ─── Editor panel ──────────────────────────────────────────────────────────
+
+  Widget _editorPanel() {
+    final t = AdminTokens.of(context);
+    return Form(
+      key: _formKey,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+            child: _editorHeader(),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: _editorTabs(),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(_roleIcon(r), size: 14, color: _roleColor(r)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      r.toUpperCase(),
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _roleColor(r),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  // Both tabs stay mounted so the details form validates
+                  // even while Permissions is showing.
+                  Visibility(
+                    visible: _selectedTab == 0,
+                    maintainState: true,
+                    child: _detailsTab(),
+                  ),
+                  Visibility(
+                    visible: _selectedTab == 1,
+                    maintainState: true,
+                    child: _permissionsTab(),
                   ),
                 ],
               ),
             ),
-          )
-          .toList(),
-      onChanged: (v) => setState(() => _selectedRole = v!),
-      decoration: InputDecoration(
-        labelText: 'Role',
-        labelStyle: GoogleFonts.inter(fontSize: 13),
-        prefixIcon: const Icon(Icons.security_rounded, size: 18),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
           ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: AppColors.primaryAmber,
-            width: 1.5,
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              12 + MediaQuery.paddingOf(context).bottom,
+            ),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.border)),
+            ),
+            child: Row(
+              children: [
+                AdminButton(label: 'Cancel', onPressed: _closeEditor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AdminButton(
+                    label: _selectedUser == null ? 'Create user' : 'Save user',
+                    primary: true,
+                    loading: _isLoading,
+                    onPressed: _saveUser,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        filled: true,
-        fillColor: isDark ? AppColors.darkBg : Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
+        ],
       ),
     );
   }
 
-  // ─── Permissions Tab ───────────────────────────────────────────────────────
-
-  Widget _buildPermissionsTab(bool isDark) {
-    if (_selectedPermissions == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final p = _selectedPermissions!;
-    final mq = MediaQuery.of(context);
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + mq.padding.bottom),
+  Widget _editorHeader() {
+    final t = AdminTokens.of(context);
+    final (bg, fg) = _rolePalette(_selectedRole, t.isDark);
+    final name = _nameController.text.trim();
+    ImageProvider? image = _pickedImageBytes != null
+        ? MemoryImage(_pickedImageBytes!)
+        : (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+        ? NetworkImage(_avatarUrl!)
+        : null;
+    return Row(
       children: [
-        // Quick actions row
-        Row(
-          children: [
-            Expanded(
-              child: _quickPermBtn(
-                'Grant All',
-                Icons.done_all_rounded,
-                AppColors.success,
-                isDark,
-                () => _setAllPerms(true),
-              ),
+        Tooltip(
+          message: 'Change photo',
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _pickImage,
+            child: Stack(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: bg,
+                  backgroundImage: image,
+                  child: image == null
+                      ? Icon(Icons.person_rounded, color: fg, size: 28)
+                      : null,
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AdminTokens.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: t.surface, width: 2),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_rounded,
+                      size: 11,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _quickPermBtn(
-                'Revoke All',
-                Icons.remove_done_rounded,
-                AppColors.error,
-                isDark,
-                () => _setAllPerms(false),
-              ),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 10),
-        // Apply the default access template for the selected role.
-        _quickPermBtn(
-          "Apply '${_selectedRole.toUpperCase()}' preset",
-          Icons.auto_fix_high_rounded,
-          _roleColor(_selectedRole),
-          isDark,
-          _applyRolePreset,
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _selectedUser == null ? 'NEW USER' : 'EDITING',
+                style: adminLabelStyle(t),
+              ),
+              Text(
+                name.isEmpty
+                    ? (_selectedUser == null ? 'New user' : 'Edit user')
+                    : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: adminHeadingStyle(t, size: 18),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 16),
-
-        // Billing group
-        _PermGroup(
-          title: 'Billing',
-          icon: Icons.receipt_long_rounded,
-          accentColor: AppColors.primaryOrange,
-          isDark: isDark,
-          items: [
-            _PermItem(
-              'Create Bills / KOTs',
-              Icons.add_circle_outline_rounded,
-              p.canCreateBill,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_create_bill': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'Edit Bill Items',
-              Icons.edit_rounded,
-              p.canEditBill,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_edit_bill': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'Void Items',
-              Icons.remove_circle_outline_rounded,
-              p.canVoidItems,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_void_items': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'Cancel Bills',
-              Icons.cancel_outlined,
-              p.canCancelBill,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_cancel_bill': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'Apply Discounts',
-              Icons.discount_rounded,
-              p.canApplyDiscount,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_apply_discount': v,
-                }),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Access group
-        _PermGroup(
-          title: 'Access',
-          icon: Icons.dashboard_rounded,
-          accentColor: AppColors.info,
-          isDark: isDark,
-          items: [
-            _PermItem(
-              'View Dashboard',
-              Icons.bar_chart_rounded,
-              p.canViewDashboard,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_view_dashboard': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'View Reports',
-              Icons.assessment_rounded,
-              p.canViewReports,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_view_reports': v,
-                }),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Administration group
-        _PermGroup(
-          title: 'Administration',
-          icon: Icons.admin_panel_settings_rounded,
-          accentColor: const Color(0xFF5C6BC0),
-          isDark: isDark,
-          items: [
-            _PermItem(
-              'Manage Menu Items',
-              Icons.restaurant_menu_rounded,
-              p.canManageItems,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_manage_items': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'Manage Tables',
-              Icons.table_restaurant_rounded,
-              p.canManageTables,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_manage_tables': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'Manage Users',
-              Icons.people_rounded,
-              p.canManageUsers,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_manage_users': v,
-                }),
-              ),
-            ),
-            _PermItem(
-              'System Settings',
-              Icons.settings_rounded,
-              p.canManageSettings,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_manage_settings': v,
-                }),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Inventory group (stock module — feature arriving soon, access
-        // configurable now so roles are ready when it ships).
-        _PermGroup(
-          title: 'Inventory  ·  Soon',
-          icon: Icons.warehouse_rounded,
-          accentColor: AppColors.accentTeal,
-          isDark: isDark,
-          items: [
-            _PermItem(
-              'Manage Stock / Inventory',
-              Icons.inventory_rounded,
-              p.canManageStock,
-              (v) => _updatePerm(
-                (p) => UserPermission.fromJson({
-                  ...p.toJson(),
-                  'can_manage_stock': v,
-                }),
-              ),
-            ),
-          ],
+        IconButton(
+          tooltip: 'Close',
+          onPressed: _closeEditor,
+          icon: Icon(Icons.close_rounded, color: t.muted),
         ),
       ],
     );
   }
 
-  Widget _quickPermBtn(
-    String label,
-    IconData icon,
-    Color color,
-    bool isDark,
-    VoidCallback onTap,
-  ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: isDark ? 0.15 : 0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Text(
+  Widget _editorTabs() {
+    final t = AdminTokens.of(context);
+    Widget tab(int idx, String label) {
+      final selected = _selectedTab == idx;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: () => setState(() => _selectedTab = idx),
+          child: Container(
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? t.surface : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+              boxShadow: selected
+                  ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 3)]
+                  : null,
+            ),
+            child: Text(
               label,
               style: GoogleFonts.inter(
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: color,
+                fontWeight: FontWeight.w600,
+                color: selected ? t.text : t.muted,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.isDark ? AppColors.darkCard : const Color(0xFFF3ECE4),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [tab(0, 'Details'), tab(1, 'Permissions')]),
+    );
+  }
+
+  Widget _detailsTab() {
+    final t = AdminTokens.of(context);
+    Widget pair(Widget a, Widget b) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 12),
+        Expanded(child: b),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminTextField(
+          label: 'Full name',
+          controller: _nameController,
+          focusNode: _nameFocus,
+          nextFocus: _codeFocus,
+          validator: (v) => v!.trim().isEmpty ? 'Required' : null,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 14),
+        pair(
+          AdminTextField(
+            label: 'Employee code',
+            controller: _codeController,
+            focusNode: _codeFocus,
+            nextFocus: _usernameFocus,
+            validator: (v) => v!.trim().isEmpty ? 'Required' : null,
+            formatters: [UpperCaseTextFormatter()],
+          ),
+          AdminTextField(
+            label: 'Username',
+            controller: _usernameController,
+            focusNode: _usernameFocus,
+            nextFocus: _passwordFocus,
+            validator: (v) => v!.trim().isEmpty ? 'Required' : null,
+            formatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_.]')),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AdminField(
+          label: 'Password',
+          child: TextFormField(
+            controller: _passwordController,
+            focusNode: _passwordFocus,
+            obscureText: !_showPassword,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) =>
+                FocusScope.of(context).requestFocus(_phoneFocus),
+            validator: (v) =>
+                (_selectedUser == null && (v == null || v.isEmpty))
+                ? 'Required'
+                : null,
+            style: GoogleFonts.inter(fontSize: 14, color: t.text),
+            decoration:
+                adminInputDecoration(
+                  t,
+                  hint: _selectedUser != null
+                      ? 'Leave blank to keep current'
+                      : null,
+                ).copyWith(
+                  suffixIcon: IconButton(
+                    tooltip: _showPassword ? 'Hide' : 'Show',
+                    icon: Icon(
+                      _showPassword
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      size: 18,
+                      color: t.muted,
+                    ),
+                    onPressed: () =>
+                        setState(() => _showPassword = !_showPassword),
+                  ),
+                ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        pair(
+          AdminTextField(
+            label: 'Phone',
+            controller: _phoneController,
+            focusNode: _phoneFocus,
+            nextFocus: _emailFocus,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            formatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return null;
+              if (v.trim().length != 10) return '10 digits required';
+              return null;
+            },
+          ),
+          AdminTextField(
+            label: 'Email',
+            controller: _emailController,
+            focusNode: _emailFocus,
+            keyboardType: TextInputType.emailAddress,
+            validator: (v) =>
+                v!.isNotEmpty && !v.contains('@') ? 'Invalid email' : null,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text('ROLE', style: adminLabelStyle(t)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [for (final r in _roles) _roleOption(r)],
+        ),
+        const SizedBox(height: 16),
+        AdminSwitchTile(
+          title: 'Active',
+          subtitle: 'Allow this user to log in and work',
+          value: _isActive,
+          onChanged: (v) => setState(() => _isActive = v),
+        ),
+      ],
+    );
+  }
+
+  Widget _roleOption(String role) {
+    final t = AdminTokens.of(context);
+    final selected = _selectedRole.toLowerCase() == role;
+    final (bg, fg) = _rolePalette(role, t.isDark);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => setState(() => _selectedRole = role),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? bg : t.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? fg : t.inputBorder,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_roleIcon(role), size: 15, color: selected ? fg : t.muted),
+            const SizedBox(width: 6),
+            Text(
+              _cap(role),
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? fg : t.text,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _permissionsTab() {
+    final t = AdminTokens.of(context);
+    final p = _selectedPermissions;
+    if (p == null) return const SizedBox.shrink();
+    _PermItem item(String title, bool value, String key) => _PermItem(
+      title,
+      value,
+      (v) =>
+          _updatePerm((p) => UserPermission.fromJson({...p.toJson(), key: v})),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: AdminButton(
+                label: 'Grant all',
+                icon: Icons.done_all_rounded,
+                onPressed: () => _setAllPerms(true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: AdminButton(
+                label: 'Revoke all',
+                icon: Icons.remove_done_rounded,
+                foreground: AdminTokens.danger,
+                onPressed: () => _setAllPerms(false),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AdminButton(
+          label: "Apply ${_cap(_selectedRole)} defaults",
+          icon: Icons.auto_fix_high_rounded,
+          foreground: t.accentText,
+          onPressed: _applyRolePreset,
+        ),
+        const SizedBox(height: 16),
+        _PermGroup(
+          title: 'Billing',
+          items: [
+            item('Create bills / KOTs', p.canCreateBill, 'can_create_bill'),
+            item('Edit bill items', p.canEditBill, 'can_edit_bill'),
+            item('Void items', p.canVoidItems, 'can_void_items'),
+            item('Cancel bills', p.canCancelBill, 'can_cancel_bill'),
+            item('Apply discounts', p.canApplyDiscount, 'can_apply_discount'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _PermGroup(
+          title: 'Access',
+          items: [
+            item('View dashboard', p.canViewDashboard, 'can_view_dashboard'),
+            item('View reports', p.canViewReports, 'can_view_reports'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _PermGroup(
+          title: 'Administration',
+          items: [
+            item('Manage menu items', p.canManageItems, 'can_manage_items'),
+            item('Manage tables', p.canManageTables, 'can_manage_tables'),
+            item('Manage users', p.canManageUsers, 'can_manage_users'),
+            item('System settings', p.canManageSettings, 'can_manage_settings'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _PermGroup(
+          title: 'Inventory',
+          items: [
+            item(
+              'Manage stock / inventory',
+              p.canManageStock,
+              'can_manage_stock',
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1894,8 +1399,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     });
   }
 
-  /// Applies the sensible default access for the currently selected role —
-  /// mirrors how Petpooja seeds per-role module access as a starting point.
+  /// Applies the sensible default access for the currently selected role.
   void _applyRolePreset() {
     setState(() {
       _selectedPermissions = UserPermission.forRole(
@@ -1908,291 +1412,76 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   void _updatePerm(UserPermission Function(UserPermission) updater) {
     setState(() => _selectedPermissions = updater(_selectedPermissions!));
   }
-
-  // ─── Field builder ─────────────────────────────────────────────────────────
-
-  Widget _field({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    FocusNode? nextFocus,
-    required String label,
-    required IconData icon,
-    String? Function(String?)? validator,
-    TextInputType? keyboardType,
-    TextInputAction? textInputAction,
-    List<TextInputFormatter>? formatters,
-    int maxLines = 1,
-    int? maxLength,
-    required bool isDark,
-    void Function(String)? onChanged,
-  }) {
-    return TextFormField(
-      controller: controller,
-      focusNode: focusNode,
-      maxLines: maxLines,
-      maxLength: maxLength,
-      validator: validator,
-      keyboardType: keyboardType,
-      textInputAction:
-          textInputAction ??
-          (nextFocus != null ? TextInputAction.next : TextInputAction.done),
-      inputFormatters: formatters,
-      onChanged: onChanged,
-      onFieldSubmitted: (_) {
-        if (nextFocus != null) {
-          FocusScope.of(context).requestFocus(nextFocus);
-        } else {
-          FocusScope.of(context).unfocus();
-        }
-      },
-      style: GoogleFonts.inter(fontSize: 14),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.inter(fontSize: 13),
-        prefixIcon: Icon(icon, size: 18),
-        counterText: '',
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: AppColors.primaryAmber,
-            width: 1.5,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.error),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-        ),
-        filled: true,
-        fillColor: isDark ? AppColors.darkBg : Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
-      ),
-    );
-  }
 }
 
-// ─── Editor Section Card ──────────────────────────────────────────────────────
-
-class _EditorCard extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color accentColor;
-  final bool isDark;
-  final List<Widget> children;
-
-  const _EditorCard({
-    required this.title,
-    required this.icon,
-    required this.accentColor,
-    required this.isDark,
-    required this.children,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: isDark ? 0.1 : 0.06),
-                border: Border(
-                  bottom: BorderSide(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : AppColors.lightBorder,
-                  ),
-                  left: BorderSide(color: accentColor, width: 3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(icon, size: 15, color: accentColor),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: accentColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: children,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Permission Group ─────────────────────────────────────────────────────────
+// ─── Permission group ─────────────────────────────────────────────────────────
 
 class _PermItem {
   final String title;
-  final IconData icon;
   final bool value;
-  final void Function(bool) onChanged;
+  final ValueChanged<bool> onChanged;
 
-  const _PermItem(this.title, this.icon, this.value, this.onChanged);
+  const _PermItem(this.title, this.value, this.onChanged);
 }
 
 class _PermGroup extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color accentColor;
-  final bool isDark;
-  final List<_PermItem> items;
+  const _PermGroup({required this.title, required this.items});
 
-  const _PermGroup({
-    required this.title,
-    required this.icon,
-    required this.accentColor,
-    required this.isDark,
-    required this.items,
-  });
+  final String title;
+  final List<_PermItem> items;
 
   @override
   Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    final on = items.where((i) => i.value).length;
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: t.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: t.border),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Group header
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: isDark ? 0.1 : 0.06),
-                border: Border(
-                  bottom: BorderSide(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : AppColors.lightBorder,
-                  ),
-                  left: BorderSide(color: accentColor, width: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(title, style: adminHeadingStyle(t, size: 15)),
                 ),
-              ),
+                Text(
+                  '$on of ${items.length} on',
+                  style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0)
+              Divider(height: 1, indent: 14, endIndent: 14, color: t.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 6, 2),
               child: Row(
                 children: [
-                  Icon(icon, size: 15, color: accentColor),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: accentColor,
+                  Expanded(
+                    child: Text(
+                      items[i].title,
+                      style: GoogleFonts.inter(fontSize: 13.5, color: t.text),
                     ),
+                  ),
+                  Switch(
+                    value: items[i].value,
+                    onChanged: items[i].onChanged,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: AdminTokens.success,
                   ),
                 ],
               ),
             ),
-            // Permission rows
-            ...items.asMap().entries.map((e) {
-              final idx = e.key;
-              final item = e.value;
-              return Column(
-                children: [
-                  if (idx > 0)
-                    Divider(
-                      height: 1,
-                      indent: 14,
-                      endIndent: 14,
-                      color: isDark
-                          ? AppColors.darkBorder
-                          : AppColors.lightBorder,
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: accentColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(item.icon, size: 14, color: accentColor),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            item.title,
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: isDark
-                                  ? AppColors.textWhite
-                                  : AppColors.textDark,
-                            ),
-                          ),
-                        ),
-                        Switch(
-                          value: item.value,
-                          onChanged: item.onChanged,
-                          activeThumbColor: accentColor,
-                          activeTrackColor: accentColor.withValues(alpha: 0.35),
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }),
           ],
-        ),
+          const SizedBox(height: 6),
+        ],
       ),
     );
   }

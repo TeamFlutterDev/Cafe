@@ -549,6 +549,31 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  }) async {
+    if (variantIds.isEmpty) {
+      try {
+        return _list(await _api.get('/inventory/recipes'));
+      } catch (_) {
+        return [];
+      }
+    }
+    try {
+      return _list(await _api.get('/inventory/recipes'));
+    } catch (_) {
+      final out = <Map<String, dynamic>>[];
+      for (final vid in variantIds) {
+        try {
+          out.addAll(await getRecipeForVariant(vid));
+        } catch (_) {}
+      }
+      return out;
+    }
+  }
+
+  @override
   Future<void> upsertRecipeLine(Map<String, dynamic> data) async {
     final id = data['id'] ?? _uuid.v4();
     await _api.put('/inventory/recipes/$id', body: data);
@@ -572,6 +597,26 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  }) async {
+    try {
+      return _list(await _api.get('/inventory/ledger', query: {
+        if (from != null) 'from': from.toUtc().toIso8601String(),
+        if (to != null) 'to': to.toUtc().toIso8601String(),
+        if (rawMaterialId != null) 'raw_material_id': rawMaterialId,
+        'limit': '$limit',
+      }));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getStaffConsumption(
     String companyId, {
     DateTime? from,
@@ -591,6 +636,7 @@ class RestBackend implements PosBackend {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,
@@ -599,6 +645,7 @@ class RestBackend implements PosBackend {
       'raw_material_id': rawMaterialId,
       'qty': qty,
       'movement_type': movementType,
+      if (unitCost != null) 'unit_cost': unitCost,
       'note': note,
       'shift_label': shiftLabel,
       'staff_id': staffId,

@@ -243,6 +243,11 @@ abstract interface class PosBackend {
   // ─── INVENTORY: RECIPE ─────────────────────────────────
   Future<List<Map<String, dynamic>>> getRecipeForVariant(String itemVariantId);
 
+  Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  });
+
   Future<void> upsertRecipeLine(Map<String, dynamic> data);
 
   Future<void> deleteRecipeLine(String id);
@@ -251,6 +256,14 @@ abstract interface class PosBackend {
 
   // ─── INVENTORY: STOCK ──────────────────────────────────
   Future<List<Map<String, dynamic>>> getCurrentStock(String companyId);
+
+  Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  });
 
   Future<List<Map<String, dynamic>>> getStaffConsumption(
     String companyId, {
@@ -264,6 +277,7 @@ abstract interface class PosBackend {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,

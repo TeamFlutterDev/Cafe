@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe editor preview</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap');
+:root{--bg:#faf8f5;--card:#fff;--text:#1d1b1f;--muted:#77727a;--line:#ece6df;--soft:#fff3e8;--accent:#ee6c0a;--accent2:#ff9100;--danger:#d64545}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Outfit,system-ui,sans-serif;background:var(--bg);color:var(--text);padding:24px}
+main{max-width:1040px;margin:auto}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+h1{font-size:26px;font-weight:800;line-height:1.1}
+.sub{color:var(--muted);font-size:14px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.back{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+h2{font-size:16px;font-weight:700;margin-bottom:12px}
+.search{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--bg)}
+.list{list-style:none;max-height:360px;overflow:auto;margin-top:10px}
+.list button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 12px;border-radius:12px}
+.list button:hover:not(:disabled){background:var(--soft)}
+.list button:disabled{opacity:.45;cursor:default}
+.list small{display:block;color:var(--muted)}
+.plus{color:var(--accent);font-weight:800;font-size:20px}
+.row{display:grid;grid-template-columns:1fr auto 90px 36px;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.row small{color:var(--muted);display:block}
+.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.qty button{width:36px;height:40px;font-size:18px;background:var(--soft);color:var(--accent)}
+.qty input{width:70px;border:0;text-align:right;font-weight:700}
+.qty span{padding:0 10px 0 4px;color:var(--muted);font-size:13px;min-width:44px}
+.cost{text-align:right;font-weight:600}
+.del{color:var(--danger);font-size:20px;height:36px;border-radius:10px}
+.del:hover{background:#fdecec}
+.empty{text-align:center;color:var(--muted);padding:48px 0}
+.total{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding:16px 18px;border-radius:14px;background:var(--soft)}
+.total b{font-size:26px;color:var(--accent)}
+.save{margin-top:14px;width:100%;padding:14px;border-radius:14px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;font-weight:700}
+.save:disabled{opacity:.45;cursor:default}
+.note{color:var(--muted);font-size:13px;margin-top:14px;text-align:center}
+@media(max-width:800px){body{padding:14px}.grid{grid-template-columns:1fr}.list{max-height:220px}.row{grid-template-columns:1fr 36px}.row .qty{grid-column:1}.cost{grid-column:2}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <button class="back" aria-label="Back">←</button>
+    <div><h1>Ghee Dosa</h1><div class="sub">Recipe for 1 unit sold</div></div>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="pick">
+      <h2 id="pick">Add ingredients</h2>
+      <input class="search" id="q" type="search" placeholder="Search raw material" aria-label="Search raw material">
+      <ul class="list" id="materials"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="rec">
+      <h2 id="rec">In this recipe <span class="sub" id="count"></span></h2>
+      <div id="lines"></div>
+      <div class="total"><span>Material cost per unit</span><b id="total"></b></div>
+      <button class="save" id="save">Save recipe</button>
+    </section>
+  </div>
+  <p class="note">Preview only. Sample data, nothing is saved.</p>
+</main>
+
+<script>
+const materials=[['Dosa batter','kg',60,.01],['Ghee','litre',600,.005],['Cooking oil','litre',140,.005],['Onion','kg',40,.01],['Potato','kg',35,.01],['Chutney mix','kg',90,.01],['Sambar','litre',50,.01],['Paper plate','pcs',1.5,1]]
+  .map(([name,unit,cost,step])=>({name,unit,cost,step}));
+let recipe=[{i:0,qty:.15},{i:1,qty:.02}], saved=false;
+const $=id=>document.getElementById(id);
+const money=v=>'₹'+v.toFixed(2);
+const round=v=>Math.round(v*1000)/1000;
+
+function renderList(){
+  const q=$('q').value.toLowerCase();
+  const found=materials.map((m,i)=>({m,i})).filter(x=>x.m.name.toLowerCase().includes(q));
+  $('materials').innerHTML=found.map(({m,i})=>{
+    const used=recipe.some(r=>r.i===i);
+    return `<li><button data-add="${i}" ${used?'disabled':''}><span>${m.name}<small>${money(m.cost)} per ${m.unit}</small></span><span class="plus">${used?'✓':'+'}</span></button></li>`;
+  }).join('')||'<li class="empty">No material found</li>';
+}
+function totals(){
+  $('total').textContent=money(recipe.reduce((s,r)=>s+r.qty*materials[r.i].cost,0));
+  $('count').textContent=`· ${recipe.length}`;
+  $('save').disabled=!recipe.length||recipe.some(r=>!(r.qty>0));
+  $('save').textContent=saved?'Saved ✓':'Save recipe';
+}
+function renderLines(){
+  $('lines').innerHTML=recipe.map((r,n)=>{
+    const m=materials[r.i];
+    return `<div class="row"><div><strong>${m.name}</strong><small>${money(m.cost)} per ${m.unit}</small></div>
+      <div class="qty"><button data-step="-1" data-n="${n}" aria-label="Less">−</button>
+      <input inputmode="decimal" data-n="${n}" value="${r.qty}" aria-label="${m.name} quantity"><span>${m.unit}</span>
+      <button data-step="1" data-n="${n}" aria-label="More">+</button></div>
+      <div class="cost" id="c${n}">${money(r.qty*m.cost)}</div>
+      <button class="del" data-del="${n}" aria-label="Remove ${m.name}">×</button></div>`;
+  }).join('')||'<p class="empty">No ingredients yet.<br>Tap a raw material to add it.</p>';
+  totals();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const {add,del,step,n}=b.dataset;
+  if(add!==undefined) recipe=[...recipe,{i:+add,qty:materials[+add].step}];
+  else if(del!==undefined) recipe=recipe.filter((_,k)=>k!==+del);
+  else if(step!==undefined) recipe=recipe.map((r,k)=>k===+n?{...r,qty:Math.max(0,round(r.qty+step*materials[r.i].step))}:r);
+  else if(b.id==='save'){saved=true;return totals();}
+  else return;
+  saved=false; renderLines(); renderList();
+});
+$('lines').addEventListener('input',e=>{
+  const n=+e.target.dataset.n, qty=parseFloat(e.target.value)||0;
+  recipe=recipe.map((r,k)=>k===n?{...r,qty}:r);
+  saved=false; $('c'+n).textContent=money(qty*materials[recipe[n].i].cost); totals();
+});
+$('q').addEventListener('input',renderList);
+renderLines(); renderList();
+</script>
+</body>
+</html>

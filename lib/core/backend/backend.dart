@@ -328,6 +328,11 @@ class Backend {
   static Future<List<Map<String, dynamic>>> getRecipeForVariant(String itemVariantId) =>
       _i.getRecipeForVariant(itemVariantId);
 
+  static Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  }) => _i.getAllRecipesForCompany(companyId, variantIds: variantIds);
+
   static Future<void> upsertRecipeLine(Map<String, dynamic> data) =>
       _i.upsertRecipeLine(data);
 
@@ -339,6 +344,20 @@ class Backend {
   // ─── INVENTORY: STOCK ──────────────────────────────────
   static Future<List<Map<String, dynamic>>> getCurrentStock(String companyId) =>
       _i.getCurrentStock(companyId);
+
+  static Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  }) => _i.getStockLedger(
+    companyId,
+    from: from,
+    to: to,
+    rawMaterialId: rawMaterialId,
+    limit: limit,
+  );
 
   static Future<List<Map<String, dynamic>>> getStaffConsumption(
     String companyId, {
@@ -352,6 +371,7 @@ class Backend {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,
@@ -360,6 +380,7 @@ class Backend {
     rawMaterialId: rawMaterialId,
     qty: qty,
     movementType: movementType,
+    unitCost: unitCost,
     note: note,
     shiftLabel: shiftLabel,
     staffId: staffId,

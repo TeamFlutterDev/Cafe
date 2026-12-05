@@ -9,6 +9,7 @@ import '../../../../core/utils/api_helper.dart';
 import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
+import '../../../../core/widgets/shell_menu_button.dart';
 
 /// Raw materials list + add/edit. Mirrors the Item Group admin screen:
 /// gradient app bar, card list, FAB, and a soft-delete flow. Add/edit uses a
@@ -529,7 +530,10 @@ class _RawMaterialEditorSheetState
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
         fillColor: isDark ? AppColors.darkElevated : AppColors.lightElevated,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
       );
 }
 
@@ -542,6 +546,7 @@ PreferredSizeWidget _gradientAppBar(String title) => AppBar(
   centerTitle: true,
   elevation: 0,
   iconTheme: const IconThemeData(color: Colors.white),
+  leading: const ShellMenuButton(),
   flexibleSpace: Container(
     decoration: const BoxDecoration(
       gradient: LinearGradient(
@@ -574,7 +579,10 @@ class _EmptyState extends StatelessWidget {
             style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          ElevatedButton(onPressed: onAdd, child: const Text('Add First Material')),
+          ElevatedButton(
+            onPressed: onAdd,
+            child: const Text('Add First Material'),
+          ),
         ],
       ),
     );

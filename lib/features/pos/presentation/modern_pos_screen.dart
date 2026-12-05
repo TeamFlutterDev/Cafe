@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:cafe/core/widgets/saved_dialog.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -36,6 +37,16 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
   String? _lastAddedItemName;
   bool _showCartAnimation = false;
   bool _isCartExpanded = false;
+
+  // Desktop bill panel: user can manually collapse it. Reset when the cart
+  // empties so the next added item brings the panel back automatically.
+  bool _cartPanelCollapsed = false;
+  // Whether the menu currently reserves room for the panel. Set the moment the
+  // panel opens; cleared only after its slide-out finishes, so the menu grid
+  // reflows once per open/close instead of every animation frame.
+  bool _cartPanelReserved = false;
+  static const double _cartPanelWidth = 380;
+  static const Duration _cartPanelDuration = Duration(milliseconds: 320);
   DateTime? _lastAddEvent;
 
   // Top bar filter panel
@@ -208,6 +219,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
 
     if (user == null) return const SizedBox.shrink();
 
+    ref.listen<List<CartItem>>(cartProvider(null), (prev, next) {
+      if (next.isEmpty && _cartPanelCollapsed) {
+        setState(() => _cartPanelCollapsed = false);
+      }
+    });
+
     final itemGroupsAsync = ref.watch(itemGroupsProvider(user.companyId));
     // Company-level toggle: when off, the menu renders compact image-free tiles.
     final showImages =
@@ -223,50 +240,48 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
       builder: (context, constraints) {
         final desktopCart = constraints.maxWidth >= 1000;
         return Scaffold(
-      key: _scaffoldKey,
-      // Keep the search field's cursor/keyboard from lingering around the side
-      // menus. Unfocus when a drawer opens; and again after it closes via a
-      // post-frame callback, since Flutter otherwise restores focus to the
-      // search field (the node that was focused when the drawer opened).
-      onDrawerChanged: _dismissSearchFocusOnDrawer,
-      onEndDrawerChanged: _dismissSearchFocusOnDrawer,
-      drawer: _buildLeftMenu(isDark, user),
-      // A permanent side panel replaces the swipe-out cart drawer once there's
-      // real desktop width — nothing left for it to toggle.
-      endDrawer: desktopCart
-          ? null
-          : Padding(
-        padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-        child: Drawer(
-          width: isTablet ? 340 : size.width * 0.80,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: _buildBillingPanel(cart, cartNotifier, isDark, user),
-        ),
-      ),
-      body: Row(
-        children: [
-          Expanded(child: _buildMenuArea(isDark, showImages, user, itemGroupsAsync, cart, isTablet)),
-          if (desktopCart)
-            Container(
-              width: 380,
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          key: _scaffoldKey,
+          // Keep the search field's cursor/keyboard from lingering around the side
+          // menus. Unfocus when a drawer opens; and again after it closes via a
+          // post-frame callback, since Flutter otherwise restores focus to the
+          // search field (the node that was focused when the drawer opened).
+          onDrawerChanged: _dismissSearchFocusOnDrawer,
+          onEndDrawerChanged: _dismissSearchFocusOnDrawer,
+          drawer: _buildLeftMenu(isDark, user),
+          // A permanent side panel replaces the swipe-out cart drawer once there's
+          // real desktop width — nothing left for it to toggle.
+          endDrawer: desktopCart
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
+                  child: Drawer(
+                    width: isTablet ? 340 : size.width * 0.80,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: _buildBillingPanel(cart, cartNotifier, isDark, user),
                   ),
                 ),
-              ),
-              child: _buildBillingPanel(cart, cartNotifier, isDark, user),
+          body: _buildBody(
+            desktopCart: desktopCart,
+            menu: _buildMenuArea(
+              isDark,
+              showImages,
+              user,
+              itemGroupsAsync,
+              cart,
+              isTablet,
             ),
-        ],
-      ),
-      // Bottom sheet billing for mobile — the desktop panel above already
-      // covers the desktopCart case, so this only ever applies on phones.
-      bottomSheet: !isTablet && !desktopCart && cart.isNotEmpty
-          ? _buildMobileOrderPanel(cart, user)
-          : null,
+            cart: cart,
+            cartNotifier: cartNotifier,
+            isDark: isDark,
+            user: user,
+          ),
+          // Bottom sheet billing for mobile — the desktop panel above already
+          // covers the desktopCart case, so this only ever applies on phones.
+          bottomSheet: !isTablet && !desktopCart && cart.isNotEmpty
+              ? _buildMobileOrderPanel(cart, user)
+              : null,
         );
       },
     );
@@ -281,14 +296,14 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     bool isTablet,
   ) {
     return GestureDetector(
-        // Tapping anywhere outside the search field drops its focus, so the
-        // cursor only shows while the field itself is tapped. Translucent so
-        // taps still reach the grid tiles / buttons underneath.
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: Stack(
-          children: [
-            itemGroupsAsync.when(
+      // Tapping anywhere outside the search field drops its focus, so the
+      // cursor only shows while the field itself is tapped. Translucent so
+      // taps still reach the grid tiles / buttons underneath.
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Stack(
+        children: [
+          itemGroupsAsync.when(
             data: (items) {
               final groups = _activeGroups(items);
               if (groups.isEmpty) {
@@ -378,9 +393,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
           // Filter Panel Overlay
           if (_showFilters)
             Positioned(top: 90, right: 20, child: _buildFilterPanel(isDark)),
-          ],
-        ),
-      );
+        ],
+      ),
+    );
   }
 
   // ─── FIXED TOP BAR (loading / error / empty states) ────
@@ -781,7 +796,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
                       ),
                     ],
                   ),
-                  child: Icon(Icons.menu_rounded, color: Colors.white, size: 14),
+                  child: Icon(
+                    Icons.menu_rounded,
+                    color: Colors.white,
+                    size: 14,
+                  ),
                 ),
               ),
             ),
@@ -814,7 +833,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
 
   // ─── SKELETON LOADING GRID ──────────────────────────────
   Widget _buildSkeletonGrid(bool isDark) {
-    final cols = _gridCols(MediaQuery.sizeOf(context).width);
     final base = isDark
         ? Colors.white.withValues(alpha: 0.06)
         : Colors.black.withValues(alpha: 0.06);
@@ -853,13 +871,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Image placeholder
-            Expanded(
-              flex: 3,
-              child: shimmerBox(width: double.infinity, radius: 13),
-            ),
+            Expanded(child: shimmerBox(width: double.infinity, radius: 13)),
             // Text placeholders
-            Expanded(
-              flex: 2,
+            SizedBox(
+              height: SimpleVariantTile.infoHeight,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                 child: Column(
@@ -881,13 +896,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     return GridView.builder(
       padding: const EdgeInsets.all(16),
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: cols,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 0.85,
-      ),
-      itemCount: cols * 4, // enough rows to fill the screen
+      gridDelegate: _imageGridDelegate,
+      itemCount: 24, // enough tiles to fill the screen
       itemBuilder: (_, __) => skeletonCard(),
     );
   }
@@ -1062,6 +1072,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
             cartCount: cartItem.qty,
             isAvailable: v.isActive && v.isAvailable,
             onTap: () => _triggerCartAnimation(group, v),
+            onRemove: () => ref
+                .read(cartProvider(null).notifier)
+                .decrementQty(group.id, v.id),
             showImages: showImages,
           ),
           stagger: index,
@@ -1073,14 +1086,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
   /// Grid delegate for the menu — image cards when [showImages], otherwise a
   /// denser list of compact (image-free) rows.
   SliverGridDelegate _menuGridDelegate(bool showImages) {
-    if (showImages) {
-      return SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: _gridCols(MediaQuery.sizeOf(context).width),
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 0.85,
-      );
-    }
+    if (showImages) return _imageGridDelegate;
     return const SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: 260,
       mainAxisExtent: 72,
@@ -1088,6 +1094,15 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
       mainAxisSpacing: 10,
     );
   }
+
+  /// Image cards keep a fixed size on every screen — the column count adapts
+  /// to the available width instead of tiles stretching to fill it.
+  static const _imageGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    maxCrossAxisExtent: 172,
+    mainAxisExtent: 130 + SimpleVariantTile.infoHeight,
+    crossAxisSpacing: 12,
+    mainAxisSpacing: 12,
+  );
 
   /// Returns the right tile for the current image preference.
   Widget _menuTile({
@@ -1098,6 +1113,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     required int cartCount,
     required bool isAvailable,
     required VoidCallback onTap,
+    required VoidCallback onRemove,
     required bool showImages,
   }) {
     if (!showImages) {
@@ -1118,6 +1134,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
       cartCount: cartCount,
       isAvailable: isAvailable,
       onTap: onTap,
+      onRemove: onRemove,
     );
   }
 
@@ -1165,6 +1182,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
             cartCount: cartItem.qty,
             isAvailable: v.isActive && v.isAvailable,
             onTap: () => _triggerCartAnimation(group, v),
+            onRemove: () => ref
+                .read(cartProvider(null).notifier)
+                .decrementQty(group.id, v.id),
             showImages: showImages,
           ),
           stagger: index,
@@ -1200,14 +1220,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
   }
 
   // ─── Responsive grid column count ───────────────────────
-  int _gridCols(double w) {
-    if (w >= 1200) return 6;
-    if (w >= 900) return 5;
-    if (w >= 600) return 4;
-    if (w >= 450) return 3;
-    return 2;
-  }
-
   bool _isNetworkError(Object e) {
     if (e is SocketException) return true;
     if (e is ApiException && e.type == ApiErrorType.network) return true;
@@ -1371,13 +1383,192 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     );
   }
 
-  // ─── BILLING PANEL ─────────────────────────────────────
-  Widget _buildBillingPanel(
+  // ─── DESKTOP BILL PANEL (auto show / manual hide) ─────
+  /// Menu + sliding bill panel. The panel moves with a transform (cheap), and
+  /// the menu's right inset flips only at the start of opening / end of
+  /// closing, which keeps the slide smooth.
+  Widget _buildBody({
+    required bool desktopCart,
+    required Widget menu,
+    required List<CartItem> cart,
+    required CartNotifier cartNotifier,
+    required bool isDark,
+    required UserProfile user,
+  }) {
+    if (!desktopCart) return menu;
+    final visible = cart.isNotEmpty && !_cartPanelCollapsed;
+    // Opening: reserve space immediately so the panel slides into it.
+    if (visible) _cartPanelReserved = true;
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          right: _cartPanelReserved ? _cartPanelWidth : 0,
+          child: menu,
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: _cartPanelWidth,
+          child: _buildDesktopCartPanel(
+            visible,
+            cart,
+            cartNotifier,
+            isDark,
+            user,
+          ),
+        ),
+        _buildCartExpandHandle(cart, isDark),
+      ],
+    );
+  }
+
+  Widget _buildDesktopCartPanel(
+    bool visible,
     List<CartItem> cart,
     CartNotifier cartNotifier,
     bool isDark,
     UserProfile user,
   ) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: AnimatedSlide(
+        offset: visible ? Offset.zero : const Offset(1, 0),
+        duration: _cartPanelDuration,
+        curve: visible ? Curves.easeOutCubic : Curves.easeInCubic,
+        onEnd: () {
+          if (!visible && _cartPanelReserved && mounted) {
+            setState(() => _cartPanelReserved = false);
+          }
+        },
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+              border: Border(
+                left: BorderSide(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+            ),
+            child: _buildBillingPanel(
+              cart,
+              cartNotifier,
+              isDark,
+              user,
+              onCollapse: () => setState(() => _cartPanelCollapsed = true),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Edge tab — appears only after the user hid the panel with its hide
+  /// button, and only once the panel has fully slid away.
+  Widget _buildCartExpandHandle(List<CartItem> cart, bool isDark) {
+    final show = cart.isNotEmpty && _cartPanelCollapsed && !_cartPanelReserved;
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final count = cart.fold<int>(0, (sum, ci) => sum + ci.qty);
+    const radius = BorderRadius.horizontal(left: Radius.circular(16));
+    return Positioned(
+      right: 0,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: IgnorePointer(
+          ignoring: !show,
+          child: AnimatedSlide(
+            offset: show ? Offset.zero : const Offset(1, 0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: Material(
+              color: accent,
+              elevation: show ? 6 : 0,
+              borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: () => setState(() => _cartPanelCollapsed = false),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 14,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.chevron_left_rounded,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(height: 6),
+                      const Icon(
+                        Icons.receipt_long_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$count',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Tinted square button in the bill header that slides the panel away.
+  Widget _buildHideBillButton(bool isDark, VoidCallback onCollapse) {
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final radius = BorderRadius.circular(10);
+    return Tooltip(
+      message: 'Hide bill',
+      child: Material(
+        color: accent.withValues(alpha: 0.1),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: accent.withValues(alpha: 0.35)),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onCollapse,
+          hoverColor: accent.withValues(alpha: 0.12),
+          splashColor: accent.withValues(alpha: 0.2),
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(
+              Icons.keyboard_double_arrow_right_rounded,
+              size: 18,
+              color: accent,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── BILLING PANEL ─────────────────────────────────────
+  Widget _buildBillingPanel(
+    List<CartItem> cart,
+    CartNotifier cartNotifier,
+    bool isDark,
+    UserProfile user, {
+    VoidCallback? onCollapse,
+  }) {
     final discount = ref.watch(discountProvider);
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);
@@ -1459,6 +1650,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
+              if (onCollapse != null) ...[
+                SizedBox(width: compact ? 4 : 8),
+                _buildHideBillButton(isDark, onCollapse),
+              ],
             ],
           ),
         ),
@@ -1733,6 +1928,18 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     final discount = ref.read(discountProvider);
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);
+    String money(double v) => '₹${v.toStringAsFixed(2)}';
+    final slipTable = [
+      ['Item', 'Qty', 'Rate', 'Amt'],
+      for (final ci in cart)
+        [
+          ci.itemName,
+          '${ci.qty}',
+          ci.rate.toStringAsFixed(2),
+          ci.total.toStringAsFixed(2),
+        ],
+    ];
+    final tax = total - subtotal + discountAmount;
 
     try {
       await safeApiCall(
@@ -1771,9 +1978,21 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
         // panel doesn't linger empty after a successful sale.
         final navigator = Navigator.of(context);
         if (navigator.canPop()) navigator.pop();
-        AppFeedback.toast(
+        showSavedDialog(
           context,
-          'Bill created • ₹${total.toStringAsFixed(0)} via $paymentMode',
+          message: 'Bill created via $paymentMode.',
+          slipTitle: 'Bill',
+          table: slipTable,
+          summary: [
+            ('Subtotal', money(subtotal)),
+            (
+              'Discount (${discount.toStringAsFixed(discount % 1 == 0 ? 0 : 2)}%)',
+              '- ${money(discountAmount)}',
+            ),
+            if (tax >= 0.01) ('Tax', money(tax)),
+          ],
+          total: ('TOTAL', money(total)),
+          details: [('Payment', paymentMode)],
         );
       }
     } catch (e) {

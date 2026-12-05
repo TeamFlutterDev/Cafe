@@ -1501,7 +1501,26 @@ class SupabaseService {
   }
 
   static Future<void> upsertRawMaterial(Map<String, dynamic> data) async {
-    await client.from('raw_material').upsert(data, onConflict: 'id');
+    try {
+      await client.from('raw_material').upsert(data, onConflict: 'id');
+    } on PostgrestException catch (e) {
+      // Fall back to core columns if extended migration hasn't been applied yet.
+      if (e.code == 'PGRST204' || e.code == '42703') {
+        final core = <String, dynamic>{
+          if (data.containsKey('id')) 'id': data['id'],
+          'company_id': data['company_id'],
+          'name': data['name'],
+          'unit': data['unit'],
+          'opening_stock': data['opening_stock'],
+          'reorder_level': data['reorder_level'],
+          'cost_per_unit': data['cost_per_unit'],
+          'is_active': data['is_active'] ?? true,
+        };
+        await client.from('raw_material').upsert(core, onConflict: 'id');
+      } else {
+        rethrow;
+      }
+    }
   }
 
   /// Soft delete — keeps the row (and any recipe history) but hides it from
@@ -1518,6 +1537,18 @@ class SupabaseService {
         .from('variant_recipe')
         .select()
         .eq('item_variant_id', itemVariantId);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  }) async {
+    if (variantIds.isEmpty) return [];
+    final res = await client
+        .from('variant_recipe')
+        .select()
+        .inFilter('item_variant_id', variantIds);
     return List<Map<String, dynamic>>.from(res);
   }
 
@@ -1548,6 +1579,30 @@ class SupabaseService {
         .select()
         .eq('company_id', companyId)
         .order('name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  }) async {
+    var query = client
+        .from('stock_ledger')
+        .select()
+        .eq('company_id', companyId);
+    if (rawMaterialId != null) {
+      query = query.eq('raw_material_id', rawMaterialId);
+    }
+    if (from != null) {
+      query = query.gte('created_at', from.toUtc().toIso8601String());
+    }
+    if (to != null) {
+      query = query.lte('created_at', to.toUtc().toIso8601String());
+    }
+    final res = await query.order('created_at', ascending: false).limit(limit);
     return List<Map<String, dynamic>>.from(res);
   }
 
@@ -1643,18 +1698,31 @@ class SupabaseService {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,
   }) async {
-    await client.from('stock_ledger').insert({
+    final payload = <String, dynamic>{
       'company_id': companyId,
       'raw_material_id': rawMaterialId,
       'movement_type': movementType,
       'qty': qty,
+      if (unitCost != null) 'unit_cost': unitCost,
       'note': note,
       'shift_label': shiftLabel,
       'staff_id': staffId,
-    });
+    };
+    try {
+      await client.from('stock_ledger').insert(payload);
+    } on PostgrestException catch (e) {
+      if ((e.code == 'PGRST204' || e.code == '42703') &&
+          payload.containsKey('unit_cost')) {
+        payload.remove('unit_cost');
+        await client.from('stock_ledger').insert(payload);
+      } else {
+        rethrow;
+      }
+    }
   }
 }

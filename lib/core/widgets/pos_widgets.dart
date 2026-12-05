@@ -763,6 +763,9 @@ class ItemVariantRow extends StatelessWidget {
 }
 
 /// Compact Tile for Category Variants
+/// Compact photo card for the POS menu grid: full-bleed photo on top, the
+/// veg / egg / non-veg mark, a 2-line name, the price, and a quick add button
+/// that turns into a − n + stepper once the item is in the cart.
 class SimpleVariantTile extends StatelessWidget {
   final String name;
   final double price;
@@ -771,6 +774,11 @@ class SimpleVariantTile extends StatelessWidget {
   final int cartCount;
   final bool isAvailable;
   final VoidCallback onTap;
+  final VoidCallback? onRemove;
+
+  /// Fixed height of the text/controls area below the photo. The grid uses
+  /// it to size tiles so the photo keeps roughly a 5:4 shape.
+  static const double infoHeight = 86;
 
   const SimpleVariantTile({
     super.key,
@@ -781,204 +789,275 @@ class SimpleVariantTile extends StatelessWidget {
     this.cartCount = 0,
     this.isAvailable = true,
     required this.onTap,
+    this.onRemove,
   });
+
+  Color get _typeColor => switch (foodType) {
+    'egg' => const Color(0xFFB7791F),
+    'non-veg' => const Color(0xFFC62828),
+    _ => const Color(0xFF1B873F),
+  };
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final inCart = cartCount > 0;
+    const radius = 14.0;
 
-    Color typeColor = Colors.green;
-    if (foodType == 'egg') typeColor = Colors.amber;
-    if (foodType == 'non-veg') typeColor = Colors.red;
-
-    return InkWell(
-      onTap: isAvailable ? onTap : null,
-      borderRadius: BorderRadius.circular(14),
+    return Opacity(
+      opacity: isAvailable ? 1 : 0.5,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : AppColors.lightCard,
-          borderRadius: BorderRadius.circular(14),
+          color: isDark ? AppColors.darkCard : AppColors.lightSurface,
+          borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: cartCount > 0
-                ? (isDark ? AppColors.primaryAmber : AppColors.primaryOrange)
+            color: inCart
+                ? accent
                 : (isDark
-                      ? AppColors.darkBorder.withValues(alpha: 0.15)
-                      : AppColors.lightBorder.withValues(alpha: 0.3)),
-            width: cartCount > 0 ? 1.5 : 1,
+                      ? AppColors.darkBorder.withValues(alpha: 0.5)
+                      : AppColors.lightBorder.withValues(alpha: 0.6)),
+            width: inCart ? 1.5 : 1,
           ),
           boxShadow: [
-            if (cartCount > 0)
-              BoxShadow(
-                color:
-                    (isDark ? AppColors.primaryAmber : AppColors.primaryOrange)
-                        .withValues(alpha: 0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
+            BoxShadow(
+              color: inCart
+                  ? accent.withValues(alpha: 0.12)
+                  : Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+              blurRadius: inCart ? 12 : 6,
+              offset: const Offset(0, 3),
+            ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image Area
-            Expanded(
-              flex: 3,
-              child: Stack(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius - 1),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: isAvailable ? onTap : null,
+              splashColor: accent.withValues(alpha: 0.12),
+              highlightColor: accent.withValues(alpha: 0.05),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.grey.withValues(alpha: 0.05),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(13),
-                      ),
-                    ),
-                    child: imageUrl != null && imageUrl!.isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(13),
-                            ),
-                            child: CachedNetworkImage(
-                              imageUrl: imageUrl!,
-                              fit: BoxFit.cover,
-                              // Decode at ~display size for fast first paint and
-                              // smooth scrolling (Swiggy-style sized thumbnails).
-                              memCacheWidth: 300,
-                              maxWidthDiskCache: 400,
-                              fadeInDuration: const Duration(milliseconds: 200),
-                              fadeOutDuration: const Duration(
-                                milliseconds: 100,
-                              ),
-                              placeholder: (context, url) => Container(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.07)
-                                    : Colors.black.withValues(alpha: 0.06),
-                              ),
-                              errorWidget: (_, __, ___) => const Center(
-                                child: Icon(
-                                  Icons.fastfood_rounded,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                          )
-                        : const Center(
-                            child: Icon(
-                              Icons.fastfood_rounded,
-                              color: Colors.grey,
-                              size: 28,
-                            ),
-                          ),
+                  Expanded(child: _buildPhoto(isDark, accent)),
+                  SizedBox(
+                    height: infoHeight,
+                    child: _buildInfo(isDark, accent),
                   ),
-
-                  // Indicators atop image
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: typeColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1),
-                      ),
-                    ),
-                  ),
-
-                  if (cartCount > 0)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.primaryAmber
-                              : AppColors.primaryOrange,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$cartCount',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
 
-            // Info Area — sizes scale to whatever height the grid gives.
-            // Budget: contentHeight = h - 2*hPad = h*0.84
-            // 1-line: nameSz*1.15 + gap + priceSz  ≤ h*0.84
-            // 2-line: nameSz*1.15*2 + gap + priceSz ≤ h*0.84  →  nameSz≤h*0.20
-            Expanded(
-              flex: 2,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final h = constraints.maxHeight;
-                  final hPad = (h * 0.08).clamp(2.0, 6.0);
-                  // Only allow 2 lines when card is tall enough to fit them
-                  final nameLines = h >= 52 ? 2 : 1;
-                  final nameSz = nameLines == 2
-                      ? (h * 0.20).clamp(8.0, 11.0)
-                      : (h * 0.27).clamp(9.0, 13.0);
-                  final priceSz = (h * 0.28).clamp(10.0, 14.0);
-                  final gap = (h * 0.05).clamp(1.0, 3.0);
-                  return Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: (constraints.maxWidth * 0.08).clamp(
-                        4.0,
-                        10.0,
-                      ),
-                      vertical: hPad,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            name,
-                            style: GoogleFonts.inter(
-                              fontSize: nameSz,
-                              fontWeight: FontWeight.w700,
-                              height: 1.15,
-                            ),
-                            maxLines: nameLines,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          SizedBox(height: gap),
-                          Text(
-                            '₹${price.toStringAsFixed(0)}',
-                            style: GoogleFonts.inter(
-                              fontSize: priceSz,
-                              fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? AppColors.primaryAmber
-                                  : AppColors.primaryOrange,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+  Widget _buildPhoto(bool isDark, Color accent) {
+    final placeholderColor = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : const Color(0xFFFFF3E0);
+    final fallback = Container(
+      color: placeholderColor,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.fastfood_rounded,
+        color: accent.withValues(alpha: 0.45),
+        size: 28,
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (imageUrl != null && imageUrl!.isNotEmpty)
+          CachedNetworkImage(
+            imageUrl: imageUrl!,
+            fit: BoxFit.cover,
+            // Decode at ~2x the tile width so photos stay sharp on high-DPI
+            // screens while still being cheap to scroll.
+            memCacheWidth: 400,
+            maxWidthDiskCache: 600,
+            fadeInDuration: const Duration(milliseconds: 200),
+            fadeOutDuration: const Duration(milliseconds: 100),
+            placeholder: (_, __) => Container(color: placeholderColor),
+            errorWidget: (_, __, ___) => fallback,
+          )
+        else
+          fallback,
+        Positioned(top: 6, left: 6, child: _buildFoodMark()),
+        if (cartCount > 0)
+          Positioned(
+            top: 6,
+            right: 6,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 22),
+              height: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: Text(
+                '$cartCount',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
               ),
             ),
+          ),
+      ],
+    );
+  }
+
+  /// Indian veg / egg / non-veg symbol: coloured square outline with a dot,
+  /// on a small white chip so it reads on any photo.
+  Widget _buildFoodMark() {
+    return Container(
+      width: 18,
+      height: 18,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Container(
+        width: 10,
+        height: 10,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border.all(color: _typeColor, width: 1.5),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: Container(
+          width: 4,
+          height: 4,
+          decoration: BoxDecoration(color: _typeColor, shape: BoxShape.circle),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfo(bool isDark, Color accent) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 34,
+            child: Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                height: 1.3,
+                color: isDark ? Colors.white : AppColors.textDark,
+              ),
+            ),
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '₹${price.toStringAsFixed(0)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: isDark
+                        ? AppColors.primaryAmber
+                        : const Color(0xFFB23C00),
+                  ),
+                ),
+              ),
+              if (cartCount > 0 && onRemove != null)
+                _buildStepper(accent)
+              else
+                _buildAddButton(accent),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAddButton(Color accent) {
+    return Material(
+      color: accent.withValues(alpha: 0.1),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: accent.withValues(alpha: 0.4)),
+      ),
+      child: InkWell(
+        onTap: isAvailable ? onTap : null,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: Icon(Icons.add_rounded, size: 18, color: accent),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepper(Color accent) {
+    Widget stepButton(IconData icon, VoidCallback? onPressed) => InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 26,
+        height: 28,
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
+    );
+    return Container(
+      height: 28,
+      decoration: BoxDecoration(
+        color: accent,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            stepButton(Icons.remove_rounded, onRemove),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 14),
+              child: Text(
+                '$cartCount',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            stepButton(Icons.add_rounded, isAvailable ? onTap : null),
           ],
         ),
       ),

@@ -1,0 +1,2365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Real-World Stock &amp; Inventory Command Center (HTML Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F3EE;
+      --surface: #FFFFFF;
+      --surface-soft: #EFEAE2;
+      --surface-tint: #FFF7ED;
+      --surface-elevated: #FAF8F5;
+      --border: #E6DFD5;
+      --border-strong: #D4C9BA;
+      --ink: #1A1715;
+      --ink-muted: #6C655E;
+      --ink-subtle: #9E968D;
+
+      --brand: #EA580C;
+      --brand-2: #FF8F00;
+      --brand-hover: #C44500;
+      --brand-soft: #FFF0E5;
+      --brand-ink: #9A3412;
+
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --info: #0284C7;
+      --info-bg: #E0F2FE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --purple: #7C3AED;
+      --purple-bg: #EDE9FE;
+
+      --sidebar-bg: rgba(255, 255, 255, 0.92);
+      --shadow-sm: 0 1px 2px rgba(26, 23, 21, 0.04);
+      --shadow-md: 0 10px 28px -8px rgba(26, 23, 21, 0.09);
+      --shadow-lg: 0 24px 52px -12px rgba(26, 23, 21, 0.18);
+    }
+
+    body.dark {
+      --bg: #0C0D12;
+      --surface: #14161F;
+      --surface-soft: #1C1F2B;
+      --surface-tint: #231B14;
+      --surface-elevated: #191C27;
+      --border: #272B3B;
+      --border-strong: #373D54;
+      --ink: #F5F5F7;
+      --ink-muted: #9FA4B8;
+      --ink-subtle: #6A7088;
+
+      --brand: #FF8F00;
+      --brand-2: #F97316;
+      --brand-hover: #FFA726;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-ink: #FDBA74;
+
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --info: #38BDF8;
+      --info-bg: rgba(56, 189, 248, 0.14);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.14);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --purple: #A78BFA;
+      --purple-bg: rgba(167, 139, 250, 0.15);
+
+      --sidebar-bg: rgba(20, 22, 31, 0.94);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 12px 30px -8px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 28px 60px -12px rgba(0, 0, 0, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .heading { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ── Top Preview Strip ── */
+    .preview-bar {
+      position: sticky; top: 0; z-index: 120;
+      background: #12100E; color: #F5F5F4;
+      padding: 8px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid #2A2521;
+      flex-wrap: wrap;
+    }
+    .pv-left { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; }
+    .pv-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .pv-pill {
+      font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(255, 143, 0, 0.16);
+      color: #FDBA74;
+      border: 1px solid rgba(255, 143, 0, 0.3);
+    }
+    .pv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pv-group {
+      display: inline-flex; background: #1E1B18;
+      border: 1px solid #35302B; border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .pv-btn {
+      border: none; background: transparent; color: #A8A29E;
+      font-family: inherit; font-size: 11.5px; font-weight: 600;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #EA580C; color: #FFF; }
+    .pv-sim-btn {
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.12);
+      color: #86EFAC;
+      font-family: inherit; font-size: 11.5px; font-weight: 700;
+      padding: 6px 11px; border-radius: 8px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .pv-sim-btn:hover { background: rgba(34, 197, 94, 0.22); color: #FFF; }
+    .pv-sim-btn.void {
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.12);
+      color: #FCA5A5;
+    }
+    .pv-sim-btn.void:hover { background: rgba(248, 113, 113, 0.22); color: #FFF; }
+
+    /* ── Stage & Device Frames ── */
+    .viewport-stage {
+      min-height: calc(100vh - 46px);
+      display: flex; justify-content: center;
+      transition: padding 0.2s ease;
+    }
+    .viewport-stage.device-framed {
+      padding: 20px 16px 40px;
+      background: repeating-linear-gradient(
+        -45deg, transparent, transparent 12px,
+        rgba(120, 113, 108, 0.05) 12px, rgba(120, 113, 108, 0.05) 24px
+      );
+    }
+    .app-frame {
+      width: 100%;
+      display: flex;
+      min-height: calc(100vh - 46px);
+      background: var(--bg);
+      position: relative;
+      transition: width 0.25s ease, border-radius 0.25s ease;
+    }
+    .viewport-stage.device-tablet .app-frame {
+      width: 900px; max-width: 100%;
+      border-radius: 26px; border: 6px solid #292524;
+      box-shadow: var(--shadow-lg); overflow: hidden; min-height: 820px;
+    }
+    .viewport-stage.device-mobile .app-frame {
+      width: 404px; max-width: 100%;
+      border-radius: 34px; border: 8px solid #1C1917;
+      box-shadow: var(--shadow-lg); overflow: hidden; min-height: 800px;
+      flex-direction: column;
+    }
+
+    /* ── RasaBhojan Sidebar ── */
+    .sidebar {
+      width: 256px; flex-shrink: 0;
+      padding: 14px 10px 14px 14px;
+      transition: width 0.22s ease;
+    }
+    .sidebar.collapsed { width: 84px; }
+    .sidebar-card {
+      height: 100%;
+      background: var(--sidebar-bg);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-md);
+      display: flex; flex-direction: column;
+      padding: 16px 12px;
+      position: sticky; top: 60px;
+      max-height: calc(100vh - 76px);
+    }
+    .brand-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 4px 6px 14px;
+      border-bottom: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .brand-logo { display: flex; align-items: center; gap: 10px; overflow: hidden; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #FFF; display: grid; place-items: center;
+      font-weight: 800; font-size: 16px; flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+    }
+    .brand-meta { overflow: hidden; }
+    .brand-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px; white-space: nowrap; }
+    .brand-sub { font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .collapse-btn {
+      width: 30px; height: 30px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink-muted); cursor: pointer; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .collapse-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+    .sidebar.collapsed .brand-meta,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .nav-section,
+    .sidebar.collapsed .nav-badge,
+    .sidebar.collapsed .user-pill-text { display: none; }
+    .sidebar.collapsed .brand-header { justify-content: center; flex-direction: column; gap: 8px; }
+
+    .nav-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    .nav-section {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.9px;
+      color: var(--ink-subtle); text-transform: uppercase;
+      padding: 12px 10px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; color: var(--ink-muted);
+      cursor: pointer; border: none; background: transparent;
+      width: 100%; text-align: left; transition: all 0.15s ease;
+    }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 11px; }
+    .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-item.active {
+      background: linear-gradient(135deg, var(--brand), #F97316);
+      color: #FFF; box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.36);
+    }
+    body.dark .nav-item.active { color: #141210; }
+    .nav-icon { width: 17px; height: 17px; flex-shrink: 0; }
+    .nav-badge {
+      margin-left: auto; font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.22); color: inherit;
+    }
+    .user-pill {
+      margin-top: 10px; padding: 10px; border-radius: 14px;
+      background: var(--surface-soft); display: flex; align-items: center; gap: 10px;
+    }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: var(--brand-soft); color: var(--brand-ink);
+      display: grid; place-items: center; font-weight: 800; font-size: 12px; flex-shrink: 0;
+    }
+    .user-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+    .user-role { font-size: 11px; color: var(--ink-muted); }
+
+    .device-tablet .sidebar,
+    .device-mobile .sidebar { display: none; }
+
+    /* ── Main Content ── */
+    .main {
+      flex: 1; min-width: 0;
+      padding: 18px 24px 44px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .device-mobile .main { padding: 14px 12px 78px; gap: 12px; }
+
+    /* ── Header ── */
+    .cmd-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.9px;
+      text-transform: uppercase; color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success);
+      font-size: 10.5px; font-weight: 700; text-transform: none; letter-spacing: 0;
+    }
+    .page-title { font-size: 28px; font-weight: 700; line-height: 1.1; }
+    .device-mobile .page-title { font-size: 22px; }
+    .page-sub { font-size: 13px; color: var(--ink-muted); margin-top: 4px; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* ── Buttons ── */
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit; font-size: 12.5px; font-weight: 600;
+      padding: 9px 14px; border-radius: 11px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--brand), #F97316);
+      border-color: transparent; color: #FFF;
+      box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.42);
+    }
+    body.dark .btn.primary { color: #141210; }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn.emerald {
+      background: var(--success); border-color: transparent; color: #FFF;
+    }
+    body.dark .btn.emerald { color: #052E16; }
+    .btn.danger-soft {
+      background: var(--danger-bg); border-color: transparent; color: var(--danger);
+    }
+    .btn.sm { padding: 6px 10px; font-size: 11.5px; border-radius: 9px; }
+
+    /* ── Sub-navigation Bar (8 Real-World Inventory Views) ── */
+    .subnav-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 6px;
+      display: flex; align-items: center; gap: 4px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+      scrollbar-width: none;
+    }
+    .subnav-wrap::-webkit-scrollbar { display: none; }
+    .subtab {
+      border: none; background: transparent; color: var(--ink-muted);
+      font-family: inherit; font-size: 12.5px; font-weight: 600;
+      padding: 8px 13px; border-radius: 11px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      white-space: nowrap; transition: all 0.15s ease;
+    }
+    .subtab:hover { color: var(--ink); background: var(--surface-soft); }
+    .subtab.active {
+      background: var(--ink); color: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+    .subtab.blueprint-tab {
+      margin-left: auto;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      border: 1px dashed rgba(234, 88, 12, 0.35);
+    }
+    .subtab.blueprint-tab.active {
+      background: linear-gradient(135deg, var(--brand), #F97316);
+      color: #FFF; border-style: solid;
+    }
+    body.dark .subtab.blueprint-tab.active { color: #141210; }
+    .tab-count {
+      font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      background: var(--danger-bg); color: var(--danger);
+    }
+    .tab-count.warn { background: var(--warning-bg); color: var(--warning); }
+    .tab-count.ok { background: var(--success-bg); color: var(--success); }
+
+    /* ── Perpetual Flow Equation Strip ── */
+    .flow-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .flow-strip-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; gap: 10px; flex-wrap: wrap;
+    }
+    .flow-strip-title {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.7px;
+      text-transform: uppercase; color: var(--ink-muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .flow-eq {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr auto 1.15fr;
+      align-items: center;
+      gap: 8px;
+    }
+    .device-tablet .flow-eq, .device-mobile .flow-eq {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .device-tablet .flow-op, .device-mobile .flow-op { display: none; }
+    .flow-node {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .flow-node:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .flow-node.closing {
+      background: var(--surface-tint);
+      border-color: rgba(234, 88, 12, 0.35);
+    }
+    .flow-node-lbl { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .flow-node-val { font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .flow-node-sub { font-size: 11px; color: var(--ink-subtle); margin-top: 1px; }
+    .flow-op {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700; font-size: 18px; color: var(--ink-subtle);
+      text-align: center;
+    }
+
+    /* ── KPI Grid ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .device-tablet .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .device-mobile .kpi-grid { grid-template-columns: 1fr; }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 6px;
+      position: relative; overflow: hidden;
+    }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; }
+    .kpi-label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+    .kpi-icon {
+      width: 30px; height: 30px; border-radius: 9px;
+      display: grid; place-items: center; font-size: 14px;
+    }
+    .kpi-val { font-size: 24px; font-weight: 700; line-height: 1.15; }
+    .kpi-foot { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    }
+    .pill.ok { background: var(--success-bg); color: var(--success); }
+    .pill.warn { background: var(--warning-bg); color: var(--warning); }
+    .pill.danger { background: var(--danger-bg); color: var(--danger); }
+    .pill.info { background: var(--info-bg); color: var(--info); }
+    .pill.purple { background: var(--purple-bg); color: var(--purple); }
+    .pill.muted { background: var(--surface-soft); color: var(--ink-muted); }
+
+    /* ── Cards & Workspace Panels ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .card-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+    .card-body { padding: 16px 18px; }
+
+    /* ── Filters & Search ── */
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      padding: 12px 16px;
+      background: var(--surface-elevated);
+      border-bottom: 1px solid var(--border);
+    }
+    .chip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink-muted); font-family: inherit;
+      font-size: 11.5px; font-weight: 600;
+      padding: 6px 11px; border-radius: 999px; cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .chip:hover { color: var(--ink); border-color: var(--border-strong); }
+    .chip.active { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    body.dark .chip.active { color: #141210; }
+    .search-input {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px;
+      color: var(--ink); font-family: inherit; font-size: 12.5px;
+      min-width: 220px; outline: none;
+    }
+    .search-input:focus { border-color: var(--brand); }
+
+    /* ── Stock Control Table with Runway Bars ── */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px;
+      text-transform: uppercase; color: var(--ink-muted);
+      padding: 11px 14px; border-bottom: 1px solid var(--border);
+      background: var(--surface-elevated); white-space: nowrap;
+    }
+    td {
+      padding: 12px 14px; border-bottom: 1px solid var(--border);
+      font-size: 13px; vertical-align: middle;
+    }
+    tr.clickable-row { cursor: pointer; transition: background 0.12s ease; }
+    tr.clickable-row:hover { background: var(--surface-elevated); }
+    tr.clickable-row.selected { background: var(--surface-tint); }
+    .mat-cell { display: flex; align-items: center; gap: 10px; }
+    .mat-avatar {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--surface-soft); display: grid; place-items: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .mat-name { font-weight: 700; font-size: 13px; }
+    .mat-meta { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+    /* ── Visual Tank Bar with Reorder Tick ── */
+    .tank-wrap { min-width: 155px; }
+    .tank-nums {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 12px; margin-bottom: 5px;
+    }
+    .tank-bar {
+      position: relative; height: 8px; border-radius: 999px;
+      background: var(--surface-soft); overflow: visible;
+    }
+    .tank-fill {
+      height: 100%; border-radius: 999px; transition: width 0.3s ease;
+    }
+    .tank-reorder-tick {
+      position: absolute; top: -3px; bottom: -3px; width: 2px;
+      background: var(--ink); border-radius: 2px; opacity: 0.55;
+    }
+
+    /* ── Master-Detail Split Layout ── */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .split-grid.equal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .split-grid.recipes { grid-template-columns: minmax(290px, 0.92fr) minmax(0, 1.35fr); }
+    .device-tablet .split-grid,
+    .device-mobile .split-grid { grid-template-columns: 1fr; }
+
+    /* ── Form Controls ── */
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .device-mobile .form-grid { grid-template-columns: 1fr; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--ink-muted);
+    }
+    .input, select, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-elevated);
+      color: var(--ink); font-family: inherit; font-size: 13px; outline: none;
+    }
+    .input:focus, select:focus, textarea:focus { border-color: var(--brand); background: var(--surface); }
+    .input-inline {
+      width: 88px; padding: 6px 8px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink); font-family: 'JetBrains Mono', monospace;
+      font-size: 13px; font-weight: 600; text-align: right; outline: none;
+    }
+    .input-inline:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+
+    /* ── Slide-over Inspector Drawer ── */
+    .inspector-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42);
+      z-index: 150; display: none; justify-content: flex-end;
+      backdrop-filter: blur(2px);
+    }
+    .inspector-backdrop.open { display: flex; }
+    .inspector-drawer {
+      width: 440px; max-width: 100%; height: 100%;
+      background: var(--surface); border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .drawer-head {
+      padding: 18px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+    .drawer-foot {
+      padding: 14px 20px; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; background: var(--surface-elevated);
+    }
+
+    /* ── Alert Banner ── */
+    .banner {
+      padding: 12px 16px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-size: 12.5px; line-height: 1.45;
+    }
+    .banner.warn { background: var(--warning-bg); color: var(--ink); border: 1px solid rgba(217, 119, 6, 0.35); }
+    .banner.info { background: var(--info-bg); color: var(--ink); border: 1px solid rgba(2, 132, 199, 0.3); }
+    .banner.ok { background: var(--success-bg); color: var(--ink); border: 1px solid rgba(21, 128, 61, 0.3); }
+    .banner.danger { background: var(--danger-bg); color: var(--ink); border: 1px solid rgba(220, 38, 38, 0.3); }
+
+    /* ── Recipe Menu Cards ── */
+    .recipe-list { display: flex; flex-direction: column; }
+    .recipe-item {
+      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      transition: background 0.12s ease;
+    }
+    .recipe-item:hover { background: var(--surface-elevated); }
+    .recipe-item.active { background: var(--surface-tint); border-left: 3px solid var(--brand); }
+
+    /* ── Flow Blueprint Comparison Cards ── */
+    .compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .device-tablet .compare-grid, .device-mobile .compare-grid { grid-template-columns: 1fr; }
+    .bug-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .bug-card.broken { border-left: 4px solid var(--danger); }
+    .bug-card.fixed { border-left: 4px solid var(--success); }
+    .code-ref {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px;
+      padding: 2px 6px; border-radius: 6px;
+      background: var(--surface-soft); color: var(--ink-muted);
+    }
+
+    /* ── Pipeline Diagram ── */
+    .pipeline {
+      display: grid; grid-template-columns: repeat(7, minmax(130px, 1fr));
+      gap: 10px; overflow-x: auto; padding-bottom: 4px;
+    }
+    .stage-box {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; position: relative;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .stage-num {
+      width: 22px; height: 22px; border-radius: 7px;
+      background: var(--brand); color: #FFF; font-size: 11px; font-weight: 800;
+      display: grid; place-items: center;
+    }
+    body.dark .stage-num { color: #141210; }
+
+    /* ── Mobile Bottom Nav ── */
+    .mobile-bottom-nav {
+      display: none; position: sticky; bottom: 0; left: 0; right: 0;
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 6px 8px 10px; justify-content: space-around; z-index: 80;
+    }
+    .device-mobile .mobile-bottom-nav { display: flex; }
+    .mb-btn {
+      border: none; background: transparent; color: var(--ink-muted);
+      font-size: 10px; font-weight: 600; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; cursor: pointer; padding: 4px 8px; border-radius: 8px;
+    }
+    .mb-btn.active { color: var(--brand); }
+
+    /* ── Toast Notification ── */
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; z-index: 200;
+      background: #18181B; color: #FFF;
+      padding: 12px 16px; border-radius: 12px;
+      box-shadow: var(--shadow-lg); font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; gap: 10px;
+      opacity: 0; transform: translateY(14px); pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .hidden { display: none !important; }
+    .muted { color: var(--ink-muted); }
+    .text-ok { color: var(--success); }
+    .text-warn { color: var(--warning); }
+    .text-danger { color: var(--danger); }
+    .fw-700 { font-weight: 700; }
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+  </style>
+</head>
+<body>
+
+  <!-- Interactive Preview Bar -->
+  <div class="preview-bar">
+    <div class="pv-left">
+      <span class="pv-dot"></span>
+      <span>RasaBhojan UI Preview</span>
+      <span class="pv-pill">Stock &amp; Inventory Closed-Loop Flow</span>
+    </div>
+    <div class="pv-controls">
+      <button class="pv-sim-btn" onclick="simulateKOT(5)" title="Simulate selling 5 Cappuccinos via POS KOT">
+        ☕ Sim Sale: 5× Cappuccino
+      </button>
+      <button class="pv-sim-btn void" onclick="simulateVoid()" title="Simulate cancelling 1 Cappuccino KOT before prep">
+        ↩ Sim KOT Void
+      </button>
+      <div class="pv-group">
+        <button class="pv-btn active" id="btn-light" onclick="setTheme('light')">☀ Cream</button>
+        <button class="pv-btn" id="btn-dark" onclick="setTheme('dark')">🌙 Obsidian</button>
+      </div>
+      <div class="pv-group">
+        <button class="pv-btn active" id="vp-desktop" onclick="setViewport('desktop')">Desktop</button>
+        <button class="pv-btn" id="vp-tablet" onclick="setViewport('tablet')">Tablet</button>
+        <button class="pv-btn" id="vp-mobile" onclick="setViewport('mobile')">Mobile</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage -->
+  <div class="viewport-stage" id="stage">
+    <div class="app-frame">
+
+      <!-- RasaBhojan Persistent App Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-card">
+          <div class="brand-header">
+            <div class="brand-logo">
+              <div class="brand-mark">RB</div>
+              <div class="brand-meta">
+                <div class="brand-name">RasaBhojan</div>
+                <div class="brand-sub">Brew &amp; Bake • Indiranagar</div>
+              </div>
+            </div>
+            <button class="collapse-btn" onclick="toggleSidebar()" title="Collapse sidebar">⇄</button>
+          </div>
+
+          <div class="nav-scroll">
+            <div class="nav-section">Operations</div>
+            <button class="nav-item" onclick="toast('POS Terminal is a separate module in RasaBhojan')">
+              <span class="nav-icon">🧾</span><span class="nav-label">POS Terminal</span>
+            </button>
+            <button class="nav-item" onclick="toast('Tables & KOT is a separate module in RasaBhojan')">
+              <span class="nav-icon">🍽️</span><span class="nav-label">Tables &amp; KOT</span>
+            </button>
+            <button class="nav-item" onclick="toast('Bills & History preview: docs/web-view/bills_history_preview.html')">
+              <span class="nav-icon">📄</span><span class="nav-label">Bills &amp; History</span>
+            </button>
+            <button class="nav-item" onclick="toast('Kitchen Monitor preview: docs/web-view/kitchen_monitor_preview.html')">
+              <span class="nav-icon">👨‍🍳</span><span class="nav-label">Kitchen Monitor</span>
+            </button>
+
+            <div class="nav-section">Admin Masters</div>
+            <button class="nav-item" onclick="switchTab('recipes')">
+              <span class="nav-icon">🥐</span><span class="nav-label">Menu &amp; Variants</span>
+            </button>
+            <button class="nav-item active" onclick="switchTab('control')">
+              <span class="nav-icon">📦</span><span class="nav-label">Stock &amp; Inventory</span>
+              <span class="nav-badge" id="sidebar-low-badge">3 Low</span>
+            </button>
+            <button class="nav-item" onclick="switchTab('blueprint')">
+              <span class="nav-icon">🛠️</span><span class="nav-label">Flow Fix Blueprint</span>
+            </button>
+          </div>
+
+          <div class="user-pill">
+            <div class="avatar">AM</div>
+            <div class="user-pill-text">
+              <div class="user-name">Aarav Mehta</div>
+              <div class="user-role">Cafe Manager • All Stores</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Stock Command Center -->
+      <main class="main">
+
+        <!-- Command Header -->
+        <header class="cmd-header">
+          <div>
+            <div class="eyebrow">
+              <span>ADMIN MASTERS • INVENTORY COMMAND</span>
+              <span class="live-badge">● Live Ledger Synced</span>
+            </div>
+            <h1 class="heading page-title">Stock &amp; Inventory</h1>
+            <p class="page-sub">Perpetual dual-unit tracking · Purchase GRN → KOT Auto-Deduct → Waste → Shift Variance → Blind Audit</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn" onclick="switchTab('waste')">🗑️ Log Waste</button>
+            <button class="btn" onclick="switchTab('audit')">📋 Day-End Audit</button>
+            <button class="btn primary" onclick="switchTab('grn')">＋ Stock In (GRN)</button>
+          </div>
+        </header>
+
+        <!-- 8-Tab Operational Navigation -->
+        <nav class="subnav-wrap" id="subnav">
+          <button class="subtab active" data-tab="control" onclick="switchTab('control')">
+            📊 Control Tower <span class="tab-count" id="tab-low-pill">3</span>
+          </button>
+          <button class="subtab" data-tab="grn" onclick="switchTab('grn')">
+            📥 Stock-In (GRN) &amp; Reorder <span class="tab-count warn" id="tab-po-pill">4 Due</span>
+          </button>
+          <button class="subtab" data-tab="recipes" onclick="switchTab('recipes')">
+            ☕ Recipes &amp; COGS <span class="tab-count warn" id="tab-unmapped-pill">1 Leak</span>
+          </button>
+          <button class="subtab" data-tab="waste" onclick="switchTab('waste')">
+            🗑️ Waste &amp; Prep Loss
+          </button>
+          <button class="subtab" data-tab="handover" onclick="switchTab('handover')">
+            🔄 Shift Handover <span class="tab-count ok">Fixed Math</span>
+          </button>
+          <button class="subtab" data-tab="audit" onclick="switchTab('audit')">
+            👁️ Day-End Audit
+          </button>
+          <button class="subtab" data-tab="ledger" onclick="switchTab('ledger')">
+            📒 Stock Ledger
+          </button>
+          <button class="subtab blueprint-tab" data-tab="blueprint" onclick="switchTab('blueprint')">
+            ⚡ Why Current Flow Fails vs Real Flow
+          </button>
+        </nav>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 1: CONTROL TOWER                                              -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-control" class="tab-view" style="display:flex; flex-direction:column; gap:16px;">
+
+          <!-- Live Closed-Loop Equation Strip -->
+          <div class="flow-strip">
+            <div class="flow-strip-head">
+              <div class="flow-strip-title">
+                <span>⚡ TODAY'S LIVE PERPETUAL INVENTORY FLOW (IN ₹ VALUE)</span>
+              </div>
+              <span style="font-size:11.5px; color:var(--ink-muted);">Click any stage to jump straight to that operation</span>
+            </div>
+            <div class="flow-eq" id="flow-eq-strip"></div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="kpi-grid" id="kpi-grid"></div>
+
+          <!-- Alert Banner for Unmapped Menu Recipes -->
+          <div class="banner warn" id="leak-banner">
+            <div>
+              <strong>⚠️ Stock Leak Detected:</strong> <span id="leak-text"><strong>Matcha Espresso Tonic</strong> has sold 14 cups this week with <strong>no recipe mapped</strong> — deducting 0 stock!</span>
+            </div>
+            <button class="btn sm primary" onclick="switchTab('recipes'); selectRecipe('v_matcha');">Fix Recipe Now →</button>
+          </div>
+
+          <!-- Stock Control Table -->
+          <div class="card">
+            <div class="toolbar">
+              <div class="chip-row" id="cat-chips"></div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <select id="status-filter" onchange="renderControlTower()" style="width:auto; padding:6px 10px; font-size:12px;">
+                  <option value="all">All Health States</option>
+                  <option value="critical">Critical (&lt; 2 days)</option>
+                  <option value="low">At / Below Reorder</option>
+                  <option value="healthy">Healthy</option>
+                </select>
+                <input type="text" class="search-input" id="mat-search" placeholder="Search milk, beans, zone, supplier…" oninput="renderControlTower()" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Raw Material &amp; Zone</th>
+                    <th>Runway &amp; Stock Level (Base + Pack)</th>
+                    <th>Daily Burn</th>
+                    <th>Days Left</th>
+                    <th>Avg Cost / Unit</th>
+                    <th>Stock Value</th>
+                    <th style="text-align:right;">Quick Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="stock-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 2: STOCK-IN (GRN) & SMART REORDER                             -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-grn" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="banner info">
+            <div>
+              <strong>Real-World Fix #1 — Dual-Unit Stock Receiving (GRN):</strong> Your current app has <em>no Purchase / Stock-In screen</em>. Real cafes buy in <strong>Packs/Bags/Trays</strong> (e.g. <span class="mono">12 × 1 L Pack</span>) while recipes deduct in <strong>Base Units</strong> (<span class="mono">ml / g / pcs</span>), updating Moving Weighted Average Cost automatically.
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <!-- Left: Smart Reorder Queue -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Smart Reorder Queue (Par-Level Driven)</div>
+                  <div class="card-sub">Calculated from 7-day POS burn rate &amp; Par Level targets</div>
+                </div>
+                <button class="btn sm" onclick="addAllLowToGrn()">Load All Critical into GRN →</button>
+              </div>
+              <div id="reorder-list" style="display:flex; flex-direction:column;"></div>
+            </div>
+
+            <!-- Right: Receive Stock (GRN) Form -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Receive Purchase / GRN Entry</div>
+                  <div class="card-sub">Adds <span class="mono">+qty</span> to immutable stock ledger &amp; updates avg cost</div>
+                </div>
+                <span class="pill ok">GRN #2026-104</span>
+              </div>
+              <div class="card-body">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>Supplier / Vendor</label>
+                    <select id="grn-supplier">
+                      <option>Nandini Dairy Distributors</option>
+                      <option>Blue Tokai Roasters</option>
+                      <option>Monin Syrups India</option>
+                      <option>Metro Cash &amp; Carry</option>
+                      <option>Artisan Bakery Supply</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Vendor Invoice / Bill No.</label>
+                    <input class="input" id="grn-invoice" value="INV-ND-8842" />
+                  </div>
+                  <div class="field full">
+                    <label>Raw Material</label>
+                    <select id="grn-mat" onchange="updateGrnPreview()"></select>
+                  </div>
+                  <div class="field">
+                    <label>Qty in Purchase Packs (<span id="grn-pack-label">Pack</span>)</label>
+                    <input class="input mono" type="number" step="0.5" min="0.5" id="grn-packs" value="12" oninput="updateGrnPreview()" />
+                  </div>
+                  <div class="field">
+                    <label>Price Paid per Pack (₹)</label>
+                    <input class="input mono" type="number" step="1" min="0" id="grn-pack-cost" value="68" oninput="updateGrnPreview()" />
+                  </div>
+                  <div class="field">
+                    <label>Expiry Date (Perishables)</label>
+                    <input class="input" type="date" id="grn-expiry" value="2026-12-10" />
+                  </div>
+                  <div class="field">
+                    <label>Destination Zone</label>
+                    <select id="grn-zone">
+                      <option>Bar Fridge</option>
+                      <option>Dry Store</option>
+                      <option>Walk-in Cooler</option>
+                      <option>Freezer</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Live Conversion & Weighted Cost Preview -->
+                <div style="margin-top:16px; padding:14px; border-radius:14px; background:var(--surface-tint); border:1px solid rgba(234,88,12,0.25);">
+                  <div style="font-size:11px; font-weight:700; color:var(--brand-ink); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">Live Ledger Impact Preview</div>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; font-size:12.5px;" id="grn-preview-box"></div>
+                </div>
+
+                <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
+                  <button class="btn primary" onclick="submitGrn()">✓ Post Stock-In to Ledger</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 3: RECIPES & COGS STUDIO                                      -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-recipes" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="banner info">
+            <div>
+              <strong>Real-World Fix #2 — Integrated Recipe &amp; Margin Studio:</strong> Recipes were buried inside <em>Item Variant</em> with zero food-cost visibility and no warning when menu items lacked recipes. Here you see <strong>Recipe Coverage</strong>, <strong>COGS %</strong>, <strong>Max Makeable Portions</strong>, and <strong>Sub-Recipe Batches</strong>.
+            </div>
+          </div>
+
+          <div class="split-grid recipes">
+            <!-- Left: Menu Variants List -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Menu Variants &amp; Coverage</div>
+                  <div class="card-sub" id="recipe-coverage-sub">5 / 6 variants mapped</div>
+                </div>
+                <select id="recipe-filter" onchange="renderRecipeList()" style="width:auto; padding:5px 8px; font-size:11.5px;">
+                  <option value="all">All Items</option>
+                  <option value="unmapped">Missing Recipe ⚠️</option>
+                  <option value="highcost">High Cost (&gt;30%)</option>
+                </select>
+              </div>
+              <div class="recipe-list" id="recipe-menu-list"></div>
+            </div>
+
+            <!-- Right: Selected Variant BOM Editor -->
+            <div class="card" id="recipe-editor-card"></div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 4: WASTE & PREP LOSS                                          -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-waste" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="banner info">
+            <div>
+              <strong>Real-World Fix #3 — Separate Recorded Waste from Unexplained Shrinkage:</strong> Your current system dumps spoiled milk, dropped plates, and staff drinks into generic variance. Logging waste in 10 seconds isolates <strong>operational waste</strong> from <strong>portioning / theft shrinkage</strong>.
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <!-- Log Waste Form -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Quick Waste / Staff Meal Logger</div>
+                  <div class="card-sub">Writes <span class="mono">-qty</span> tagged with reason &amp; cost impact</div>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="form-grid">
+                  <div class="field full">
+                    <label>Raw Material</label>
+                    <select id="waste-mat" onchange="updateWastePreview()"></select>
+                  </div>
+                  <div class="field">
+                    <label>Qty Lost (<span id="waste-unit">ml</span>)</label>
+                    <input class="input mono" type="number" id="waste-qty" value="400" min="1" oninput="updateWastePreview()" />
+                  </div>
+                  <div class="field">
+                    <label>Station / Responsible Shift</label>
+                    <select id="waste-station">
+                      <option>Espresso Bar • Morning</option>
+                      <option>Espresso Bar • Evening</option>
+                      <option>Hot Kitchen • Morning</option>
+                      <option>Bakery Display • Closing</option>
+                    </select>
+                  </div>
+                  <div class="field full">
+                    <label>Reason Code</label>
+                    <div class="chip-row" id="waste-reasons">
+                      <button type="button" class="chip active" onclick="pickWasteReason(this,'Spoiled / Curdled')">🥛 Spoiled / Curdled</button>
+                      <button type="button" class="chip" onclick="pickWasteReason(this,'Spilled / Dropped')">💥 Spilled / Dropped</button>
+                      <button type="button" class="chip" onclick="pickWasteReason(this,'Wrong Drink / Remake')">☕ Wrong Drink</button>
+                      <button type="button" class="chip" onclick="pickWasteReason(this,'Expired')">📅 Expired</button>
+                      <button type="button" class="chip" onclick="pickWasteReason(this,'Staff Meal')">🍽️ Staff Meal</button>
+                    </div>
+                  </div>
+                  <div class="field full">
+                    <label>Note (Optional)</label>
+                    <input class="input" id="waste-note" placeholder="e.g. Milk curdled during steam wand purge" />
+                  </div>
+                </div>
+                <div style="margin-top:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                  <div style="font-size:13px;">Estimated Loss Cost: <strong class="mono text-danger" id="waste-cost-preview">₹26.40</strong></div>
+                  <button class="btn danger-soft" onclick="submitWaste()">Record Waste Entry</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Today's Waste Feed -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Waste &amp; Spoilage Breakdown</div>
+                  <div class="card-sub">Today's recorded operational loss by reason</div>
+                </div>
+                <span class="pill danger mono" id="total-waste-pill">₹0</span>
+              </div>
+              <div id="waste-feed" style="display:flex; flex-direction:column;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 5: SHIFT HANDOVER (FIXED MATH, MULTI-ITEM, CLOUD SYNCED)      -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-handover" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="banner ok">
+            <div>
+              <strong>Real-World Fix #4 — No More Double-Deduction!</strong> Currently <code class="code-ref">shift_handover_screen.dart</code> sends <span class="mono">-(start - end)</span> to the ledger <em>even though KOT triggers already deducted sales</em>, deducting everything twice! Below, the system computes <strong>Expected Closing</strong> and posts <strong>ONLY Net Variance (<span class="mono">Actual − Expected</span>)</strong> across an entire Station sheet.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Station Shift Handover Sheet (Cloud Synced)</div>
+                <div class="card-sub">Handing over from Morning Shift (Priya M.) → Evening Shift (Arjun K.)</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select id="ho-station" onchange="renderHandover()" style="width:auto; padding:6px 10px; font-size:12px;">
+                  <option value="Espresso Bar">☕ Espresso Bar (Milk, Beans, Syrups)</option>
+                  <option value="Hot Kitchen">🍳 Hot Kitchen (Oils, Cheese, Buns)</option>
+                </select>
+                <select id="ho-shift" style="width:auto; padding:6px 10px; font-size:12px;">
+                  <option>Morning → Evening (3:00 PM)</option>
+                  <option>Evening → Night Close (11:00 PM)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Formula Strip -->
+            <div style="padding:10px 18px; background:var(--surface-tint); border-bottom:1px solid var(--border); font-size:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <div><strong>Math Guarantee:</strong> <span class="mono">Expected Closing = Start + Shift Restock − POS KOT Sales − Logged Waste</span></div>
+              <div class="text-ok fw-700">Ledger Adjustment Posted = Actual Count − Expected Closing</div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Station Perishable</th>
+                    <th style="text-align:right;">Shift Start</th>
+                    <th style="text-align:right;">+ Restock</th>
+                    <th style="text-align:right;">− POS KOT</th>
+                    <th style="text-align:right;">− Waste</th>
+                    <th style="text-align:right;">= Expected</th>
+                    <th style="text-align:right;">Actual Closing</th>
+                    <th style="text-align:right;">Net Variance</th>
+                  </tr>
+                </thead>
+                <tbody id="handover-tbody"></tbody>
+              </table>
+            </div>
+
+            <div style="padding:14px 18px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:var(--surface-elevated);">
+              <div style="font-size:12.5px;" id="ho-summary-text">Adjust actual counts above to inspect variance before posting.</div>
+              <button class="btn emerald" onclick="submitHandover()">✓ Confirm Handover &amp; Post Net Variances</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 6: DAY-END BLIND AUDIT                                        -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-audit" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="banner info">
+            <div>
+              <strong>Real-World Fix #5 — Blind Physical Count &amp; Proper Summary Reset:</strong> Pre-filling "Actual" with "Theoretical" (as <code class="code-ref">day_end_count_screen.dart</code> does) encourages staff to rubber-stamp counts without checking shelves. Turn <strong>Blind Mode ON</strong> to hide theoretical until counted.
+            </div>
+          </div>
+
+          <div class="card" id="audit-main-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">End-of-Day Physical Stock Audit</div>
+                <div class="card-sub">Count physical shelves in base or pack units · Mandatory reason on &gt;5% variance</div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button class="btn sm" id="blind-toggle-btn" onclick="toggleBlindMode()">🙈 Blind Mode: ON (Theoretical Hidden)</button>
+                <button class="btn sm" onclick="autoFillAuditDemo()">Demo Realistic Counts</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Material &amp; Zone</th>
+                    <th style="text-align:right;">System Theoretical</th>
+                    <th style="text-align:right;">Physical Actual Count</th>
+                    <th style="text-align:right;">Variance &amp; %</th>
+                    <th style="text-align:right;">₹ Impact</th>
+                    <th>Variance Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+            <div style="padding:14px 18px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:var(--surface-elevated);">
+              <div id="audit-footer-summary" style="font-size:12.5px;">Enter physical counts to reconcile day-end variances.</div>
+              <button class="btn primary" onclick="submitDayEndAudit()">✓ Reconcile &amp; Close Day Audit</button>
+            </div>
+          </div>
+
+          <!-- Clean Resettable Summary State (replaces broken maybePop!) -->
+          <div class="card hidden" id="audit-summary-card"></div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 7: STOCK LEDGER (IMMUTABLE AUDIT TRAIL)                       -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-ledger" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Immutable Stock Ledger (Every Movement)</div>
+                <div class="card-sub">Complete traceability across Purchases (GRN), POS KOT Auto-Deductions, Void Reversals, Waste &amp; Audits</div>
+              </div>
+              <div class="chip-row" id="ledger-type-chips"></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Movement Type</th>
+                    <th>Material</th>
+                    <th style="text-align:right;">Delta Qty</th>
+                    <th style="text-align:right;">Cost Value</th>
+                    <th>Reference / Actor</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody id="ledger-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- TAB 8: REAL FLOW BLUEPRINT (WHY OLD FAILS vs REAL CAFE FLOW)      -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <section id="view-blueprint" class="tab-view hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">How Real Cafe &amp; Restaurant Inventory Works (7-Stage Closed Loop)</div>
+                <div class="card-sub">Every rupee of raw material tracked from Vendor Invoice → Kitchen/Bar → Customer Bill → Day-End Cash/Stock Close</div>
+              </div>
+              <button class="btn sm primary" onclick="switchTab('control')">Try Live Interactive UI →</button>
+            </div>
+            <div class="card-body">
+              <div class="pipeline">
+                <div class="stage-box">
+                  <div class="stage-num">1</div>
+                  <div class="fw-700" style="font-size:13px;">Dual-Unit Master</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">Buy in <strong>Packs</strong> (1 L / 1 kg / Tray), convert automatically to <strong>Base</strong> (ml / g / pcs) with Par &amp; Reorder levels.</div>
+                </div>
+                <div class="stage-box">
+                  <div class="stage-num">2</div>
+                  <div class="fw-700" style="font-size:13px;">Stock-In (GRN)</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">Receive Vendor Bills. Logs <span class="mono">+qty</span>, updates <strong>Weighted Avg Cost</strong> &amp; tracks perishable expiry dates.</div>
+                </div>
+                <div class="stage-box">
+                  <div class="stage-num">3</div>
+                  <div class="fw-700" style="font-size:13px;">Prep &amp; Recipes</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">Map every selling variant + sub-batches (Cold Brew, Sauces). Enforce <strong>100% Menu Coverage</strong> &amp; COGS %.</div>
+                </div>
+                <div class="stage-box">
+                  <div class="stage-num">4</div>
+                  <div class="fw-700" style="font-size:13px;">POS KOT &amp; Voids</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">KOT insert deducts <span class="mono">-recipe×qty</span>. Cancelled/voided KOT before prep triggers <span class="mono">+reversal</span>!</div>
+                </div>
+                <div class="stage-box">
+                  <div class="stage-num">5</div>
+                  <div class="fw-700" style="font-size:13px;">Waste &amp; Staff Meal</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">Tagged <span class="mono">-qty</span> for spoiled milk, spills, remakes, or staff meals — keeps wastage separate from theft.</div>
+                </div>
+                <div class="stage-box">
+                  <div class="stage-num">6</div>
+                  <div class="fw-700" style="font-size:13px;">Station Handover</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">Cloud-synced shift check. Posts <strong>only <span class="mono">Actual − Expected</span> variance</strong> (never double-deducts KOTs).</div>
+                </div>
+                <div class="stage-box">
+                  <div class="stage-num">7</div>
+                  <div class="fw-700" style="font-size:13px;">Blind Audit &amp; PO</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);">Blind shelf count locks daily shrinkage, calculates Days-of-Runway &amp; creates 1-click Supplier Reorder.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="bug-card broken">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="pill danger">BUG #1 • CRITICAL MATH ERROR</span>
+                <span class="code-ref">shift_handover_screen.dart:164-176</span>
+              </div>
+              <div class="fw-700" style="font-size:15px;">Double-Deduction on Shift Handover</div>
+              <p style="font-size:12.5px; color:var(--ink-muted); line-height:1.5;">
+                Your SQL trigger <code class="code-ref">trg_deduct_stock</code> already inserts <span class="mono">-consumed</span> rows on every <code class="code-ref">kot_item</code>. Then <code class="code-ref">_submitEndOfShift()</code> computes <span class="mono">actualConsumption = start - end</span> and inserts <span class="mono">qty: -actualConsumption</span> AGAIN! Every shift handover deducts the entire day's milk/oil <strong>twice</strong>.
+              </p>
+              <div class="divider"></div>
+              <div style="font-size:12px;" class="text-ok"><strong>Real Fix:</strong> Post ONLY <span class="mono">variance = actualClosing - expectedClosing</span> where <span class="mono">expectedClosing = start + restocks - kotConsumed - loggedWaste</span>.</div>
+            </div>
+
+            <div class="bug-card broken">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="pill danger">GAP #2 • MISSING CORE FLOW</span>
+                <span class="code-ref">supabase_inventory_module.sql / stock/</span>
+              </div>
+              <div class="fw-700" style="font-size:15px;">Zero Purchase / Stock-In (GRN) Flow</div>
+              <p style="font-size:12.5px; color:var(--ink-muted); line-height:1.5;">
+                <code class="code-ref">StockLedgerEntry</code> mentions <span class="mono">'purchase'</span> in a comment, but there is <strong>zero Purchase / Restock screen</strong> in the app. Managers have to either corrupt <code class="code-ref">opening_stock</code> or fake a positive discrepancy in Day-End Count whenever a vendor delivers milk!
+              </p>
+              <div class="divider"></div>
+              <div style="font-size:12px;" class="text-ok"><strong>Real Fix:</strong> Dedicated <strong>Stock-In (GRN)</strong> screen with Vendor, Invoice #, Purchase Pack conversion (<span class="mono">12 × 1L → +12,000 ml</span>) and Weighted Avg Cost updates.</div>
+            </div>
+
+            <div class="bug-card broken">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="pill warn">BUG #3 • STATE &amp; DEVICE TRAPS</span>
+                <span class="code-ref">shift_handover_screen.dart:56,110</span>
+              </div>
+              <div class="fw-700" style="font-size:15px;">Local SharedPreferences + Hardcoded "milk/oil" + Stuck Summary</div>
+              <p style="font-size:12.5px; color:var(--ink-muted); line-height:1.5;">
+                1) Start-of-shift counts live only in local <code class="code-ref">SharedPreferences</code> — useless if Morning Barista uses Tablet A and Evening Manager uses Desktop Web.<br/>
+                2) <code class="code-ref">_scopedMaterials</code> hardcodes filtering to <span class="mono">'milk'</span> or <span class="mono">'oil'</span> and forces counting 1 item at a time.<br/>
+                3) <code class="code-ref">day_end_count_screen.dart:423</code> calls <code class="code-ref">Navigator.maybePop</code> inside an <code class="code-ref">IndexedStack</code> tab, trapping users on <code class="code-ref">_SummaryView</code>!
+              </p>
+              <div class="divider"></div>
+              <div style="font-size:12px;" class="text-ok"><strong>Real Fix:</strong> DB-persisted <code class="code-ref">shift_handover_session</code>, multi-item station sheets, and clean in-tab state reset.</div>
+            </div>
+
+            <div class="bug-card broken">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="pill warn">GAP #4 • KOT VOID &amp; WAITER ATTRIBUTION</span>
+                <span class="code-ref">supabase_inventory_module.sql:75,101</span>
+              </div>
+              <div class="fw-700" style="font-size:15px;">No Void Reversal &amp; Wrong "Staff Consumption" Logic</div>
+              <p style="font-size:12.5px; color:var(--ink-muted); line-height:1.5;">
+                1) <code class="code-ref">trg_deduct_stock</code> only handles <span class="mono">AFTER INSERT</span> on <code class="code-ref">kot_item</code>. Cancelled/voided KOTs or edited quantities never return stock.<br/>
+                2) <code class="code-ref">v_staff_consumption</code> attributes raw-material burn to <code class="code-ref">kot_master.created_by</code> (the waiter/cashier punching the order), NOT the barista/chef making it!
+              </p>
+              <div class="divider"></div>
+              <div style="font-size:12px;" class="text-ok"><strong>Real Fix:</strong> Add <code class="code-ref">void_reversal</code> on KOT cancel, track consumption by <strong>Station / Bar</strong> + active shift barista, and add a dedicated <strong>Waste Log</strong>.</div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Mobile Bottom Nav (only visible in Mobile Preview Mode) -->
+      <nav class="mobile-bottom-nav">
+        <button class="mb-btn active" data-tab="control" onclick="switchTab('control')"><span>📊</span><span>Control</span></button>
+        <button class="mb-btn" data-tab="grn" onclick="switchTab('grn')"><span>📥</span><span>Stock-In</span></button>
+        <button class="mb-btn" data-tab="recipes" onclick="switchTab('recipes')"><span>☕</span><span>Recipes</span></button>
+        <button class="mb-btn" data-tab="handover" onclick="switchTab('handover')"><span>🔄</span><span>Shift</span></button>
+        <button class="mb-btn" data-tab="audit" onclick="switchTab('audit')"><span>👁️</span><span>Audit</span></button>
+      </nav>
+
+    </div>
+  </div>
+
+  <!-- Slide-over Material Inspector Drawer -->
+  <div class="inspector-backdrop" id="inspector-backdrop" onclick="closeInspector(event)">
+    <div class="inspector-drawer" onclick="event.stopPropagation()">
+      <div class="drawer-head">
+        <div>
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase;" id="ins-zone">BAR FRIDGE</div>
+          <h2 class="heading" style="font-size:20px; margin-top:2px;" id="ins-name">Full Cream Milk</h2>
+        </div>
+        <button class="btn sm" onclick="closeInspector()">✕</button>
+      </div>
+      <div class="drawer-body" id="ins-body"></div>
+      <div class="drawer-foot">
+        <button class="btn" style="flex:1;" onclick="quickWasteFromInspector()">🗑️ Log Waste</button>
+        <button class="btn primary" style="flex:1.2;" onclick="quickRestockFromInspector()">📥 Receive Stock (GRN)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ── STATE & REALISTIC CAFE DATA ──────────────────────────────────────────────
+    const state = {
+      activeTab: 'control',
+      categoryFilter: 'All',
+      blindMode: true,
+      selectedRecipeId: 'v_capp',
+      selectedWasteReason: 'Spoiled / Curdled',
+      ledgerFilter: 'all',
+      inspectedMatId: null,
+      materials: [
+        { id:'m_milk', emoji:'🥛', name:'Full Cream Milk', cat:'Dairy', zone:'Bar Fridge', baseUnit:'ml', packUnit:'1 L Pack', packSize:1000, opening:18000, purchased:6000, kotConsumed:18900, wasted:450, adjusted:-150, reorderLevel:8000, parLevel:24000, costPerBase:0.066, dailyBurn:7200, supplier:'Nandini Dairy Distributors', expiryDays:3 },
+        { id:'m_oat', emoji:'🌾', name:'Oat Milk (Barista)', cat:'Dairy', zone:'Bar Fridge', baseUnit:'ml', packUnit:'1 L Carton', packSize:1000, opening:4000, purchased:0, kotConsumed:2200, wasted:100, adjusted:0, reorderLevel:3000, parLevel:8000, costPerBase:0.24, dailyBurn:1400, supplier:'Metro Cash & Carry', expiryDays:18 },
+        { id:'m_beans', emoji:'☕', name:'House Arabica Espresso Beans', cat:'Coffee & Tea', zone:'Espresso Hopper', baseUnit:'g', packUnit:'1 kg Bag', packSize:1000, opening:4500, purchased:2000, kotConsumed:1680, wasted:40, adjusted:-20, reorderLevel:2000, parLevel:6000, costPerBase:1.20, dailyBurn:850, supplier:'Blue Tokai Roasters', expiryDays:45 },
+        { id:'m_vanilla', emoji:'🍯', name:'Madagascar Vanilla Syrup', cat:'Syrups', zone:'Bar Shelf', baseUnit:'ml', packUnit:'750 ml Bottle', packSize:750, opening:1500, purchased:0, kotConsumed:360, wasted:0, adjusted:0, reorderLevel:750, parLevel:2250, costPerBase:0.95, dailyBurn:210, supplier:'Monin Syrups India', expiryDays:120 },
+        { id:'m_hazel', emoji:'🌰', name:'Roasted Hazelnut Syrup', cat:'Syrups', zone:'Bar Shelf', baseUnit:'ml', packUnit:'750 ml Bottle', packSize:750, opening:950, purchased:0, kotConsumed:510, wasted:0, adjusted:0, reorderLevel:600, parLevel:2250, costPerBase:0.98, dailyBurn:260, supplier:'Monin Syrups India', expiryDays:110 },
+        { id:'m_croissant', emoji:'🥐', name:'Butter Croissant (Frozen Proof)', cat:'Bakery', zone:'Freezer', baseUnit:'unit', packUnit:'Box of 20', packSize:20, opening:28, purchased:0, kotConsumed:19, wasted:2, adjusted:0, reorderLevel:12, parLevel:40, costPerBase:38.0, dailyBurn:12, supplier:'Artisan Bakery Supply', expiryDays:14 },
+        { id:'m_mozz', emoji:'🧀', name:'Shredded Mozzarella Cheese', cat:'Kitchen', zone:'Walk-in Cooler', baseUnit:'g', packUnit:'2 kg Block', packSize:2000, opening:3200, purchased:0, kotConsumed:1450, wasted:50, adjusted:0, reorderLevel:1500, parLevel:4000, costPerBase:0.52, dailyBurn:680, supplier:'Metro Cash & Carry', expiryDays:9 },
+        { id:'m_oil', emoji:'🫗', name:'Sunflower Cooking Oil', cat:'Kitchen', zone:'Hot Kitchen', baseUnit:'ml', packUnit:'5 L Can', packSize:5000, opening:8500, purchased:0, kotConsumed:1900, wasted:0, adjusted:-80, reorderLevel:3000, parLevel:10000, costPerBase:0.15, dailyBurn:750, supplier:'Metro Cash & Carry', expiryDays:90 },
+        { id:'m_cup', emoji:'🥤', name:'12oz Double-Wall Paper Cup', cat:'Packaging', zone:'Dry Store', baseUnit:'unit', packUnit:'Sleeve of 50', packSize:50, opening:320, purchased:0, kotConsumed:145, wasted:4, adjusted:0, reorderLevel:150, parLevel:500, costPerBase:4.50, dailyBurn:72, supplier:'Metro Cash & Carry', expiryDays:365 }
+      ],
+      recipes: [
+        {
+          id:'v_capp', name:'Cappuccino (Regular 250ml)', group:'Hot Coffee', price:180, station:'Espresso Bar',
+          lines:[
+            { matId:'m_beans', qty:18 },
+            { matId:'m_milk', qty:180 },
+            { matId:'m_cup', qty:1 }
+          ]
+        },
+        {
+          id:'v_latte_hz', name:'Iced Hazelnut Oat Latte', group:'Cold Coffee', price:260, station:'Espresso Bar',
+          lines:[
+            { matId:'m_beans', qty:18 },
+            { matId:'m_oat', qty:200 },
+            { matId:'m_hazel', qty:20 },
+            { matId:'m_cup', qty:1 }
+          ]
+        },
+        {
+          id:'v_van_frappe', name:'Vanilla Velvet Cold Coffee', group:'Cold Coffee', price:230, station:'Espresso Bar',
+          lines:[
+            { matId:'m_beans', qty:18 },
+            { matId:'m_milk', qty:210 },
+            { matId:'m_vanilla', qty:25 },
+            { matId:'m_cup', qty:1 }
+          ]
+        },
+        {
+          id:'v_crois', name:'Warm Butter Croissant', group:'Bakery', price:160, station:'Bakery Oven',
+          lines:[
+            { matId:'m_croissant', qty:1 }
+          ]
+        },
+        {
+          id:'v_melt', name:'Triple Cheese Grilled Melt', group:'Kitchen', price:240, station:'Hot Kitchen',
+          lines:[
+            { matId:'m_mozz', qty:85 },
+            { matId:'m_oil', qty:20 }
+          ]
+        },
+        {
+          id:'v_matcha', name:'Matcha Espresso Tonic', group:'Signature', price:280, station:'Espresso Bar',
+          lines:[] // Deliberately unmapped to showcase leak detection!
+        }
+      ],
+      ledger: [
+        { ts:'19:42', type:'consumed', matId:'m_milk', qty:-540, cost:-35.64, actor:'KOT #1048 (Bar)', note:'3× Cappuccino (Reg)' },
+        { ts:'19:42', type:'consumed', matId:'m_beans', qty:-54, cost:-64.80, actor:'KOT #1048 (Bar)', note:'3× Cappuccino (Reg)' },
+        { ts:'19:15', type:'wastage', matId:'m_milk', qty:-250, cost:-16.50, actor:'Priya M.', note:'Spoiled / Curdled during steam purge' },
+        { ts:'18:30', type:'consumed', matId:'m_croissant', qty:-2, cost:-76.00, actor:'KOT #1044 (Bakery)', note:'2× Warm Butter Croissant' },
+        { ts:'15:05', type:'handover_variance', matId:'m_milk', qty:-150, cost:-9.90, actor:'Priya → Arjun', note:'Morning Shift Handover Net Variance (not double-deducted!)' },
+        { ts:'11:20', type:'purchase', matId:'m_milk', qty:+6000, cost:+396.00, actor:'GRN #103 • Nandini Dairy', note:'6 × 1 L Pack @ ₹66/L' },
+        { ts:'09:10', type:'purchase', matId:'m_beans', qty:+2000, cost:+2400.00, actor:'GRN #102 • Blue Tokai', note:'2 × 1 kg Bag @ ₹1,200/kg' }
+      ],
+      wasteLog: [
+        { ts:'19:15', matId:'m_milk', qty:250, reason:'Spoiled / Curdled', station:'Espresso Bar • Evening', cost:16.50, note:'Milk pitcher curdled' },
+        { ts:'16:40', matId:'m_croissant', qty:2, reason:'Expired', station:'Bakery Display • Closing', cost:76.00, note:'Day-old pastry discard' },
+        { ts:'13:20', matId:'m_oat', qty:100, reason:'Spilled / Dropped', station:'Espresso Bar • Morning', cost:24.00, note:'Carton tipped during rush' },
+        { ts:'10:50', matId:'m_beans', qty:40, reason:'Wrong Drink / Remake', station:'Espresso Bar • Morning', cost:48.00, note:'Double shot pulled iced instead of hot' }
+      ],
+      handoverActuals: {},
+      auditCounts: {},
+      auditReasons: {}
+    };
+
+    // ── COMPUTED HELPERS ─────────────────────────────────────────────────────────
+    const curStock = m => Math.max(0, +(m.opening + m.purchased - m.kotConsumed - m.wasted + m.adjusted).toFixed(2));
+    const daysLeft = m => m.dailyBurn > 0 ? +(curStock(m) / m.dailyBurn).toFixed(1) : 99;
+    const stockStatus = m => {
+      const s = curStock(m);
+      if (daysLeft(m) < 1.5 || s <= m.reorderLevel * 0.5) return 'critical';
+      if (s <= m.reorderLevel) return 'low';
+      return 'healthy';
+    };
+    const fmtNum = n => Number.isInteger(n) ? n.toLocaleString('en-IN') : (+n.toFixed(2)).toLocaleString('en-IN');
+    const fmtRs = n => '₹' + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const fmtRs2 = n => '₹' + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const matById = id => state.materials.find(m => m.id === id);
+
+    // ── THEME & VIEWPORT & NAVIGATION ────────────────────────────────────────────
+    function setTheme(mode) {
+      document.body.classList.toggle('dark', mode === 'dark');
+      document.getElementById('btn-light').classList.toggle('active', mode === 'light');
+      document.getElementById('btn-dark').classList.toggle('active', mode === 'dark');
+    }
+    function setViewport(vp) {
+      const stage = document.getElementById('stage');
+      stage.classList.remove('device-framed', 'device-tablet', 'device-mobile');
+      if (vp === 'tablet') stage.classList.add('device-framed', 'device-tablet');
+      if (vp === 'mobile') stage.classList.add('device-framed', 'device-mobile');
+      ['desktop', 'tablet', 'mobile'].forEach(k => document.getElementById('vp-' + k).classList.toggle('active', k === vp));
+    }
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('collapsed');
+    }
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.mb-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderAll();
+    }
+
+    // ── LIVE SIMULATION ACTIONS ──────────────────────────────────────────────────
+    function simulateKOT(cups) {
+      const milk = matById('m_milk'), beans = matById('m_beans'), cup = matById('m_cup');
+      const dMilk = 180 * cups, dBeans = 18 * cups, dCup = 1 * cups;
+      milk.kotConsumed += dMilk;
+      beans.kotConsumed += dBeans;
+      cup.kotConsumed += dCup;
+      const now = new Date().toTimeString().slice(0, 5);
+      state.ledger.unshift(
+        { ts: now, type: 'consumed', matId: 'm_milk', qty: -dMilk, cost: -(dMilk * milk.costPerBase), actor: 'POS KOT #1049 (Bar)', note: `${cups}× Cappuccino Auto-Deduct` },
+        { ts: now, type: 'consumed', matId: 'm_beans', qty: -dBeans, cost: -(dBeans * beans.costPerBase), actor: 'POS KOT #1049 (Bar)', note: `${cups}× Cappuccino Auto-Deduct` },
+        { ts: now, type: 'consumed', matId: 'm_cup', qty: -dCup, cost: -(dCup * cup.costPerBase), actor: 'POS KOT #1049 (Bar)', note: `${cups}× Cappuccino Auto-Deduct` }
+      );
+      renderAll();
+      toast(`☕ KOT #1049: Auto-deducted ${dMilk}ml Milk, ${dBeans}g Beans, ${dCup} Cups!`);
+    }
+
+    function simulateVoid() {
+      const milk = matById('m_milk'), beans = matById('m_beans'), cup = matById('m_cup');
+      milk.kotConsumed = Math.max(0, milk.kotConsumed - 180);
+      beans.kotConsumed = Math.max(0, beans.kotConsumed - 18);
+      cup.kotConsumed = Math.max(0, cup.kotConsumed - 1);
+      const now = new Date().toTimeString().slice(0, 5);
+      state.ledger.unshift(
+        { ts: now, type: 'void_reversal', matId: 'm_milk', qty: +180, cost: +(180 * milk.costPerBase), actor: 'KOT Void Reversal', note: '1× Cappuccino cancelled before prep' },
+        { ts: now, type: 'void_reversal', matId: 'm_beans', qty: +18, cost: +(18 * beans.costPerBase), actor: 'KOT Void Reversal', note: '1× Cappuccino cancelled before prep' }
+      );
+      renderAll();
+      toast(`↩ KOT Voided before prep — +180ml Milk & +18g Beans returned to stock!`);
+    }
+
+    // ── RENDER: CONTROL TOWER ────────────────────────────────────────────────────
+    function renderControlTower() {
+      // Compute live totals in ₹
+      let openVal = 0, purVal = 0, kotVal = 0, wasteVal = 0, adjVal = 0, closeVal = 0;
+      let lowCount = 0, criticalCount = 0;
+      state.materials.forEach(m => {
+        openVal += m.opening * m.costPerBase;
+        purVal += m.purchased * m.costPerBase;
+        kotVal += m.kotConsumed * m.costPerBase;
+        wasteVal += m.wasted * m.costPerBase;
+        adjVal += m.adjusted * m.costPerBase;
+        closeVal += curStock(m) * m.costPerBase;
+        const st = stockStatus(m);
+        if (st === 'critical') { criticalCount++; lowCount++; }
+        else if (st === 'low') lowCount++;
+      });
+
+      const unmappedCount = state.recipes.filter(r => r.lines.length === 0).length;
+      document.getElementById('sidebar-low-badge').textContent = `${lowCount} Low`;
+      document.getElementById('tab-low-pill').textContent = lowCount;
+      document.getElementById('tab-po-pill').textContent = `${lowCount} Due`;
+      document.getElementById('tab-unmapped-pill').textContent = unmappedCount > 0 ? `${unmappedCount} Leak` : '100%';
+      document.getElementById('tab-unmapped-pill').className = 'tab-count ' + (unmappedCount > 0 ? 'warn' : 'ok');
+      document.getElementById('leak-banner').classList.toggle('hidden', unmappedCount === 0);
+
+      // Flow Equation Strip
+      document.getElementById('flow-eq-strip').innerHTML = `
+        <div class="flow-node" onclick="switchTab('ledger')">
+          <div class="flow-node-lbl">Opening Stock</div>
+          <div class="flow-node-val mono">${fmtRs(openVal)}</div>
+          <div class="flow-node-sub">Start of cycle</div>
+        </div>
+        <div class="flow-op">+</div>
+        <div class="flow-node" onclick="switchTab('grn')">
+          <div class="flow-node-lbl text-ok">GRN Stock-In</div>
+          <div class="flow-node-val mono text-ok">+${fmtRs(purVal)}</div>
+          <div class="flow-node-sub">Vendor invoices</div>
+        </div>
+        <div class="flow-op">−</div>
+        <div class="flow-node" onclick="switchTab('recipes')">
+          <div class="flow-node-lbl" style="color:var(--info);">POS KOT Burn</div>
+          <div class="flow-node-val mono" style="color:var(--info);">−${fmtRs(kotVal)}</div>
+          <div class="flow-node-sub">Recipe × Sales</div>
+        </div>
+        <div class="flow-op">−</div>
+        <div class="flow-node" onclick="switchTab('waste')">
+          <div class="flow-node-lbl text-warn">Logged Waste</div>
+          <div class="flow-node-val mono text-warn">−${fmtRs(wasteVal)}</div>
+          <div class="flow-node-sub">Spoil / Spill / Meal</div>
+        </div>
+        <div class="flow-op">±</div>
+        <div class="flow-node" onclick="switchTab('handover')">
+          <div class="flow-node-lbl text-danger">Net Variance</div>
+          <div class="flow-node-val mono text-danger">${adjVal >= 0 ? '+' : '−'}${fmtRs(adjVal)}</div>
+          <div class="flow-node-sub">Shift &amp; Day Audit</div>
+        </div>
+        <div class="flow-op">=</div>
+        <div class="flow-node closing" onclick="switchTab('audit')">
+          <div class="flow-node-lbl" style="color:var(--brand-ink);">Live Closing Value</div>
+          <div class="flow-node-val mono" style="color:var(--brand);">${fmtRs(closeVal)}</div>
+          <div class="flow-node-sub">${state.materials.length} Active Materials</div>
+        </div>
+      `;
+
+      // KPI Cards
+      const avgFoodCostPct = ((kotVal / 18400) * 100).toFixed(1); // against ₹18,400 mock daily revenue
+      const shrinkPct = (((wasteVal + Math.abs(adjVal)) / Math.max(1, kotVal)) * 100).toFixed(1);
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Total Stock Valuation</span><span class="kpi-icon" style="background:var(--brand-soft);color:var(--brand);">💎</span></div>
+          <div class="kpi-val heading">${fmtRs(closeVal)}</div>
+          <div class="kpi-foot"><span class="pill ok">Live</span><span>Across ${state.materials.length} ingredients</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Reorder &amp; Stockout Risk</span><span class="kpi-icon" style="background:var(--danger-bg);color:var(--danger);">🚨</span></div>
+          <div class="kpi-val heading ${lowCount > 0 ? 'text-danger' : 'text-ok'}">${lowCount} Items</div>
+          <div class="kpi-foot"><span class="pill danger">${criticalCount} Critical (&lt;1.5d)</span><span>Tap to generate GRN</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Recipe COGS % (Today)</span><span class="kpi-icon" style="background:var(--info-bg);color:var(--info);">☕</span></div>
+          <div class="kpi-val heading">${avgFoodCostPct}%</div>
+          <div class="kpi-foot"><span class="pill info">Target &lt; 28%</span><span>${state.recipes.length - unmappedCount}/${state.recipes.length} recipes mapped</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Waste &amp; Variance Ratio</span><span class="kpi-icon" style="background:var(--warning-bg);color:var(--warning);">⚖️</span></div>
+          <div class="kpi-val heading">${shrinkPct}%</div>
+          <div class="kpi-foot"><span class="pill warn">${fmtRs(wasteVal)} Waste</span><span>${fmtRs(Math.abs(adjVal))} Shrinkage</span></div>
+        </div>
+      `;
+
+      // Category Chips
+      const cats = ['All', ...new Set(state.materials.map(m => m.cat))];
+      document.getElementById('cat-chips').innerHTML = cats.map(c =>
+        `<button class="chip ${state.categoryFilter === c ? 'active' : ''}" onclick="state.categoryFilter='${c}';renderControlTower()">${c}</button>`
+      ).join('');
+
+      // Filter Table Rows
+      const q = (document.getElementById('mat-search').value || '').toLowerCase();
+      const sf = document.getElementById('status-filter').value;
+      const rows = state.materials.filter(m => {
+        if (state.categoryFilter !== 'All' && m.cat !== state.categoryFilter) return false;
+        const st = stockStatus(m);
+        if (sf === 'critical' && st !== 'critical') return false;
+        if (sf === 'low' && st === 'healthy') return false;
+        if (sf === 'healthy' && st !== 'healthy') return false;
+        if (q && !`${m.name} ${m.zone} ${m.supplier} ${m.cat}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById('stock-table-body').innerHTML = rows.map(m => {
+        const s = curStock(m);
+        const dl = daysLeft(m);
+        const st = stockStatus(m);
+        const pct = Math.min(100, Math.round((s / m.parLevel) * 100));
+        const reorderPct = Math.min(95, Math.round((m.reorderLevel / m.parLevel) * 100));
+        const barColor = st === 'critical' ? 'var(--danger)' : st === 'low' ? 'var(--warning)' : 'var(--success)';
+        const packs = (s / m.packSize).toFixed(1);
+        const pillHtml = st === 'critical'
+          ? `<span class="pill danger">${dl}d left</span>`
+          : st === 'low'
+            ? `<span class="pill warn">${dl}d left</span>`
+            : `<span class="pill ok">${dl}d left</span>`;
+        return `
+          <tr class="clickable-row" onclick="openInspector('${m.id}')">
+            <td>
+              <div class="mat-cell">
+                <div class="mat-avatar">${m.emoji}</div>
+                <div>
+                  <div class="mat-name">${m.name}</div>
+                  <div class="mat-meta">${m.zone} • ${m.supplier}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="tank-wrap">
+                <div class="tank-nums">
+                  <strong class="mono">${fmtNum(s)} ${m.baseUnit}</strong>
+                  <span style="font-size:11px; color:var(--ink-muted);">${packs} × ${m.packUnit}</span>
+                </div>
+                <div class="tank-bar" title="Reorder threshold at ${fmtNum(m.reorderLevel)} ${m.baseUnit}">
+                  <div class="tank-fill" style="width:${pct}%; background:${barColor};"></div>
+                  <div class="tank-reorder-tick" style="left:${reorderPct}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td class="mono">${fmtNum(m.dailyBurn)} ${m.baseUnit}/d</td>
+            <td>${pillHtml}</td>
+            <td class="mono">₹${m.costPerBase.toFixed(2)}/${m.baseUnit}</td>
+            <td class="mono fw-700">${fmtRs(s * m.costPerBase)}</td>
+            <td style="text-align:right; white-space:nowrap;" onclick="event.stopPropagation()">
+              <button class="btn sm" onclick="openInspector('${m.id}')">Inspect</button>
+              <button class="btn sm primary" onclick="jumpToGrn('${m.id}')">+ Stock</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">No materials match this filter.</td></tr>`;
+    }
+
+    // ── INSPECTOR DRAWER ─────────────────────────────────────────────────────────
+    function openInspector(matId) {
+      state.inspectedMatId = matId;
+      const m = matById(matId);
+      const s = curStock(m);
+      const dl = daysLeft(m);
+      const linkedRecipes = state.recipes.filter(r => r.lines.some(l => l.matId === matId));
+      const logs = state.ledger.filter(l => l.matId === matId).slice(0, 5);
+
+      document.getElementById('ins-zone').textContent = `${m.cat} • ${m.zone} • Expiry ~${m.expiryDays}d`;
+      document.getElementById('ins-name').textContent = `${m.emoji} ${m.name}`;
+      document.getElementById('ins-body').innerHTML = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="padding:12px; border-radius:12px; background:var(--surface-elevated); border:1px solid var(--border);">
+            <div style="font-size:11px; color:var(--ink-muted); font-weight:700;">ON HAND (BASE / PACK)</div>
+            <div class="mono fw-700" style="font-size:18px; margin-top:4px;">${fmtNum(s)} ${m.baseUnit}</div>
+            <div style="font-size:11.5px; color:var(--ink-muted);">${(s / m.packSize).toFixed(2)} × ${m.packUnit}</div>
+          </div>
+          <div style="padding:12px; border-radius:12px; background:var(--surface-elevated); border:1px solid var(--border);">
+            <div style="font-size:11px; color:var(--ink-muted); font-weight:700;">RUNWAY &amp; VALUE</div>
+            <div class="mono fw-700 ${dl < 2 ? 'text-danger' : 'text-ok'}" style="font-size:18px; margin-top:4px;">${dl} Days Left</div>
+            <div style="font-size:11.5px; color:var(--ink-muted);">Value: ${fmtRs(s * m.costPerBase)}</div>
+          </div>
+        </div>
+
+        <div style="padding:14px; border-radius:14px; background:var(--surface-elevated); border:1px solid var(--border);">
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; margin-bottom:8px;">7-Day Daily Burn vs Reorder Pace</div>
+          <svg viewBox="0 0 320 74" style="width:100%; height:74px; display:block;">
+            ${[0.78, 0.92, 0.85, 1.08, 1.15, 0.96, 1.0].map((f, idx) => {
+              const h = Math.round(f * 46);
+              const x = 10 + idx * 44;
+              const y = 58 - h;
+              const isToday = idx === 6;
+              return `<rect x="${x}" y="${y}" width="26" height="${h}" rx="6" fill="${isToday ? 'var(--brand)' : 'var(--border-strong)'}" opacity="${isToday ? '1' : '0.65'}"></rect>
+                      <text x="${x + 13}" y="71" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)" font-family="Inter,sans-serif">${['Mon','Tue','Wed','Thu','Fri','Sat','Today'][idx]}</text>`;
+            }).join('')}
+          </svg>
+        </div>
+
+        <div style="padding:14px; border-radius:14px; background:var(--surface-elevated); border:1px solid var(--border);">
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; margin-bottom:8px;">Cycle Waterfall Breakdown</div>
+          <div style="display:flex; flex-direction:column; gap:6px; font-size:12.5px;">
+            <div style="display:flex; justify-content:space-between;"><span>Opening Balance</span><span class="mono">${fmtNum(m.opening)} ${m.baseUnit}</span></div>
+            <div style="display:flex; justify-content:space-between;" class="text-ok"><span>+ GRN Purchases</span><span class="mono">+${fmtNum(m.purchased)} ${m.baseUnit}</span></div>
+            <div style="display:flex; justify-content:space-between; color:var(--info);"><span>− POS KOT Auto-Deduct</span><span class="mono">−${fmtNum(m.kotConsumed)} ${m.baseUnit}</span></div>
+            <div style="display:flex; justify-content:space-between;" class="text-warn"><span>− Recorded Waste</span><span class="mono">−${fmtNum(m.wasted)} ${m.baseUnit}</span></div>
+            <div style="display:flex; justify-content:space-between;" class="text-danger"><span>± Shift / Audit Variance</span><span class="mono">${m.adjusted >= 0 ? '+' : ''}${fmtNum(m.adjusted)} ${m.baseUnit}</span></div>
+            <div class="divider"></div>
+            <div style="display:flex; justify-content:space-between; font-weight:700;"><span>Current Physical/System</span><span class="mono">${fmtNum(s)} ${m.baseUnit}</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; margin-bottom:6px;">Used In Menu Recipes (${linkedRecipes.length})</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${linkedRecipes.map(r => {
+              const line = r.lines.find(l => l.matId === matId);
+              return `<div style="display:flex; justify-content:space-between; padding:8px 10px; border-radius:10px; background:var(--surface-elevated); font-size:12.5px;">
+                <span>${r.name}</span>
+                <strong class="mono">${line.qty} ${m.baseUnit}/serve</strong>
+              </div>`;
+            }).join('') || '<span style="font-size:12px; color:var(--ink-muted);">Not linked to any recipe yet.</span>'}
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; margin-bottom:6px;">Recent Ledger Activity</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${logs.map(l => `
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:10px; border:1px solid var(--border); font-size:12px;">
+                <div>
+                  <div class="fw-700">${l.actor}</div>
+                  <div style="font-size:11px; color:var(--ink-muted);">${l.ts} • ${l.note}</div>
+                </div>
+                <strong class="mono ${l.qty >= 0 ? 'text-ok' : 'text-danger'}">${l.qty >= 0 ? '+' : ''}${fmtNum(l.qty)} ${m.baseUnit}</strong>
+              </div>
+            `).join('') || '<span style="font-size:12px; color:var(--ink-muted);">No movements yet today.</span>'}
+          </div>
+        </div>
+      `;
+      document.getElementById('inspector-backdrop').classList.add('open');
+    }
+    function closeInspector(e) {
+      if (!e || e.target.id === 'inspector-backdrop') {
+        document.getElementById('inspector-backdrop').classList.remove('open');
+      }
+    }
+    function quickRestockFromInspector() { closeInspector(); jumpToGrn(state.inspectedMatId); }
+    function quickWasteFromInspector() {
+      const id = state.inspectedMatId;
+      closeInspector();
+      switchTab('waste');
+      document.getElementById('waste-mat').value = id;
+      updateWastePreview();
+    }
+
+    // ── RENDER: TAB 2 (GRN & SMART REORDER) ──────────────────────────────────────
+    function renderGrn() {
+      const lowItems = [...state.materials].sort((a, b) => daysLeft(a) - daysLeft(b));
+      document.getElementById('reorder-list').innerHTML = lowItems.map(m => {
+        const s = curStock(m);
+        const dl = daysLeft(m);
+        const needBase = Math.max(0, m.parLevel - s);
+        const needPacks = Math.max(1, Math.ceil(needBase / m.packSize));
+        const st = stockStatus(m);
+        return `
+          <div style="padding:13px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span>${m.emoji}</span>
+                <strong style="font-size:13px;">${m.name}</strong>
+                <span class="pill ${st === 'critical' ? 'danger' : st === 'low' ? 'warn' : 'ok'}">${dl}d runway</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--ink-muted); margin-top:3px;">
+                Stock: <span class="mono">${fmtNum(s)}</span> / Par <span class="mono">${fmtNum(m.parLevel)} ${m.baseUnit}</span> • ${m.supplier}
+              </div>
+            </div>
+            <button class="btn sm ${st !== 'healthy' ? 'primary' : ''}" onclick="prefillGrn('${m.id}', ${needPacks})">
+              Order ${needPacks} ${m.packUnit.split(' ')[0]}s →
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const sel = document.getElementById('grn-mat');
+      const prev = sel.value || 'm_milk';
+      sel.innerHTML = state.materials.map(m => `<option value="${m.id}">${m.emoji} ${m.name} (${m.packUnit} = ${m.packSize} ${m.baseUnit})</option>`).join('');
+      sel.value = prev;
+      updateGrnPreview();
+    }
+
+    function jumpToGrn(matId) {
+      switchTab('grn');
+      const m = matById(matId);
+      const needPacks = Math.max(1, Math.ceil(Math.max(m.packSize, m.parLevel - curStock(m)) / m.packSize));
+      prefillGrn(matId, needPacks);
+    }
+
+    function prefillGrn(matId, packs) {
+      const m = matById(matId);
+      document.getElementById('grn-mat').value = matId;
+      document.getElementById('grn-supplier').value = m.supplier;
+      document.getElementById('grn-packs').value = packs;
+      document.getElementById('grn-pack-cost').value = +(m.costPerBase * m.packSize).toFixed(2);
+      document.getElementById('grn-zone').value = m.zone;
+      updateGrnPreview();
+    }
+
+    function addAllLowToGrn() {
+      const crit = state.materials.find(m => stockStatus(m) !== 'healthy') || state.materials[0];
+      jumpToGrn(crit.id);
+      toast(`Loaded critical material (${crit.name}) into GRN form!`);
+    }
+
+    function updateGrnPreview() {
+      const m = matById(document.getElementById('grn-mat').value);
+      if (!m) return;
+      document.getElementById('grn-pack-label').textContent = m.packUnit;
+      const packs = parseFloat(document.getElementById('grn-packs').value) || 0;
+      const packCost = parseFloat(document.getElementById('grn-pack-cost').value) || 0;
+      const addBase = packs * m.packSize;
+      const totalInvoice = packs * packCost;
+      const oldS = curStock(m);
+      const newS = oldS + addBase;
+      const newAvg = newS > 0 ? ((oldS * m.costPerBase) + totalInvoice) / newS : m.costPerBase;
+
+      document.getElementById('grn-preview-box').innerHTML = `
+        <div><div style="font-size:11px; color:var(--ink-muted);">Base Qty Added</div><strong class="mono text-ok" style="font-size:15px;">+${fmtNum(addBase)} ${m.baseUnit}</strong></div>
+        <div><div style="font-size:11px; color:var(--ink-muted);">Stock After GRN</div><strong class="mono" style="font-size:15px;">${fmtNum(oldS)} → ${fmtNum(newS)} ${m.baseUnit}</strong></div>
+        <div><div style="font-size:11px; color:var(--ink-muted);">Weighted Avg Cost</div><strong class="mono" style="font-size:15px;">₹${newAvg.toFixed(3)}/${m.baseUnit}</strong></div>
+      `;
+    }
+
+    function submitGrn() {
+      const m = matById(document.getElementById('grn-mat').value);
+      const packs = parseFloat(document.getElementById('grn-packs').value) || 0;
+      const packCost = parseFloat(document.getElementById('grn-pack-cost').value) || 0;
+      if (packs <= 0) return toast('Enter positive pack quantity', true);
+      const addBase = packs * m.packSize;
+      const totalCost = packs * packCost;
+      const oldS = curStock(m);
+      m.costPerBase = (oldS + addBase) > 0 ? ((oldS * m.costPerBase) + totalCost) / (oldS + addBase) : m.costPerBase;
+      m.purchased += addBase;
+
+      const sup = document.getElementById('grn-supplier').value.split(' ')[0];
+      const inv = document.getElementById('grn-invoice').value || 'GRN';
+      state.ledger.unshift({
+        ts: new Date().toTimeString().slice(0, 5),
+        type: 'purchase',
+        matId: m.id,
+        qty: +addBase,
+        cost: +totalCost,
+        actor: `GRN (${sup})`,
+        note: `${packs} × ${m.packUnit} • ${inv}`
+      });
+      renderAll();
+      toast(`📥 Received +${fmtNum(addBase)} ${m.baseUnit} of ${m.name} (${fmtRs(totalCost)})!`);
+    }
+
+    // ── RENDER: TAB 3 (RECIPES & COGS STUDIO) ────────────────────────────────────
+    function calcRecipeCost(r) {
+      return r.lines.reduce((sum, l) => {
+        const m = matById(l.matId);
+        return sum + (m ? m.costPerBase * l.qty : 0);
+      }, 0);
+    }
+    function calcMaxServings(r) {
+      if (r.lines.length === 0) return { count: 0, limiter: 'No Recipe Mapped' };
+      let minCount = Infinity, limiter = '';
+      r.lines.forEach(l => {
+        const m = matById(l.matId);
+        if (!m || l.qty <= 0) return;
+        const can = Math.floor(curStock(m) / l.qty);
+        if (can < minCount) { minCount = can; limiter = m.name; }
+      });
+      return { count: minCount === Infinity ? 0 : minCount, limiter };
+    }
+
+    function renderRecipes() {
+      const mapped = state.recipes.filter(r => r.lines.length > 0).length;
+      document.getElementById('recipe-coverage-sub').textContent = `${mapped} / ${state.recipes.length} selling variants mapped`;
+      renderRecipeList();
+      renderRecipeEditor();
+    }
+
+    function renderRecipeList() {
+      const f = document.getElementById('recipe-filter').value;
+      const items = state.recipes.filter(r => {
+        const cogs = calcRecipeCost(r);
+        const pct = r.price > 0 ? (cogs / r.price) * 100 : 0;
+        if (f === 'unmapped') return r.lines.length === 0;
+        if (f === 'highcost') return pct > 30;
+        return true;
+      });
+
+      document.getElementById('recipe-menu-list').innerHTML = items.map(r => {
+        const cogs = calcRecipeCost(r);
+        const pct = r.price > 0 ? (cogs / r.price) * 100 : 0;
+        const badge = r.lines.length === 0
+          ? `<span class="pill danger">NO RECIPE ⚠️</span>`
+          : `<span class="pill ${pct > 35 ? 'danger' : pct > 28 ? 'warn' : 'ok'}">${pct.toFixed(1)}% COGS</span>`;
+        return `
+          <div class="recipe-item ${state.selectedRecipeId === r.id ? 'active' : ''}" onclick="selectRecipe('${r.id}')">
+            <div>
+              <div class="fw-700" style="font-size:13.5px;">${r.name}</div>
+              <div style="font-size:11.5px; color:var(--ink-muted); margin-top:2px;">${r.group} • Sell ₹${r.price} • Cost ₹${cogs.toFixed(1)}</div>
+            </div>
+            ${badge}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectRecipe(id) {
+      state.selectedRecipeId = id;
+      renderRecipes();
+    }
+
+    function renderRecipeEditor() {
+      const r = state.recipes.find(x => x.id === state.selectedRecipeId) || state.recipes[0];
+      const cogs = calcRecipeCost(r);
+      const pct = r.price > 0 ? (cogs / r.price) * 100 : 0;
+      const margin = r.price - cogs;
+      const cap = calcMaxServings(r);
+
+      document.getElementById('recipe-editor-card').innerHTML = `
+        <div class="card-head">
+          <div>
+            <div class="card-title">${r.name}</div>
+            <div class="card-sub">Station: ${r.station} • Selling Price: ₹${r.price}</div>
+          </div>
+          <span class="pill ${r.lines.length === 0 ? 'danger' : 'info'}">${r.lines.length} Ingredients</span>
+        </div>
+        <div class="card-body" style="display:flex; flex-direction:column; gap:14px;">
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;">
+            <div style="padding:12px; border-radius:12px; background:var(--surface-elevated); border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--ink-muted); font-weight:700;">RECIPE COGS</div>
+              <div class="mono fw-700" style="font-size:18px; margin-top:3px;">₹${cogs.toFixed(2)}</div>
+              <div style="font-size:11px; color:var(--ink-muted);">${pct.toFixed(1)}% food cost</div>
+            </div>
+            <div style="padding:12px; border-radius:12px; background:var(--surface-elevated); border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--ink-muted); font-weight:700;">GROSS MARGIN</div>
+              <div class="mono fw-700 text-ok" style="font-size:18px; margin-top:3px;">₹${margin.toFixed(2)}</div>
+              <div style="font-size:11px; color:var(--ink-muted);">Per unit sold</div>
+            </div>
+            <div style="padding:12px; border-radius:12px; background:var(--surface-tint); border:1px solid rgba(234,88,12,0.25);">
+              <div style="font-size:11px; color:var(--brand-ink); font-weight:700;">MAX MAKEABLE</div>
+              <div class="mono fw-700" style="font-size:18px; margin-top:3px;">${cap.count} Cups</div>
+              <div style="font-size:11px; color:var(--ink-muted);">Limit: ${cap.limiter}</div>
+            </div>
+          </div>
+
+          ${r.lines.length === 0 ? `
+            <div class="banner danger">
+              <div><strong>Stock Leak!</strong> Add ingredients below so selling <em>${r.name}</em> deducts stock on KOT.</div>
+            </div>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ingredient</th>
+                    <th style="text-align:right;">Qty / Serve</th>
+                    <th style="text-align:right;">Line Cost</th>
+                    <th style="text-align:right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${r.lines.map((l, idx) => {
+                    const m = matById(l.matId);
+                    const lc = m.costPerBase * l.qty;
+                    return `<tr>
+                      <td><strong>${m.emoji} ${m.name}</strong></td>
+                      <td style="text-align:right;">
+                        <input class="input-inline" type="number" step="1" min="0.1" value="${l.qty}" onchange="updateRecipeQty('${r.id}', ${idx}, this.value)" />
+                        <span style="font-size:12px; color:var(--ink-muted); margin-left:4px;">${m.baseUnit}</span>
+                      </td>
+                      <td style="text-align:right;" class="mono">₹${lc.toFixed(2)}</td>
+                      <td style="text-align:right;"><button class="btn sm danger-soft" onclick="removeRecipeLine('${r.id}', ${idx})">Remove</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+
+          <div style="display:flex; gap:8px; align-items:center; padding-top:6px; border-top:1px solid var(--border); flex-wrap:wrap;">
+            <select id="add-rec-mat" style="flex:1.4; min-width:160px;">
+              ${state.materials.map(m => `<option value="${m.id}">${m.emoji} ${m.name} (${m.baseUnit})</option>`).join('')}
+            </select>
+            <input class="input mono" id="add-rec-qty" type="number" placeholder="Qty per serve" value="18" style="width:120px;" />
+            <button class="btn primary" onclick="addRecipeLine('${r.id}')">＋ Add Ingredient</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateRecipeQty(rId, idx, val) {
+      const q = parseFloat(val);
+      if (q > 0) {
+        const r = state.recipes.find(x => x.id === rId);
+        r.lines[idx].qty = q;
+        renderRecipes();
+        toast('Updated recipe portion & recalculated COGS %');
+      }
+    }
+    function removeRecipeLine(rId, idx) {
+      const r = state.recipes.find(x => x.id === rId);
+      r.lines.splice(idx, 1);
+      renderRecipes();
+      renderControlTower();
+    }
+    function addRecipeLine(rId) {
+      const r = state.recipes.find(x => x.id === rId);
+      const matId = document.getElementById('add-rec-mat').value;
+      const qty = parseFloat(document.getElementById('add-rec-qty').value) || 0;
+      if (qty <= 0) return toast('Enter valid quantity');
+      const existing = r.lines.find(l => l.matId === matId);
+      if (existing) existing.qty = qty;
+      else r.lines.push({ matId, qty });
+      renderRecipes();
+      renderControlTower();
+      toast('Ingredient added to recipe!');
+    }
+
+    // ── RENDER: TAB 4 (WASTE & PREP LOSS) ────────────────────────────────────────
+    function renderWaste() {
+      const sel = document.getElementById('waste-mat');
+      const prev = sel.value || 'm_milk';
+      sel.innerHTML = state.materials.map(m => `<option value="${m.id}">${m.emoji} ${m.name} (${m.baseUnit})</option>`).join('');
+      sel.value = prev;
+      updateWastePreview();
+
+      let totalCost = 0;
+      document.getElementById('waste-feed').innerHTML = state.wasteLog.map(w => {
+        const m = matById(w.matId);
+        totalCost += w.cost;
+        return `
+          <div style="padding:12px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <strong>${m.emoji} ${m.name}</strong>
+                <span class="pill warn">${w.reason}</span>
+              </div>
+              <div style="font-size:11.5px; color:var(--ink-muted); margin-top:3px;">${w.ts} • ${w.station} • ${w.note || 'No note'}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono fw-700 text-danger">−${fmtNum(w.qty)} ${m.baseUnit}</div>
+              <div class="mono" style="font-size:11.5px; color:var(--ink-muted);">−₹${w.cost.toFixed(2)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('total-waste-pill').textContent = `−₹${totalCost.toFixed(2)} Today`;
+    }
+
+    function pickWasteReason(btn, reason) {
+      state.selectedWasteReason = reason;
+      document.querySelectorAll('#waste-reasons .chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function updateWastePreview() {
+      const m = matById(document.getElementById('waste-mat').value);
+      if (!m) return;
+      document.getElementById('waste-unit').textContent = m.baseUnit;
+      const qty = parseFloat(document.getElementById('waste-qty').value) || 0;
+      document.getElementById('waste-cost-preview').textContent = `₹${(qty * m.costPerBase).toFixed(2)}`;
+    }
+    function submitWaste() {
+      const m = matById(document.getElementById('waste-mat').value);
+      const qty = parseFloat(document.getElementById('waste-qty').value) || 0;
+      if (qty <= 0) return toast('Enter quantity lost');
+      const cost = qty * m.costPerBase;
+      const station = document.getElementById('waste-station').value;
+      const note = document.getElementById('waste-note').value || state.selectedWasteReason;
+      const now = new Date().toTimeString().slice(0, 5);
+
+      m.wasted += qty;
+      state.wasteLog.unshift({ ts: now, matId: m.id, qty, reason: state.selectedWasteReason, station, cost, note });
+      state.ledger.unshift({ ts: now, type: 'wastage', matId: m.id, qty: -qty, cost: -cost, actor: station, note: `${state.selectedWasteReason} — ${note}` });
+      document.getElementById('waste-note').value = '';
+      renderAll();
+      toast(`🗑️ Logged −${fmtNum(qty)} ${m.baseUnit} waste (${state.selectedWasteReason})`);
+    }
+
+    // ── RENDER: TAB 5 (FIXED MULTI-ITEM SHIFT HANDOVER) ──────────────────────────
+    function renderHandover() {
+      const station = document.getElementById('ho-station').value;
+      const stationMats = state.materials.filter(m =>
+        station === 'Espresso Bar' ? ['Dairy', 'Coffee & Tea', 'Syrups'].includes(m.cat) : ['Kitchen', 'Bakery'].includes(m.cat)
+      );
+
+      document.getElementById('handover-tbody').innerHTML = stationMats.map(m => {
+        const expected = curStock(m);
+        if (state.handoverActuals[m.id] === undefined) {
+          // Demo a slight realistic variance on the first item
+          state.handoverActuals[m.id] = m.id === 'm_milk' ? Math.max(0, expected - 120) : expected;
+        }
+        const actual = parseFloat(state.handoverActuals[m.id]);
+        const variance = isNaN(actual) ? 0 : +(actual - expected).toFixed(2);
+        const pct = expected > 0 ? (variance / expected) * 100 : 0;
+        const vClass = Math.abs(pct) <= 2 ? 'text-ok' : Math.abs(pct) <= 5 ? 'text-warn' : 'text-danger';
+
+        return `
+          <tr>
+            <td><strong>${m.emoji} ${m.name}</strong><div style="font-size:11px; color:var(--ink-muted);">${m.baseUnit} • ${m.zone}</div></td>
+            <td style="text-align:right;" class="mono">${fmtNum(m.opening)}</td>
+            <td style="text-align:right;" class="mono text-ok">+${fmtNum(m.purchased)}</td>
+            <td style="text-align:right; color:var(--info);" class="mono">−${fmtNum(m.kotConsumed)}</td>
+            <td style="text-align:right;" class="mono text-warn">−${fmtNum(m.wasted)}</td>
+            <td style="text-align:right;" class="mono fw-700">${fmtNum(expected)}</td>
+            <td style="text-align:right;">
+              <input class="input-inline" type="number" value="${isNaN(actual) ? '' : actual}" oninput="setHandoverActual('${m.id}', this.value)" />
+            </td>
+            <td style="text-align:right;" class="mono fw-700 ${vClass}">
+              ${variance > 0 ? '+' : ''}${fmtNum(variance)} ${m.baseUnit}
+            </td>
+          </tr>
+        `;
+      }).join('');
+      updateHandoverSummary(stationMats);
+    }
+
+    function setHandoverActual(id, val) {
+      state.handoverActuals[id] = val === '' ? NaN : parseFloat(val);
+      renderHandover();
+    }
+    function updateHandoverSummary(mats) {
+      let changed = 0, netCost = 0;
+      mats.forEach(m => {
+        const exp = curStock(m);
+        const act = state.handoverActuals[m.id];
+        if (!isNaN(act) && act !== exp) {
+          changed++;
+          netCost += (act - exp) * m.costPerBase;
+        }
+      });
+      document.getElementById('ho-summary-text').innerHTML = changed === 0
+        ? `All counts match Expected Closing (0 variance).`
+        : `<strong>${changed}</strong> item(s) have variance totaling <strong class="mono ${netCost >= 0 ? 'text-ok' : 'text-danger'}">${netCost >= 0 ? '+' : '−'}${fmtRs2(netCost)}</strong>. Only net variance will post.`;
+    }
+    function submitHandover() {
+      const station = document.getElementById('ho-station').value;
+      const shift = document.getElementById('ho-shift').value;
+      const stationMats = state.materials.filter(m =>
+        station === 'Espresso Bar' ? ['Dairy', 'Coffee & Tea', 'Syrups'].includes(m.cat) : ['Kitchen', 'Bakery'].includes(m.cat)
+      );
+      let posted = 0;
+      const now = new Date().toTimeString().slice(0, 5);
+      stationMats.forEach(m => {
+        const exp = curStock(m);
+        const act = state.handoverActuals[m.id];
+        if (!isNaN(act) && act !== exp) {
+          const variance = +(act - exp).toFixed(2);
+          m.adjusted += variance;
+          state.ledger.unshift({
+            ts: now, type: 'handover_variance', matId: m.id, qty: variance,
+            cost: variance * m.costPerBase, actor: `${station} Handover`,
+            note: `${shift} • Net variance (Actual ${fmtNum(act)} vs Expected ${fmtNum(exp)})`
+          });
+          posted++;
+        }
+      });
+      state.handoverActuals = {};
+      renderAll();
+      toast(posted > 0 ? `🔄 Shift handover logged (${posted} net variance entries, NO double deduction!)` : `🔄 Handover confirmed with zero variance!`);
+    }
+
+    // ── RENDER: TAB 6 (DAY-END BLIND AUDIT) ──────────────────────────────────────
+    function toggleBlindMode() {
+      state.blindMode = !state.blindMode;
+      document.getElementById('blind-toggle-btn').textContent = state.blindMode
+        ? '🙈 Blind Mode: ON (Theoretical Hidden)'
+        : '👁️ Blind Mode: OFF (Theoretical Shown)';
+      renderAudit();
+    }
+    function autoFillAuditDemo() {
+      state.materials.forEach((m, i) => {
+        const theo = curStock(m);
+        state.auditCounts[m.id] = i === 0 ? Math.max(0, theo - 320) : i === 2 ? Math.max(0, theo - 65) : theo;
+        if (i === 0) state.auditReasons[m.id] = 'Heavy rush free-pour variance';
+        if (i === 2) state.auditReasons[m.id] = 'Grinder calibration waste';
+      });
+      renderAudit();
+      toast('Filled realistic evening count numbers for preview!');
+    }
+    function renderAudit() {
+      let varCount = 0, netCost = 0;
+      document.getElementById('audit-tbody').innerHTML = state.materials.map(m => {
+        const theo = curStock(m);
+        const raw = state.auditCounts[m.id];
+        const hasVal = raw !== undefined && !isNaN(raw);
+        const variance = hasVal ? +(raw - theo).toFixed(2) : null;
+        const pct = (hasVal && theo > 0) ? (variance / theo) * 100 : 0;
+        const costImp = hasVal ? variance * m.costPerBase : 0;
+        if (hasVal && variance !== 0) { varCount++; netCost += costImp; }
+        const vColor = !hasVal ? 'muted' : Math.abs(pct) <= 2 ? 'text-ok' : Math.abs(pct) <= 5 ? 'text-warn' : 'text-danger';
+
+        return `
+          <tr>
+            <td><strong>${m.emoji} ${m.name}</strong><div style="font-size:11px; color:var(--ink-muted);">${m.zone} • ${m.baseUnit}</div></td>
+            <td style="text-align:right;" class="mono">
+              ${state.blindMode && !hasVal ? '<span class="pill muted">🙈 Hidden until counted</span>' : `${fmtNum(theo)} ${m.baseUnit}`}
+            </td>
+            <td style="text-align:right;">
+              <input class="input-inline" type="number" placeholder="Count..." value="${hasVal ? raw : ''}" onchange="setAuditCount('${m.id}', this.value)" />
+            </td>
+            <td style="text-align:right;" class="mono fw-700 ${vColor}">
+              ${!hasVal ? '—' : `${variance > 0 ? '+' : ''}${fmtNum(variance)} (${pct.toFixed(1)}%)`}
+            </td>
+            <td style="text-align:right;" class="mono ${vColor}">
+              ${!hasVal ? '—' : `${costImp >= 0 ? '+' : '−'}${fmtRs2(costImp)}`}
+            </td>
+            <td>
+              <input class="input" style="padding:6px 8px; font-size:12px;" placeholder="Reason if variance…" value="${state.auditReasons[m.id] || ''}" onchange="state.auditReasons['${m.id}']=this.value" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('audit-footer-summary').innerHTML = varCount === 0
+        ? `Enter physical counts to reveal variances.`
+        : `<strong>${varCount}</strong> variance(s) ready • Net Audit Impact: <strong class="mono ${netCost >= 0 ? 'text-ok' : 'text-danger'}">${netCost >= 0 ? '+' : '−'}${fmtRs2(netCost)}</strong>`;
+    }
+    function setAuditCount(id, val) {
+      state.auditCounts[id] = val === '' ? NaN : parseFloat(val);
+      renderAudit();
+    }
+    function submitDayEndAudit() {
+      const results = [];
+      const now = new Date().toTimeString().slice(0, 5);
+      state.materials.forEach(m => {
+        const theo = curStock(m);
+        const act = state.auditCounts[m.id];
+        if (act !== undefined && !isNaN(act) && act !== theo) {
+          const variance = +(act - theo).toFixed(2);
+          const reason = state.auditReasons[m.id] || 'Day-end physical count';
+          m.adjusted += variance;
+          results.push({ m, theo, act, variance, cost: variance * m.costPerBase, reason });
+          state.ledger.unshift({
+            ts: now, type: 'day_end_audit', matId: m.id, qty: variance,
+            cost: variance * m.costPerBase, actor: 'Manager Day-End Audit',
+            note: `${reason} (Counted ${fmtNum(act)} vs ${fmtNum(theo)})`
+          });
+        }
+      });
+      if (results.length === 0) return toast('Enter at least one count differing from theoretical (or click Demo Realistic Counts)');
+
+      document.getElementById('audit-main-card').classList.add('hidden');
+      const sumCard = document.getElementById('audit-summary-card');
+      sumCard.classList.remove('hidden');
+      sumCard.innerHTML = `
+        <div class="card-head">
+          <div>
+            <div class="card-title text-ok">✓ Day-End Audit Reconciled (${results.length} Variances Posted)</div>
+            <div class="card-sub">Unlike the broken Flutter screen (which got stuck on Navigator.maybePop), you can cleanly start a fresh cycle!</div>
+          </div>
+          <button class="btn primary" onclick="resetAuditView()">Start New Audit / Back</button>
+        </div>
+        <div class="card-body" style="display:flex; flex-direction:column; gap:8px;">
+          ${results.map(r => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-radius:12px; background:var(--surface-elevated); border:1px solid var(--border);">
+              <div>
+                <strong>${r.m.emoji} ${r.m.name}</strong>
+                <div style="font-size:12px; color:var(--ink-muted);">Theoretical ${fmtNum(r.theo)} → Actual ${fmtNum(r.act)} ${r.m.baseUnit} • ${r.reason}</div>
+              </div>
+              <div style="text-align:right;">
+                <strong class="mono ${r.variance >= 0 ? 'text-ok' : 'text-danger'}">${r.variance > 0 ? '+' : ''}${fmtNum(r.variance)} ${r.m.baseUnit}</strong>
+                <div class="mono" style="font-size:11.5px; color:var(--ink-muted);">${r.cost >= 0 ? '+' : '−'}${fmtRs2(r.cost)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      state.auditCounts = {};
+      state.auditReasons = {};
+      renderControlTower();
+      renderLedger();
+      toast(`📋 Reconciled ${results.length} day-end variances!`);
+    }
+    function resetAuditView() {
+      document.getElementById('audit-summary-card').classList.add('hidden');
+      document.getElementById('audit-main-card').classList.remove('hidden');
+      renderAudit();
+    }
+
+    // ── RENDER: TAB 7 (LEDGER) ───────────────────────────────────────────────────
+    function renderLedger() {
+      const types = [
+        ['all', 'All Movements'],
+        ['purchase', '📥 GRN Stock-In'],
+        ['consumed', '☕ POS KOT'],
+        ['void_reversal', '↩ Void Reversal'],
+        ['wastage', '🗑️ Waste'],
+        ['handover_variance', '🔄 Handover'],
+        ['day_end_audit', '👁️ Day Audit']
+      ];
+      document.getElementById('ledger-type-chips').innerHTML = types.map(([k, lbl]) =>
+        `<button class="chip ${state.ledgerFilter === k ? 'active' : ''}" onclick="state.ledgerFilter='${k}';renderLedger()">${lbl}</button>`
+      ).join('');
+
+      const rows = state.ledger.filter(l => state.ledgerFilter === 'all' || l.type === state.ledgerFilter);
+      const pillMap = {
+        purchase: ['GRN Stock-In', 'ok'],
+        consumed: ['POS KOT', 'info'],
+        void_reversal: ['Void Reversal', 'purple'],
+        wastage: ['Waste', 'warn'],
+        handover_variance: ['Handover Var.', 'danger'],
+        day_end_audit: ['Day Audit', 'danger']
+      };
+      document.getElementById('ledger-tbody').innerHTML = rows.map(l => {
+        const m = matById(l.matId);
+        const [lbl, cls] = pillMap[l.type] || [l.type, 'muted'];
+        return `
+          <tr>
+            <td class="mono" style="font-size:12px; color:var(--ink-muted);">${l.ts}</td>
+            <td><span class="pill ${cls}">${lbl}</span></td>
+            <td><strong>${m ? m.emoji + ' ' + m.name : l.matId}</strong></td>
+            <td style="text-align:right;" class="mono fw-700 ${l.qty >= 0 ? 'text-ok' : 'text-danger'}">${l.qty >= 0 ? '+' : ''}${fmtNum(l.qty)} ${m ? m.baseUnit : ''}</td>
+            <td style="text-align:right;" class="mono">${l.cost >= 0 ? '+' : '−'}${fmtRs2(l.cost)}</td>
+            <td style="font-size:12.5px;">${l.actor}</td>
+            <td style="font-size:12px; color:var(--ink-muted);">${l.note}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ── TOAST & MASTER RENDER ────────────────────────────────────────────────────
+    let toastTimer;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function renderAll() {
+      renderControlTower();
+      renderGrn();
+      renderRecipes();
+      renderWaste();
+      renderHandover();
+      renderAudit();
+      renderLedger();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

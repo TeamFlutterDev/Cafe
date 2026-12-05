@@ -7,11 +7,10 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
-import '../../../core/widgets/app_data_table.dart';
-import '../../../core/widgets/window_class.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../admin/presentation/item_variant_screen.dart';
+import 'widgets/admin_ui.dart';
 
 /// Item Group management.
 ///
@@ -84,14 +83,14 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           Backend.getCompanyHsns(user.companyId),
         ]);
         setState(() {
-          _items = (results[0])
-              .map((e) => Item.fromJson(e))
-              .toList()
+          _items = (results[0]).map((e) => Item.fromJson(e)).toList()
             ..sort((a, b) {
               final byOrder = a.displayOrder.compareTo(b.displayOrder);
               return byOrder != 0
                   ? byOrder
-                  : a.itemName.toLowerCase().compareTo(b.itemName.toLowerCase());
+                  : a.itemName.toLowerCase().compareTo(
+                      b.itemName.toLowerCase(),
+                    );
             });
           _hsns = results[1];
         });
@@ -225,8 +224,9 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         'company_id': user.companyId,
         'item_code': _codeController.text.trim(),
         'item_name': _nameController.text.trim(),
-        'description':
-            _descController.text.trim().isEmpty ? null : _descController.text.trim(),
+        'description': _descController.text.trim().isEmpty
+            ? null
+            : _descController.text.trim(),
         'base_rate': baseRate,
         // A group is a container of selling items.
         'has_variants': true,
@@ -234,10 +234,12 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         'is_active': _isActive,
         'display_order': int.tryParse(_orderController.text.trim()) ?? 0,
         'image_url': currentImageUrl,
-        'section_label':
-            _sectionController.text.trim().isEmpty ? null : _sectionController.text.trim(),
-        'color_tag':
-            _colorTagController.text.trim().isEmpty ? null : _colorTagController.text.trim(),
+        'section_label': _sectionController.text.trim().isEmpty
+            ? null
+            : _sectionController.text.trim(),
+        'color_tag': _colorTagController.text.trim().isEmpty
+            ? null
+            : _colorTagController.text.trim(),
         'hsn_id': _selectedHsnId,
         'updated_by': user.id,
       };
@@ -321,9 +323,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   void _openVariants(Item group) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => ItemVariantScreen(item: group),
-      ),
+      MaterialPageRoute(builder: (context) => ItemVariantScreen(item: group)),
     ).then((_) {
       // Refresh after returning so variant counts / default stay in sync.
       final user = ref.read(authStateProvider).value;
@@ -335,733 +335,989 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     });
   }
 
+  // ─── Build ─────────────────────────────────────────────────────────────────
+
+  /// Section chip filter; null = all sections.
+  String? _sectionFilter;
+
+  static const _wideBreakpoint = 1100.0;
+
+  List<Item> get _visibleItems {
+    final q = _searchQuery.trim().toLowerCase();
+    return _items.where((i) {
+      if (_sectionFilter != null &&
+          (i.sectionLabel ?? 'No section') != _sectionFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return '${i.itemName} ${i.itemCode} ${i.sectionLabel ?? ''}'
+          .toLowerCase()
+          .contains(q);
+    }).toList();
+  }
+
+  void _closeEditor() => setState(() => _isEditing = false);
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = ref.watch(authStateProvider).value;
-
     if (user == null) return const SizedBox.shrink();
+    final t = AdminTokens.of(context);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
-      appBar: AppBar(
-        title: Text(
-          _isEditing
-              ? (_selectedItem == null ? 'New Item Group' : 'Edit Item Group')
-              : 'Item Group',
-          style: GoogleFonts.inter(
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
-        ),
-        centerTitle: true,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppColors.primaryAmber, AppColors.primaryOrange],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-        ),
-        leading: _isEditing
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => setState(() => _isEditing = false),
-              )
-            : null,
-        actions: [
-          if (_isEditing)
-            _isLoading
-                ? const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final wide = c.maxWidth >= _wideBreakpoint;
+            if (!wide && _isEditing) {
+              return Container(color: t.surface, child: _editorPanel());
+            }
+            final list = _listArea(c.maxWidth >= 600 ? 36 : 16, wide);
+            if (!wide) return list;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: list),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 24, 36, 24),
+                  child: SizedBox(
+                    width: 420,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: t.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: t.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _isEditing ? _editorPanel() : _emptyPanel(),
                     ),
-                  )
-                : IconButton(
-                    icon: const Icon(Icons.check_rounded),
-                    onPressed: _save,
                   ),
-        ],
+                ),
+              ],
+            );
+          },
+        ),
       ),
-      floatingActionButton: _isEditing
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _startCreateItem,
-              backgroundColor: AppColors.primaryOrange,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(
-                'Add Group',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-              ),
-            ),
-      body: _isLoading && !_isEditing
-          ? const Center(child: CircularProgressIndicator())
-          : _isEditing
-          ? _buildEditor(isDark, user)
-          : _buildItemList(isDark, user),
     );
   }
 
-  Widget _buildItemList(bool isDark, UserProfile user) {
-    if (_items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              size: 64,
-              color: AppColors.primaryAmber.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No item groups yet',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ElevatedButton(
-              onPressed: _startCreateItem,
-              child: const Text('Add First Group'),
-            ),
-          ],
+  // ─── List ──────────────────────────────────────────────────────────────────
+
+  Widget _listArea(double pad, bool wide) {
+    final items = _visibleItems;
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          pad,
+          24,
+          wide ? 22 : pad,
+          32 + MediaQuery.paddingOf(context).bottom,
         ),
+        children: [
+          AdminPageHeader(
+            title: 'Item Group',
+            subtitle: 'Menu groups. Selling items live inside each group.',
+            actions: [
+              AdminButton(
+                label: 'Refresh',
+                icon: Icons.refresh_rounded,
+                onPressed: _isLoading ? null : _loadData,
+              ),
+              AdminButton(
+                label: 'New group',
+                icon: Icons.add_rounded,
+                primary: true,
+                onPressed: _startCreateItem,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (_isLoading && _items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 80),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_items.isEmpty)
+            _emptyList()
+          else ...[
+            _filters(),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, c) => c.maxWidth >= 720
+                  ? _groupTable(items)
+                  : Column(children: [for (final i in items) _groupCard(i)]),
+            ),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 24),
+                child: Center(
+                  child: Text(
+                    'No groups match this filter.',
+                    style: GoogleFonts.inter(
+                      color: AdminTokens.of(context).muted,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _filters() {
+    final t = AdminTokens.of(context);
+    Widget chip(String label, String? value) {
+      final selected = _sectionFilter == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: (_) => setState(() => _sectionFilter = value),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: selected ? Colors.white : t.text,
+        ),
+        selectedColor: const Color(0xFF1C1C1E),
+        backgroundColor: t.surface,
+        side: BorderSide(color: selected ? Colors.transparent : t.inputBorder),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       );
     }
 
-    if (context.isWideWindow) {
-      return _buildWideItemList(isDark);
+    final counts = <String, int>{};
+    for (final i in _items) {
+      counts.update(
+        i.sectionLabel ?? 'No section',
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
     }
-
-    final q = _searchQuery.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? _items
-        : _items.where((i) {
-            return i.itemName.toLowerCase().contains(q) ||
-                i.itemCode.toLowerCase().contains(q) ||
-                (i.sectionLabel ?? '').toLowerCase().contains(q);
-          }).toList();
-
-    return Column(
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _buildSearchBar(isDark, 'Search groups by name, code, section…'),
-        Expanded(
-          child: filtered.isEmpty
-              ? _buildNoResults(isDark)
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final item = filtered[index];
-          final sellableCount = item.sellableVariants.length;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-              ),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => _startEditItem(item),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    _buildImagePreview(item.imageUrl, 21),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  item.itemName,
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13.5,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (!item.isActive) ...[
-                                const SizedBox(width: 6),
-                                _statusPill('Inactive', AppColors.error),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Text(
-                                '₹${item.baseRate.toStringAsFixed(0)}',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryOrange,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                item.sectionLabel ?? 'No Section',
-                                style: GoogleFonts.inter(
-                                  fontSize: 10.5,
-                                  color: isDark
-                                      ? AppColors.textWhiteMuted
-                                      : AppColors.textDarkMuted,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accentTeal.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(
-                                  '$sellableCount item${sellableCount == 1 ? '' : 's'}',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.accentTeal,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
-                      tooltip: 'Manage Selling Items',
-                      icon: const Icon(
-                        Icons.layers_rounded,
-                        size: 19,
-                        color: AppColors.primaryAmber,
-                      ),
-                      onPressed: () => _openVariants(item),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      onPressed: () => _confirmDelete(item),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-                    },
-                  ),
-                ),
+        chip('All · ${_items.length}', null),
+        for (final e in counts.entries) chip('${e.key} · ${e.value}', e.key),
+        SizedBox(
+          width: 260,
+          child: TextField(
+            controller: _searchController,
+            onChanged: (v) => setState(() => _searchQuery = v),
+            style: GoogleFonts.inter(fontSize: 14, color: t.text),
+            decoration: adminInputDecoration(
+              t,
+              hint: 'Search name, code or section',
+            ).copyWith(prefixIcon: Icon(Icons.search_rounded, color: t.muted)),
+          ),
         ),
       ],
     );
   }
 
-  /// Desktop/web layout: searchable/sortable/paginated table instead of a
-  /// phone-style scrolling card list.
-  Widget _buildWideItemList(bool isDark) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+  Widget _groupTable(List<Item> items) {
+    final t = AdminTokens.of(context);
+    final head = adminLabelStyle(t);
+    Widget headCell(String s, {int flex = 2, TextAlign? align}) => Expanded(
+      flex: flex,
+      child: Text(s.toUpperCase(), style: head, textAlign: align),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppDataTable<Item>(
-            title: 'Item Groups',
-            rows: _items,
-            searchText: (i) => '${i.itemName} ${i.itemCode} ${i.sectionLabel ?? ''}',
-            toolbar: [
-              FilledButton.icon(
-                onPressed: _startCreateItem,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text('Add Group', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
-                style: FilledButton.styleFrom(backgroundColor: AppColors.primaryOrange),
-              ),
-            ],
-            onRowTap: _startEditItem,
-            actions: [
-              AppRowAction<Item>('Selling Items', Icons.layers_rounded, _openVariants),
-              AppRowAction<Item>('Edit', Icons.edit_outlined, _startEditItem),
-              AppRowAction<Item>('Delete', Icons.delete_outline_rounded, _confirmDelete),
-            ],
-            columns: [
-              AppColumn<Item>(
-                label: 'Group',
-                value: (i) => i.itemName,
-                cell: (i) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildImagePreview(i.imageUrl, 16),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        i.itemName,
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              AppColumn<Item>(
-                label: 'Code',
-                value: (i) => i.itemCode,
-                minWindow: WindowClass.medium,
-              ),
-              AppColumn<Item>(
-                label: 'Rate',
-                value: (i) => i.baseRate,
-                numeric: true,
-                size: ColumnSize.S,
-                cell: (i) => Text('₹${i.baseRate.toStringAsFixed(0)}'),
-              ),
-              AppColumn<Item>(
-                label: 'Section',
-                value: (i) => i.sectionLabel ?? '',
-                minWindow: WindowClass.expanded,
-                cell: (i) => Text(i.sectionLabel ?? 'No Section'),
-              ),
-              AppColumn<Item>(
-                label: 'Items',
-                value: (i) => i.sellableVariants.length,
-                numeric: true,
-                size: ColumnSize.S,
-                cell: (i) => Text('${i.sellableVariants.length}'),
-              ),
-              AppColumn<Item>(
-                label: 'Status',
-                value: (i) => i.isActive ? 'ACTIVE' : 'INACTIVE',
-                size: ColumnSize.S,
-                cell: (i) => i.isActive
-                    ? const SizedBox.shrink()
-                    : _statusPill('INACTIVE', AppColors.error),
-              ),
-            ],
+          Container(
+            color: t.isDark ? AppColors.darkCard : const Color(0xFFFBF9F6),
+            padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+            child: Row(
+              children: [
+                headCell('Group', flex: 4),
+                headCell('Code'),
+                headCell('Section'),
+                headCell('Rate', align: TextAlign.right),
+                const SizedBox(width: 16),
+                headCell('Items'),
+                headCell('Status'),
+                const SizedBox(width: 40),
+              ],
+            ),
           ),
+          for (final i in items) _groupRow(i),
         ],
       ),
     );
   }
 
-  Widget _buildSearchBar(bool isDark, String hint) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (v) => setState(() => _searchQuery = v),
-        style: GoogleFonts.inter(fontSize: 14),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
-          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                )
-              : null,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          filled: true,
-          fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(
-              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+  Widget _groupRow(Item i) {
+    final t = AdminTokens.of(context);
+    final selected = _isEditing && _selectedItem?.id == i.id;
+    final body = GoogleFonts.inter(fontSize: 14, color: t.muted);
+    return Material(
+      color: selected ? t.selectedTint : Colors.transparent,
+      child: InkWell(
+        onTap: () => _startEditItem(i),
+        child: Opacity(
+          opacity: i.isActive ? 1 : 0.6,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: t.border),
+                left: BorderSide(
+                  color: selected ? AdminTokens.primary : Colors.transparent,
+                  width: 3,
+                ),
+              ),
             ),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(
-              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+            padding: const EdgeInsets.fromLTRB(17, 10, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Row(
+                    children: [
+                      _thumb(i.imageUrl, i.colorTag, size: 40),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              i.itemName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: t.text,
+                              ),
+                            ),
+                            if ((i.description ?? '').isNotEmpty)
+                              Text(
+                                i.description!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  color: t.muted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    i.itemCode,
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: 14,
+                      color: t.muted,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    i.sectionLabel ?? '—',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: body,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    _money(i.baseRate),
+                    textAlign: TextAlign.right,
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: t.text,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  flex: 2,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _itemsPill(i),
+                  ),
+                ),
+                Expanded(flex: 2, child: _statusDot(i.isActive)),
+                _rowMenu(i),
+              ],
             ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.primaryAmber),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildNoResults(bool isDark) {
-    return Center(
+  Widget _groupCard(Item i) {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: t.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _startEditItem(i),
+          child: Opacity(
+            opacity: i.isActive ? 1 : 0.6,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+              child: Row(
+                children: [
+                  _thumb(i.imageUrl, i.colorTag, size: 48),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                i.itemName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: t.text,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _money(i.baseRate),
+                              style: GoogleFonts.spaceGrotesk(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: t.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${i.itemCode} · ${i.sectionLabel ?? 'No section'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: t.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            _itemsPill(i),
+                            const SizedBox(width: 10),
+                            _statusDot(i.isActive),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  _rowMenu(i),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rowMenu(Item i) {
+    final t = AdminTokens.of(context);
+    return PopupMenuButton<String>(
+      tooltip: 'More',
+      icon: Icon(Icons.more_vert_rounded, color: t.muted, size: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (v) {
+        if (v == 'items') _openVariants(i);
+        if (v == 'edit') _startEditItem(i);
+        if (v == 'delete') _confirmDelete(i);
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'items',
+          child: Text(
+            'Manage selling items',
+            style: GoogleFonts.inter(fontSize: 13),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'edit',
+          child: Text('Edit group', style: GoogleFonts.inter(fontSize: 13)),
+        ),
+        PopupMenuItem(
+          value: 'delete',
+          child: Text(
+            'Delete',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AdminTokens.danger,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _emptyList() {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 60),
+      child: Column(
+        children: [
+          Icon(Icons.inventory_2_outlined, size: 48, color: t.muted),
+          const SizedBox(height: 14),
+          Text('No item groups yet', style: adminHeadingStyle(t)),
+          const SizedBox(height: 12),
+          AdminButton(
+            label: 'Add first group',
+            icon: Icons.add_rounded,
+            primary: true,
+            onPressed: _startCreateItem,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyPanel() {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.search_off_rounded,
-            size: 48,
-            color: Colors.grey.withValues(alpha: 0.5),
-          ),
+          Icon(Icons.category_outlined, size: 40, color: t.muted),
           const SizedBox(height: 12),
+          Text('No group selected', style: adminHeadingStyle(t, size: 16)),
+          const SizedBox(height: 6),
           Text(
-            'No matches for "$_searchQuery"',
-            style: GoogleFonts.inter(fontSize: 14, color: Colors.grey),
+            'Pick a group on the left to edit it, or add a new one.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+          ),
+          const SizedBox(height: 16),
+          AdminButton(
+            label: 'New group',
+            icon: Icons.add_rounded,
+            primary: true,
+            onPressed: _startCreateItem,
           ),
         ],
       ),
     );
   }
 
-  Widget _statusPill(String label, Color color) {
+  // ─── Small pieces ──────────────────────────────────────────────────────────
+
+  static String _money(double v) =>
+      '₹${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)}';
+
+  /// Parses "#RRGGBB" / "RRGGBB" into a colour; null when not a valid hex.
+  static Color? _parseHex(String? raw) {
+    final hex = (raw ?? '').trim().replaceFirst('#', '');
+    if (hex.length != 6) return null;
+    final v = int.tryParse(hex, radix: 16);
+    return v == null ? null : Color(0xFF000000 | v);
+  }
+
+  Widget _thumb(String? url, String? colorTag, {double size = 40}) {
+    final t = AdminTokens.of(context);
+    final tag = _parseHex(colorTag);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 9,
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEditor(bool isDark, UserProfile user) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Form(
-        key: _formKey,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildImagePickerSection(),
-              const SizedBox(height: 32),
-              _buildTextField(
-                controller: _nameController,
-                label: 'Item Group Name',
-                icon: Icons.title_rounded,
-                isDark: isDark,
-                validator: _validateName,
-              ),
-              const SizedBox(height: 16),
-              _buildResponsiveRow(
-                isDark,
-                _buildTextField(
-                  controller: _codeController,
-                  label: 'Item Code',
-                  icon: Icons.qr_code_rounded,
-                  isDark: isDark,
-                  validator: _validateCode,
-                ),
-                _buildTextField(
-                  controller: _rateController,
-                  label: 'Base Rate (₹)',
-                  icon: Icons.currency_rupee_rounded,
-                  isDark: isDark,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                  ],
-                  validator: _validateRate,
-                ),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String?>(
-                isExpanded: true,
-                initialValue: _selectedHsnId,
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('No HSN / Tax'),
-                  ),
-                  ..._hsns.map(
-                    (h) => DropdownMenuItem<String?>(
-                      value: h['id'] as String,
-                      child: Text(
-                        '${h['hsn_code']} • ${(h['gst_rate'] ?? 0)}%',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _selectedHsnId = v),
-                decoration: _inputDecoration(
-                  'Default HSN / GST (variants inherit)',
-                  Icons.receipt_long_rounded,
-                  isDark,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildResponsiveRow(
-                isDark,
-                _buildTextField(
-                  controller: _sectionController,
-                  label: 'Section / Category',
-                  icon: Icons.category_rounded,
-                  isDark: isDark,
-                ),
-                _buildTextField(
-                  controller: _orderController,
-                  label: 'Display Order',
-                  icon: Icons.sort_rounded,
-                  isDark: isDark,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: _validateOrder,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                controller: _colorTagController,
-                label: 'Color Tag (hex, optional)',
-                icon: Icons.color_lens_rounded,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                controller: _descController,
-                label: 'Description',
-                icon: Icons.description_outlined,
-                isDark: isDark,
-                maxLines: 2,
-              ),
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 8),
-              _buildToggle(
-                'Active',
-                'Visible in POS',
-                _isActive,
-                (v) => setState(() => _isActive = v),
-              ),
-              _buildToggle(
-                'Taxable',
-                'Apply GST / Taxes',
-                _isTaxable,
-                (v) => setState(() => _isTaxable = v),
-              ),
-              const SizedBox(height: 24),
-              Center(
-                child: Column(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _selectedItem == null
-                          ? null
-                          : () => _openVariants(_selectedItem!),
-                      icon: const Icon(Icons.layers_rounded),
-                      label: const Text('MANAGE SELLING ITEMS'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                    if (_selectedItem == null)
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(
-                          'Save the group first to add selling items',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 40),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Two fields side-by-side on wide screens, stacked on narrow ones.
-  Widget _buildResponsiveRow(bool isDark, Widget left, Widget right) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 420) {
-          return Column(
-            children: [left, const SizedBox(height: 16), right],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: left),
-            const SizedBox(width: 16),
-            Expanded(child: right),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildImagePickerSection() {
-    return Center(
-      child: Stack(
-        children: [
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: AppColors.primaryAmber.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-              image: _pickedImageBytes != null
-                  ? DecorationImage(
-                      image: MemoryImage(_pickedImageBytes!),
-                      fit: BoxFit.cover,
-                    )
-                  : (_imageUrl != null
-                        ? DecorationImage(
-                            image: NetworkImage(_imageUrl!),
-                            fit: BoxFit.cover,
-                          )
-                        : null),
-            ),
-            child: (_pickedImage == null && _imageUrl == null)
-                ? const Icon(
-                    Icons.image_outlined,
-                    size: 40,
-                    color: AppColors.primaryAmber,
-                  )
-                : null,
-          ),
-          Positioned(
-            bottom: 0,
-            right: 0,
-            child: GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryAmber,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.camera_alt_rounded,
-                  size: 20,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImagePreview(String? url, double radius) {
-    return Container(
-      width: radius * 2,
-      height: radius * 2,
-      decoration: BoxDecoration(
-        color: AppColors.primaryAmber.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
+        color: tag?.withValues(alpha: 0.15) ?? t.accentTint,
+        borderRadius: BorderRadius.circular(10),
+        border: tag != null ? Border.all(color: tag, width: 1.5) : null,
         image: url != null
             ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover)
             : null,
       ),
       child: url == null
-          ? const Icon(
-              Icons.fastfood_outlined,
-              size: 18,
-              color: AppColors.primaryAmber,
+          ? Icon(
+              Icons.restaurant_menu_rounded,
+              size: size * 0.45,
+              color: tag ?? t.accentText,
             )
           : null,
     );
   }
 
-  Widget _buildToggle(
-    String title,
-    String subtitle,
-    bool value,
-    Function(bool) onChanged,
-  ) {
-    return SwitchListTile(
-      title: Text(
-        title,
-        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
+  Widget _itemsPill(Item i) {
+    final t = AdminTokens.of(context);
+    final n = i.sellableVariants.length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: t.accentTint,
+        borderRadius: BorderRadius.circular(999),
       ),
-      subtitle: Text(subtitle, style: GoogleFonts.inter(fontSize: 12)),
-      value: value,
-      activeThumbColor: AppColors.primaryAmber,
-      onChanged: onChanged,
-      contentPadding: EdgeInsets.zero,
+      child: Text(
+        '$n item${n == 1 ? '' : 's'}',
+        style: GoogleFonts.inter(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: t.accentText,
+        ),
+      ),
     );
   }
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    bool isDark = false,
-    TextInputType? keyboardType,
-    int maxLines = 1,
-    List<TextInputFormatter>? inputFormatters,
-    String? Function(String?)? validator,
+  Widget _statusDot(bool active) {
+    final t = AdminTokens.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: active ? AdminTokens.success : const Color(0xFF9E948A),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          active ? 'Active' : 'Inactive',
+          style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+        ),
+      ],
+    );
+  }
+
+  // ─── Editor panel ──────────────────────────────────────────────────────────
+
+  Widget _editorPanel() {
+    final t = AdminTokens.of(context);
+    return Form(
+      key: _formKey,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+            child: _editorHeader(),
+          ),
+          Divider(height: 1, color: t.border),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: _editorFields(),
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              12 + MediaQuery.paddingOf(context).bottom,
+            ),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.border)),
+            ),
+            child: Row(
+              children: [
+                AdminButton(label: 'Cancel', onPressed: _closeEditor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AdminButton(
+                    label: _selectedItem == null
+                        ? 'Create group'
+                        : 'Save group',
+                    primary: true,
+                    loading: _isLoading,
+                    onPressed: _save,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _editorHeader() {
+    final t = AdminTokens.of(context);
+    final tag = _parseHex(_colorTagController.text);
+    final ImageProvider? image = _pickedImageBytes != null
+        ? MemoryImage(_pickedImageBytes!)
+        : (_imageUrl != null ? NetworkImage(_imageUrl!) : null);
+    final name = _nameController.text.trim();
+    return Row(
+      children: [
+        Tooltip(
+          message: 'Change image',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: _pickImage,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: tag?.withValues(alpha: 0.15) ?? t.accentTint,
+                    borderRadius: BorderRadius.circular(14),
+                    border: tag != null
+                        ? Border.all(color: tag, width: 1.5)
+                        : null,
+                    image: image != null
+                        ? DecorationImage(image: image, fit: BoxFit.cover)
+                        : null,
+                  ),
+                  child: image == null
+                      ? Icon(
+                          Icons.add_photo_alternate_outlined,
+                          color: tag ?? t.accentText,
+                        )
+                      : null,
+                ),
+                Positioned(
+                  right: -4,
+                  bottom: -4,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AdminTokens.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: t.surface, width: 2),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_rounded,
+                      size: 11,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _selectedItem == null ? 'NEW GROUP' : 'EDITING',
+                style: adminLabelStyle(t),
+              ),
+              Text(
+                name.isEmpty
+                    ? (_selectedItem == null ? 'New group' : 'Edit group')
+                    : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: adminHeadingStyle(t, size: 18),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Close',
+          onPressed: _closeEditor,
+          icon: Icon(Icons.close_rounded, color: t.muted),
+        ),
+      ],
+    );
+  }
+
+  Widget _editorFields() {
+    final t = AdminTokens.of(context);
+    Widget pair(Widget a, Widget b) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 12),
+        Expanded(child: b),
+      ],
+    );
+    final hsnIds = _hsns.map((h) => h['id'] as String).toSet();
+    final sections =
+        _items
+            .map((i) => i.sectionLabel)
+            .whereType<String>()
+            .where((s) => s.trim().isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final tag = _parseHex(_colorTagController.text);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminTextField(
+          label: 'Group name',
+          controller: _nameController,
+          hint: 'e.g. Dosa',
+          validator: _validateName,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 14),
+        pair(
+          AdminTextField(
+            label: 'Item code',
+            controller: _codeController,
+            validator: _validateCode,
+          ),
+          AdminTextField(
+            label: 'Base rate (₹)',
+            controller: _rateController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            formatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+            ],
+            validator: _validateRate,
+          ),
+        ),
+        const SizedBox(height: 14),
+        AdminField(
+          label: 'Default HSN / GST',
+          child: DropdownButtonFormField<String?>(
+            key: ValueKey(_selectedHsnId),
+            isExpanded: true,
+            initialValue: hsnIds.contains(_selectedHsnId)
+                ? _selectedHsnId
+                : null,
+            style: GoogleFonts.inter(fontSize: 14, color: t.text),
+            decoration: adminInputDecoration(
+              t,
+              helper: 'Selling items inherit this unless they override it',
+            ),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('No HSN / tax'),
+              ),
+              for (final h in _hsns)
+                DropdownMenuItem<String?>(
+                  value: h['id'] as String,
+                  child: Text(
+                    '${h['hsn_code']} · ${h['gst_rate'] ?? 0}% GST',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => _selectedHsnId = v),
+          ),
+        ),
+        const SizedBox(height: 14),
+        pair(
+          AdminTextField(
+            label: 'Section',
+            controller: _sectionController,
+            hint: 'e.g. Breakfast',
+            onChanged: (_) => setState(() {}),
+          ),
+          AdminTextField(
+            label: 'Display order',
+            controller: _orderController,
+            keyboardType: TextInputType.number,
+            formatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: _validateOrder,
+          ),
+        ),
+        if (sections.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in sections)
+                _pill(
+                  s,
+                  selected: _sectionController.text.trim() == s,
+                  onTap: () => setState(() => _sectionController.text = s),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
+        AdminTextField(
+          label: 'Colour tag',
+          controller: _colorTagController,
+          hint: '#C44500',
+          helper: 'Optional hex colour shown on POS tiles',
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final hex in const [
+              '#C44500',
+              '#2E7D32',
+              '#1565C0',
+              '#6A1B9A',
+              '#00838F',
+              '#AD1457',
+              '#5D4037',
+            ])
+              _swatch(hex, selected: tag == _parseHex(hex)),
+            _pill(
+              'None',
+              selected: _colorTagController.text.trim().isEmpty,
+              onTap: () => setState(() => _colorTagController.clear()),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        AdminTextField(
+          label: 'Description',
+          controller: _descController,
+          maxLines: 2,
+        ),
+        const SizedBox(height: 16),
+        AdminSwitchTile(
+          title: 'Active',
+          subtitle: 'Visible in the POS',
+          value: _isActive,
+          onChanged: (v) => setState(() => _isActive = v),
+        ),
+        const SizedBox(height: 8),
+        AdminSwitchTile(
+          title: 'Taxable',
+          subtitle: 'Apply GST to this group',
+          value: _isTaxable,
+          onChanged: (v) => setState(() => _isTaxable = v),
+        ),
+        const SizedBox(height: 16),
+        _sellingItemsCard(),
+      ],
+    );
+  }
+
+  Widget _sellingItemsCard() {
+    final t = AdminTokens.of(context);
+    final group = _selectedItem;
+    final n = group?.sellableVariants.length ?? 0;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: t.accentTint,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.layers_rounded, color: t.accentText),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Selling items',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: t.text,
+                  ),
+                ),
+                Text(
+                  group == null
+                      ? 'Save the group first. A "Default" item is created '
+                            'for you.'
+                      : '$n item${n == 1 ? '' : 's'} in this group',
+                  style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
+                ),
+              ],
+            ),
+          ),
+          if (group != null)
+            AdminButton(
+              label: 'Manage',
+              foreground: t.accentText,
+              onPressed: () => _openVariants(group),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
   }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      validator: validator,
-      inputFormatters: inputFormatters,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      style: GoogleFonts.inter(fontSize: 14),
-      decoration: _inputDecoration(label, icon, isDark),
+    final t = AdminTokens.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? t.accentTint : t.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AdminTokens.primary : t.inputBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? t.accentText : t.text,
+          ),
+        ),
+      ),
     );
   }
 
-  InputDecoration _inputDecoration(String label, IconData? icon, bool isDark) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: icon != null ? Icon(icon, size: 20) : null,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      filled: true,
-      fillColor: isDark ? AppColors.darkElevated : AppColors.lightElevated,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+  Widget _swatch(String hex, {required bool selected}) {
+    final t = AdminTokens.of(context);
+    final c = _parseHex(hex)!;
+    return Tooltip(
+      message: hex,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => setState(() => _colorTagController.text = hex),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: c,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? t.text : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: selected
+              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+              : null,
+        ),
+      ),
     );
   }
 }
