@@ -132,6 +132,7 @@ abstract interface class PosBackend {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     bool isActive = true,
   });
@@ -140,11 +141,27 @@ abstract interface class PosBackend {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     required bool isActive,
   });
 
   Future<bool> isTableOccupied(String tableId);
+
+  // ─── CATEGORIES & SECTIONS (master lists) ──────────────
+  /// All item categories of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getItemCategories(String companyId);
+
+  /// Insert or update a category. Renaming also updates the old
+  /// `item_master.section_label` text of items linked to it.
+  Future<void> saveItemCategory(Map<String, dynamic> data);
+
+  /// All table sections of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getTableSections(String companyId);
+
+  /// Insert or update a section. Renaming also updates the old
+  /// `table_master.section` text of tables linked to it.
+  Future<void> saveTableSection(Map<String, dynamic> data);
 
   // ─── TABLE COVERS ──────────────────────────────────────
   Future<List<Map<String, dynamic>>> getCoversForSession(String sessionId);

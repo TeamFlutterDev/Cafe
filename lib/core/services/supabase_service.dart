@@ -605,6 +605,7 @@ class SupabaseService {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     bool isActive = true,
   }) async {
@@ -614,6 +615,8 @@ class SupabaseService {
       'section': (section == null || section.trim().isEmpty)
           ? 'Main'
           : section.trim(),
+      // Only sent once the Step 2 SQL has added the column.
+      'section_id': ?sectionId,
       'seating_capacity': seatingCapacity,
       'is_active': isActive,
     });
@@ -624,6 +627,7 @@ class SupabaseService {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     required bool isActive,
   }) async {
@@ -634,10 +638,62 @@ class SupabaseService {
           'section': (section == null || section.trim().isEmpty)
               ? 'Main'
               : section.trim(),
+          'section_id': ?sectionId,
           'seating_capacity': seatingCapacity,
           'is_active': isActive,
         })
         .eq('id', id);
+  }
+
+  // ─── CATEGORIES & SECTIONS (master lists) ──────────────
+  static Future<List<Map<String, dynamic>>> getItemCategories(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('item_category')
+        .select()
+        .eq('company_id', companyId)
+        .order('sort_order')
+        .order('name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  /// Upserts the category, then keeps the old `section_label` text of linked
+  /// items in step with the (possibly renamed) category name.
+  static Future<void> saveItemCategory(Map<String, dynamic> data) async {
+    await client.from('item_category').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await client
+        .from('item_master')
+        .update({'section_label': data['name']})
+        .eq('category_id', data['id'] as String);
+  }
+
+  static Future<List<Map<String, dynamic>>> getTableSections(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('table_section')
+        .select()
+        .eq('company_id', companyId)
+        .order('sort_order')
+        .order('name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  /// Upserts the section, then keeps the old `section` text of linked tables
+  /// in step with the (possibly renamed) section name.
+  static Future<void> saveTableSection(Map<String, dynamic> data) async {
+    await client.from('table_section').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await client
+        .from('table_master')
+        .update({'section': data['name']})
+        .eq('section_id', data['id'] as String);
   }
 
   /// Whether a table currently has an open session (is occupied right now).

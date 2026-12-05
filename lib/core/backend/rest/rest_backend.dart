@@ -298,12 +298,14 @@ class RestBackend implements PosBackend {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     bool isActive = true,
   }) async {
     await _api.post('/tables', body: {
       'table_number': tableNumber,
       'section': section,
+      'section_id': sectionId,
       'seating_capacity': seatingCapacity,
       'is_active': isActive,
     });
@@ -314,15 +316,41 @@ class RestBackend implements PosBackend {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     required bool isActive,
   }) async {
     await _api.patch('/tables/$id', body: {
       'table_number': tableNumber,
       'section': section,
+      'section_id': sectionId,
       'seating_capacity': seatingCapacity,
       'is_active': isActive,
     });
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getItemCategories(
+    String companyId,
+  ) async {
+    return _list(await _api.get('/item-categories'));
+  }
+
+  @override
+  Future<void> saveItemCategory(Map<String, dynamic> data) async {
+    await _api.put('/item-categories/${data['id']}', body: data);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getTableSections(
+    String companyId,
+  ) async {
+    return _list(await _api.get('/table-sections'));
+  }
+
+  @override
+  Future<void> saveTableSection(Map<String, dynamic> data) async {
+    await _api.put('/table-sections/${data['id']}', body: data);
   }
 
   @override

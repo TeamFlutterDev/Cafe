@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../admin/presentation/item_variant_screen.dart';
@@ -28,6 +29,10 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   bool _isLoading = false;
   List<Item> _items = [];
   List<Map<String, dynamic>> _hsns = [];
+
+  /// Category pick-list. Empty until the Step 2 SQL is run — the form then
+  /// keeps the old free-text "Section" field.
+  List<ItemCategory> _categories = const [];
   bool _isEditing = false;
 
   // List search
@@ -82,6 +87,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           Backend.getItemGroups(user.companyId),
           Backend.getCompanyHsns(user.companyId),
         ]);
+        final categories = await _loadCategories(user.companyId);
         setState(() {
           _items = (results[0]).map((e) => Item.fromJson(e)).toList()
             ..sort((a, b) {
@@ -93,6 +99,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
                     );
             });
           _hsns = results[1];
+          _categories = categories;
         });
       }
     } catch (e) {
@@ -100,6 +107,28 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// Loads the category pick-list; an empty list (old free-text field) when
+  /// the categories table doesn't exist yet.
+  Future<List<ItemCategory>> _loadCategories(String companyId) async {
+    try {
+      final rows = await Backend.getItemCategories(companyId);
+      return sortedCategories(rows.map(ItemCategory.fromJson));
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
+  }
+
+  /// The category whose name matches the section text, if any.
+  ItemCategory? get _matchedCategory {
+    final key = _sectionController.text.trim().toLowerCase();
+    if (key.isEmpty) return null;
+    for (final c in _categories) {
+      if (c.name.trim().toLowerCase() == key) return c;
+    }
+    return null;
   }
 
   void _showSnackBar(String message, Color color) {
@@ -237,6 +266,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         'section_label': _sectionController.text.trim().isEmpty
             ? null
             : _sectionController.text.trim(),
+        // Link to the category list once it exists (Step 2 SQL run).
+        if (_categories.isNotEmpty) 'category_id': _matchedCategory?.id,
         'color_tag': _colorTagController.text.trim().isEmpty
             ? null
             : _colorTagController.text.trim(),
@@ -1132,12 +1163,14 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         ),
         const SizedBox(height: 14),
         pair(
-          AdminTextField(
-            label: 'Section',
-            controller: _sectionController,
-            hint: 'e.g. Breakfast',
-            onChanged: (_) => setState(() {}),
-          ),
+          _categories.isNotEmpty
+              ? _categoryPicker()
+              : AdminTextField(
+                  label: 'Section',
+                  controller: _sectionController,
+                  hint: 'e.g. Breakfast',
+                  onChanged: (_) => setState(() {}),
+                ),
           AdminTextField(
             label: 'Display order',
             controller: _orderController,
@@ -1146,7 +1179,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
             validator: _validateOrder,
           ),
         ),
-        if (sections.isNotEmpty) ...[
+        if (_categories.isEmpty && sections.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -1260,6 +1293,31 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
               onPressed: () => _openVariants(group),
             ),
         ],
+      ),
+    );
+  }
+
+  static const _noCategory = 'No category';
+
+  /// Category drop-down (replaces the typed "Section" once categories exist).
+  /// Hidden categories aren't offered, but a group already using one keeps
+  /// showing it.
+  Widget _categoryPicker() {
+    final current = _sectionController.text.trim();
+    final names = [
+      _noCategory,
+      for (final c in _categories)
+        if (c.isActive || c.name == current) c.name,
+    ];
+    if (current.isNotEmpty && !names.contains(current)) names.add(current);
+    return AdminDropdown(
+      label: 'Category',
+      value: current.isEmpty ? _noCategory : current,
+      items: names,
+      onChanged: (v) => setState(
+        () => _sectionController.text = (v == null || v == _noCategory)
+            ? ''
+            : v,
       ),
     );
   }

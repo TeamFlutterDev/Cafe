@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Settings Preview (Bill no, Printers, Layout, Tax)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2; --surface: #FFFFFF; --surface-soft: #F1EDE8; --surface-tint: #FFF8F0;
+      --border: #E8E2DA; --border-strong: #D9CFC2;
+      --ink: #1C1917; --ink-muted: #78716C; --ink-subtle: #A8A29E;
+      --brand: #EA580C; --brand-hover: #C44500; --brand-soft: #FFF1E8;
+      --success: #15803D; --success-bg: #DCFCE7; --warning: #B45309; --warning-bg: #FEF3C7;
+      --danger: #DC2626; --danger-bg: #FEE2E2; --info: #2563EB; --info-bg: #DBEAFE;
+      --shadow-sm: 0 1px 2px rgba(28,25,23,.04); --shadow-md: 0 8px 24px -6px rgba(28,25,23,.10); --shadow-lg: 0 20px 44px -12px rgba(28,25,23,.22);
+      --r-m: 14px; --r-l: 20px; --fast: 150ms; --ease: cubic-bezier(.16,1,.3,1);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font-family: Inter, sans-serif; background: var(--bg); color: var(--ink); }
+    h1, h2, h3, h4 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button, input, select { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .muted { color: var(--ink-muted); }
+    header.top { padding: 24px 32px 0; }
+    header.top p { margin: 6px 0 0; color: var(--ink-muted); font-size: 14px; }
+    .tabs { display: flex; gap: 4px; padding: 16px 32px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); z-index: 10; }
+    .tab { border: 0; background: none; padding: 12px 14px; font: 700 14px Inter; color: var(--ink-muted); border-bottom: 3px solid transparent; cursor: pointer; }
+    .tab[aria-selected="true"] { color: var(--brand); border-color: var(--brand); }
+    main { padding: 24px 32px 60px; }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+    .side { position: sticky; top: 70px; display: grid; gap: 16px; }
+    .stack { display: grid; gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow-sm); padding: 18px 20px; }
+    .card h3 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .card .sub { font-size: 13px; color: var(--ink-muted); margin: 4px 0 14px; line-height: 1.5; }
+    .note { font-size: 13px; line-height: 1.6; color: var(--ink-muted); }
+    .note b { color: var(--ink); }
+    .note ul { padding-left: 18px; margin: 8px 0 0; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font: 700 11px Inter; white-space: nowrap; }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.err { background: var(--danger-bg); color: var(--danger); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.local { background: #EDE9FE; color: #6D28D9; }
+    .btn { border: 1.5px solid var(--border-strong); background: var(--surface); border-radius: var(--r-m); padding: 10px 16px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn:active { transform: none; box-shadow: none; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: var(--brand-hover); }
+    .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+    .chip { border: 1.5px solid var(--border); background: var(--surface); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); display: inline-flex; align-items: center; gap: 7px; }
+    .chip:hover { border-color: var(--border-strong); }
+    .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .seg { display: inline-flex; background: var(--surface-soft); border-radius: 12px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+    .seg button { border: 0; background: none; padding: 8px 12px; border-radius: 9px; font: 700 13px Inter; color: var(--ink-muted); cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    .field > label, .lab { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+    .input, select.input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border-strong); background: var(--surface); font: 500 14px Inter; color: var(--ink); }
+    .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .input.mono { font-family: "JetBrains Mono"; }
+    .input:disabled { background: var(--surface-soft); color: var(--ink-muted); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .srow { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+    .srow:last-child { border-bottom: 0; }
+    .srow .t { flex: 1; font-size: 14px; font-weight: 600; }
+    .srow .t small { display: block; font-weight: 500; color: var(--ink-muted); font-size: 12px; margin-top: 2px; }
+    .srow .input { width: auto; min-width: 110px; }
+    .sw { width: 42px; height: 24px; border-radius: 12px; background: var(--border-strong); position: relative; border: 0; cursor: pointer; transition: background var(--fast); flex-shrink: 0; }
+    .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--fast) var(--ease); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .sw[aria-checked="true"] { background: var(--success); }
+    .sw[aria-checked="true"]::after { transform: translateX(18px); }
+    .big-sample { font: 800 26px "JetBrains Mono"; letter-spacing: .02em; padding: 16px 18px; border-radius: var(--r-m); background: var(--ink); color: #fff; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .big-sample small { font: 600 12px Inter; color: #D6D3D1; }
+    table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.list th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); padding: 8px 10px; border-bottom: 1.5px solid var(--border-strong); }
+    table.list td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.list select.input { padding: 7px 10px; font-size: 13px; }
+
+    /* Printers */
+    .plist { display: grid; gap: 8px; }
+    .prow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-m); border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; transition: all var(--fast) var(--ease); text-align: left; width: 100%; font: inherit; color: inherit; }
+    .prow:hover { border-color: var(--border-strong); }
+    .prow[aria-current="true"] { border-color: var(--brand); background: var(--brand-soft); }
+    .prow .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-soft); display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
+    .prow b { display: block; font-size: 14px; }
+    .prow span.addr { font: 500 12px "JetBrains Mono"; color: var(--ink-muted); }
+    .conn { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .conn button { border: 1.5px solid var(--border); background: var(--surface); border-radius: var(--r-m); padding: 12px 8px; cursor: pointer; font: 700 13px Inter; display: grid; gap: 4px; justify-items: center; color: var(--ink); }
+    .conn button span { font-size: 22px; }
+    .conn button small { font-weight: 500; color: var(--ink-muted); font-size: 11px; }
+    .conn button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+    .bt { display: grid; gap: 6px; margin-bottom: 14px; }
+    .bt button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; font: 600 13px Inter; color: var(--ink); text-align: left; }
+    .bt button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+    .bt button small { margin-left: auto; font: 500 11px "JetBrains Mono"; color: var(--ink-muted); }
+
+    /* Routing */
+    .flow { display: grid; grid-template-columns: 1fr 40px 1fr; gap: 10px; align-items: start; }
+    .flow .arrow { align-self: center; text-align: center; font-size: 22px; color: var(--ink-subtle); }
+    .ticket-in { border-radius: var(--r-m); background: var(--surface-tint); border: 1px dashed var(--border-strong); padding: 12px 14px; font-size: 14px; }
+    .ticket-in div { display: flex; gap: 8px; padding: 4px 0; align-items: center; }
+    .slipbox { display: grid; gap: 10px; }
+    .slipmini { border-radius: 12px; background: #fff; border: 1px solid var(--border-strong); padding: 10px 12px; font: 600 12px "JetBrains Mono"; box-shadow: var(--shadow-sm); }
+    .slipmini .h { display: flex; align-items: center; gap: 8px; font: 800 12px Inter; margin-bottom: 6px; }
+
+    /* Receipt */
+    .paper-wrap { display: flex; justify-content: center; padding: 22px 0 8px; background: repeating-linear-gradient(45deg, #EFEAE3 0 10px, #F4F0EA 10px 20px); border-radius: var(--r-l); }
+    .paper { background: #fff; color: #111; font: 500 12px/1.45 "JetBrains Mono", monospace; padding: 16px 14px 22px; box-shadow: 0 10px 24px -8px rgba(0,0,0,.25); position: relative; }
+    .paper.w80 { width: 330px; } .paper.w58 { width: 236px; font-size: 11px; }
+    .paper::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px; background: linear-gradient(-45deg, transparent 6px, #fff 0) 0 0/12px 8px, linear-gradient(45deg, transparent 6px, #fff 0) 0 0/12px 8px; }
+    .paper .c { text-align: center; }
+    .paper .b { font-weight: 800; }
+    .paper .xl { font-size: 18px; font-weight: 800; }
+    .paper .xxl { font-size: 26px; font-weight: 800; line-height: 1.2; }
+    .paper .r { display: flex; justify-content: space-between; gap: 8px; }
+    .paper .r span:first-child { flex: 1; min-width: 0; }
+    .paper hr { border: 0; border-top: 1px dashed #555; margin: 7px 0; }
+    .paper .inv { background: #111; color: #fff; text-align: center; font-weight: 800; padding: 3px 0; margin: 4px 0; }
+    .paper .logo { width: 44px; height: 44px; border-radius: 12px; background: #111; color: #fff; display: grid; place-items: center; margin: 0 auto 6px; font: 800 22px "Plus Jakarta Sans"; }
+    .paper .qr { width: 96px; height: 96px; margin: 8px auto 2px; background:
+        conic-gradient(from 90deg at 3px 3px, #111 25%, #fff 0) 0 0/12px 12px; border: 6px solid #111; outline: 4px solid #fff; position: relative; }
+    .paper .qr::before { content: ""; position: absolute; inset: 30px; background: #fff; border: 4px solid #111; }
+    .paper .note-i { font-style: italic; }
+    .paper .strike { text-decoration: line-through; }
+    .paper-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+
+    .banner-off { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--warning-bg); color: #78350F; font-size: 13px; line-height: 1.5; }
+    .banner-off:empty { display: none; }
+    .warnline { font-size: 12px; color: var(--warning); font-weight: 600; margin-top: 6px; }
+    .grid-set { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 200px); background: var(--ink); color: #fff; border-radius: var(--r-m); padding: 12px 18px; font-size: 14px; box-shadow: var(--shadow-lg); transition: transform 300ms var(--ease); z-index: 60; }
+    .toast.on { transform: translate(-50%, 0); }
+    @media (max-width: 1100px) { .split, .grid-set { grid-template-columns: 1fr; } .side { position: static; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>Settings — bill numbers, printers, print layout, tax &amp; more</h1>
+    <p>Design preview with demo data. Admin only. Same screens in Cloud and Local mode; <span class="badge local">Local</span> marks settings that only appear in Local mode.</p>
+  </header>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="num">① Bill numbers</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="prn">② Printers</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="route">③ KOT routing</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="layout">④ Bill &amp; KOT layout</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="other">⑤ Tax &amp; other settings</button>
+  </nav>
+
+  <main>
+    <!-- ① NUMBERS -->
+    <section id="t-num">
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <h3>Bill number</h3>
+            <div class="sub">How bill numbers look. Every new restaurant starts from 1, and numbers are never typed by hand, so duplicates can’t happen.</div>
+            <div class="srow" style="border:0;padding-top:0"><span class="t">Numbering<small id="n-mode-hint"></small></span><div class="seg" id="n-mode"></div></div>
+            <div class="big-sample" id="num-sample"></div>
+            <div class="banner-off" id="n-offline"></div>
+            <div class="row3" style="margin-top:16px">
+              <div class="field"><label for="n-prefix">Prefix</label><input class="input mono" id="n-prefix" maxlength="8" /></div>
+              <div class="field"><label for="n-digits">Digits</label><select class="input" id="n-digits"><option>4</option><option>5</option><option selected>6</option></select></div>
+              <div class="field"><label for="n-sep">Separator</label><select class="input" id="n-sep"><option value="/" selected>/  (slash)</option><option value="-">-  (dash)</option></select></div>
+            </div>
+            <div class="srow"><span class="t">Include financial year<small>Resets to 1 every 1 April · e.g. 2026-27</small></span><button class="sw" role="switch" id="n-fy"></button></div>
+            <div class="srow"><span class="t">Separate series for Takeaway / Delivery<small>Takeaway bills get their own numbers</small></span><button class="sw" role="switch" id="n-ta"></button></div>
+            <div class="field" id="n-ta-row" style="margin:12px 0 0"><label for="n-ta-prefix">Takeaway prefix</label><input class="input mono" id="n-ta-prefix" maxlength="8" style="max-width:160px" /></div>
+            <div class="srow"><span class="t">Starting number<small>Always 1 for a new restaurant / new financial year</small></span><input class="input mono" value="1" disabled style="max-width:90px" /></div>
+          </div>
+          <div class="card">
+            <h3>KOT number</h3>
+            <div class="sub">Set up the same way as the bill number.</div>
+            <div class="srow" style="border:0;padding-top:0"><span class="t">Numbering</span><div class="seg" id="k-mode"></div></div>
+            <div class="big-sample" id="kot-sample"></div>
+            <div class="row3" style="margin-top:16px">
+              <div class="field"><label for="k-prefix">Prefix</label><input class="input mono" id="k-prefix" maxlength="6" /></div>
+              <div class="field"><label for="k-digits">Digits</label><select class="input" id="k-digits"><option>3</option><option selected>4</option><option>5</option></select></div>
+              <div class="field"><label for="k-sep">Separator</label><select class="input" id="k-sep"><option value="-" selected>-  (dash)</option><option value="/">/  (slash)</option><option value="">none</option></select></div>
+            </div>
+            <div class="srow"><span class="t">Reset KOT numbers<small>When the KOT count starts again from 1</small></span><div class="seg" id="k-reset"></div></div>
+            <div class="srow"><span class="t">Starting number<small>Always 1</small></span><input class="input mono" value="1" disabled style="max-width:90px" /></div>
+          </div>
+          <div class="card" id="dev-card">
+            <h3>Devices &amp; their numbers</h3>
+            <div class="sub" id="dev-sub"></div>
+            <table class="list" id="dev-table"></table>
+          </div>
+        </div>
+        <div class="side card note">
+          <h3 style="font-size:15px;color:var(--ink);margin-bottom:6px">Rules</h3>
+          <ul>
+            <li>New restaurants <b>always start at 1</b>. The starting number can’t be edited.</li>
+            <li>With financial year on, numbering restarts at 1 every <b>1 April</b>.</li>
+            <li>Changing the prefix affects <b>new bills only</b>. Old bills keep their numbers.</li>
+            <li><b>Common</b> (default): one running number for all devices. In Local mode a phone that can’t reach the server uses its device series until it reconnects.</li>
+            <li><b>Device-wise</b>: each device (P1, P2, D1…) has its own running number.</li>
+            <li>KOT numbers have the same options: prefix, digits, common / device-wise, reset daily / every FY / never.</li>
+            <li>Bill numbers on a printed bill are never reused, even if the bill is cancelled.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② PRINTERS -->
+    <section id="t-prn" hidden>
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <h3>Printers <span style="flex:1"></span><button class="btn sm primary" id="p-add">＋ Add printer</button></h3>
+            <div class="sub">Every printer in the restaurant. Thermal printers print directly — no print dialog.</div>
+            <div class="plist" id="p-list"></div>
+          </div>
+          <div class="card" id="p-form"></div>
+        </div>
+        <div class="side">
+          <div class="card">
+            <h3>This device</h3>
+            <div class="sub">Saved on this device only.</div>
+            <div class="field"><label for="d-bill">Print bills on</label><select class="input" id="d-bill"></select></div>
+            <div class="field" style="margin-bottom:0"><label for="d-rep">Print reports on</label><select class="input" id="d-rep"><option>System print dialog (A4 / A5)</option></select></div>
+          </div>
+          <div class="card note">
+            <h3 style="font-size:15px;color:var(--ink);margin-bottom:6px">Connections</h3>
+            <ul>
+              <li><b>🌐 LAN / Wi-Fi</b> — printer has an IP. Any phone or PC can use it. Best for kitchen &amp; counter.</li>
+              <li><b>🔌 USB</b> — plugged into the Windows PC.</li>
+              <li><b>📶 Bluetooth</b> — paired with a phone (portable printers).</li>
+              <li><b>🖨 System dialog</b> — normal printers, A4/A5, reports.</li>
+              <li>If a printer is off, the KOT/bill is <b>kept and retried</b>, with a red banner — never lost.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ ROUTING -->
+    <section id="t-route" hidden>
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <h3>Where KOTs print</h3>
+            <div class="sub">Choose how the kitchen gets orders.</div>
+            <div class="seg" id="r-mode" style="margin-bottom:14px"></div>
+            <div class="field" style="max-width:360px"><label for="r-default">Default KOT printer</label><select class="input" id="r-default"></select></div>
+            <div id="r-table-wrap">
+              <div class="lab" style="margin:6px 0 8px">Category → printer</div>
+              <table class="list" id="r-table"></table>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Try it: what prints where</h3>
+            <div class="sub">Tap items to add them to the sample order. The slips update instantly.</div>
+            <div class="chips" id="r-items" style="margin-bottom:14px"></div>
+            <div class="flow">
+              <div><div class="lab" style="margin-bottom:6px">Order · T5 Cover 1 · KOT P1-K0042</div><div class="ticket-in" id="r-order"></div></div>
+              <div class="arrow">→</div>
+              <div><div class="lab" style="margin-bottom:6px">Slips printed</div><div class="slipbox" id="r-slips"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="side card note">
+          <h3 style="font-size:15px;color:var(--ink);margin-bottom:6px">How it works</h3>
+          <ul>
+            <li><b>One printer:</b> every KOT goes to the default KOT printer. Nothing else to set.</li>
+            <li><b>By category:</b> each item goes to its category’s printer. Categories left on “Default” use the default printer.</li>
+            <li>A split KOT keeps <b>one KOT number</b>; each slip shows “1 of 2”, “2 of 2”.</li>
+            <li>A <b>CANCEL</b> slip goes to the same printer as the original item.</li>
+            <li>The kitchen screen still shows the whole KOT.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ④ LAYOUT -->
+    <section id="t-layout" hidden>
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <h3>Bill print</h3>
+            <div class="sub">Turn lines on or off — the sample bill on the right updates.</div>
+            <div class="srow"><span class="t">Paper width</span><div class="seg" id="l-paper"></div></div>
+            <div id="l-bill-sw"></div>
+            <div class="row2" style="margin-top:12px">
+              <div class="field"><label for="l-fssai">FSSAI licence no.</label><input class="input mono" id="l-fssai" maxlength="14" /></div>
+              <div class="field"><label for="l-upi">UPI ID (for the QR)</label><input class="input mono" id="l-upi" /></div>
+            </div>
+            <div class="field"><label for="l-footer">Footer text</label><input class="input" id="l-footer" /></div>
+          </div>
+          <div class="card">
+            <h3>KOT print</h3>
+            <div id="l-kot-sw"></div>
+          </div>
+          <div class="card">
+            <h3>When to print</h3>
+            <div id="l-when-sw"></div>
+            <div class="row2" style="margin-top:12px">
+              <div class="field"><label for="l-cb">Bill copies</label><select class="input" id="l-cb"><option>1</option><option>2</option></select></div>
+              <div class="field"><label for="l-ck">KOT copies</label><select class="input" id="l-ck"><option>1</option><option>2</option></select></div>
+            </div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="card">
+            <div class="paper-tabs" id="l-view"></div>
+            <div class="paper-tabs" id="l-gst"></div>
+            <div class="paper-wrap"><div class="paper w80" id="paper"></div></div>
+            <div class="note" style="margin-top:10px" id="l-hint"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑤ OTHER -->
+    <section id="t-other" hidden>
+      <div class="grid-set" id="o-grid"></div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === "style") n.style.cssText = v; else if (k.startsWith("aria-") || k === "role") n.setAttribute(k, v); else n[k] = v; } kids.forEach(k => k != null && n.append(k)); return n; };
+    const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); };
+    const rupee = n => "₹" + n.toFixed(2);
+    function sw(on, onChange) { const b = el("button", { className: "sw", role: "switch", "aria-checked": String(on) }); b.onclick = () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(v)); onChange && onChange(v); }; return b; }
+    function srow(title, sub, control) { return el("div", { className: "srow" }, [el("span", { className: "t" }, [title, sub ? el("small", { textContent: sub }) : null]), control]); }
+    function seg(box, opts, cur, onPick) { box.replaceChildren(...opts.map(([v, lab]) => { const b = el("button", { textContent: lab, "aria-pressed": String(cur === v) }); b.onclick = () => onPick(v); return b; })); }
+
+    document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+      document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+      document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "t-" + b.dataset.tab);
+    });
+
+    // ================= Shared state =================
+    const S = {
+      prefix: "CAFE", digits: 6, sep: "/", fy: true, ta: false, taPrefix: "TA", mode: "common",
+      kn: { mode: "common", prefix: "K", digits: 4, sep: "-", reset: "daily" },
+      printers: [
+        { id: "p1", name: "Counter", conn: "lan", ip: "192.168.1.50", port: "9100", paper: "80", cut: true, drawer: true, beep: false, local: false, online: true, icon: "🧾" },
+        { id: "p2", name: "Kitchen", conn: "lan", ip: "192.168.1.51", port: "9100", paper: "80", cut: true, drawer: false, beep: true, local: false, online: true, icon: "🍳" },
+        { id: "p3", name: "Juice counter", conn: "bt", bt: "RPP02N-1A2B", paper: "58", cut: false, drawer: false, beep: true, local: false, online: false, icon: "🥤" },
+        { id: "p4", name: "Office A4", conn: "sys", paper: "A4", cut: false, drawer: false, beep: false, local: false, online: true, icon: "🖨" },
+      ],
+      editing: "p1", billPrinter: "p1",
+      routeMode: "category", defaultKot: "p2",
+      routes: { Tiffin: "", Meals: "", Beverages: "p3", Sweets: "", Chinese: "" },
+      order: { "Masala Dosa": 2, "Filter Coffee": 2, "Gulab Jamun": 1 },
+      gst: "regular", view: "bill", paper: "80",
+      bill: { logo: true, gstin: true, fssai: true, hsn: false, table: true, waiter: true, pax: true, taxBreak: true, upiQr: true },
+      fssaiNo: "12422999000123", upi: "rasabhojan@okicici", footer: "Thank you! Visit again 🙏",
+      kot: { bigTable: true, waiterK: true, notesBold: true, kitchenName: true },
+      when: { autoKot: true, autoBill: true, cancelSlip: true, dupMark: true },
+    };
+    const ITEMS = [
+      { name: "Masala Dosa", kname: "M DOSA", cat: "Tiffin", rate: 90, note: "less spicy" },
+      { name: "Idli (2)", kname: "IDLI", cat: "Tiffin", rate: 50 },
+      { name: "Veg Biryani", kname: "VEG BIRY", cat: "Meals", rate: 150 },
+      { name: "Filter Coffee", kname: "F COFFEE", cat: "Beverages", rate: 30 },
+      { name: "Fresh Lime", kname: "LIME", cat: "Beverages", rate: 40 },
+      { name: "Gulab Jamun", kname: "G JAMUN", cat: "Sweets", rate: 60 },
+      { name: "Gobi Manchurian", kname: "GOBI MAN", cat: "Chinese", rate: 130 },
+    ];
+    const pById = id => S.printers.find(p => p.id === id);
+    const CONN = { lan: ["🌐", "LAN / Wi-Fi", "IP address"], usb: ["🔌", "USB", "Windows PC"], bt: ["📶", "Bluetooth", "phones"], sys: ["🖨", "System dialog", "A4 / A5"] };
+    const fyNow = "2026-27";
+
+    // ================= ① NUMBERS =================
+    // Bill: common → CAFE/2026-27/000001 ; device-wise → CAFE/P1/2026-27/000001 (restaurant prefix + device code)
+    function fmt(prefix, n, dev) { return [prefix, dev, S.fy ? fyNow : null, String(n).padStart(S.digits, "0")].filter(Boolean).join(S.sep); }
+    function kfmt(n, dev) { const p = S.kn.prefix; const num = String(n).padStart(S.kn.digits, "0"); return [dev, p + num].filter(Boolean).join(S.kn.sep || ""); }
+    const DEVS = [["Counter PC", "D1", 812, 41], ["Waiter Phone 1", "P1", 145, 12], ["Waiter Phone 2", "P2", 97, 9], ["Waiter Phone 3", "P3", 0, 0]];
+    function renderNum() {
+      const common = S.mode === "common";
+      $("n-prefix").value = S.prefix; $("n-digits").value = String(S.digits); $("n-sep").value = S.sep; $("n-ta-prefix").value = S.taPrefix;
+      $("n-fy").setAttribute("aria-checked", String(S.fy)); $("n-ta").setAttribute("aria-checked", String(S.ta)); $("n-ta-row").hidden = !S.ta;
+      seg($("n-mode"), [["common", "🔗 Common (one series)"], ["device", "📱 Device-wise"]], S.mode, v => { S.mode = v; renderNum(); });
+      $("n-mode-hint").textContent = common ? "All devices share one running number" : "Each device has its own running number";
+      const box = $("num-sample");
+      box.replaceChildren(fmt(S.prefix || "—", 1, common ? null : "P1"), el("small", { textContent: common ? "first bill (any device)" : "first bill on Phone 1" }));
+      if (S.ta) box.append(el("span", { style: "opacity:.5", textContent: "·" }), fmt(S.taPrefix || "—", 1, common ? null : "P1"), el("small", { textContent: "first takeaway bill" }));
+      $("n-offline").textContent = common ? `Local mode: the number comes from the server PC. If a phone can’t reach it, that phone bills with its device series (e.g. ${fmt(S.prefix || "CAFE", 1, "P2")}) until it reconnects — billing never stops. Cloud mode always uses the common series.` : "";
+      // KOT
+      seg($("k-mode"), [["common", "🔗 Common"], ["device", "📱 Device-wise"]], S.kn.mode, v => { S.kn = { ...S.kn, mode: v }; renderNum(); });
+      $("k-prefix").value = S.kn.prefix; $("k-digits").value = String(S.kn.digits); $("k-sep").value = S.kn.sep;
+      seg($("k-reset"), [["daily", "Every day"], ["fy", "Every financial year"], ["never", "Never"]], S.kn.reset, v => { S.kn = { ...S.kn, reset: v }; renderNum(); });
+      const kc = S.kn.mode === "common";
+      $("kot-sample").replaceChildren(kfmt(42, kc ? null : "P1"), el("small", { textContent: (S.kn.reset === "daily" ? "today’s 42nd KOT" : "42nd KOT") + (kc ? "" : " on Phone 1") }));
+      // devices
+      $("dev-sub").textContent = common ? "Common mode: all devices take the next number from one series. The device series is only used offline (Local mode)." : "Device-wise: each device continues its own series. Device codes (P1, P2, D1) are given at device setup.";
+      const t = $("dev-table");
+      const head = common ? ["Device", "Code", "Uses", "If offline (Local)"] : ["Device", "Code", "Last bill", "Next bill", "Next KOT"];
+      t.replaceChildren(el("thead", {}, [el("tr", {}, head.map(h => el("th", { textContent: h })))]));
+      const tb = el("tbody");
+      DEVS.forEach(([n, p, last, klast]) => tb.append(el("tr", {}, common
+        ? [el("td", { style: "font-weight:700", textContent: n }), el("td", { className: "mono", textContent: p }), el("td", {}, [el("span", { className: "badge ok", textContent: "Common · next " + fmt(S.prefix || "CAFE", 1055) })]), el("td", { className: "mono", textContent: fmt(S.prefix || "CAFE", 1, p) })]
+        : [el("td", { style: "font-weight:700", textContent: n }), el("td", { className: "mono", textContent: p }), el("td", { className: "mono", textContent: last ? fmt(S.prefix || "CAFE", last, p) : "—" }), el("td", { className: "mono", textContent: fmt(S.prefix || "CAFE", last + 1, p) }), el("td", { className: "mono", textContent: kfmt(klast + 1, kc ? null : p) })])));
+      t.append(tb);
+      renderPaper();
+    }
+    $("k-prefix").oninput = e => { S.kn = { ...S.kn, prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") }; renderNum(); };
+    $("k-digits").onchange = e => { S.kn = { ...S.kn, digits: +e.target.value }; renderNum(); };
+    $("k-sep").onchange = e => { S.kn = { ...S.kn, sep: e.target.value }; renderNum(); };
+    $("n-prefix").oninput = e => { S.prefix = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); renderNum(); };
+    $("n-ta-prefix").oninput = e => { S.taPrefix = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); renderNum(); };
+    $("n-digits").onchange = e => { S.digits = +e.target.value; renderNum(); };
+    $("n-sep").onchange = e => { S.sep = e.target.value; renderNum(); };
+    $("n-fy").onclick = () => { S.fy = !S.fy; renderNum(); };
+    $("n-ta").onclick = () => { S.ta = !S.ta; renderNum(); };
+
+    // ================= ② PRINTERS =================
+    function addrOf(p) { return p.conn === "lan" ? `${p.ip}:${p.port}` : p.conn === "usb" ? (p.usb || "USB001") : p.conn === "bt" ? (p.bt || "not paired") : "System print dialog"; }
+    function renderPrinters() {
+      const list = $("p-list"); list.replaceChildren();
+      S.printers.forEach(p => {
+        const r = el("button", { className: "prow", "aria-current": String(S.editing === p.id) }, [
+          el("span", { className: "ic", textContent: p.icon }),
+          el("span", { style: "flex:1;min-width:0" }, [el("b", { textContent: p.name }), el("span", { className: "addr", textContent: `${CONN[p.conn][0]} ${addrOf(p)} · ${p.paper}${/\d/.test(p.paper) && p.paper !== "A4" ? " mm" : ""}` })]),
+          el("span", { className: "badge " + (p.online ? "ok" : "err"), textContent: p.online ? "● Ready" : "● Not reachable" }),
+        ]);
+        r.onclick = () => { S.editing = p.id; renderPrinters(); };
+        list.append(r);
+      });
+      renderPForm(); renderDeviceSel(); renderRouting();
+    }
+    function renderPForm() {
+      const p = pById(S.editing), f = $("p-form"); f.replaceChildren();
+      if (!p) return;
+      const name = el("input", { className: "input", value: p.name }); name.oninput = () => { p.name = name.value; renderPrinters(); keepFocus(name); };
+      const conn = el("div", { className: "conn" });
+      Object.entries(CONN).forEach(([k, [ic, lab, sub]]) => { const b = el("button", { "aria-pressed": String(p.conn === k) }, [el("span", { textContent: ic }), lab, el("small", { textContent: sub })]); b.onclick = () => { p.conn = k; if (k === "sys") p.paper = "A4"; else if (p.paper === "A4") p.paper = "80"; renderPrinters(); }; conn.append(b); });
+      const detail = el("div");
+      if (p.conn === "lan") {
+        const ip = el("input", { className: "input mono", value: p.ip || "" }); ip.oninput = () => { p.ip = ip.value; renderPrinters(); keepFocus(ip); };
+        const port = el("input", { className: "input mono", value: p.port || "9100" }); port.oninput = () => { p.port = port.value; };
+        detail.append(el("div", { className: "row2", style: "grid-template-columns:2fr 1fr" }, [el("div", { className: "field" }, [el("label", { textContent: "Printer IP address" }), ip]), el("div", { className: "field" }, [el("label", { textContent: "Port" }), port])]),
+          el("div", { className: "muted", style: "font-size:12px;margin:-6px 0 14px", textContent: "Tip: give the printer a fixed IP in the Wi-Fi router so it never changes." }));
+      } else if (p.conn === "usb") {
+        const s = el("select", { className: "input" }, ["USB001 · EPSON TM-T82", "USB002 · TVS RP3160"].map(o => el("option", { textContent: o })));
+        detail.append(el("div", { className: "field" }, [el("label", { textContent: "USB printer (Windows)" }), s]));
+      } else if (p.conn === "bt") {
+        const box = el("div", { className: "bt" });
+        [["RPP02N-1A2B", "-58 dBm"], ["MTP-II-77C1", "-71 dBm"]].forEach(([n, sig]) => { const b = el("button", { "aria-pressed": String(p.bt === n) }, ["📶 " + n, el("small", { textContent: sig })]); b.onclick = () => { p.bt = n; renderPrinters(); }; box.append(b); });
+        detail.append(el("div", { className: "lab", style: "margin-bottom:6px", textContent: "Nearby Bluetooth printers" }), box);
+      } else {
+        detail.append(el("div", { className: "muted", style: "font-size:13px;margin-bottom:14px", textContent: "Uses the normal Windows / Android print dialog. Good for A4/A5 reports. Not used for KOTs." }));
+      }
+      const paper = el("div", { className: "seg" });
+      seg(paper, p.conn === "sys" ? [["A4", "A4"], ["A5", "A5"]] : [["80", "80 mm"], ["58", "58 mm"]], p.paper, v => { p.paper = v; renderPrinters(); });
+      const opts = p.conn === "sys" ? [] : [
+        srow("Cut paper after printing", null, sw(p.cut, v => p.cut = v)),
+        srow("Open cash drawer", "Cash bills only", sw(p.drawer, v => p.drawer = v)),
+        srow("Beep when printing", "Useful in a noisy kitchen", sw(p.beep, v => p.beep = v)),
+        srow("Print Tamil / local names", "Printed as an image — a little slower, works on all printers", sw(p.local, v => p.local = v)),
+      ];
+      const test = el("button", { className: "btn", textContent: "🧪 Test print" });
+      test.onclick = () => { test.disabled = true; test.textContent = "Printing…"; setTimeout(() => { test.disabled = false; test.textContent = "🧪 Test print"; p.online = !(p.conn === "lan" && !/^192\.168\.\d+\.\d+$/.test(p.ip || "")) && p.conn !== "bt" || (p.conn === "bt" && !!p.bt); renderPrinters(); toast(p.online ? `✓ Test page sent to ${p.name}` : `✗ Can’t reach ${p.name} — check power, cable / Wi-Fi and the IP address`); }, 800); };
+      const del = el("button", { className: "btn", style: "color:var(--danger)", textContent: "Remove" });
+      del.onclick = () => { if (S.printers.length <= 1) return toast("Keep at least one printer"); S.printers = S.printers.filter(x => x !== p); if (S.billPrinter === p.id) S.billPrinter = S.printers[0].id; if (S.defaultKot === p.id) S.defaultKot = S.printers[0].id; Object.keys(S.routes).forEach(k => { if (S.routes[k] === p.id) S.routes[k] = ""; }); S.editing = S.printers[0].id; renderPrinters(); };
+      f.append(el("h3", { textContent: `Edit “${p.name}”` }), el("div", { className: "sub", textContent: "How this printer is connected." }),
+        el("div", { className: "field" }, [el("label", { textContent: "Printer name" }), name]), el("div", { className: "lab", style: "margin-bottom:6px", textContent: "Connection" }), conn, detail,
+        srow("Paper", null, paper), ...opts,
+        el("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px" }, [del, test, el("button", { className: "btn primary", textContent: "Save", onclick: () => toast("Printer saved") })]));
+    }
+    function keepFocus(input) { setTimeout(() => { const all = [...$("p-form").querySelectorAll("input")]; const same = all.find(i => i.value === input.value); same && (same.focus(), same.setSelectionRange(99, 99)); }); }
+    $("p-add").onclick = () => { const p = { id: "p" + Date.now(), name: "New printer", conn: "lan", ip: "192.168.1.", port: "9100", paper: "80", cut: true, drawer: false, beep: false, local: false, online: false, icon: "🖨" }; S.printers = [...S.printers, p]; S.editing = p.id; renderPrinters(); };
+    function thermal() { return S.printers.filter(p => p.conn !== "sys"); }
+    function renderDeviceSel() {
+      const d = $("d-bill"); d.replaceChildren(...thermal().map(p => el("option", { value: p.id, textContent: `${p.name} (${CONN[p.conn][1]})`, selected: p.id === S.billPrinter })));
+      d.onchange = () => { S.billPrinter = d.value; };
+    }
+
+    // ================= ③ ROUTING =================
+    function renderRouting() {
+      seg($("r-mode"), [["one", "🖨 One printer for all KOTs"], ["category", "🔀 Different printer by category"]], S.routeMode, v => { S.routeMode = v; renderRouting(); });
+      const dk = $("r-default"); dk.replaceChildren(...thermal().map(p => el("option", { value: p.id, textContent: p.name, selected: p.id === S.defaultKot })));
+      dk.onchange = () => { S.defaultKot = dk.value; renderRouting(); };
+      $("r-table-wrap").hidden = S.routeMode !== "category";
+      const t = $("r-table"); t.replaceChildren(el("thead", {}, [el("tr", {}, ["Category", "Prints on"].map(h => el("th", { textContent: h })))]));
+      const tb = el("tbody");
+      Object.keys(S.routes).forEach(cat => {
+        const s = el("select", { className: "input" }, [el("option", { value: "", textContent: `Default (${pById(S.defaultKot)?.name || "—"})` }), ...thermal().map(p => el("option", { value: p.id, textContent: p.name, selected: S.routes[cat] === p.id }))]);
+        s.onchange = () => { S.routes = { ...S.routes, [cat]: s.value }; renderRouting(); };
+        tb.append(el("tr", {}, [el("td", { style: "font-weight:700", textContent: cat }), el("td", {}, [s])]));
+      });
+      t.append(tb);
+      const chips = $("r-items"); chips.replaceChildren();
+      ITEMS.forEach(i => { const q = S.order[i.name] || 0; const c = el("button", { className: "chip", "aria-pressed": String(q > 0) }, [i.name, q ? el("b", { textContent: "× " + q }) : null]); c.onclick = () => { S.order = { ...S.order, [i.name]: q >= 3 ? 0 : q + 1 }; renderRouting(); }; chips.append(c); });
+      const lines = ITEMS.filter(i => S.order[i.name]);
+      const ord = $("r-order"); ord.replaceChildren(...(lines.length ? lines.map(i => el("div", {}, [el("b", { className: "mono", textContent: S.order[i.name] + "×" }), i.name, el("span", { className: "muted", style: "margin-left:auto;font-size:12px", textContent: i.cat })])) : [el("div", { className: "muted", textContent: "Tap items above" })]));
+      const groups = {};
+      lines.forEach(i => { const pid = S.routeMode === "one" ? S.defaultKot : (S.routes[i.cat] || S.defaultKot); (groups[pid] = groups[pid] || []).push(i); });
+      const keys = Object.keys(groups), slips = $("r-slips"); slips.replaceChildren();
+      keys.forEach((pid, idx) => {
+        const p = pById(pid);
+        slips.append(el("div", { className: "slipmini" }, [el("div", { className: "h" }, [p.icon + " " + p.name, keys.length > 1 ? el("span", { className: "badge info", textContent: `${idx + 1} of ${keys.length}` }) : null, p.online ? null : el("span", { className: "badge err", textContent: "offline · will retry" })]),
+          ...groups[pid].map(i => el("div", { textContent: `${S.order[i.name]} x ${i.kname}` }))]));
+      });
+      if (!keys.length) slips.append(el("div", { className: "muted", style: "font-size:13px", textContent: "Nothing to print" }));
+    }
+
+    // ================= ④ LAYOUT =================
+    const BILL_SW = [["logo", "Logo"], ["gstin", "GSTIN", "Hidden automatically when GST type is “No GST”"], ["fssai", "FSSAI licence no.", "Required on food bills in India"], ["hsn", "HSN code per item"], ["table", "Table & covers"], ["waiter", "Waiter name"], ["pax", "Guests (pax)"], ["taxBreak", "Tax breakup (CGST / SGST)"], ["upiQr", "UPI QR with bill amount", "Customer scans and pays the exact amount"]];
+    const KOT_SW = [["bigTable", "Big table number"], ["waiterK", "Waiter name & time"], ["notesBold", "Item notes in bold", "“less spicy”, “no onion”"], ["kitchenName", "Use short kitchen names", "e.g. “M DOSA” instead of “Masala Dosa”"]];
+    const WHEN_SW = [["autoKot", "Print KOT automatically on Send"], ["autoBill", "Print bill automatically on Settle"], ["cancelSlip", "Print CANCEL slip in the kitchen", "When sent items are reduced or removed"], ["dupMark", "Mark reprints “DUPLICATE”", "Always on — required for audit", true]];
+    function swList(box, defs, obj) { box.replaceChildren(...defs.map(([k, t, sub, locked]) => { const s = sw(obj[k], v => { obj[k] = v; renderPaper(); }); if (locked) { s.disabled = true; s.style.opacity = ".6"; } return srow(t, sub, s); })); }
+    const BILL_ITEMS = [["Masala Dosa", 2, 90, "996331"], ["Filter Coffee", 2, 30, "996331"], ["Veg Biryani", 1, 150, "996331"]];
+    function line(l, r, cls = "") { return el("div", { className: "r " + cls }, [el("span", { textContent: l }), el("span", { textContent: r })]); }
+    function renderPaper() {
+      const views = [["bill", "Bill"], ["unpaid", "Print bill only"], ["dup", "Reprint"], ["kot", "KOT"], ["cancel", "CANCEL slip"]];
+      const v = $("l-view"); v.replaceChildren(...views.map(([k, lab]) => { const c = el("button", { className: "chip", textContent: lab, "aria-pressed": String(S.view === k) }); c.onclick = () => { S.view = k; renderPaper(); }; return c; }));
+      const g = $("l-gst"); const isBill = !["kot", "cancel"].includes(S.view);
+      g.hidden = !isBill;
+      g.replaceChildren(el("span", { className: "lab", style: "align-self:center", textContent: "GST type:" }), ...[["regular", "Regular"], ["composition", "Composition"], ["none", "No GST"]].map(([k, lab]) => { const c = el("button", { className: "chip", textContent: lab, "aria-pressed": String(S.gst === k) }); c.onclick = () => { S.gst = k; renderPaper(); renderOther(); }; return c; }));
+      seg($("l-paper"), [["80", "80 mm"], ["58", "58 mm"]], S.paper, x => { S.paper = x; renderPaper(); });
+      const P = $("paper"); P.className = "paper w" + S.paper; P.replaceChildren();
+      const narrow = S.paper === "58";
+      if (isBill) renderBill(P, narrow); else renderKot(P, narrow);
+      const hints = {
+        regular: "<b>Regular GST</b>: “Tax Invoice” with CGST 2.5% + SGST 2.5%.",
+        composition: "<b>Composition</b>: “Bill of Supply”, no GST added, the required line is printed, GSTIN still shown.",
+        none: "<b>No GST</b>: plain bill, no GSTIN, no tax lines.",
+      };
+      $("l-hint").innerHTML = isBill ? hints[S.gst] : (S.view === "kot" ? "KOT as the kitchen sees it." : "Printed when sent items are reduced — same printer as the original item.");
+    }
+    function renderBill(P, narrow) {
+      const B = S.bill, gst = S.gst;
+      const sub = BILL_ITEMS.reduce((a, [, q, r]) => a + q * r, 0);
+      const tax = gst === "regular" ? +(sub * 0.025).toFixed(2) : 0;
+      const raw = sub + tax * 2, total = Math.round(raw), ro = +(total - raw).toFixed(2);
+      if (S.view === "dup") P.append(el("div", { className: "inv", textContent: "*** DUPLICATE ***" }));
+      if (S.view === "unpaid") P.append(el("div", { className: "inv", textContent: "NOT PAID · CHECK BILL" }));
+      if (B.logo) P.append(el("div", { className: "logo", textContent: "R" }));
+      P.append(el("div", { className: "c xl", textContent: "RASABHOJAN CAFE" }), el("div", { className: "c", textContent: "12, Gandhi Road, Coimbatore" }), el("div", { className: "c", textContent: "Ph: 98430 12345" }));
+      if (B.gstin && gst !== "none") P.append(el("div", { className: "c", textContent: "GSTIN: 33ABCDE1234F1Z5" }));
+      if (B.fssai && S.fssaiNo) P.append(el("div", { className: "c", textContent: "FSSAI: " + S.fssaiNo }));
+      P.append(el("hr"), el("div", { className: "c b", textContent: gst === "regular" ? "TAX INVOICE" : gst === "composition" ? "BILL OF SUPPLY" : "BILL" }), el("hr"));
+      P.append(line("Bill: " + fmt(S.prefix || "CAFE", 124, S.mode === "common" ? null : "P1"), ""), line("05-12-2026  08:42 pm", ""));
+      if (B.table) P.append(line("Table: T5", narrow ? "Cv 1-2" : "Covers: 1, 2"));
+      if (B.waiter || B.pax) P.append(line(B.waiter ? "Waiter: Priya" : "", B.pax ? "Guests: 4" : ""));
+      P.append(el("hr"), line(narrow ? "Item  Qty" : "Item          Qty  Rate", "Amount", "b"), el("hr"));
+      BILL_ITEMS.forEach(([n, q, r, h]) => { P.append(line(`${n}${narrow ? "" : ""}`, (q * r).toFixed(2))); P.append(el("div", { className: "muted", style: "color:#555", textContent: `  ${q} x ${r.toFixed(2)}${B.hsn ? "  HSN " + h : ""}` })); });
+      P.append(el("hr"), line("Subtotal", sub.toFixed(2)));
+      if (gst === "regular") { if (B.taxBreak) P.append(line("CGST 2.5%", tax.toFixed(2)), line("SGST 2.5%", tax.toFixed(2))); else P.append(line("GST 5%", (tax * 2).toFixed(2))); }
+      if (ro) P.append(line("Round off", (ro > 0 ? "+" : "") + ro.toFixed(2)));
+      P.append(el("hr"), line("TOTAL", "₹" + total.toFixed(2), "xl"), el("hr"));
+      if (gst === "composition") P.append(el("div", { className: "c b", style: "font-size:11px", textContent: "Composition taxable person, not eligible to collect tax on supplies" }), el("hr"));
+      if (S.view === "bill") P.append(line("Paid: Cash", "₹500.00"), line("Change", "₹" + (500 - total).toFixed(2)));
+      if (B.upiQr && S.upi && S.view !== "dup") P.append(el("div", { className: "qr" }), el("div", { className: "c", textContent: `Scan to pay ₹${total} · ${S.upi}` }));
+      if (S.footer) P.append(el("hr"), el("div", { className: "c", textContent: S.footer }));
+    }
+    function renderKot(P, narrow) {
+      const K = S.kot, cancel = S.view === "cancel";
+      if (cancel) P.append(el("div", { className: "inv xxl", style: "font-size:22px", textContent: "✖ CANCEL ✖" }));
+      else P.append(el("div", { className: "c b", textContent: "KOT  " + kfmt(42, S.kn.mode === "common" ? null : "P1") }));
+      P.append(el("div", { className: K.bigTable ? "c xxl" : "c b", textContent: "T5 · Cover 1" }));
+      if (K.waiterK) P.append(line("Waiter: Priya", "08:42 pm"));
+      if (cancel) P.append(line("Ref KOT: " + kfmt(42, S.kn.mode === "common" ? null : "P1"), ""));
+      P.append(el("hr"));
+      const items = cancel ? [["Masala Dosa", "M DOSA", 1]] : [["Masala Dosa", "M DOSA", 2, "less spicy"], ["Veg Biryani", "VEG BIRY", 1]];
+      items.forEach(([n, k, q, note]) => {
+        P.append(el("div", { className: "r xl" }, [el("span", { textContent: (cancel ? "− " : "") + q + " x " + (K.kitchenName ? k : n) })]));
+        if (note) P.append(el("div", { className: K.notesBold ? "b" : "", textContent: "   >> " + note }));
+      });
+      if (cancel) P.append(el("hr"), el("div", { className: "b", textContent: "Reason: Customer cancelled" }), el("div", { textContent: "By: Counter 1" }));
+      P.append(el("hr"), el("div", { className: "c", textContent: "Kitchen · 1 of 1" }));
+    }
+    $("l-fssai").oninput = e => { S.fssaiNo = e.target.value.replace(/\D/g, ""); renderPaper(); };
+    $("l-upi").oninput = e => { S.upi = e.target.value.trim(); renderPaper(); };
+    $("l-footer").oninput = e => { S.footer = e.target.value; renderPaper(); };
+
+    // ================= ⑤ OTHER =================
+    function sel(opts, cur) { return el("select", { className: "input" }, opts.map(o => el("option", { textContent: o, selected: o === cur }))); }
+    function inp(v, w = 110, mono = true) { return el("input", { className: "input" + (mono ? " mono" : ""), value: v, style: `max-width:${w}px` }); }
+    function card(title, sub, rows, local) { return el("div", { className: "card" }, [el("h3", {}, [title, local ? el("span", { className: "badge local", textContent: "Local" }) : null]), sub ? el("div", { className: "sub", textContent: sub }) : el("div", { style: "height:8px" }), ...rows]); }
+    function renderOther() {
+      const gstSeg = el("div", { className: "seg" });
+      seg(gstSeg, [["regular", "Regular"], ["composition", "Composition"], ["none", "No GST"]], S.gst, v => { S.gst = v; renderOther(); renderPaper(); });
+      const gstNote = { regular: "Bills add CGST + SGST. Heading “Tax Invoice”.", composition: "Small restaurants under the composition scheme. Bills add no GST; heading “Bill of Supply” with the required line.", none: "Not GST registered. Plain bill." }[S.gst];
+      const pay = el("div", { className: "chips" }, ["💵 Cash", "📱 UPI", "💳 Card"].map(t => { const c = el("button", { className: "chip", textContent: t, "aria-pressed": "true" }); c.onclick = () => c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true")); return c; }));
+      const presets = el("div", { className: "chips" }, ["5%", "10%", "15%", "＋"].map(t => el("button", { className: "chip", textContent: t, "aria-pressed": String(t !== "＋") })));
+      $("o-grid").replaceChildren(
+        el("div", { className: "stack" }, [
+          card("Tax & charges", null, [
+            srow("GST type", null, gstSeg), el("div", { className: "muted", style: "font-size:12px;margin:-4px 0 6px", textContent: gstNote }),
+            srow("GSTIN", null, inp("33ABCDE1234F1Z5", 190)),
+            srow("Prices include GST", "Default for new items; each item can override", sw(false)),
+            srow("Round off total", null, sel(["Nearest ₹1", "No rounding"], "Nearest ₹1")),
+            srow("Service charge", "Optional only — off by default", el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("0", 70), "%"])),
+            srow("Packing charge", "Takeaway / delivery only", el("span", { style: "display:flex;gap:8px;align-items:center" }, ["₹", inp("10", 70)])),
+          ]),
+          card("Ordering & billing", null, [
+            srow("Waiter mode", "Locked flow — see waiter allocation", sel(["Each waiter on own device", "One main system (counter)"], "Each waiter on own device")),
+            srow("Ask guests (pax) when opening a table", "Default 1", sw(true)),
+            srow("Discount presets", null, presets),
+            srow("Custom discount (% or ₹)", null, sw(true)),
+            srow("Max discount without manager", null, el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("15", 70), "%"])),
+            srow("Cancel reasons", "Customer cancelled · Wrong item · Not available · Quality", el("button", { className: "btn sm", textContent: "Edit list", onclick: () => toast("Opens the reason list") })),
+            srow("Paid tables stay visible for", null, el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("3", 70), "min"])),
+            srow("Item timings (Morning / Afternoon / Night)", "Uses Menu Timings", sw(true)),
+          ]),
+          card("Payments", null, [
+            srow("Payment modes", null, pay),
+            srow("Default mode", null, sel(["Cash", "UPI", "Card"], "Cash")),
+            srow("UPI ID", "Used for the QR on bills", inp(S.upi, 210)),
+          ]),
+        ]),
+        el("div", { className: "stack" }, [
+          card("Kitchen", "Chime settings are saved per device (each kitchen screen remembers its own).", [
+            srow("New KOT chime", "This device", sw(true)),
+            srow("Chime sound", null, sel(["Bell", "Ding-dong", "Soft chime"], "Bell")),
+            srow("CANCEL alert sound", "Different sound so the kitchen notices", sel(["Alarm", "Buzzer", "Same as chime"], "Alarm")),
+            srow("Repeat chime until the KOT is opened", null, sw(false)),
+            srow("Mark KOT late after", "Turns red on the kitchen screen", el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("15", 70), "min"])),
+          ]),
+          card("Business day & region", null, [
+            srow("Day ends at", "Bills after midnight count for the previous day until this time", el("input", { className: "input mono", type: "time", value: "04:00", style: "max-width:130px" })),
+            srow("Financial year starts", null, sel(["1 April"], "1 April")),
+            srow("Timezone", null, sel(["Asia/Kolkata (IST)"], "Asia/Kolkata (IST)")),
+            srow("Report paper", null, sel(["A4", "A5"], "A4")),
+          ]),
+          card("Security", null, [
+            srow("Lock screen when idle", "Counter devices", sel(["5 min", "10 min", "30 min", "Never"], "10 min")),
+            srow("Manager approval for", null, el("div", { className: "chips", style: "justify-content:flex-end" }, ["Big discount", "Cancel after print", "Reprint"].map(t => { const c = el("button", { className: "chip", textContent: t, "aria-pressed": "true" }); c.onclick = () => c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true")); return c; }))),
+            srow("Offline login valid for", null, el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("7", 70), "days"])),
+          ]),
+          card("Server, sync & backup", "Set by our team at installation (admin PIN).", [
+            srow("Server", null, el("span", { className: "mono", style: "font-size:13px", textContent: "192.168.1.10:3306 · rasabhojan" })),
+            srow("Auto-sync every", null, sel(["15 s", "30 s", "60 s"], "30 s")),
+            srow("Remove synced data from devices after", "Unsent data is never removed", el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("7", 70), "days"])),
+            srow("Daily backup at", null, el("input", { className: "input mono", type: "time", value: "23:30", style: "max-width:130px" })),
+            srow("Backup folder", null, inp("D:\\RasaBhojanBackup", 210)),
+            srow("Keep backups for", null, el("span", { style: "display:flex;gap:8px;align-items:center" }, [inp("30", 70), "days"])),
+            srow("Last backup", null, el("span", { className: "badge ok", textContent: "✓ Today 23:30 · 18 MB" })),
+            el("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:12px" }, [el("button", { className: "btn", textContent: "Backup now", onclick: () => toast("Backup saved ✓") }), el("button", { className: "btn", textContent: "Restore…", onclick: () => toast("Restore needs the admin PIN") })]),
+          ], true),
+        ]),
+      );
+    }
+
+    // ---------- init ----------
+    $("l-fssai").value = S.fssaiNo; $("l-upi").value = S.upi; $("l-footer").value = S.footer;
+    swList($("l-bill-sw"), BILL_SW, S.bill); swList($("l-kot-sw"), KOT_SW, S.kot); swList($("l-when-sw"), WHEN_SW, S.when);
+    renderNum(); renderPrinters(); renderPaper(); renderOther();
+  </script>
+</body>
+</html>

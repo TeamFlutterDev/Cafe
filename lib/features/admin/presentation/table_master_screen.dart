@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
+import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
@@ -27,6 +28,10 @@ class TableMasterScreen extends ConsumerStatefulWidget {
 class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
   bool _isLoading = false;
   List<CafeTable> _tables = [];
+
+  /// Section pick-list. Empty until the Step 2 SQL is run — the editor then
+  /// keeps the old typed field with preset chips.
+  List<TableSection> _sections = const [];
   Object? _loadError;
 
   // Common section presets surfaced as quick-pick chips in the editor.
@@ -73,10 +78,14 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
       final data = await Backend.getTables(
         user.companyId,
       ).timeout(const Duration(seconds: 15));
+      final sections = await _loadSections(
+        user.companyId,
+      ).timeout(const Duration(seconds: 15));
       if (!mounted) return;
       setState(() {
         _tables = data.map((e) => CafeTable.fromJson(e)).toList()
           ..sort(_compareTables);
+        _sections = sections;
       });
     } on TimeoutException {
       if (mounted) setState(() => _loadError = 'timeout');
@@ -99,6 +108,26 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     final nb = int.tryParse(b.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
     if (na != null && nb != null) return na.compareTo(nb);
     return a.tableNumber.toLowerCase().compareTo(b.tableNumber.toLowerCase());
+  }
+
+  String? _sectionIdFor(String name) {
+    final key = name.trim().toLowerCase();
+    for (final s in _sections) {
+      if (s.name.trim().toLowerCase() == key) return s.id;
+    }
+    return null;
+  }
+
+  /// Loads the section pick-list; empty (old typed field) when the sections
+  /// table doesn't exist yet.
+  Future<List<TableSection>> _loadSections(String companyId) async {
+    try {
+      final rows = await Backend.getTableSections(companyId);
+      return sortedSections(rows.map(TableSection.fromJson));
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
   }
 
   /// Returns true when the table was saved, false on any failure (network,
@@ -135,6 +164,7 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           id: existing.id,
           tableNumber: tableNumber,
           section: section,
+          sectionId: _sectionIdFor(section),
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -143,6 +173,7 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           companyId: user.companyId,
           tableNumber: tableNumber,
           section: section,
+          sectionId: _sectionIdFor(section),
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -555,7 +586,13 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
       key: ValueKey('editor-${table?.id ?? 'new'}-$_editorSeq'),
       existing: table,
       initialSection: section,
-      sectionPresets: _sectionPresets,
+      sectionPresets: _sections.isEmpty
+          ? _sectionPresets
+          : [
+              for (final s in _sections)
+                if (s.isActive || s.name == table?.section) s.name,
+            ],
+      pickOnly: _sections.isNotEmpty,
       existingNumbers: _tables
           .where((x) => x.id != table?.id)
           .map((x) => x.tableNumber.toLowerCase())
@@ -714,6 +751,7 @@ class _TableEditor extends StatefulWidget {
     required this.existing,
     required this.initialSection,
     required this.sectionPresets,
+    required this.pickOnly,
     required this.existingNumbers,
     required this.onSave,
     required this.onCancel,
@@ -722,6 +760,9 @@ class _TableEditor extends StatefulWidget {
   final CafeTable? existing;
   final String? initialSection;
   final List<String> sectionPresets;
+
+  /// True when sections come from the master list: pick a chip, no typing.
+  final bool pickOnly;
   final Set<String> existingNumbers;
   final Future<bool> Function({
     required String tableNumber,
@@ -752,7 +793,12 @@ class _TableEditorState extends State<_TableEditor> {
     final e = widget.existing;
     _numberController = TextEditingController(text: e?.tableNumber ?? '');
     _sectionController = TextEditingController(
-      text: e?.section ?? widget.initialSection ?? 'Main',
+      text:
+          e?.section ??
+          widget.initialSection ??
+          (widget.pickOnly && widget.sectionPresets.isNotEmpty
+              ? widget.sectionPresets.first
+              : 'Main'),
     );
     _capacity = e?.seatingCapacity ?? 4;
     _isActive = e?.isActive ?? true;
@@ -867,6 +913,7 @@ class _TableEditorState extends State<_TableEditor> {
             label: 'Section',
             child: TextFormField(
               controller: _sectionController,
+              readOnly: widget.pickOnly,
               textCapitalization: TextCapitalization.words,
               onChanged: (_) => setState(() {}),
               style: GoogleFonts.inter(fontSize: 14, color: t.text),

@@ -153,12 +153,14 @@ class Backend {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     bool isActive = true,
   }) => _i.createTable(
     companyId: companyId,
     tableNumber: tableNumber,
     section: section,
+    sectionId: sectionId,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
   );
@@ -167,17 +169,33 @@ class Backend {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     required bool isActive,
   }) => _i.updateTable(
     id: id,
     tableNumber: tableNumber,
     section: section,
+    sectionId: sectionId,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
   );
 
   static Future<bool> isTableOccupied(String tableId) => _i.isTableOccupied(tableId);
+
+  static Future<List<Map<String, dynamic>>> getItemCategories(
+    String companyId,
+  ) => _i.getItemCategories(companyId);
+
+  static Future<void> saveItemCategory(Map<String, dynamic> data) =>
+      _i.saveItemCategory(data);
+
+  static Future<List<Map<String, dynamic>>> getTableSections(
+    String companyId,
+  ) => _i.getTableSections(companyId);
+
+  static Future<void> saveTableSection(Map<String, dynamic> data) =>
+      _i.saveTableSection(data);
 
   // ─── TABLE COVERS ──────────────────────────────────────
   static Future<List<Map<String, dynamic>>> getCoversForSession(String sessionId) =>

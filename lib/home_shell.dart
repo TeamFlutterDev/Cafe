@@ -19,6 +19,7 @@ import 'features/admin/presentation/user_master_screen.dart';
 import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
+import 'features/admin/presentation/category_section_master_screen.dart';
 import 'features/kitchen/kitchen_screen.dart';
 import 'features/admin/presentation/my_profile_screen.dart';
 import 'features/admin/presentation/stock/stock_dashboard_screen.dart';
@@ -267,6 +268,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           Icons.table_restaurant_rounded,
           'Table Master',
           TableMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageItems || p.canManageTables)
+        const _NavModule(
+          Icons.label_rounded,
+          'Categories & Sections',
+          CategorySectionMasterScreen(),
           section: section,
         ),
       if (p.canManageUsers)
