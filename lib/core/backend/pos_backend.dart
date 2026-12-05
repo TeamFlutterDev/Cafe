@@ -132,6 +132,7 @@ abstract interface class PosBackend {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     bool isActive = true,
   });
@@ -140,11 +141,27 @@ abstract interface class PosBackend {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     required bool isActive,
   });
 
   Future<bool> isTableOccupied(String tableId);
+
+  // ─── CATEGORIES & SECTIONS (master lists) ──────────────
+  /// All item categories of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getItemCategories(String companyId);
+
+  /// Insert or update a category. Renaming also updates the old
+  /// `item_master.section_label` text of items linked to it.
+  Future<void> saveItemCategory(Map<String, dynamic> data);
+
+  /// All table sections of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getTableSections(String companyId);
+
+  /// Insert or update a section. Renaming also updates the old
+  /// `table_master.section` text of tables linked to it.
+  Future<void> saveTableSection(Map<String, dynamic> data);
 
   // ─── TABLE COVERS ──────────────────────────────────────
   Future<List<Map<String, dynamic>>> getCoversForSession(String sessionId);
@@ -243,6 +260,11 @@ abstract interface class PosBackend {
   // ─── INVENTORY: RECIPE ─────────────────────────────────
   Future<List<Map<String, dynamic>>> getRecipeForVariant(String itemVariantId);
 
+  Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  });
+
   Future<void> upsertRecipeLine(Map<String, dynamic> data);
 
   Future<void> deleteRecipeLine(String id);
@@ -251,6 +273,14 @@ abstract interface class PosBackend {
 
   // ─── INVENTORY: STOCK ──────────────────────────────────
   Future<List<Map<String, dynamic>>> getCurrentStock(String companyId);
+
+  Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  });
 
   Future<List<Map<String, dynamic>>> getStaffConsumption(
     String companyId, {
@@ -264,6 +294,7 @@ abstract interface class PosBackend {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,

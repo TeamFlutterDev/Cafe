@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Animated Login UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Dark Espresso & Amber Glass (Flagship Night Shift / Moody Luxury) */
+      --bg-base: #0c0908;
+      --bg-grad-a: #16100d;
+      --bg-grad-b: #090706;
+      --stage-bg: rgba(24, 17, 13, 0.56);
+      --stage-border: rgba(255, 171, 64, 0.14);
+      --card-bg: rgba(22, 18, 16, 0.72);
+      --card-border: rgba(255, 183, 77, 0.18);
+      --card-highlight: rgba(255, 171, 0, 0.55);
+      --chip-bg: rgba(28, 22, 19, 0.78);
+      --chip-border: rgba(255, 171, 64, 0.18);
+      --input-bg: rgba(15, 12, 11, 0.68);
+      --input-bg-focus: rgba(24, 19, 16, 0.94);
+      --input-border: rgba(255, 255, 255, 0.11);
+      --ink: #f7f3ee;
+      --ink-muted: #b2a69c;
+      --ink-subtle: #786d64;
+      --brand: #ff8f00;
+      --brand-2: #ea580c;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-glow: rgba(255, 143, 0, 0.28);
+      --success: #34d399;
+      --danger: #f87171;
+      --shadow-card: 0 32px 80px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+      --shadow-chip: 0 18px 36px -12px rgba(0, 0, 0, 0.65);
+      --toolbar-bg: rgba(20, 16, 14, 0.85);
+      --toolbar-border: rgba(255, 183, 77, 0.2);
+      --mobile-hero-top: #7c2d12;
+      --mobile-hero-mid: #c2410c;
+      --mobile-hero-bot: #f59e0b;
+    }
+
+    body.light {
+      /* Warm Ivory & Terracotta Craft (Default Day Shift) */
+      --bg-base: #f7f3ed;
+      --bg-grad-a: #fffaf3;
+      --bg-grad-b: #efe6da;
+      --stage-bg: rgba(255, 251, 245, 0.66);
+      --stage-border: rgba(234, 88, 12, 0.14);
+      --card-bg: rgba(255, 255, 255, 0.86);
+      --card-border: rgba(214, 199, 182, 0.68);
+      --card-highlight: rgba(234, 88, 12, 0.55);
+      --chip-bg: rgba(255, 255, 255, 0.82);
+      --chip-border: rgba(234, 88, 12, 0.16);
+      --input-bg: rgba(249, 246, 241, 0.88);
+      --input-bg-focus: #ffffff;
+      --input-border: rgba(209, 195, 178, 0.85);
+      --ink: #231812;
+      --ink-muted: #6e5f55;
+      --ink-subtle: #9a8b80;
+      --brand: #ea580c;
+      --brand-2: #ff8f00;
+      --brand-soft: rgba(234, 88, 12, 0.1);
+      --brand-glow: rgba(234, 88, 12, 0.2);
+      --success: #15803d;
+      --danger: #dc2626;
+      --shadow-card: 0 28px 70px -18px rgba(84, 46, 18, 0.16), 0 2px 10px rgba(84, 46, 18, 0.04);
+      --shadow-chip: 0 14px 32px -12px rgba(84, 46, 18, 0.14);
+      --toolbar-bg: rgba(255, 252, 247, 0.88);
+      --toolbar-border: rgba(214, 199, 182, 0.75);
+      --mobile-hero-top: #7c2d12;
+      --mobile-hero-mid: #d95312;
+      --mobile-hero-bot: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 20% 20%, var(--bg-grad-a), var(--bg-base) 55%, var(--bg-grad-b));
+      color: var(--ink);
+      transition: background 0.55s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Ambient Canvas Backdrop ─────────────────────────────────────── */
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.03;
+      background-image: radial-gradient(currentColor 0.65px, transparent 0.65px);
+      background-size: 20px 20px;
+    }
+
+    /* ── Top Preview Controls Pill ───────────────────────────────────── */
+    .preview-dock {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--toolbar-bg);
+      border: 1px solid var(--toolbar-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.35);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .dock-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brand);
+      padding: 0 10px 0 8px;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dock-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--brand);
+      box-shadow: 0 0 10px var(--brand);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--card-border);
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dock-btn:hover {
+      color: var(--ink);
+      background: var(--brand-soft);
+    }
+
+    .dock-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      box-shadow: 0 4px 14px -3px var(--brand-glow);
+    }
+
+    /* ── In-Screen Theme Switcher (Top Right) ────────────────────────── */
+    .ui-theme-pill {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-chip);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ui-theme-pill:hover {
+      transform: translateY(-1px);
+      border-color: var(--brand);
+    }
+
+    .ui-theme-opt {
+      width: 32px;
+      height: 28px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      color: var(--ink-muted);
+      transition: all 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .ui-theme-opt.active {
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #fff;
+      box-shadow: 0 4px 12px var(--brand-glow);
+    }
+
+    /* ── Desktop Stage Layout ────────────────────────────────────────── */
+    .viewport-wrap {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 74px 28px 24px;
+    }
+
+    .desktop-shell {
+      width: 100%;
+      max-width: 1320px;
+      height: min(760px, calc(100vh - 104px));
+      display: grid;
+      grid-template-columns: 1.18fr 0.88fr;
+      gap: 32px;
+      align-items: center;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    body.mobile-mode .desktop-shell {
+      display: none;
+    }
+
+    /* ── Left Editorial Brand Stage ──────────────────────────────────── */
+    .brand-stage {
+      position: relative;
+      height: 100%;
+      border-radius: 32px;
+      padding: 38px 42px;
+      background: var(--stage-bg);
+      border: 1px solid var(--stage-border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      box-shadow: var(--shadow-chip);
+      transform-style: preserve-3d;
+      transition: transform 0.25s ease-out, background 0.45s ease;
+    }
+
+    .brand-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, var(--card-highlight), transparent 45%, rgba(255, 143, 0, 0.14));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .brand-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .crest-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(255, 143, 0, 0.2), rgba(234, 88, 12, 0.08));
+      border: 1px solid rgba(255, 171, 64, 0.35);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px -6px var(--brand-glow);
+      flex-shrink: 0;
+    }
+
+    .wordmark {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .wordmark span {
+      color: var(--brand);
+    }
+
+    .suite-pill {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      border: 1px solid var(--chip-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .suite-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 2;
+      margin-top: 10px;
+    }
+
+    .hero-greeting {
+      font-size: clamp(36px, 3.6vw, 52px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.06;
+      color: var(--ink);
+    }
+
+    .hero-sub {
+      margin-top: 10px;
+      font-size: clamp(16px, 1.45vw, 20px);
+      font-weight: 400;
+      color: var(--ink-muted);
+      max-width: 440px;
+      line-height: 1.42;
+    }
+
+    /* ── Center Orbital Showcase ─────────────────────────────────────── */
+    .orbital-stage {
+      position: relative;
+      flex: 1;
+      min-height: 280px;
+      margin: 18px 0 8px;
+      border-radius: 26px;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 143, 0, 0.14), transparent 64%),
+                  linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(0, 0, 0, 0.08));
+      border: 1px solid var(--stage-border);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    body.light .orbital-stage {
+      background: radial-gradient(circle at 50% 50%, rgba(234, 88, 12, 0.1), transparent 64%),
+                  linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 246, 236, 0.4));
+    }
+
+    .orbit-ring {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .orbit-ring-outer {
+      width: 268px;
+      height: 268px;
+      border: 1px solid rgba(255, 143, 0, 0.22);
+      box-shadow: 0 0 50px -12px var(--brand-glow) inset;
+      animation: spin-slow 26s linear infinite;
+    }
+
+    .orbit-ring-outer::after {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--brand);
+      box-shadow: 0 0 14px var(--brand);
+    }
+
+    .orbit-ring-mid {
+      width: 204px;
+      height: 204px;
+      border: 1.5px dashed rgba(255, 171, 64, 0.34);
+      animation: spin-reverse 18s linear infinite;
+    }
+
+    .orbit-core {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, rgba(255, 171, 64, 0.22), rgba(24, 15, 11, 0.92));
+      border: 1.5px solid rgba(255, 171, 64, 0.42);
+      box-shadow: 0 0 42px -6px var(--brand-glow), 0 16px 34px rgba(0, 0, 0, 0.45);
+      display: grid;
+      place-items: center;
+      z-index: 2;
+      animation: core-breathe 4.4s ease-in-out infinite;
+    }
+
+    body.light .orbit-core {
+      background: radial-gradient(circle at 32% 28%, #fff8ef, #ffebd6);
+      box-shadow: 0 0 38px -8px var(--brand-glow), 0 18px 34px -10px rgba(124, 45, 18, 0.22);
+    }
+
+    /* Floating Glass Module Chips */
+    .orbit-chip {
+      position: absolute;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--chip-bg);
+      border: 1px solid var(--chip-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-chip);
+      min-width: 174px;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease;
+    }
+
+    .orbit-chip:hover {
+      border-color: var(--brand);
+      transform: translateY(-4px) scale(1.03) !important;
+    }
+
+    .chip-tables {
+      left: 24px;
+      top: 52%;
+      transform: translateY(-50%);
+      animation: float-a 5.5s ease-in-out infinite;
+    }
+
+    .chip-kds {
+      right: 24px;
+      top: 22px;
+      animation: float-b 6.2s ease-in-out infinite;
+    }
+
+    .chip-billing {
+      right: 26px;
+      bottom: 22px;
+      animation: float-c 5.8s ease-in-out infinite;
+    }
+
+    .chip-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .chip-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .chip-meta {
+      margin-top: 3px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .live-dot.green {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse-dot 2.1s infinite;
+    }
+
+    .live-dot.amber {
+      background: var(--brand);
+      box-shadow: 0 0 8px var(--brand);
+      animation: pulse-dot 1.7s infinite;
+    }
+
+    /* ── Right Sign-In Card ──────────────────────────────────────────── */
+    .login-column {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+
+    .login-card {
+      position: relative;
+      width: 100%;
+      max-width: 450px;
+      padding: 40px 38px 36px;
+      border-radius: 30px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    /* Luminous copper top-edge hairline */
+    .login-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 16%;
+      right: 16%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--brand), #ffd180, var(--brand-2), transparent);
+      opacity: 0.9;
+    }
+
+    .login-card.shake {
+      animation: card-shake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.65), 0 24px 60px -15px rgba(220, 38, 38, 0.28);
+    }
+
+    .login-card.success-exit {
+      transform: scale(0.95) translateY(-10px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card-header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .card-emblem {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 14px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(255, 143, 0, 0.2), rgba(234, 88, 12, 0.07));
+      border: 1px solid rgba(255, 171, 64, 0.32);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 12px 26px -8px var(--brand-glow);
+    }
+
+    .card-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .card-subtitle {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    /* ── Focusable Floating Inputs ───────────────────────────────────── */
+    .field-group {
+      margin-bottom: 18px;
+    }
+
+    .field-shell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      border-radius: 16px;
+      background: var(--input-bg);
+      border: 1.5px solid var(--input-border);
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .field-shell:focus-within {
+      background: var(--input-bg-focus);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px var(--brand-soft), 0 10px 24px -10px var(--brand-glow);
+      transform: translateY(-1px);
+    }
+
+    .field-shell.error-ring {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.16);
+    }
+
+    .field-icon {
+      padding-left: 16px;
+      color: var(--ink-subtle);
+      display: grid;
+      place-items: center;
+      transition: color 0.22s ease, transform 0.22s ease;
+    }
+
+    .field-shell:focus-within .field-icon {
+      color: var(--brand);
+      transform: scale(1.08);
+    }
+
+    .field-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      padding: 17px 12px 17px 11px;
+    }
+
+    .field-input::placeholder {
+      color: var(--ink-subtle);
+      font-weight: 400;
+    }
+
+    .field-action {
+      border: none;
+      background: transparent;
+      color: var(--ink-subtle);
+      width: 40px;
+      height: 40px;
+      margin-right: 6px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    }
+
+    .field-action:hover {
+      color: var(--ink);
+      background: var(--brand-soft);
+    }
+
+    .field-action:active {
+      transform: scale(0.9);
+    }
+
+    .field-action.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.75);
+    }
+
+    /* ── Animated Gradient CTA Button ────────────────────────────────── */
+    .cta-wrap {
+      margin-top: 26px;
+    }
+
+    .cta-btn {
+      position: relative;
+      width: 100%;
+      height: 54px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #ff9d1c 0%, var(--brand) 48%, var(--brand-2) 100%);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 14px 32px -10px var(--brand-glow), 0 2px 0 rgba(255, 255, 255, 0.24) inset;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, width 0.3s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 18px 36px -8px var(--brand-glow), 0 2px 0 rgba(255, 255, 255, 0.28) inset;
+    }
+
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Specular light sweep shimmer */
+    .cta-btn::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: -40%;
+      width: 34%;
+      height: 140%;
+      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+      transform: skewX(-20deg);
+      animation: btn-shimmer 4.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .cta-btn.loading {
+      pointer-events: none;
+      opacity: 0.94;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.32);
+      border-top-color: #fff;
+      animation: spin-slow 0.75s linear infinite;
+    }
+
+    .card-footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .text-link {
+      border: none;
+      background: transparent;
+      color: var(--brand);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+      transition: opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .text-link:hover {
+      background: var(--brand-soft);
+    }
+
+    /* ── Mobile Preview Frame (390px) ────────────────────────────────── */
+    .mobile-shell {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
+    body.mobile-mode .mobile-shell {
+      display: flex;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 376px;
+      height: min(760px, calc(100vh - 102px));
+      border-radius: 44px;
+      padding: 10px;
+      background: linear-gradient(145deg, #2b2420, #120e0c);
+      box-shadow: 0 36px 80px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 36px;
+      overflow: hidden;
+      background: var(--bg-base);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-notch {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 104px;
+      height: 24px;
+      border-radius: 999px;
+      background: #0a0807;
+      z-index: 15;
+    }
+
+    .mobile-hero {
+      position: relative;
+      height: 36%;
+      min-height: 230px;
+      padding: 46px 24px 36px;
+      background: linear-gradient(155deg, var(--mobile-hero-top), var(--mobile-hero-mid) 56%, var(--mobile-hero-bot));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    .mobile-waves {
+      position: absolute;
+      inset: 0;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .mobile-crest {
+      position: relative;
+      z-index: 2;
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      background: rgba(255, 248, 240, 0.92);
+      box-shadow: 0 16px 32px rgba(62, 39, 35, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      animation: core-breathe 4s ease-in-out infinite;
+    }
+
+    .mobile-hero h2 {
+      position: relative;
+      z-index: 2;
+      margin-top: 14px;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .mobile-hero p {
+      position: relative;
+      z-index: 2;
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: rgba(255, 248, 240, 0.86);
+    }
+
+    .mobile-sheet {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      margin-top: -26px;
+      border-radius: 28px 28px 0 0;
+      background: var(--card-bg);
+      backdrop-filter: blur(24px);
+      border-top: 1px solid var(--card-border);
+      padding: 24px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    body.light .mobile-sheet {
+      background: #ffffff;
+    }
+
+    .sheet-grabber {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--card-border);
+      margin: 0 auto 18px;
+    }
+
+    /* ── Entrance Choreography Classes ───────────────────────────────── */
+    .anim-enter {
+      opacity: 0;
+      transform: translateY(16px) scale(0.985);
+    }
+
+    .play-entrance .anim-enter {
+      animation: reveal-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: var(--d, 0ms);
+    }
+
+    .play-entrance .anim-pop {
+      opacity: 0;
+      transform: scale(0.86);
+      animation: pop-spring 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      animation-delay: var(--d, 0ms);
+    }
+
+    /* ── Toast & Modals ──────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-18px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 18px;
+      border-radius: 14px;
+      background: var(--chip-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.45);
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--danger);
+    }
+
+    .toast.success {
+      border-color: rgba(52, 211, 153, 0.45);
+      color: var(--success);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 6, 5, 0.64);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fade-in 0.22s ease;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      padding: 26px;
+      border-radius: 24px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(26px);
+      box-shadow: var(--shadow-card);
+      animation: pop-spring 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .modal-box.wide {
+      max-width: 980px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .warn-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      color: #f59e0b;
+      display: grid;
+      place-items: center;
+    }
+
+    .modal-body {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--ink-muted);
+    }
+
+    .modal-actions {
+      margin-top: 22px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--card-border);
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .btn-solid {
+      border: none;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px -6px var(--brand-glow);
+    }
+
+    /* Gallery Mockups inside Modal */
+    .mockup-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .mockup-card {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      background: var(--input-bg);
+    }
+
+    .mockup-card img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    .mockup-cap {
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    /* ── Welcome Transition Overlay (After Login) ────────────────────── */
+    .welcome-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 143, 0, 0.24), var(--bg-base) 68%);
+      backdrop-filter: blur(22px);
+    }
+
+    .welcome-splash.active {
+      display: flex;
+      animation: fade-in 0.35s ease forwards;
+    }
+
+    .welcome-ring {
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, rgba(255, 143, 0, 0.22), rgba(234, 88, 12, 0.08));
+      border: 2px solid var(--brand);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 60px var(--brand-glow);
+      animation: pop-spring 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* ── Keyframes ───────────────────────────────────────────────────── */
+    @keyframes reveal-up {
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes pop-spring {
+      from { opacity: 0; transform: scale(0.84); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes spin-slow {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spin-reverse {
+      to { transform: rotate(-360deg); }
+    }
+    @keyframes core-breathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+    @keyframes float-a {
+      0%, 100% { transform: translateY(-50%) translateX(0px); }
+      50% { transform: translateY(calc(-50% - 8px)) translateX(4px); }
+    }
+    @keyframes float-b {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+    @keyframes float-c {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(8px); }
+    }
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.38); opacity: 0.65; }
+    }
+    @keyframes btn-shimmer {
+      0%, 62% { left: -45%; }
+      100% { left: 135%; }
+    }
+    @keyframes card-shake {
+      10%, 90% { transform: translateX(-3px); }
+      20%, 80% { transform: translateX(5px); }
+      30%, 50%, 70% { transform: translateX(-7px); }
+      40%, 60% { transform: translateX(7px); }
+    }
+
+    @media (max-width: 960px) {
+      .desktop-shell {
+        grid-template-columns: 1fr;
+        max-width: 460px;
+        height: auto;
+      }
+      .brand-stage {
+        display: none;
+      }
+      .ui-theme-pill {
+        top: 66px;
+        right: 14px;
+      }
+      .mockup-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="play-entrance">
+  <canvas id="ambient-canvas"></canvas>
+  <div class="noise-overlay"></div>
+
+  <!-- Top Interactive Preview Controls -->
+  <div class="preview-dock" role="toolbar" aria-label="Preview Controls">
+    <div class="dock-tag"><span class="dock-dot"></span>Live UI Preview</div>
+    <div class="dock-sep"></div>
+    <button class="dock-btn active" id="btn-desktop" onclick="setViewport('desktop')">Desktop</button>
+    <button class="dock-btn" id="btn-mobile" onclick="setViewport('mobile')">Mobile</button>
+    <div class="dock-sep"></div>
+    <button class="dock-btn" onclick="replayEntrance()">Replay Animation</button>
+    <button class="dock-btn" onclick="triggerErrorDemo()">Error Shake</button>
+    <button class="dock-btn" onclick="openSessionModal()">Device Conflict</button>
+    <button class="dock-btn" onclick="openMockupModal()">Static Mockups</button>
+  </div>
+
+  <!-- In-Screen Theme Toggle -->
+  <button class="ui-theme-pill" onclick="toggleTheme()" title="Switch Light / Dark theme" aria-label="Switch Light or Dark theme">
+    <span class="ui-theme-opt" id="opt-sun">☀</span>
+    <span class="ui-theme-opt active" id="opt-moon">☾</span>
+  </button>
+
+  <!-- Main Stage -->
+  <main class="viewport-wrap">
+    <!-- DESKTOP LAYOUT -->
+    <section class="desktop-shell">
+      <!-- Left Editorial Brand Stage -->
+      <div class="brand-stage" id="brand-stage">
+        <div class="brand-topbar anim-enter" style="--d: 40ms">
+          <div class="brand-lockup">
+            <div class="crest-badge">
+              <!-- Bespoke RasaBhojan Copper Hospitality Crest SVG -->
+              <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+                <path d="M9 12.5C9 8.9 12.1 6 16 6C19.9 6 23 8.9 23 12.5C23 13.6 22.6 14.7 21.8 15.6V22.5C21.8 24.4 20.2 26 18.3 26H13.7C11.8 26 10.2 24.4 10.2 22.5V15.6C9.4 14.7 9 13.6 9 12.5Z" stroke="#FF9E2C" stroke-width="2" fill="rgba(255,143,0,0.18)"/>
+                <path d="M12.5 18.5H19.5M13.5 22H18.5" stroke="#FFD180" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="16" cy="11.5" r="2" fill="#FFD180"/>
+              </svg>
+            </div>
+            <div class="wordmark">Rasa<span>Bhojan</span></div>
+          </div>
+          <div class="suite-pill">POS • KDS • Dining</div>
+        </div>
+
+        <div class="hero-copy">
+          <h1 class="hero-greeting anim-enter" id="desktop-greeting" style="--d: 140ms">Good afternoon,</h1>
+          <p class="hero-sub anim-enter" style="--d: 240ms">
+            Your counter, dining floor &amp; kitchen — moving in one seamless rhythm.
+          </p>
+        </div>
+
+        <div class="orbital-stage">
+          <div class="orbit-ring orbit-ring-outer"></div>
+          <div class="orbit-ring orbit-ring-mid"></div>
+
+          <div class="orbit-core anim-pop" style="--d: 220ms">
+            <svg width="62" height="62" viewBox="0 0 64 64" fill="none">
+              <defs>
+                <linearGradient id="crestGrad" x1="12" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFD180" />
+                  <stop offset="55%" stop-color="#FF8F00" />
+                  <stop offset="100%" stop-color="#C2410C" />
+                </linearGradient>
+              </defs>
+              <!-- Artisanal Spice Bowl + Chef Crown Crest -->
+              <path d="M18 27C18 19.8 24.3 14 32 14C39.7 14 46 19.8 46 27" stroke="url(#crestGrad)" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M15 31H49C48.2 41.2 41 48.5 32 48.5C23 48.5 15.8 41.2 15 31Z" fill="url(#crestGrad)" fill-opacity="0.22" stroke="url(#crestGrad)" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M23 53H41" stroke="url(#crestGrad)" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M27 23C27 20.5 29 19 29 16.5M32 22C32 19 34 17.5 34 14.5M37 23C37 20.5 39 19 39 16.5" stroke="#FFD180" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="orbit-chip chip-tables anim-pop" style="--d: 360ms">
+            <div class="chip-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10h18M5 10v8M19 10v8M9 10v4h6v-4"/>
+              </svg>
+            </div>
+            <div>
+              <div class="chip-title">Floor &amp; Tables</div>
+              <div class="chip-meta"><span class="live-dot green"></span>14 Active Tables</div>
+            </div>
+          </div>
+
+          <div class="orbit-chip chip-kds anim-pop" style="--d: 460ms">
+            <div class="chip-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v4M4.9 4.9l2.8 2.8M19.1 4.9l-2.8 2.8M4 14h16a2 2 0 0 1 2 2v2H2v-2a2 2 0 0 1 2-2Z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="chip-title">Kitchen Sync</div>
+              <div class="chip-meta"><span class="live-dot amber"></span>Live KOT Queue</div>
+            </div>
+          </div>
+
+          <div class="orbit-chip chip-billing anim-pop" style="--d: 560ms">
+            <div class="chip-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="3"/>
+                <path d="M3 10h18M7 15h4"/>
+              </svg>
+            </div>
+            <div>
+              <div class="chip-title">Instant Billing</div>
+              <div class="chip-meta">UPI • Card • Cash</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Frosted Glass Login Vault -->
+      <div class="login-column">
+        <form class="login-card anim-enter" id="desktop-card" style="--d: 180ms" onsubmit="handleSubmit(event, 'desktop')">
+          <div class="card-header">
+            <div class="card-emblem anim-pop" style="--d: 260ms">
+              <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+                <path d="M9 12.5C9 8.9 12.1 6 16 6C19.9 6 23 8.9 23 12.5C23 13.6 22.6 14.7 21.8 15.6V22.5C21.8 24.4 20.2 26 18.3 26H13.7C11.8 26 10.2 24.4 10.2 22.5V15.6C9.4 14.7 9 13.6 9 12.5Z" stroke="#FF9E2C" stroke-width="2.1" fill="rgba(255,143,0,0.2)"/>
+                <circle cx="16" cy="11.5" r="2.1" fill="#FFD180"/>
+                <path d="M13 19H19" stroke="#FFD180" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h2 class="card-title anim-enter" style="--d: 300ms">Welcome back</h2>
+            <p class="card-subtitle anim-enter" style="--d: 350ms">Sign in to your RasaBhojan workspace</p>
+          </div>
+
+          <div class="field-group anim-enter" style="--d: 420ms">
+            <div class="field-shell" id="d-email-shell">
+              <span class="field-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+              </span>
+              <input class="field-input" id="d-email" type="text" placeholder="Username or Email" autocomplete="username" oninput="syncClearBtn('d')" />
+              <button type="button" class="field-action hidden" id="d-clear" onclick="clearField('d-email','d-clear')" aria-label="Clear email">✕</button>
+            </div>
+          </div>
+
+          <div class="field-group anim-enter" style="--d: 500ms">
+            <div class="field-shell" id="d-pass-shell">
+              <span class="field-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <rect x="4" y="11" width="16" height="10" rx="3"/>
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                </svg>
+              </span>
+              <input class="field-input" id="d-pass" type="password" placeholder="Password" autocomplete="current-password" />
+              <button type="button" class="field-action" id="d-eye" onclick="togglePassword('d-pass', this)" aria-label="Show password">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+                  <circle cx="12" cy="12" r="2.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="cta-wrap anim-enter" style="--d: 580ms">
+            <button class="cta-btn" id="d-submit" type="submit">
+              <span>Sign In</span>
+            </button>
+          </div>
+
+          <div class="card-footer anim-enter" style="--d: 660ms">
+            New here?
+            <button type="button" class="text-link" onclick="showToast('Opens CompanyRegistrationScreen flow', 'success')">Register your company</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- MOBILE COMPACT LAYOUT (390px) -->
+    <section class="mobile-shell">
+      <div class="phone-frame">
+        <div class="phone-screen">
+          <div class="phone-notch"></div>
+          <div class="mobile-hero">
+            <svg class="mobile-waves" viewBox="0 0 390 260" preserveAspectRatio="none">
+              <path d="M-20 140 C 70 80, 170 210, 270 130 C 330 85, 370 115, 410 90" stroke="rgba(255,255,255,0.45)" stroke-width="2" fill="none"/>
+              <path d="M-20 175 C 90 120, 195 235, 295 160 C 345 122, 380 145, 410 125" stroke="rgba(255,230,190,0.35)" stroke-width="1.5" fill="none"/>
+            </svg>
+            <div class="mobile-crest anim-pop" style="--d: 100ms">
+              <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+                <path d="M9 12.5C9 8.9 12.1 6 16 6C19.9 6 23 8.9 23 12.5C23 13.6 22.6 14.7 21.8 15.6V22.5C21.8 24.4 20.2 26 18.3 26H13.7C11.8 26 10.2 24.4 10.2 22.5V15.6C9.4 14.7 9 13.6 9 12.5Z" stroke="#C2410C" stroke-width="2.1" fill="rgba(234,88,12,0.16)"/>
+                <circle cx="16" cy="11.5" r="2" fill="#EA580C"/>
+              </svg>
+              <span style="font-family:'Playfair Display',serif;font-size:10px;font-weight:700;color:#3E2723;">RasaBhojan</span>
+            </div>
+            <h2 class="anim-enter" id="mobile-greeting" style="--d: 200ms">Good afternoon,</h2>
+            <p class="anim-enter" style="--d: 270ms">POS • Kitchen Sync • Floor Tables</p>
+          </div>
+
+          <form class="mobile-sheet" id="mobile-card" onsubmit="handleSubmit(event, 'mobile')">
+            <div class="sheet-grabber"></div>
+            <h3 class="card-title anim-enter" style="font-size:21px;text-align:center;--d: 320ms">Sign in to RasaBhojan</h3>
+            <p class="card-subtitle anim-enter" style="text-align:center;margin-bottom:22px;--d: 360ms">Access your café counter &amp; floor</p>
+
+            <div class="field-group anim-enter" style="--d: 420ms">
+              <div class="field-shell" id="m-email-shell">
+                <span class="field-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                </span>
+                <input class="field-input" id="m-email" type="text" placeholder="Username or Email" oninput="syncClearBtn('m')" />
+                <button type="button" class="field-action hidden" id="m-clear" onclick="clearField('m-email','m-clear')" aria-label="Clear">✕</button>
+              </div>
+            </div>
+
+            <div class="field-group anim-enter" style="--d: 490ms">
+              <div class="field-shell" id="m-pass-shell">
+                <span class="field-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <rect x="4" y="11" width="16" height="10" rx="3"/>
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                  </svg>
+                </span>
+                <input class="field-input" id="m-pass" type="password" placeholder="Password" />
+                <button type="button" class="field-action" onclick="togglePassword('m-pass', this)" aria-label="Show password">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+                    <circle cx="12" cy="12" r="2.5"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="cta-wrap anim-enter" style="margin-top:16px;--d: 560ms">
+              <button class="cta-btn" id="m-submit" type="submit">
+                <span>Sign In</span>
+              </button>
+            </div>
+
+            <div class="card-footer anim-enter" style="margin-top:18px;--d: 620ms">
+              New here?
+              <button type="button" class="text-link" onclick="showToast('Opens CompanyRegistrationScreen flow', 'success')">Register your company</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Toast -->
+  <div class="toast" id="toast">
+    <span id="toast-icon">!</span>
+    <span id="toast-text">Message</span>
+  </div>
+
+  <!-- Already Signed In Dialog Preview -->
+  <div class="modal-backdrop" id="session-modal" onclick="closeModalOnBg(event, 'session-modal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <div class="warn-icon">⚠</div>
+          <span>Already Signed In</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        This account is already active on another device.<br /><br />
+        Signing in here will end the session on that device.
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" onclick="closeModal('session-modal')">Cancel</button>
+        <button class="btn-solid" onclick="closeModal('session-modal'); runLoginSuccess('desktop')">Sign In Anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generated High-Res Concept Mockups Modal -->
+  <div class="modal-backdrop" id="mockup-modal" onclick="closeModalOnBg(event, 'mockup-modal')">
+    <div class="modal-box wide">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <span>Visual Concept Renders (docs/web-view/img/)</span>
+        </div>
+        <button class="btn-ghost" onclick="closeModal('mockup-modal')">Close</button>
+      </div>
+      <div class="mockup-grid">
+        <div class="mockup-card">
+          <img src="img/login-preview-dark-desktop.jpg" alt="Dark Desktop POS Login Preview" />
+          <div class="mockup-cap">Dark Espresso &amp; Amber Glass — Desktop POS (img/login-preview-dark-desktop.jpg)</div>
+        </div>
+        <div class="mockup-card">
+          <img src="img/login-preview-light-mobile.jpg" alt="Light Desktop and Mobile Login Preview" />
+          <div class="mockup-cap">Warm Ivory Light &amp; Mobile Sheet — (img/login-preview-light-mobile.jpg)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Transition Splash -->
+  <div class="welcome-splash" id="welcome-splash">
+    <div class="welcome-ring">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#FF8F00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 13l4 4L19 7" />
+      </svg>
+    </div>
+    <h2 style="margin-top:20px;font-size:28px;font-weight:800;">Signed in to RasaBhojan</h2>
+    <p style="margin-top:8px;color:var(--ink-muted);font-size:15px;">Transitioning smoothly into your POS workspace...</p>
+    <button class="btn-solid" style="margin-top:24px;" onclick="resetAfterSuccess()">Back to Login Preview</button>
+  </div>
+
+  <script>
+    // ── Time-aware greeting matching LoginScreen._getGreeting() ──────
+    (function setGreeting() {
+      const hr = new Date().getHours();
+      let g = "Welcome back,";
+      if (hr >= 5 && hr < 12) g = "Good morning,";
+      else if (hr >= 12 && hr < 17) g = "Good afternoon,";
+      else if (hr >= 17 && hr < 22) g = "Good evening,";
+      document.getElementById("desktop-greeting").textContent = g;
+      document.getElementById("mobile-greeting").textContent = g;
+    })();
+
+    // ── Theme Switcher ───────────────────────────────────────────────
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle("light");
+      document.getElementById("opt-sun").classList.toggle("active", isLight);
+      document.getElementById("opt-moon").classList.toggle("active", !isLight);
+    }
+
+    // ── Viewport Switcher ────────────────────────────────────────────
+    function setViewport(mode) {
+      const isMobile = mode === "mobile";
+      document.body.classList.toggle("mobile-mode", isMobile);
+      document.getElementById("btn-desktop").classList.toggle("active", !isMobile);
+      document.getElementById("btn-mobile").classList.toggle("active", isMobile);
+      replayEntrance();
+    }
+
+    // ── Replay Entrance Animation ────────────────────────────────────
+    function replayEntrance() {
+      document.body.classList.remove("play-entrance");
+      void document.body.offsetWidth;
+      document.body.classList.add("play-entrance");
+    }
+
+    // ── Cursor Tilt Parallax on Desktop Editorial Stage ──────────────
+    const stage = document.getElementById("brand-stage");
+    document.addEventListener("mousemove", (e) => {
+      if (!stage || document.body.classList.contains("mobile-mode")) return;
+      const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+      stage.style.transform = `perspective(1100px) rotateY(${nx * 2.2}deg) rotateX(${-ny * 1.8}deg)`;
+    });
+
+    // ── Input Helpers ────────────────────────────────────────────────
+    function syncClearBtn(prefix) {
+      const val = document.getElementById(prefix + "-email").value;
+      document.getElementById(prefix + "-clear").classList.toggle("hidden", val.length === 0);
+    }
+
+    function clearField(inputId, btnId) {
+      const el = document.getElementById(inputId);
+      el.value = "";
+      el.focus();
+      document.getElementById(btnId).classList.add("hidden");
+    }
+
+    function togglePassword(inputId, btn) {
+      const el = document.getElementById(inputId);
+      const isHidden = el.type === "password";
+      el.type = isHidden ? "text" : "password";
+      btn.style.color = isHidden ? "var(--brand)" : "";
+    }
+
+    // ── Toast & Error Shake ──────────────────────────────────────────
+    let toastTimer = null;
+    function showToast(msg, type = "error") {
+      const el = document.getElementById("toast");
+      const icon = document.getElementById("toast-icon");
+      document.getElementById("toast-text").textContent = msg;
+      el.className = `toast show ${type}`;
+      icon.textContent = type === "success" ? "✓" : "!";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2900);
+    }
+
+    function triggerErrorDemo() {
+      const isMobile = document.body.classList.contains("mobile-mode");
+      const card = document.getElementById(isMobile ? "mobile-card" : "desktop-card");
+      const pfx = isMobile ? "m" : "d";
+      const eShell = document.getElementById(pfx + "-email-shell");
+      const pShell = document.getElementById(pfx + "-pass-shell");
+
+      card.classList.remove("shake");
+      void card.offsetWidth;
+      card.classList.add("shake");
+      eShell.classList.add("error-ring");
+      pShell.classList.add("error-ring");
+      showToast("Please enter username/email and password", "error");
+
+      setTimeout(() => {
+        card.classList.remove("shake");
+        eShell.classList.remove("error-ring");
+        pShell.classList.remove("error-ring");
+      }, 900);
+    }
+
+    // ── Login Submit Simulation ──────────────────────────────────────
+    function handleSubmit(e, mode) {
+      e.preventDefault();
+      const pfx = mode === "mobile" ? "m" : "d";
+      const email = document.getElementById(pfx + "-email").value.trim();
+      const pass = document.getElementById(pfx + "-pass").value;
+
+      if (!email || !pass) {
+        triggerErrorDemo();
+        return;
+      }
+      runLoginSuccess(mode);
+    }
+
+    function runLoginSuccess(mode) {
+      const pfx = mode === "mobile" ? "m" : "d";
+      const btn = document.getElementById(pfx + "-submit");
+      const card = document.getElementById(mode === "mobile" ? "mobile-card" : "desktop-card");
+
+      btn.classList.add("loading");
+      btn.innerHTML = `<span class="spinner"></span><span>Signing in...</span>`;
+
+      setTimeout(() => {
+        card.classList.add("success-exit");
+        setTimeout(() => {
+          document.getElementById("welcome-splash").classList.add("active");
+        }, 260);
+      }, 950);
+    }
+
+    function resetAfterSuccess() {
+      document.getElementById("welcome-splash").classList.remove("active");
+      ["desktop-card", "mobile-card"].forEach((id) => {
+        document.getElementById(id).classList.remove("success-exit");
+      });
+      ["d-submit", "m-submit"].forEach((id) => {
+        const b = document.getElementById(id);
+        b.classList.remove("loading");
+        b.innerHTML = `<span>Sign In</span>`;
+      });
+      replayEntrance();
+    }
+
+    // ── Modals ───────────────────────────────────────────────────────
+    function openSessionModal() {
+      document.getElementById("session-modal").classList.add("open");
+    }
+    function openMockupModal() {
+      document.getElementById("mockup-modal").classList.add("open");
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+    function closeModalOnBg(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    // ── Flowing Canvas Aroma Silk Ribbons & Warm Embers ──────────────
+    (function initCanvas() {
+      const canvas = document.getElementById("ambient-canvas");
+      const ctx = canvas.getContext("2d");
+      let w = 0, h = 0, t = 0;
+
+      const motes = Array.from({ length: 24 }, (_, i) => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1 + Math.random() * 2.1,
+        vy: 0.00018 + Math.random() * 0.00032,
+        phase: i * 0.7
+      }));
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      function drawRibbon(yBase, amp, freq, phaseOffset, colorA, colorB, width) {
+        const grad = ctx.createLinearGradient(0, yBase - amp, w, yBase + amp);
+        grad.addColorStop(0, colorA);
+        grad.addColorStop(0.5, colorB);
+        grad.addColorStop(1, "transparent");
+
+        ctx.beginPath();
+        for (let x = -40; x <= w + 40; x += 28) {
+          const y =
+            yBase +
+            Math.sin(x * freq + t + phaseOffset) * amp +
+            Math.cos(x * freq * 0.6 - t * 0.7) * (amp * 0.45);
+          if (x === -40) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
+
+      function frame() {
+        t += 0.0085;
+        ctx.clearRect(0, 0, w, h);
+
+        const isLight = document.body.classList.contains("light");
+
+        // Soft drifting radial glow orbs
+        ctx.save();
+        ctx.filter = "blur(95px)";
+        const orb1x = w * (0.24 + 0.09 * Math.sin(t * 0.6));
+        const orb1y = h * (0.34 + 0.08 * Math.cos(t * 0.5));
+        ctx.fillStyle = isLight ? "rgba(255, 152, 0, 0.22)" : "rgba(255, 143, 0, 0.16)";
+        ctx.beginPath();
+        ctx.arc(orb1x, orb1y, Math.min(w, h) * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+
+        const orb2x = w * (0.76 + 0.08 * Math.cos(t * 0.5));
+        const orb2y = h * (0.68 + 0.09 * Math.sin(t * 0.65));
+        ctx.fillStyle = isLight ? "rgba(234, 88, 12, 0.14)" : "rgba(234, 88, 12, 0.14)";
+        ctx.beginPath();
+        ctx.arc(orb2x, orb2y, Math.min(w, h) * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Flowing translucent silk aroma ribbons
+        drawRibbon(
+          h * 0.58,
+          64,
+          0.0032,
+          0,
+          isLight ? "rgba(234, 88, 12, 0.11)" : "rgba(255, 143, 0, 0.14)",
+          isLight ? "rgba(255, 171, 64, 0.22)" : "rgba(255, 171, 64, 0.2)",
+          46
+        );
+        drawRibbon(
+          h * 0.48,
+          52,
+          0.0026,
+          2.1,
+          isLight ? "rgba(255, 143, 0, 0.08)" : "rgba(234, 88, 12, 0.1)",
+          isLight ? "rgba(234, 88, 12, 0.16)" : "rgba(255, 209, 128, 0.14)",
+          24
+        );
+        drawRibbon(
+          h * 0.68,
+          44,
+          0.0038,
+          4.2,
+          "transparent",
+          isLight ? "rgba(255, 143, 0, 0.14)" : "rgba(255, 143, 0, 0.12)",
+          14
+        );
+
+        // Gentle rising ember motes
+        for (const m of motes) {
+          m.y -= m.vy;
+          if (m.y < -0.05) m.y = 1.05;
+          const mx = m.x * w + Math.sin(t + m.phase) * 14;
+          const my = m.y * h;
+          ctx.fillStyle = isLight ? "rgba(234, 88, 12, 0.2)" : "rgba(255, 193, 94, 0.26)";
+          ctx.beginPath();
+          ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

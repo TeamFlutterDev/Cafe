@@ -2,17 +2,16 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
-import '../../../core/widgets/app_data_table.dart';
-import '../../../core/widgets/window_class.dart';
+import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
+import 'widgets/admin_ui.dart';
 
 /// Table Master — create and edit dining tables (table layout management).
 ///
@@ -29,6 +28,10 @@ class TableMasterScreen extends ConsumerStatefulWidget {
 class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
   bool _isLoading = false;
   List<CafeTable> _tables = [];
+
+  /// Section pick-list. Empty until the Step 2 SQL is run — the editor then
+  /// keeps the old typed field with preset chips.
+  List<TableSection> _sections = const [];
   Object? _loadError;
 
   // Common section presets surfaced as quick-pick chips in the editor.
@@ -62,8 +65,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
 
   // ─── Data ──────────────────────────────────────────────────────────────────
 
+  // No `_isLoading` guard: _saveTable reloads while it is still true.
   Future<void> _loadTables() async {
-    if (_isLoading) return;
     setState(() {
       _isLoading = true;
       _loadError = null;
@@ -75,10 +78,14 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
       final data = await Backend.getTables(
         user.companyId,
       ).timeout(const Duration(seconds: 15));
+      final sections = await _loadSections(
+        user.companyId,
+      ).timeout(const Duration(seconds: 15));
       if (!mounted) return;
       setState(() {
         _tables = data.map((e) => CafeTable.fromJson(e)).toList()
           ..sort(_compareTables);
+        _sections = sections;
       });
     } on TimeoutException {
       if (mounted) setState(() => _loadError = 'timeout');
@@ -101,6 +108,26 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     final nb = int.tryParse(b.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
     if (na != null && nb != null) return na.compareTo(nb);
     return a.tableNumber.toLowerCase().compareTo(b.tableNumber.toLowerCase());
+  }
+
+  String? _sectionIdFor(String name) {
+    final key = name.trim().toLowerCase();
+    for (final s in _sections) {
+      if (s.name.trim().toLowerCase() == key) return s.id;
+    }
+    return null;
+  }
+
+  /// Loads the section pick-list; empty (old typed field) when the sections
+  /// table doesn't exist yet.
+  Future<List<TableSection>> _loadSections(String companyId) async {
+    try {
+      final rows = await Backend.getTableSections(companyId);
+      return sortedSections(rows.map(TableSection.fromJson));
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
   }
 
   /// Returns true when the table was saved, false on any failure (network,
@@ -126,8 +153,10 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           existing.id,
         ).timeout(const Duration(seconds: 10));
         if (occupied) {
-          _showError('${existing.tableName} is occupied — finish the order '
-              'before editing.');
+          _showError(
+            '${existing.tableName} is occupied — finish the order '
+            'before editing.',
+          );
           await _loadTables(); // reflect the new occupancy in the list
           return false;
         }
@@ -135,6 +164,7 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           id: existing.id,
           tableNumber: tableNumber,
           section: section,
+          sectionId: _sectionIdFor(section),
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -143,6 +173,7 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           companyId: user.companyId,
           tableNumber: tableNumber,
           section: section,
+          sectionId: _sectionIdFor(section),
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -185,448 +216,314 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
 
   // ─── Build ─────────────────────────────────────────────────────────────────
 
+  /// Section chip filter; null = all sections.
+  String? _sectionFilter;
+
+  /// Wide-layout side panel state: the table being edited (null = new), the
+  /// section a new table should default to, and whether the panel shows an
+  /// editor at all.
+  CafeTable? _editing;
+  String? _newSection;
+  bool _panelOpen = false;
+  int _editorSeq = 0;
+
+  static const _wideBreakpoint = 1000.0;
+
+  Map<String, List<CafeTable>> get _bySection {
+    final map = <String, List<CafeTable>>{};
+    for (final t in _tables) {
+      map.putIfAbsent(t.section ?? 'Main', () => []).add(t);
+    }
+    return Map.fromEntries(
+      map.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final t = AdminTokens.of(context);
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : const Color(0xFFF0F2F5),
-      appBar: AppBar(
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-        elevation: 0,
-        title: Text(
-          'Table Master',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 17),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _loadTables,
-            tooltip: 'Refresh',
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(
-            height: 1,
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showEditor(),
-        backgroundColor: AppColors.primaryOrange,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(
-          'Add Table',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: _buildBody(isDark),
-    );
-  }
-
-  Widget _buildBody(bool isDark) {
-    if (_isLoading && _tables.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_loadError != null && _tables.isEmpty) {
-      return _buildErrorState(isDark);
-    }
-    if (_tables.isEmpty) {
-      return _buildEmptyState(isDark);
-    }
-
-    if (context.isWideWindow) {
-      return _buildWideBody(isDark);
-    }
-
-    // Group by section, preserving the numeric-aware sort.
-    final sections = <String, List<CafeTable>>{};
-    for (final t in _tables) {
-      sections.putIfAbsent(t.section ?? 'Main', () => []).add(t);
-    }
-    final sectionKeys = sections.keys.toList()..sort();
-
-    return RefreshIndicator(
-      onRefresh: _loadTables,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          90 + MediaQuery.of(context).padding.bottom,
-        ),
-        children: [
-          _buildStatsHeader(isDark),
-          const SizedBox(height: 16),
-          for (final sec in sectionKeys) ...[
-            _buildSectionHeader(sec, sections[sec]!.length, isDark),
-            const SizedBox(height: 8),
-            ...sections[sec]!.map((t) => _buildTableCard(t, isDark)),
-            const SizedBox(height: 8),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// Desktop/web layout: the same data, as a searchable/sortable/paginated
-  /// table instead of a phone-style scrolling card list.
-  Widget _buildWideBody(bool isDark) {
-    return RefreshIndicator(
-      onRefresh: _loadTables,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildStatsHeader(isDark),
-            const SizedBox(height: 20),
-            AppDataTable<CafeTable>(
-              title: 'All Tables',
-              rows: _tables,
-              searchText: (t) => '${t.tableNumber} ${t.section ?? ''}',
-              toolbar: [
-                FilledButton.icon(
-                  onPressed: () => _showEditor(),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text('Add Table', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.primaryOrange),
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final wide = c.maxWidth >= _wideBreakpoint;
+            final pad = c.maxWidth >= 600 ? 36.0 : 16.0;
+            final list = RefreshIndicator(
+              onRefresh: _loadTables,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  pad,
+                  24,
+                  wide ? 22 : pad,
+                  32 + MediaQuery.paddingOf(context).bottom,
                 ),
-              ],
-              onRowTap: _onEditTap,
-              actions: [AppRowAction<CafeTable>('Edit', Icons.edit_rounded, _onEditTap)],
-              columns: [
-                AppColumn<CafeTable>(
-                  label: 'Table',
-                  value: (t) => t.tableNumber,
-                  cell: (t) => Text(
-                    'Table ${t.tableNumber}',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                AppColumn<CafeTable>(
-                  label: 'Section',
-                  value: (t) => t.section ?? 'Main',
-                  minWindow: WindowClass.medium,
-                ),
-                AppColumn<CafeTable>(
-                  label: 'Capacity',
-                  value: (t) => t.seatingCapacity,
-                  numeric: true,
-                  size: ColumnSize.S,
-                  cell: (t) => Text('${t.seatingCapacity} seats'),
-                ),
-                AppColumn<CafeTable>(
-                  label: 'Status',
-                  value: (t) => t.isOccupied
-                      ? 'OCCUPIED'
-                      : (!t.isActive ? 'INACTIVE' : 'AVAILABLE'),
-                  size: ColumnSize.S,
-                  cell: (t) {
-                    final (Color color, String label, IconData icon) = t.isOccupied
-                        ? (AppColors.error, 'OCCUPIED', Icons.lock_rounded)
-                        : !t.isActive
-                        ? (AppColors.textDarkMuted, 'INACTIVE', Icons.block_rounded)
-                        : (AppColors.success, 'AVAILABLE', Icons.check_circle_rounded);
-                    return _statusPill(color, label, icon);
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatsHeader(bool isDark) {
-    final total = _tables.length;
-    final occupied = _tables.where((t) => t.isOccupied).length;
-    final inactive = _tables.where((t) => !t.isActive).length;
-    final free = total - occupied - inactive;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primaryOrange.withValues(alpha: 0.9),
-            AppColors.primaryAmber.withValues(alpha: 0.9),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryOrange.withValues(alpha: 0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _statItem('Tables', total.toString(), Icons.table_bar_rounded),
-          ),
-          _statDivider(),
-          Expanded(
-            child: _statItem(
-              'Available',
-              free.toString(),
-              Icons.event_available_rounded,
-            ),
-          ),
-          _statDivider(),
-          Expanded(
-            child: _statItem(
-              'Occupied',
-              occupied.toString(),
-              Icons.event_busy_rounded,
-            ),
-          ),
-          _statDivider(),
-          Expanded(
-            child: _statItem(
-              'Inactive',
-              inactive.toString(),
-              Icons.block_rounded,
-            ),
-          ),
-        ],
-      ),
-    ).animate().fadeIn(duration: 250.ms);
-  }
-
-  Widget _statItem(String label, String value, IconData icon) => Column(
-    children: [
-      Icon(icon, size: 19, color: Colors.white70),
-      const SizedBox(height: 4),
-      Text(
-        value,
-        style: GoogleFonts.inter(
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-        ),
-      ),
-      Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-          color: Colors.white70,
-        ),
-      ),
-    ],
-  );
-
-  Widget _statDivider() =>
-      Container(width: 1, height: 44, color: Colors.white.withValues(alpha: 0.3));
-
-  Widget _buildSectionHeader(String section, int count, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-      child: Row(
-        children: [
-          Icon(
-            Icons.chair_alt_rounded,
-            size: 16,
-            color: isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            section.toUpperCase(),
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.5,
-              color: isDark ? AppColors.textWhite : AppColors.textDark,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-            decoration: BoxDecoration(
-              color: AppColors.primaryOrange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '$count',
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryOrange,
+                children: [
+                  _header(),
+                  const SizedBox(height: 20),
+                  ..._content(wide),
+                ],
               ),
-            ),
-          ),
-        ],
+            );
+            if (!wide) return list;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: list),
+                SizedBox(
+                  width: 360,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(0, 24, 36, 32),
+                    child: _sidePanel(),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildTableCard(CafeTable table, bool isDark) {
-    final occupied = table.isOccupied;
-    final inactive = !table.isActive;
-    final (Color statusColor, String statusLabel, IconData statusIcon) =
-        occupied
-        ? (AppColors.error, 'OCCUPIED', Icons.lock_rounded)
-        : inactive
-        ? (AppColors.textDarkMuted, 'INACTIVE', Icons.block_rounded)
-        : (AppColors.success, 'AVAILABLE', Icons.check_circle_rounded);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+  Widget _header() {
+    return AdminPageHeader(
+      title: 'Table Master',
+      subtitle: 'Lay out your floor. Tables here appear in Tables & KOT.',
+      actions: [
+        AdminButton(
+          label: 'Refresh',
+          icon: Icons.refresh_rounded,
+          onPressed: _isLoading ? null : _loadTables,
         ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: IntrinsicHeight(
-          child: Row(
+        AdminButton(
+          label: 'Add table',
+          icon: Icons.add_rounded,
+          primary: true,
+          onPressed: () => _openEditor(),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _content(bool wide) {
+    if (_isLoading && _tables.isEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.only(top: 80),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (_loadError != null && _tables.isEmpty) return [_buildErrorState()];
+    if (_tables.isEmpty) return [_buildEmptyState()];
+
+    final sections = _bySection;
+    final visible = _sectionFilter == null
+        ? sections.keys.toList()
+        : sections.keys.where((s) => s == _sectionFilter).toList();
+    return [
+      _sectionChips(sections),
+      const SizedBox(height: 18),
+      for (final s in visible) ...[
+        _sectionCard(s, sections[s]!),
+        const SizedBox(height: 18),
+      ],
+    ];
+  }
+
+  Widget _sectionChips(Map<String, List<CafeTable>> sections) {
+    Widget chip(String label, String? value) {
+      final selected = _sectionFilter == value;
+      final t = AdminTokens.of(context);
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: (_) => setState(() => _sectionFilter = value),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: selected ? Colors.white : t.text,
+        ),
+        selectedColor: const Color(0xFF1C1C1E),
+        backgroundColor: t.surface,
+        side: BorderSide(color: selected ? Colors.transparent : t.inputBorder),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        chip('All · ${_tables.length}', null),
+        for (final e in sections.entries)
+          chip('${e.key} · ${e.value.length}', e.key),
+      ],
+    );
+  }
+
+  Widget _sectionCard(String section, List<CafeTable> tables) {
+    final t = AdminTokens.of(context);
+    final seats = tables.fold<int>(0, (s, x) => s + x.seatingCapacity);
+    return AdminCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Container(width: 4, color: statusColor),
               Expanded(
-                child: InkWell(
-                  onTap: () => _onEditTap(table),
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(14),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        // Table number badge
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            table.tableNumber,
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: statusColor,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Table ${table.tableNumber}',
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: isDark
-                                      ? AppColors.textWhite
-                                      : AppColors.textDark,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.people_alt_rounded,
-                                    size: 13,
-                                    color: isDark
-                                        ? AppColors.textWhiteMuted
-                                        : AppColors.textDarkMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${table.seatingCapacity} seats',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 12,
-                                      color: isDark
-                                          ? AppColors.textWhiteMuted
-                                          : AppColors.textDarkMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  _statusPill(statusColor, statusLabel, statusIcon),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Edit affordance — locked icon when occupied.
-                        Icon(
-                          occupied ? Icons.lock_rounded : Icons.edit_rounded,
-                          size: 18,
-                          color: occupied
-                              ? AppColors.error.withValues(alpha: 0.7)
-                              : (isDark
-                                    ? AppColors.textWhiteMuted
-                                    : AppColors.textDarkMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                child: Text(section, style: adminHeadingStyle(t, size: 16)),
+              ),
+              Text(
+                '${tables.length} ${tables.length == 1 ? 'table' : 'tables'}'
+                ' · $seats seats',
+                style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, c) {
+              const gap = 12.0;
+              final cols = ((c.maxWidth + gap) / (132 + gap)).floor().clamp(
+                1,
+                12,
+              );
+              final w = (c.maxWidth - gap * (cols - 1)) / cols;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final table in tables)
+                    SizedBox(width: w, child: _tableTile(table)),
+                  SizedBox(width: w, child: _addTile(section)),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tableTile(CafeTable table) {
+    final t = AdminTokens.of(context);
+    final selected = _panelOpen && _editing?.id == table.id;
+    final (Color dot, String state) = table.isOccupied
+        ? (AppColors.tableOccupied, 'Occupied')
+        : !table.isActive
+        ? (const Color(0xFF9E948A), 'Inactive')
+        : (AdminTokens.success, 'Available');
+    return Opacity(
+      opacity: table.isActive ? 1 : 0.55,
+      child: Material(
+        color: selected ? t.selectedTint : t.subtle,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? AdminTokens.primary : t.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _onEditTap(table),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 104),
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        table.tableNumber,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.spaceGrotesk(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: t.text,
+                        ),
+                      ),
+                    ),
+                    if (table.isOccupied)
+                      const Icon(
+                        Icons.lock_rounded,
+                        size: 14,
+                        color: AppColors.tableOccupied,
+                      )
+                    else
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: dot,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: List.generate(
+                    table.seatingCapacity.clamp(0, 16),
+                    (_) => Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: t.isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFE8DCCF),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${table.seatingCapacity} seats · $state',
+                  style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _statusPill(Color color, String label, IconData icon) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 10, color: color),
-        const SizedBox(width: 3),
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 9,
-            fontWeight: FontWeight.w800,
-            color: color,
+  Widget _addTile(String section) {
+    final t = AdminTokens.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _openEditor(section: section),
+      child: CustomPaint(
+        painter: _DashedBorderPainter(color: t.inputBorder),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 104),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(8),
+          child: Text(
+            '+ Add to $section',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: t.accentText,
+            ),
           ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   void _onEditTap(CafeTable table) {
     if (table.isOccupied) {
@@ -636,154 +533,236 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
       );
       return;
     }
-    _showEditor(table: table);
+    _openEditor(table: table);
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(22),
+  /// Wide windows edit in the side panel; narrow ones in a bottom sheet.
+  void _openEditor({CafeTable? table, String? section}) {
+    if (MediaQuery.sizeOf(context).width >= _wideBreakpoint) {
+      setState(() {
+        _editing = table;
+        _newSection = section;
+        _panelOpen = true;
+        _editorSeq++;
+      });
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final t = AdminTokens.of(sheetContext);
+        final mq = MediaQuery.of(sheetContext);
+        return Padding(
+          padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+          child: Container(
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              shape: BoxShape.circle,
+              color: t.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
-            child: Icon(
-              Icons.table_restaurant_rounded,
-              size: 46,
-              color: isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted,
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + mq.padding.bottom),
+            child: SingleChildScrollView(
+              child: _editor(
+                table: table,
+                section: section,
+                onDone: () => Navigator.of(sheetContext).pop(),
+              ),
             ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _editor({
+    CafeTable? table,
+    String? section,
+    required VoidCallback onDone,
+  }) {
+    return _TableEditor(
+      key: ValueKey('editor-${table?.id ?? 'new'}-$_editorSeq'),
+      existing: table,
+      initialSection: section,
+      sectionPresets: _sections.isEmpty
+          ? _sectionPresets
+          : [
+              for (final s in _sections)
+                if (s.isActive || s.name == table?.section) s.name,
+            ],
+      pickOnly: _sections.isNotEmpty,
+      existingNumbers: _tables
+          .where((x) => x.id != table?.id)
+          .map((x) => x.tableNumber.toLowerCase())
+          .toSet(),
+      onCancel: onDone,
+      onSave:
+          ({
+            required tableNumber,
+            required section,
+            required capacity,
+            required isActive,
+          }) async {
+            final ok = await _saveTable(
+              existing: table,
+              tableNumber: tableNumber,
+              section: section,
+              capacity: capacity,
+              isActive: isActive,
+            );
+            if (ok) onDone();
+            return ok;
+          },
+    );
+  }
+
+  Widget _sidePanel() {
+    final t = AdminTokens.of(context);
+    if (_panelOpen) {
+      return AdminCard(
+        padding: const EdgeInsets.all(22),
+        child: _editor(
+          table: _editing,
+          section: _newSection,
+          onDone: () => setState(() => _panelOpen = false),
+        ),
+      );
+    }
+    return AdminCard(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          Icon(Icons.table_restaurant_rounded, size: 40, color: t.muted),
+          const SizedBox(height: 12),
+          Text('No table selected', style: adminHeadingStyle(t, size: 16)),
+          const SizedBox(height: 6),
+          Text(
+            'Pick a table on the left to edit it, or add a new one.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 13, color: t.muted),
           ),
           const SizedBox(height: 16),
-          Text(
-            'No tables yet',
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextButton.icon(
-            onPressed: () => _showEditor(),
-            icon: const Icon(Icons.add_rounded),
-            label: Text('Add your first table', style: GoogleFonts.inter()),
+          AdminButton(
+            label: 'Add table',
+            icon: Icons.add_rounded,
+            primary: true,
+            onPressed: () => _openEditor(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildErrorState(bool isDark) {
-    final isNetwork = _loadError == 'network' || _loadError == 'timeout';
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.primaryOrange.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isNetwork
-                    ? Icons.wifi_off_rounded
-                    : Icons.error_outline_rounded,
-                size: 40,
-                color: AppColors.primaryOrange,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isNetwork ? 'No Internet Connection' : 'Failed to load tables',
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.textWhite : AppColors.textDark,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isNetwork
-                  ? 'Check your network and tap Retry'
-                  : 'Something went wrong. Please try again.',
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: isDark
-                    ? AppColors.textWhiteMuted
-                    : AppColors.textDarkMuted,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _loadTables,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(
-                'Retry',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryOrange,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ],
-        ),
+  Widget _buildEmptyState() {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 60),
+      child: Column(
+        children: [
+          Icon(Icons.table_restaurant_rounded, size: 48, color: t.muted),
+          const SizedBox(height: 14),
+          Text('No tables yet', style: adminHeadingStyle(t)),
+          const SizedBox(height: 12),
+          AdminButton(
+            label: 'Add your first table',
+            icon: Icons.add_rounded,
+            primary: true,
+            onPressed: () => _openEditor(),
+          ),
+        ],
       ),
     );
   }
 
-  // ─── Editor (bottom sheet) ───────────────────────────────────────────────────
-
-  void _showEditor({CafeTable? table}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _TableEditorSheet(
-        existing: table,
-        sectionPresets: _sectionPresets,
-        existingNumbers: _tables
-            .where((t) => t.id != table?.id)
-            .map((t) => t.tableNumber.toLowerCase())
-            .toSet(),
-        onSave:
-            ({
-              required tableNumber,
-              required section,
-              required capacity,
-              required isActive,
-            }) => _saveTable(
-              existing: table,
-              tableNumber: tableNumber,
-              section: section,
-              capacity: capacity,
-              isActive: isActive,
-            ),
+  Widget _buildErrorState() {
+    final t = AdminTokens.of(context);
+    final isNetwork = _loadError == 'network' || _loadError == 'timeout';
+    return Padding(
+      padding: const EdgeInsets.only(top: 60),
+      child: Column(
+        children: [
+          Icon(
+            isNetwork ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+            size: 44,
+            color: AppColors.primaryOrange,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            isNetwork ? 'No internet connection' : 'Failed to load tables',
+            style: adminHeadingStyle(t),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isNetwork
+                ? 'Check your network and retry.'
+                : 'Something went wrong. Please try again.',
+            style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+          ),
+          const SizedBox(height: 18),
+          AdminButton(
+            label: 'Retry',
+            icon: Icons.refresh_rounded,
+            primary: true,
+            onPressed: _loadTables,
+          ),
+        ],
       ),
     );
   }
 }
 
-// ─── Editor Sheet ─────────────────────────────────────────────────────────────
+// ─── Dashed "add" tile border ─────────────────────────────────────────────────
 
-class _TableEditorSheet extends StatefulWidget {
+class _DashedBorderPainter extends CustomPainter {
+  _DashedBorderPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14)),
+      );
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + 6), paint);
+        d += 11;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) => old.color != color;
+}
+
+// ─── Editor (side panel on wide, bottom sheet on narrow) ─────────────────────
+
+class _TableEditor extends StatefulWidget {
+  const _TableEditor({
+    super.key,
+    required this.existing,
+    required this.initialSection,
+    required this.sectionPresets,
+    required this.pickOnly,
+    required this.existingNumbers,
+    required this.onSave,
+    required this.onCancel,
+  });
+
   final CafeTable? existing;
+  final String? initialSection;
   final List<String> sectionPresets;
+
+  /// True when sections come from the master list: pick a chip, no typing.
+  final bool pickOnly;
   final Set<String> existingNumbers;
   final Future<bool> Function({
     required String tableNumber,
@@ -792,19 +771,13 @@ class _TableEditorSheet extends StatefulWidget {
     required bool isActive,
   })
   onSave;
-
-  const _TableEditorSheet({
-    required this.existing,
-    required this.sectionPresets,
-    required this.existingNumbers,
-    required this.onSave,
-  });
+  final VoidCallback onCancel;
 
   @override
-  State<_TableEditorSheet> createState() => _TableEditorSheetState();
+  State<_TableEditor> createState() => _TableEditorState();
 }
 
-class _TableEditorSheetState extends State<_TableEditorSheet> {
+class _TableEditorState extends State<_TableEditor> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _numberController;
   late final TextEditingController _sectionController;
@@ -812,12 +785,21 @@ class _TableEditorSheetState extends State<_TableEditorSheet> {
   late bool _isActive;
   bool _saving = false;
 
+  static const _quickCapacities = [2, 4, 6, 8];
+
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
     _numberController = TextEditingController(text: e?.tableNumber ?? '');
-    _sectionController = TextEditingController(text: e?.section ?? 'Main');
+    _sectionController = TextEditingController(
+      text:
+          e?.section ??
+          widget.initialSection ??
+          (widget.pickOnly && widget.sectionPresets.isNotEmpty
+              ? widget.sectionPresets.first
+              : 'Main'),
+    );
     _capacity = e?.seatingCapacity ?? 4;
     _isActive = e?.isActive ?? true;
   }
@@ -833,364 +815,236 @@ class _TableEditorSheetState extends State<_TableEditorSheet> {
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    final ok = await widget.onSave(
+    await widget.onSave(
       tableNumber: _numberController.text.trim(),
       section: _sectionController.text.trim(),
       capacity: _capacity,
       isActive: _isActive,
     );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    // Keep the sheet open on failure so the user can fix and retry.
-    if (ok) Navigator.of(context).pop();
+    // On success the parent closes/replaces this editor; on failure it stays
+    // open so the user can fix and retry.
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mq = MediaQuery.of(context);
+    final t = AdminTokens.of(context);
     final isEdit = widget.existing != null;
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + mq.padding.bottom),
-        child: Form(
-          key: _formKey,
-          // Scrollable so fields lift above the on-screen keyboard instead of
-          // overflowing — the Section field is otherwise hidden behind it.
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Drag handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.2)
-                        : Colors.black.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryOrange.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      isEdit
-                          ? Icons.edit_rounded
-                          : Icons.add_business_rounded,
-                      color: AppColors.primaryOrange,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    isEdit ? 'Edit Table' : 'Add Table',
-                    style: GoogleFonts.inter(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              // Table number
-              TextFormField(
-                controller: _numberController,
-                textCapitalization: TextCapitalization.characters,
-                inputFormatters: [
-                  FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                  LengthLimitingTextInputFormatter(10),
-                ],
-                style: GoogleFonts.inter(fontSize: 14),
-                decoration: _dec(isDark, 'Table Number', Icons.tag_rounded),
-                validator: (v) {
-                  final t = v?.trim() ?? '';
-                  if (t.isEmpty) return 'Required';
-                  if (widget.existingNumbers.contains(t.toLowerCase())) {
-                    return 'Table "$t" already exists';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Section
-              TextFormField(
-                controller: _sectionController,
-                textCapitalization: TextCapitalization.words,
-                style: GoogleFonts.inter(fontSize: 14),
-                // Rebuild so the preset chips highlight the typed section.
-                onChanged: (_) => setState(() {}),
-                decoration: _dec(
-                  isDark,
-                  'Section / Area',
-                  Icons.dashboard_customize_rounded,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: widget.sectionPresets.map((s) {
-                  final selected =
-                      _sectionController.text.trim().toLowerCase() ==
-                      s.toLowerCase();
-                  return GestureDetector(
-                    onTap: () => setState(() => _sectionController.text = s),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primaryOrange.withValues(alpha: 0.14)
-                            : (isDark
-                                  ? Colors.white.withValues(alpha: 0.05)
-                                  : Colors.black.withValues(alpha: 0.04)),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: selected
-                              ? AppColors.primaryOrange
-                              : (isDark
-                                    ? AppColors.darkBorder
-                                    : AppColors.lightBorder),
-                        ),
-                      ),
-                      child: Text(
-                        s,
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selected
-                              ? AppColors.primaryOrange
-                              : (isDark
-                                    ? AppColors.textWhiteMuted
-                                    : AppColors.textDarkMuted),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 18),
-
-              // Seating capacity stepper
-              Row(
-                children: [
-                  Icon(
-                    Icons.people_alt_rounded,
-                    size: 18,
-                    color: isDark
-                        ? AppColors.textWhiteMuted
-                        : AppColors.textDarkMuted,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Seating capacity',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textWhite : AppColors.textDark,
-                    ),
-                  ),
-                  const Spacer(),
-                  _stepperButton(
-                    Icons.remove_rounded,
-                    isDark,
-                    _capacity > 1
-                        ? () => setState(() => _capacity--)
-                        : null,
-                  ),
-                  Container(
-                    width: 44,
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$_capacity',
-                      style: GoogleFonts.inter(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  _stepperButton(
-                    Icons.add_rounded,
-                    isDark,
-                    _capacity < 50
-                        ? () => setState(() => _capacity++)
-                        : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Divider(height: 24),
-
-              // Active toggle
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Active',
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? AppColors.textWhite
-                                : AppColors.textDark,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Inactive tables are hidden from billing',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: isDark
-                                ? AppColors.textWhiteMuted
-                                : AppColors.textDarkMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: _isActive,
-                    onChanged: (v) => setState(() => _isActive = v),
-                    activeThumbColor: AppColors.success,
-                    activeTrackColor: AppColors.success.withValues(alpha: 0.35),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Save
-              SizedBox(
+    final badge = _numberController.text.trim().isEmpty
+        ? '+'
+        : _numberController.text.trim();
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
                 height: 52,
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryOrange,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.primaryOrange.withValues(
-                      alpha: 0.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.accentTint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  badge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.spaceGrotesk(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: t.accentText,
                   ),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.5,
-                          ),
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isEdit
-                                  ? Icons.check_circle_rounded
-                                  : Icons.add_rounded,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isEdit ? 'SAVE CHANGES' : 'ADD TABLE',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isEdit ? 'EDITING' : 'NEW TABLE',
+                      style: adminLabelStyle(t),
+                    ),
+                    Text(
+                      isEdit
+                          ? 'Table ${widget.existing!.tableNumber}'
+                          : 'Add table',
+                      style: adminHeadingStyle(t, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: widget.onCancel,
+                icon: Icon(Icons.close_rounded, color: t.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          AdminField(
+            label: 'Table name',
+            child: TextFormField(
+              controller: _numberController,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: [
+                FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                LengthLimitingTextInputFormatter(10),
               ],
+              onChanged: (_) => setState(() {}),
+              style: GoogleFonts.inter(fontSize: 14, color: t.text),
+              decoration: adminInputDecoration(t, hint: 'e.g. T4'),
+              validator: (v) {
+                final s = v?.trim() ?? '';
+                if (s.isEmpty) return 'Required';
+                if (widget.existingNumbers.contains(s.toLowerCase())) {
+                  return 'Table "$s" already exists';
+                }
+                return null;
+              },
             ),
           ),
-        ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Section',
+            child: TextFormField(
+              controller: _sectionController,
+              readOnly: widget.pickOnly,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setState(() {}),
+              style: GoogleFonts.inter(fontSize: 14, color: t.text),
+              decoration: adminInputDecoration(t),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in widget.sectionPresets)
+                _pill(
+                  s,
+                  selected:
+                      _sectionController.text.trim().toLowerCase() ==
+                      s.toLowerCase(),
+                  onTap: () => setState(() => _sectionController.text = s),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text('CAPACITY', style: adminLabelStyle(t)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _stepButton(
+                Icons.remove_rounded,
+                _capacity > 1 ? () => setState(() => _capacity--) : null,
+              ),
+              Expanded(
+                child: Text(
+                  '$_capacity',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.spaceGrotesk(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  ),
+                ),
+              ),
+              _stepButton(
+                Icons.add_rounded,
+                _capacity < 50 ? () => setState(() => _capacity++) : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final n in _quickCapacities)
+                _pill(
+                  '$n',
+                  selected: _capacity == n,
+                  onTap: () => setState(() => _capacity = n),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          AdminSwitchTile(
+            title: 'Active',
+            subtitle: 'Inactive tables are hidden from billing',
+            value: _isActive,
+            onChanged: (v) => setState(() => _isActive = v),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              AdminButton(label: 'Cancel', onPressed: widget.onCancel),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AdminButton(
+                  label: isEdit ? 'Save table' : 'Add table',
+                  primary: true,
+                  loading: _saving,
+                  onPressed: _submit,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _stepperButton(IconData icon, bool isDark, VoidCallback? onTap) {
-    return Material(
-      color: onTap == null
-          ? (isDark
-                ? Colors.white.withValues(alpha: 0.03)
-                : Colors.black.withValues(alpha: 0.03))
-          : AppColors.primaryOrange.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          width: 38,
-          height: 38,
-          alignment: Alignment.center,
-          child: Icon(
-            icon,
-            size: 18,
-            color: onTap == null
-                ? (isDark
-                      ? AppColors.textWhiteMuted.withValues(alpha: 0.4)
-                      : AppColors.textDarkMuted.withValues(alpha: 0.4))
-                : AppColors.primaryOrange,
+  Widget _pill(String label, {required bool selected, VoidCallback? onTap}) {
+    final t = AdminTokens.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? t.selectedTint : t.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? AdminTokens.primary : t.inputBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? t.accentText : t.text,
           ),
         ),
       ),
     );
   }
 
-  InputDecoration _dec(bool isDark, String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: GoogleFonts.inter(fontSize: 13),
-      prefixIcon: Icon(icon, size: 18),
-      filled: true,
-      fillColor: isDark ? AppColors.darkBg : const Color(0xFFF7F8FA),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+  Widget _stepButton(IconData icon, VoidCallback? onTap) {
+    final t = AdminTokens.of(context);
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          backgroundColor: t.surface,
+          side: BorderSide(color: t.inputBorder),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
+        child: Icon(icon, size: 20, color: onTap == null ? t.muted : t.text),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.primaryOrange, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     );
   }
 }

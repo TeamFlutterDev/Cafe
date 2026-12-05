@@ -122,7 +122,17 @@ class _DayEndCountScreenState extends ConsumerState<DayEndCountScreen> {
     if (user == null) return const SizedBox.shrink();
 
     if (_summary != null) {
-      return _SummaryView(results: _summary!, isDark: isDark);
+      return _SummaryView(
+        results: _summary!,
+        isDark: isDark,
+        onDone: () => setState(() {
+          for (final c in _controllers.values) {
+            c.dispose();
+          }
+          _controllers.clear();
+          _summary = null;
+        }),
+      );
     }
 
     final stockAsync = ref.watch(currentStockProvider(user.companyId));
@@ -218,7 +228,10 @@ class _DayEndCountScreenState extends ConsumerState<DayEndCountScreen> {
             flex: 3,
             child: Text(
               '${row.name}\n${row.unit}',
-              style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           Expanded(
@@ -345,9 +358,14 @@ class _VarianceResult {
 }
 
 class _SummaryView extends StatelessWidget {
-  const _SummaryView({required this.results, required this.isDark});
+  const _SummaryView({
+    required this.results,
+    required this.isDark,
+    required this.onDone,
+  });
   final List<_VarianceResult> results;
   final bool isDark;
+  final VoidCallback onDone;
 
   static String _fmt(double v) =>
       v.truncateToDouble() == v ? v.toStringAsFixed(0) : v.toString();
@@ -417,7 +435,7 @@ class _SummaryView extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.maybePop(context),
+                  onPressed: onDone,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryOrange,
                     foregroundColor: Colors.white,

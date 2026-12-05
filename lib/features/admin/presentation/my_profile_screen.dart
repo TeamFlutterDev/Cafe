@@ -4,31 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
 import '../../../models/models.dart';
-
-// ─── Role helpers ─────────────────────────────────────────────────────────────
-
-Color _roleColor(String role) => switch (role.toLowerCase()) {
-  'admin' => const Color(0xFFD32F2F),
-  'manager' => const Color(0xFF5C6BC0),
-  'cashier' => const Color(0xFF388E3C),
-  'waiter' => const Color(0xFFFF8F00),
-  'kitchen' => const Color(0xFF00897B),
-  _ => AppColors.primaryAmber,
-};
-
-IconData _roleIcon(String role) => switch (role.toLowerCase()) {
-  'admin' => Icons.admin_panel_settings_rounded,
-  'manager' => Icons.manage_accounts_rounded,
-  'cashier' => Icons.point_of_sale_rounded,
-  'waiter' => Icons.room_service_rounded,
-  'kitchen' => Icons.restaurant_rounded,
-  _ => Icons.person_rounded,
-};
+import '../../../core/widgets/shell_menu_button.dart';
+import 'widgets/admin_ui.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -42,7 +23,6 @@ class MyProfileScreen extends StatefulWidget {
 
 class _MyProfileScreenState extends State<MyProfileScreen> {
   bool _isLoading = false;
-  bool _isEditing = false;
   UserPermission? _permissions;
   XFile? _pickedImage;
   Uint8List? _pickedImageBytes;
@@ -61,6 +41,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   void initState() {
     super.initState();
     _profile = widget.user;
+    _resetForm();
     _loadPermissions();
   }
 
@@ -121,20 +102,22 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     }
   }
 
-  void _startEdit() {
+  /// Fills the form from the saved profile and drops any unsaved photo.
+  void _resetForm() {
     _nameController.text = _profile.fullName;
     _phoneController.text = _profile.phone ?? '';
     _emailController.text = _profile.email ?? '';
-    setState(() => _isEditing = true);
+    _pickedImage = null;
+    _pickedImageBytes = null;
   }
 
-  void _cancelEdit() {
-    setState(() {
-      _isEditing = false;
-      _pickedImage = null;
-      _pickedImageBytes = null;
-    });
-  }
+  void _discardChanges() => setState(_resetForm);
+
+  bool get _dirty =>
+      _pickedImage != null ||
+      _nameController.text.trim() != _profile.fullName ||
+      _phoneController.text.trim() != (_profile.phone ?? '') ||
+      _emailController.text.trim() != (_profile.email ?? '');
 
   Future<void> _pickImage() async {
     final picked = await ImagePicker().pickImage(
@@ -195,6 +178,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             : _emailController.text.trim(),
         avatarUrl: newAvatarUrl,
         isActive: _profile.isActive,
+        lastLogin: _profile.lastLogin,
         createdAt: _profile.createdAt,
       );
 
@@ -203,7 +187,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           _profile = updated;
           _pickedImage = null;
           _pickedImageBytes = null;
-          _isEditing = false;
         });
         _showSuccess('Profile updated successfully');
       }
@@ -220,1055 +203,586 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   // ─── Build ─────────────────────────────────────────────────────────────────
 
+  static const _wideBreakpoint = 900.0;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final rc = _roleColor(_profile.role);
-
+    final t = AdminTokens.of(context);
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
-      body: Column(
-        children: [
-          _buildHeader(isDark, rc),
-          Expanded(
-            child: _isEditing
-                ? _buildEditForm(isDark, rc)
-                : _buildViewBody(isDark, rc),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── Header ────────────────────────────────────────────────────────────────
-
-  Widget _buildHeader(bool isDark, Color rc) {
-    final hasImage = _pickedImage != null;
-    final hasAvatar =
-        _profile.avatarUrl != null && _profile.avatarUrl!.isNotEmpty;
-    final initials = _profile.fullName.isNotEmpty
-        ? _profile.fullName
-              .split(' ')
-              .take(2)
-              .map((w) => w.isNotEmpty ? w[0] : '')
-              .join()
-              .toUpperCase()
-        : '?';
-
-    return SizedBox(
-      height: 260,
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          // Gradient background
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    rc.withValues(alpha: isDark ? 0.28 : 0.18),
-                    rc.withValues(alpha: isDark ? 0.10 : 0.06),
-                    (isDark ? AppColors.darkBg : AppColors.lightBg).withValues(
-                      alpha: 0,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Decorative circles
-          Positioned(
-            top: -40,
-            right: -40,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: rc.withValues(alpha: 0.10),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 20,
-            left: -30,
-            child: Container(
-              width: 130,
-              height: 130,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: rc.withValues(alpha: 0.07),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 20,
-            right: 60,
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: rc.withValues(alpha: 0.09),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 30,
-            left: 30,
-            child: Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: rc.withValues(alpha: 0.15), width: 2),
-              ),
-            ),
-          ),
-          // AppBar row
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: isDark
-                            ? AppColors.textWhite
-                            : AppColors.textDark,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'My Profile',
-                        style: GoogleFonts.inter(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? AppColors.textWhite
-                              : AppColors.textDark,
-                        ),
-                      ),
-                    ),
-                    if (_isLoading)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: rc,
-                          ),
-                        ),
-                      )
-                    else if (_isEditing) ...[
-                      TextButton(
-                        onPressed: _cancelEdit,
-                        child: Text(
-                          'Cancel',
-                          style: GoogleFonts.inter(
-                            color: isDark
-                                ? AppColors.textWhiteMuted
-                                : AppColors.textDarkMuted,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _saveProfile,
-                        child: Text(
-                          'Save',
-                          style: GoogleFonts.inter(
-                            color: rc,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ] else
-                      IconButton(
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          color: isDark
-                              ? AppColors.textWhiteMuted
-                              : AppColors.textDarkMuted,
-                        ),
-                        onPressed: _startEdit,
-                        tooltip: 'Edit Profile',
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Avatar + name block (centered)
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Halo ring + avatar
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 112,
-                      height: 112,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: rc.withValues(alpha: 0.25),
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: _isEditing ? _pickImage : null,
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: rc, width: 2.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: rc.withValues(alpha: 0.3),
-                              blurRadius: 14,
-                              spreadRadius: 2,
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final pad = c.maxWidth >= 600 ? 32.0 : 16.0;
+                    final wide = c.maxWidth >= _wideBreakpoint;
+                    return ListView(
+                      padding: EdgeInsets.fromLTRB(pad, 24, pad, 28),
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ShellMenuButton(color: t.text),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('ACCOUNT', style: adminLabelStyle(t)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'My Profile',
+                                    style: GoogleFonts.spaceGrotesk(
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.3,
+                                      color: t.text,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Your details, login and what you can do '
+                                    'in the POS.',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      color: t.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                        child: ClipOval(
-                          child: hasImage
-                              ? Image.memory(
-                                  _pickedImageBytes!,
-                                  fit: BoxFit.cover,
-                                )
-                              : hasAvatar
-                              ? Image.network(
-                                  _profile.avatarUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
-                                      _avatarFallback(rc, initials),
-                                )
-                              : _avatarFallback(rc, initials),
+                        const SizedBox(height: 20),
+                        _summaryCard(),
+                        const SizedBox(height: 20),
+                        if (wide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 6, child: _detailsCard()),
+                              const SizedBox(width: 20),
+                              Expanded(flex: 5, child: _permissionsCard()),
+                            ],
+                          )
+                        else ...[
+                          _detailsCard(),
+                          const SizedBox(height: 16),
+                          _permissionsCard(),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+              AdminSaveBar(
+                dirty: _dirty,
+                saving: _isLoading,
+                onDiscard: _discardChanges,
+                onSave: _saveProfile,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── Summary ───────────────────────────────────────────────────────────────
+
+  Widget _summaryCard() {
+    final (pillBg, pillFg) = _rolePillColors(_profile.role);
+    final ImageProvider? image = _pickedImageBytes != null
+        ? MemoryImage(_pickedImageBytes!)
+        : (_profile.avatarUrl?.isNotEmpty == true
+              ? NetworkImage(_profile.avatarUrl!)
+              : null);
+    final initials = _profile.fullName
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
+    const soft = Color(0xFFD9CFC4);
+
+    Widget stat(String label, String value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: GoogleFonts.inter(fontSize: 12, color: soft)),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: GoogleFonts.spaceGrotesk(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+
+    final p = _permissions;
+    final on = p == null ? null : _permGroups(p).expand((g) => g.$2);
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1C1E),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Wrap(
+        spacing: 24,
+        runSpacing: 20,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Tooltip(
+            message: 'Change photo',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _isLoading ? null : _pickImage,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  CircleAvatar(
+                    radius: 44,
+                    backgroundColor: const Color(0xFFFFE0C2),
+                    backgroundImage: image,
+                    child: image == null
+                        ? Text(
+                            initials.isEmpty ? '?' : initials,
+                            style: GoogleFonts.spaceGrotesk(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF8A3000),
+                            ),
+                          )
+                        : null,
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: AdminTokens.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFF1C1C1E),
+                          width: 3,
                         ),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        size: 14,
+                        color: Colors.white,
                       ),
                     ),
-                    if (_isEditing)
-                      Positioned(
-                        bottom: 2,
-                        right: 2,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: rc,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isDark
-                                  ? AppColors.darkBg
-                                  : AppColors.lightBg,
-                              width: 2,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_rounded,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                // Name
-                Text(
-                  _profile.fullName,
-                  style: GoogleFonts.inter(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppColors.textWhite : AppColors.textDark,
-                    letterSpacing: 0.1,
                   ),
-                ),
-                const SizedBox(height: 6),
-                // Role chip + status
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                ],
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 220, maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    Text(
+                      _profile.fullName,
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
-                        vertical: 3,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: rc.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: rc.withValues(alpha: 0.35),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(_roleIcon(_profile.role), size: 13, color: rc),
-                          const SizedBox(width: 4),
-                          Text(
-                            _profile.role.toUpperCase(),
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: rc,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _profile.isActive
-                            ? AppColors.success.withValues(alpha: 0.12)
-                            : AppColors.error.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _profile.isActive
-                              ? AppColors.success.withValues(alpha: 0.4)
-                              : AppColors.error.withValues(alpha: 0.4),
-                          width: 1,
-                        ),
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        _profile.isActive ? 'Active' : 'Inactive',
+                        _cap(_profile.role),
                         style: GoogleFonts.inter(
-                          fontSize: 11,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: _profile.isActive
-                              ? AppColors.success
-                              : AppColors.error,
+                          color: pillFg,
                         ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _avatarFallback(Color rc, String initials) {
-    return Container(
-      color: rc.withValues(alpha: 0.15),
-      child: Center(
-        child: Text(
-          initials,
-          style: GoogleFonts.inter(
-            fontSize: 34,
-            fontWeight: FontWeight.w800,
-            color: rc,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ─── View mode ─────────────────────────────────────────────────────────────
-
-  Widget _buildViewBody(bool isDark, Color rc) {
-    return ListView(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 8,
-        bottom: MediaQuery.of(context).padding.bottom + 24,
-      ),
-      children: [
-        _ProfileCard(
-          isDark: isDark,
-          accentColor: rc,
-          title: 'Personal Info',
-          icon: Icons.badge_outlined,
-          children: [
-            _InfoRow(
-              icon: Icons.person_outline_rounded,
-              label: 'Full Name',
-              value: _profile.fullName,
-              isDark: isDark,
-            ),
-            _InfoRow(
-              icon: Icons.tag_rounded,
-              label: 'Employee Code',
-              value: _profile.employeeCode,
-              isDark: isDark,
-            ),
-            if (_profile.username != null && _profile.username!.isNotEmpty)
-              _InfoRow(
-                icon: Icons.alternate_email_rounded,
-                label: 'Username',
-                value: '@${_profile.username}',
-                isDark: isDark,
-              ),
-            if (_profile.createdAt != null)
-              _InfoRow(
-                icon: Icons.calendar_today_outlined,
-                label: 'Member Since',
-                value: _formatDate(_profile.createdAt!),
-                isDark: isDark,
-              ),
-            if (_profile.lastLogin != null)
-              _InfoRow(
-                icon: Icons.login_rounded,
-                label: 'Last Login',
-                value: _formatDateTime(_profile.lastLogin!),
-                isDark: isDark,
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _ProfileCard(
-          isDark: isDark,
-          accentColor: AppColors.info,
-          title: 'Contact Info',
-          icon: Icons.contact_phone_outlined,
-          children: [
-            _InfoRow(
-              icon: Icons.phone_outlined,
-              label: 'Phone',
-              value: _profile.phone?.isNotEmpty == true
-                  ? _profile.phone!
-                  : 'Not set',
-              isDark: isDark,
-              muted: _profile.phone?.isNotEmpty != true,
-            ),
-            _InfoRow(
-              icon: Icons.email_outlined,
-              label: 'Email',
-              value: _profile.email?.isNotEmpty == true
-                  ? _profile.email!
-                  : 'Not set',
-              isDark: isDark,
-              muted: _profile.email?.isNotEmpty != true,
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _buildPermissionsCard(isDark, rc),
-      ],
-    );
-  }
-
-  String _formatDate(DateTime dt) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
-  }
-
-  String _formatDateTime(DateTime dt) {
-    final local = dt.toLocal();
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final m = local.minute.toString().padLeft(2, '0');
-    final ampm = local.hour < 12 ? 'AM' : 'PM';
-    return '${months[local.month - 1]} ${local.day}, ${local.year}  $h:$m $ampm';
-  }
-
-  Widget _buildPermissionsCard(bool isDark, Color rc) {
-    return _ProfileCard(
-      isDark: isDark,
-      accentColor: const Color(0xFF7B1FA2),
-      title: 'Permissions',
-      icon: Icons.shield_outlined,
-      trailing: _isLoading && _permissions == null
-          ? SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: rc),
-            )
-          : null,
-      children: [
-        if (_permissions == null && !_isLoading)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: TextButton.icon(
-                onPressed: _loadPermissions,
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  'Load permissions',
-                  style: GoogleFonts.inter(fontSize: 13),
-                ),
-              ),
-            ),
-          )
-        else if (_permissions != null) ...[
-          _PermGroup(
-            label: 'Billing',
-            color: AppColors.warning,
-            isDark: isDark,
-            perms: [
-              _PermItem('Create Bill', _permissions!.canCreateBill),
-              _PermItem('Edit Bill', _permissions!.canEditBill),
-              _PermItem('Cancel Bill', _permissions!.canCancelBill),
-              _PermItem('Apply Discount', _permissions!.canApplyDiscount),
-              _PermItem('Void Items', _permissions!.canVoidItems),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _PermGroup(
-            label: 'Access',
-            color: AppColors.info,
-            isDark: isDark,
-            perms: [
-              _PermItem('View Dashboard', _permissions!.canViewDashboard),
-              _PermItem('Manage Tables', _permissions!.canManageTables),
-              _PermItem('View Reports', _permissions!.canViewReports),
-              _PermItem('Manage Items', _permissions!.canManageItems),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _PermGroup(
-            label: 'Administration',
-            color: const Color(0xFF5C6BC0),
-            isDark: isDark,
-            perms: [
-              _PermItem('Manage Users', _permissions!.canManageUsers),
-              _PermItem('Manage Settings', _permissions!.canManageSettings),
-              _PermItem('Manage Stock', _permissions!.canManageStock),
-            ],
-          ),
-        ] else
-          const SizedBox(height: 8),
-      ],
-    );
-  }
-
-  // ─── Edit form ─────────────────────────────────────────────────────────────
-
-  Widget _buildEditForm(bool isDark, Color rc) {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 8,
-          bottom: MediaQuery.of(context).padding.bottom + 24,
-        ),
-        children: [
-          _ProfileCard(
-            isDark: isDark,
-            accentColor: rc,
-            title: 'Edit Info',
-            icon: Icons.edit_outlined,
-            children: [
-              const SizedBox(height: 4),
-              _buildField(
-                controller: _nameController,
-                focusNode: _nameFocus,
-                nextFocus: _phoneFocus,
-                label: 'Full Name',
-                icon: Icons.person_outline_rounded,
-                isDark: isDark,
-                rc: rc,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Name is required' : null,
-              ),
-              const SizedBox(height: 12),
-              _buildField(
-                controller: _phoneController,
-                focusNode: _phoneFocus,
-                nextFocus: _emailFocus,
-                label: 'Phone',
-                icon: Icons.phone_outlined,
-                isDark: isDark,
-                rc: rc,
-                keyboardType: TextInputType.phone,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return null;
-                  final digits = v.replaceAll(RegExp(r'\D'), '');
-                  if (digits.length != 10)
-                    return 'Enter a valid 10-digit number';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildField(
-                controller: _emailController,
-                focusNode: _emailFocus,
-                label: 'Email',
-                icon: Icons.email_outlined,
-                isDark: isDark,
-                rc: rc,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _saveProfile(),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return null;
-                  final emailRx = RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$');
-                  if (!emailRx.hasMatch(v.trim())) return 'Enter a valid email';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 4),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Read-only info
-          _ProfileCard(
-            isDark: isDark,
-            accentColor: AppColors.textDarkMuted,
-            title: 'Read-Only Info',
-            icon: Icons.lock_outline_rounded,
-            children: [
-              _InfoRow(
-                icon: Icons.tag_rounded,
-                label: 'Employee Code',
-                value: _profile.employeeCode,
-                isDark: isDark,
-                muted: true,
-              ),
-              if (_profile.username != null && _profile.username!.isNotEmpty)
-                _InfoRow(
-                  icon: Icons.alternate_email_rounded,
-                  label: 'Username',
-                  value: '@${_profile.username}',
-                  isDark: isDark,
-                  muted: true,
-                ),
-              _InfoRow(
-                icon: _roleIcon(_profile.role),
-                label: 'Role',
-                value: _profile.role.toUpperCase(),
-                isDark: isDark,
-                muted: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          // Save button
-          SafeArea(
-            top: false,
-            child: SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [rc, rc.withValues(alpha: 0.75)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: rc.withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: ElevatedButton.icon(
-                  onPressed: _isLoading ? null : _saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  icon: _isLoading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _profile.isActive
+                                ? const Color(0xFF66BB6A)
+                                : const Color(0xFF9E948A),
                           ),
-                        )
-                      : const Icon(
-                          Icons.save_rounded,
-                          color: Colors.white,
-                          size: 20,
                         ),
-                  label: Text(
-                    _isLoading ? 'Saving…' : 'Save Changes',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                        const SizedBox(width: 6),
+                        Text(
+                          _profile.isActive ? 'Active' : 'Inactive',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: _profile.isActive
+                                ? const Color(0xFFA5D6A7)
+                                : soft,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    _profile.employeeCode,
+                    if (_profile.username?.isNotEmpty == true)
+                      '@${_profile.username}',
+                  ].join(' · '),
+                  style: GoogleFonts.inter(fontSize: 14, color: soft),
+                ),
+              ],
             ),
           ),
+          Wrap(
+            spacing: 28,
+            runSpacing: 12,
+            children: [
+              if (_profile.createdAt != null)
+                stat('Member since', _formatDate(_profile.createdAt!)),
+              if (_profile.lastLogin != null)
+                stat('Last login', _formatDateTime(_profile.lastLogin!)),
+              if (on != null)
+                stat(
+                  'Access',
+                  '${on.where((x) => x.$2).length} of ${on.length} on',
+                ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildField({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    FocusNode? nextFocus,
-    required String label,
-    required IconData icon,
-    required bool isDark,
-    required Color rc,
-    TextInputType keyboardType = TextInputType.text,
-    TextInputAction textInputAction = TextInputAction.next,
-    ValueChanged<String>? onFieldSubmitted,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      focusNode: focusNode,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      onFieldSubmitted:
-          onFieldSubmitted ??
-          (_) {
-            if (nextFocus != null)
-              FocusScope.of(context).requestFocus(nextFocus);
-          },
-      validator: validator,
-      style: GoogleFonts.inter(
-        fontSize: 14,
-        color: isDark ? AppColors.textWhite : AppColors.textDark,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.inter(
-          fontSize: 13,
-          color: isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted,
+  // ─── Details ───────────────────────────────────────────────────────────────
+
+  Widget _detailsCard() {
+    final t = AdminTokens.of(context);
+    Widget readOnly(String label, String value) => AdminField(
+      label: label,
+      child: Container(
+        height: 46,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: t.subtle,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: t.border),
         ),
-        prefixIcon: Icon(icon, size: 18, color: rc.withValues(alpha: 0.75)),
-        filled: true,
-        fillColor: isDark
-            ? AppColors.darkElevated.withValues(alpha: 0.5)
-            : AppColors.lightElevated.withValues(alpha: 0.5),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: rc, width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.error),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(fontSize: 14, color: t.muted),
         ),
       ),
     );
-  }
-}
 
-// ─── Reusable widgets ─────────────────────────────────────────────────────────
-
-class _ProfileCard extends StatelessWidget {
-  final bool isDark;
-  final Color accentColor;
-  final String title;
-  final IconData icon;
-  final List<Widget> children;
-  final Widget? trailing;
-
-  const _ProfileCard({
-    required this.isDark,
-    required this.accentColor,
-    required this.title,
-    required this.icon,
-    required this.children,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return AdminCard(
+      padding: const EdgeInsets.all(22),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: accentColor, width: 3),
-                bottom: BorderSide(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                  width: 1,
-                ),
-              ),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
+          _cardTitle('Personal details', 'You can edit these'),
+          const SizedBox(height: 16),
+          AdminTextField(
+            label: 'Full name',
+            controller: _nameController,
+            focusNode: _nameFocus,
+            nextFocus: _phoneFocus,
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Name is required' : null,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          _pair(
+            AdminTextField(
+              label: 'Phone',
+              controller: _phoneController,
+              focusNode: _phoneFocus,
+              nextFocus: _emailFocus,
+              keyboardType: TextInputType.phone,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                final digits = v.replaceAll(RegExp(r'\D'), '');
+                if (digits.length != 10) {
+                  return 'Enter a valid 10-digit number';
+                }
+                return null;
+              },
+              onChanged: (_) => setState(() {}),
             ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(icon, size: 15, color: accentColor),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textWhite : AppColors.textDark,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-                if (trailing != null) ...[const Spacer(), trailing!],
-              ],
+            AdminTextField(
+              label: 'Email',
+              controller: _emailController,
+              focusNode: _emailFocus,
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                final emailRx = RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$');
+                if (!emailRx.hasMatch(v.trim())) return 'Enter a valid email';
+                return null;
+              },
+              onChanged: (_) => setState(() {}),
             ),
           ),
-          // Content
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
+          const SizedBox(height: 18),
+          Divider(height: 1, color: t.border),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Login', style: adminHeadingStyle(t, size: 15)),
+              ),
+              Icon(Icons.lock_outline_rounded, size: 14, color: t.muted),
+              const SizedBox(width: 6),
+              Text(
+                'Set by your admin',
+                style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _pair(
+            readOnly('Employee code', _profile.employeeCode),
+            readOnly(
+              'Username',
+              _profile.username?.isNotEmpty == true ? _profile.username! : '—',
             ),
           ),
+          const SizedBox(height: 14),
+          readOnly('Role', _cap(_profile.role)),
         ],
       ),
     );
   }
-}
 
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool isDark;
-  final bool muted;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.isDark,
-    this.muted = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final labelColor = isDark
-        ? AppColors.textWhiteMuted
-        : AppColors.textDarkMuted;
-    final valueColor = muted
-        ? labelColor
-        : (isDark ? AppColors.textWhite : AppColors.textDark);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: labelColor),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: labelColor,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    color: valueColor,
-                    fontWeight: muted ? FontWeight.w400 : FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+  Widget _pair(Widget a, Widget b) => LayoutBuilder(
+    builder: (context, c) => c.maxWidth < 380
+        ? Column(children: [a, const SizedBox(height: 14), b])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 12),
+              Expanded(child: b),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-}
+  );
 
-class _PermItem {
-  final String label;
-  final bool enabled;
-  const _PermItem(this.label, this.enabled);
-}
-
-class _PermGroup extends StatelessWidget {
-  final String label;
-  final Color color;
-  final bool isDark;
-  final List<_PermItem> perms;
-
-  const _PermGroup({
-    required this.label,
-    required this.color,
-    required this.isDark,
-    required this.perms,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _cardTitle(String title, String note) {
+    final t = AdminTokens.of(context);
+    return Row(
       children: [
-        Text(
-          label.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            color: color,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: perms.map((p) => _permChip(p)).toList(),
-        ),
+        Expanded(child: Text(title, style: adminHeadingStyle(t, size: 18))),
+        Text(note, style: GoogleFonts.inter(fontSize: 12.5, color: t.muted)),
       ],
     );
   }
 
-  Widget _permChip(_PermItem p) {
+  // ─── Permissions ───────────────────────────────────────────────────────────
+
+  static List<(String, List<(String, bool)>)> _permGroups(UserPermission p) => [
+    (
+      'Billing',
+      [
+        ('Create bills / KOTs', p.canCreateBill),
+        ('Edit bill items', p.canEditBill),
+        ('Void items', p.canVoidItems),
+        ('Cancel bills', p.canCancelBill),
+        ('Apply discounts', p.canApplyDiscount),
+      ],
+    ),
+    (
+      'Access',
+      [
+        ('View dashboard', p.canViewDashboard),
+        ('View reports', p.canViewReports),
+      ],
+    ),
+    (
+      'Administration',
+      [
+        ('Manage menu items', p.canManageItems),
+        ('Manage tables', p.canManageTables),
+        ('Manage users', p.canManageUsers),
+        ('System settings', p.canManageSettings),
+        ('Manage stock', p.canManageStock),
+      ],
+    ),
+  ];
+
+  Widget _permissionsCard() {
+    final t = AdminTokens.of(context);
+    final p = _permissions;
+    return AdminCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _cardTitle('What you can do', 'Ask an admin to change'),
+          const SizedBox(height: 16),
+          if (p == null)
+            _isLoading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: AdminButton(
+                      label: 'Load permissions',
+                      icon: Icons.refresh_rounded,
+                      onPressed: _loadPermissions,
+                    ),
+                  )
+          else
+            for (final (title, items) in _permGroups(p)) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(title.toUpperCase(), style: adminLabelStyle(t)),
+                  ),
+                  Text(
+                    '${items.where((i) => i.$2).length} of ${items.length}',
+                    style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final (l, on) in items) _permChip(l, on)],
+              ),
+              const SizedBox(height: 16),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _permChip(String label, bool on) {
+    final t = AdminTokens.of(context);
+    final fg = on
+        ? (t.isDark ? const Color(0xFFA5D6A7) : const Color(0xFF1B5E20))
+        : t.muted;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      height: 34,
+      padding: const EdgeInsets.fromLTRB(6, 0, 12, 0),
       decoration: BoxDecoration(
-        color: p.enabled
-            ? color.withValues(alpha: 0.12)
-            : (isDark
-                  ? AppColors.darkElevated.withValues(alpha: 0.5)
-                  : AppColors.lightBg),
-        borderRadius: BorderRadius.circular(20),
+        color: on
+            ? AdminTokens.success.withValues(alpha: t.isDark ? 0.18 : 0.07)
+            : t.surface,
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: p.enabled
-              ? color.withValues(alpha: 0.4)
-              : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-          width: 1,
+          color: on ? AdminTokens.success.withValues(alpha: 0.3) : t.border,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            p.enabled
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            size: 12,
-            color: p.enabled
-                ? color
-                : (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted),
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: on ? AdminTokens.success : t.subtle,
+            ),
+            child: Icon(
+              on ? Icons.check_rounded : Icons.remove_rounded,
+              size: 14,
+              color: on ? Colors.white : t.muted,
+            ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 7),
           Text(
-            p.label,
+            label,
             style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: p.enabled ? FontWeight.w600 : FontWeight.w400,
-              color: p.enabled
-                  ? color
-                  : (isDark
-                        ? AppColors.textWhiteMuted
-                        : AppColors.textDarkMuted),
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: fg,
             ),
           ),
         ],
       ),
     );
+  }
+
+  // ─── Helpers ───────────────────────────────────────────────────────────────
+
+  static String _cap(String s) =>
+      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
+
+  /// Role pill colours tuned for the dark summary card.
+  static (Color, Color) _rolePillColors(String role) {
+    final c = switch (role.toLowerCase()) {
+      'admin' => const Color(0xFFB39DDB),
+      'manager' => const Color(0xFF9FA8DA),
+      'cashier' => const Color(0xFF90CAF9),
+      'waiter' => const Color(0xFF80CBC4),
+      'kitchen' => const Color(0xFFFFCC80),
+      _ => const Color(0xFFD9CFC4),
+    };
+    return (c.withValues(alpha: 0.18), c);
+  }
+
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  String _formatDate(DateTime dt) =>
+      '${dt.day} ${_months[dt.month - 1]} ${dt.year}';
+
+  String _formatDateTime(DateTime dt) {
+    final local = dt.toLocal();
+    final now = DateTime.now();
+    final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final m = local.minute.toString().padLeft(2, '0');
+    final ampm = local.hour < 12 ? 'AM' : 'PM';
+    final sameDay =
+        local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    return sameDay
+        ? 'Today, $h:$m $ampm'
+        : '${local.day} ${_months[local.month - 1]}, $h:$m $ampm';
   }
 }

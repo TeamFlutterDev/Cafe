@@ -115,7 +115,7 @@ class AppFeedback {
   static const _red = Color(0xFFEF4444);
   static const _amber = Color(0xFFF59E0B);
 
-  /// Green success toast (top, slides in from the left).
+  /// Green success toast (compact, top centre).
   static void success(BuildContext context, String message) =>
       _show(context, message, _green, Icons.check_circle_rounded);
 
@@ -185,8 +185,8 @@ class AppFeedback {
   }
 }
 
-/// A top-anchored toast that slides in from the left, holds, then slides out.
-/// Inserted via [AppFeedback.toast] into the root overlay.
+/// A compact top-centre toast: a small card that drops in, holds, then fades
+/// out. Inserted via [AppFeedback.toast] into the root overlay.
 class _TopToast extends StatefulWidget {
   final String message;
   final Color color;
@@ -206,10 +206,14 @@ class _TopToast extends StatefulWidget {
   State<_TopToast> createState() => _TopToastState();
 }
 
-class _TopToastState extends State<_TopToast> with SingleTickerProviderStateMixin {
+class _TopToastState extends State<_TopToast>
+    with SingleTickerProviderStateMixin {
+  static const double _maxWidth = 360;
+
   late final AnimationController _controller;
   late final Animation<Offset> _slide;
   late final Animation<double> _fade;
+  late final Animation<double> _scale;
   Timer? _timer;
   bool _dismissing = false;
 
@@ -218,17 +222,24 @@ class _TopToastState extends State<_TopToast> with SingleTickerProviderStateMixi
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 180),
+    );
+    final curve = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
     );
     _slide = Tween<Offset>(
-      begin: const Offset(-1.15, 0),
+      begin: const Offset(0, -0.5),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    ).animate(curve);
+    _fade = curve;
+    _scale = Tween<double>(begin: 0.96, end: 1).animate(curve);
     _controller.forward();
     // Errors with a retry action linger a touch longer.
     _timer = Timer(
-      Duration(milliseconds: widget.onRetry != null ? 4200 : 2600),
+      Duration(milliseconds: widget.onRetry != null ? 4200 : 2400),
       _dismiss,
     );
   }
@@ -250,74 +261,109 @@ class _TopToastState extends State<_TopToast> with SingleTickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.of(context).padding.top;
+    final mq = MediaQuery.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? const Color(0xFF222233) : Colors.white;
+    final textColor = isDark ? const Color(0xFFF5F5F5) : const Color(0xFF1C1C1E);
     return Positioned(
-      top: topInset + 12,
+      top: mq.padding.top + 16,
       left: 16,
       right: 16,
-      child: SlideTransition(
-        position: _slide,
-        child: FadeTransition(
-          opacity: _fade,
-          child: Material(
-            color: Colors.transparent,
-            child: GestureDetector(
-              onTap: _dismiss,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: widget.color,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: widget.color.withValues(alpha: 0.4),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Icon(widget.icon, color: Colors.white, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        widget.message,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
-                        ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxWidth),
+          child: SlideTransition(
+            position: _slide,
+            child: FadeTransition(
+              opacity: _fade,
+              child: ScaleTransition(
+                scale: _scale,
+                child: Material(
+                  color: Colors.transparent,
+                  child: GestureDetector(
+                    onTap: _dismiss,
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(
+                        8,
+                        8,
+                        widget.onRetry != null ? 6 : 14,
+                        8,
                       ),
-                    ),
-                    if (widget.onRetry != null) ...[
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () {
-                          widget.onRetry!();
-                          _dismiss();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: widget.color.withValues(alpha: 0.28),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: isDark ? 0.35 : 0.10,
+                            ),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            'RETRY',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: widget.color.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              widget.icon,
+                              color: widget.color,
+                              size: 16,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              widget.message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: textColor,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                          if (widget.onRetry != null) ...[
+                            const SizedBox(width: 6),
+                            TextButton(
+                              onPressed: () {
+                                widget.onRetry!();
+                                _dismiss();
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: widget.color,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                textStyle: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),

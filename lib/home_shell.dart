@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/widgets/window_class.dart';
@@ -18,6 +19,7 @@ import 'features/admin/presentation/user_master_screen.dart';
 import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
+import 'features/admin/presentation/category_section_master_screen.dart';
 import 'features/kitchen/kitchen_screen.dart';
 import 'features/admin/presentation/my_profile_screen.dart';
 import 'features/admin/presentation/stock/stock_dashboard_screen.dart';
@@ -31,8 +33,7 @@ class AuthenticatedShell extends ConsumerStatefulWidget {
   const AuthenticatedShell({super.key, required this.user});
 
   @override
-  ConsumerState<AuthenticatedShell> createState() =>
-      AuthenticatedShellState();
+  ConsumerState<AuthenticatedShell> createState() => AuthenticatedShellState();
 }
 
 class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
@@ -44,6 +45,14 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   // force-logged-out / another-device login kicks this device to login quickly.
   Timer? _sessionTimer;
   static const _sessionCheckInterval = Duration(seconds: 20);
+
+  // Wide-window nav: expanded (full panel) or collapsed (icon rail). The
+  // choice is remembered across reloads.
+  bool _navCollapsed = false;
+  static const _navCollapsedKey = 'nav_collapsed';
+  static const double _navExpandedWidth = 300;
+  static const double _navCollapsedWidth = 88;
+  static const Duration _navAnimDuration = Duration(milliseconds: 300);
 
   bool get _isWaiter => widget.user.isWaiter;
   bool get _isKitchen => widget.user.isKitchen;
@@ -59,6 +68,25 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     _sessionTimer = Timer.periodic(
       _sessionCheckInterval,
       (_) => ref.read(authStateProvider.notifier).validateSession(),
+    );
+    unawaited(_loadNavCollapsed());
+  }
+
+  Future<void> _loadNavCollapsed() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getBool(_navCollapsedKey) ?? false;
+    if (mounted && saved != _navCollapsed) {
+      setState(() => _navCollapsed = saved);
+    }
+  }
+
+  void _toggleNav() {
+    final next = !_navCollapsed;
+    setState(() => _navCollapsed = next);
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool(_navCollapsedKey, next),
+      ),
     );
   }
 
@@ -94,31 +122,20 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
 
     final isWide = context.isWideWindow;
 
-    // Kitchen role: dedicated full-screen KOT display.
-    if (_isKitchen) {
-      return Scaffold(
-        key: _scaffoldKey,
-        drawer: isWide
-            ? null
-            : _buildNavPanel(context, isDark, perms, const [], isPermanent: false),
-        body: isWide
-            ? Row(
-                children: [
-                  SizedBox(
-                    width: 300,
-                    child: _buildNavPanel(context, isDark, perms, const [], isPermanent: true),
-                  ),
-                  Expanded(child: KitchenScreen(companyId: user.companyId)),
-                ],
-              )
-            : KitchenScreen(companyId: user.companyId),
-      );
-    }
-
     // Build the navigable modules from the user's access. Waiters keep their
     // dedicated tables-only flow.
     final List<_NavModule> modules;
-    if (_isWaiter) {
+    if (_isKitchen) {
+      // Kitchen role: dedicated KOT display.
+      modules = [
+        _NavModule(
+          Icons.restaurant_rounded,
+          'Kitchen Display',
+          KitchenScreen(companyId: user.companyId),
+          section: 'KITCHEN',
+        ),
+      ];
+    } else if (_isWaiter) {
       modules = [
         _NavModule(
           Icons.table_restaurant_rounded,
@@ -154,6 +171,12 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             'Bills & History',
             BillsScreen(companyId: user.companyId),
           ),
+        if (perms.canManageTables)
+          _NavModule(
+            Icons.soup_kitchen_rounded,
+            'Kitchen Monitor',
+            KitchenScreen(companyId: user.companyId),
+          ),
       ];
       // Never leave the shell empty — fall back to POS if nothing was granted.
       if (modules.isEmpty) {
@@ -162,6 +185,17 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         );
       }
     }
+    // Admin masters and My Profile open inside the shell too, exactly like
+    // the main modules, instead of being pushed as separate screens.
+    if (!_isKitchen) modules.addAll(_adminModules(perms));
+    modules.add(
+      _NavModule(
+        Icons.person_outline_rounded,
+        'My Profile',
+        MyProfileScreen(user: user),
+        section: 'ACCOUNT',
+      ),
+    );
 
     final safeIndex = _selectedNavIndex.clamp(0, modules.length - 1);
 
@@ -169,29 +203,110 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       key: _scaffoldKey,
       drawer: isWide
           ? null
-          : _buildNavPanel(context, isDark, perms, modules, isPermanent: false),
+          : _buildNavPanel(
+              context,
+              isDark,
+              safeIndex,
+              modules,
+              isPermanent: false,
+            ),
       body: isWide
-          ? Row(
-              children: [
-                SizedBox(
-                  width: 300,
-                  child: _buildNavPanel(context, isDark, perms, modules, isPermanent: true),
-                ),
-                Expanded(child: modules[safeIndex].screen),
-              ],
-            )
+          ? _buildWideBody(context, isDark, safeIndex, modules)
           : modules[safeIndex].screen,
     );
   }
 
-  /// Whether any back-office master destination is visible for these
-  /// permissions.
-  bool _canSeeAdminSection(UserPermission p) =>
-      p.canManageSettings ||
-      p.canManageUsers ||
-      p.canManageItems ||
-      p.canManageStock ||
-      p.canManageTables;
+  /// Wide layout: the content's left inset jumps straight to the target width
+  /// (one relayout), while the nav panel animates its own width on top — so
+  /// the screen underneath never re-lays out per animation frame.
+  Widget _buildWideBody(
+    BuildContext context,
+    bool isDark,
+    int safeIndex,
+    List<_NavModule> modules,
+  ) {
+    final target = _navCollapsed ? _navCollapsedWidth : _navExpandedWidth;
+    return Stack(
+      children: [
+        Positioned.fill(left: target, child: modules[safeIndex].screen),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: target),
+            duration: _navAnimDuration,
+            curve: Curves.easeOutCubic,
+            builder: (context, width, child) =>
+                SizedBox(width: width, child: child),
+            child: _buildNavPanel(
+              context,
+              isDark,
+              safeIndex,
+              modules,
+              isPermanent: true,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Back-office master destinations visible for these permissions.
+  List<_NavModule> _adminModules(UserPermission p) {
+    const section = 'ADMIN MASTERS';
+    return [
+      if (p.canManageSettings)
+        const _NavModule(
+          Icons.business_rounded,
+          'Company Master',
+          CompanyMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageTables)
+        const _NavModule(
+          Icons.table_restaurant_rounded,
+          'Table Master',
+          TableMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageItems || p.canManageTables)
+        const _NavModule(
+          Icons.label_rounded,
+          'Categories & Sections',
+          CategorySectionMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageUsers)
+        const _NavModule(
+          Icons.people_alt_rounded,
+          'User Master',
+          UserMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageItems)
+        const _NavModule(
+          Icons.category_rounded,
+          'Item Group',
+          ItemMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageItems)
+        const _NavModule(
+          Icons.inventory_2_rounded,
+          'Item Variant',
+          ItemVariantScreen(),
+          section: section,
+        ),
+      if (p.canManageStock)
+        const _NavModule(
+          Icons.warehouse_rounded,
+          'Stock & Inventory',
+          StockSectionScreen(),
+          section: section,
+        ),
+    ];
+  }
 
   /// Renders the app's navigation as either a slide-out [Drawer] (phones —
   /// [isPermanent] false) or a permanently visible side panel next to the
@@ -200,7 +315,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   Widget _buildNavPanel(
     BuildContext context,
     bool isDark,
-    UserPermission perms,
+    int selectedIndex,
     List<_NavModule> modules, {
     required bool isPermanent,
   }) {
@@ -215,221 +330,96 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     }
 
     final content = SafeArea(
-        child: Container(
-            margin: EdgeInsets.only(
-              top: 12,
-              bottom: 12,
-              left: 12,
-              right: isPermanent ? 12 : 0,
+      child: Container(
+        margin: EdgeInsets.only(
+          top: 12,
+          bottom: 12,
+          left: 12,
+          right: isPermanent ? 12 : 0,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.05),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 30,
+              offset: const Offset(5, 5),
             ),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.05),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 30,
-                  offset: const Offset(5, 5),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    isDark
+                        ? const Color(0xFF1E1E1E).withValues(alpha: 0.8)
+                        : Colors.white.withValues(alpha: 0.85),
+                    isDark
+                        ? const Color(0xFF121212).withValues(alpha: 0.9)
+                        : Colors.white.withValues(alpha: 0.95),
+                  ],
                 ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        isDark
-                            ? const Color(0xFF1E1E1E).withValues(alpha: 0.8)
-                            : Colors.white.withValues(alpha: 0.85),
-                        isDark
-                            ? const Color(0xFF121212).withValues(alpha: 0.9)
-                            : Colors.white.withValues(alpha: 0.95),
-                      ],
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildDrawerUserHeader(isDark),
-                      Expanded(
-                        child: ListView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: EdgeInsets.only(
-                            top: 8,
-                            bottom: MediaQuery.of(context).padding.bottom + 24,
-                          ),
-                          children: [
-                            if (_isKitchen) ...[
-                              _buildDrawerSection('KITCHEN', isDark),
-                              _buildDrawerItem(
-                                Icons.restaurant_rounded,
-                                'Kitchen Display',
-                                close,
-                                isDark,
-                                isSelected: true,
-                              ),
-                            ] else ...[
-                              _buildDrawerSection('NAVIGATION', isDark),
-                              ...modules.asMap().entries.map(
-                                (e) => _buildDrawerItem(
-                                  e.value.icon,
-                                  e.value.label,
-                                  () {
-                                    setState(() => _selectedNavIndex = e.key);
-                                    close();
-                                  },
-                                  isDark,
-                                  isSelected: _selectedNavIndex == e.key,
-                                ),
-                              ),
-                              if (perms.canManageTables)
-                                _buildDrawerItem(
-                                  Icons.soup_kitchen_rounded,
-                                  'Kitchen Monitor',
-                                  () {
-                                    close();
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => KitchenScreen(
-                                          companyId: widget.user.companyId,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  isDark,
-                                ),
-                              if (_canSeeAdminSection(perms)) ...[
-                                const SizedBox(height: 12),
-                                _buildDrawerSection('ADMIN MASTERS', isDark),
-                                if (perms.canManageSettings)
-                                  _buildDrawerItem(
-                                    Icons.business_rounded,
-                                    'Company Master',
-                                    () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const CompanyMasterScreen(),
-                                      ),
-                                    ),
-                                    isDark,
-                                  ),
-                                if (perms.canManageTables)
-                                  _buildDrawerItem(
-                                    Icons.table_restaurant_rounded,
-                                    'Table Master',
-                                    () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const TableMasterScreen(),
-                                      ),
-                                    ),
-                                    isDark,
-                                  ),
-                                if (perms.canManageUsers)
-                                  _buildDrawerItem(
-                                    Icons.people_alt_rounded,
-                                    'User Master',
-                                    () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const UserMasterScreen(),
-                                      ),
-                                    ),
-                                    isDark,
-                                  ),
-                                if (perms.canManageItems)
-                                  _buildDrawerItem(
-                                    Icons.category_rounded,
-                                    'Item Group',
-                                    () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const ItemMasterScreen(),
-                                      ),
-                                    ),
-                                    isDark,
-                                  ),
-                                if (perms.canManageItems)
-                                  _buildDrawerItem(
-                                    Icons.inventory_2_rounded,
-                                    'Item Variant',
-                                    () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const ItemVariantScreen(),
-                                      ),
-                                    ),
-                                    isDark,
-                                  ),
-                                if (perms.canManageStock)
-                                  _buildDrawerItem(
-                                    Icons.warehouse_rounded,
-                                    'Stock & Inventory',
-                                    () {
-                                      close();
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              const StockSectionScreen(),
-                                        ),
-                                      );
-                                    },
-                                    isDark,
-                                  ),
-                              ],
-                            ],
-                            const SizedBox(height: 12),
-                            _buildDrawerSection('ACCOUNT', isDark),
-                            _buildDrawerItem(
-                              Icons.person_outline_rounded,
-                              'My Profile',
-                              () {
-                                close();
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        MyProfileScreen(user: widget.user),
-                                  ),
-                                );
-                              },
-                              isDark,
-                            ),
-                            _buildDrawerItem(
-                              Icons.logout_rounded,
-                              'Logout',
-                              () => ref
-                                  .read(authStateProvider.notifier)
-                                  .signOut(),
-                              isDark,
-                              isError: true,
-                            ),
-                          ],
-                        ),
+              ),
+              child: isPermanent
+                  ? AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topLeft,
+                        children: [...previous, ?current],
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                      // Each layout keeps its final width while the panel
+                      // animates, so nothing reflows or wraps mid-slide.
+                      child: OverflowBox(
+                        key: ValueKey(_navCollapsed),
+                        alignment: Alignment.topLeft,
+                        minWidth:
+                            (_navCollapsed
+                                ? _navCollapsedWidth
+                                : _navExpandedWidth) -
+                            24,
+                        maxWidth:
+                            (_navCollapsed
+                                ? _navCollapsedWidth
+                                : _navExpandedWidth) -
+                            24,
+                        child: _navCollapsed
+                            ? _buildNavRail(isDark, selectedIndex, modules)
+                            : _buildNavList(
+                                context,
+                                isDark,
+                                selectedIndex,
+                                modules,
+                                close,
+                                showToggle: true,
+                              ),
+                      ),
+                    )
+                  : _buildNavList(
+                      context,
+                      isDark,
+                      selectedIndex,
+                      modules,
+                      close,
+                    ),
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     if (isPermanent) return content;
 
@@ -441,6 +431,260 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         ),
       ),
       child: Drawer(width: isMobile ? 260.0 : 280.0, child: content),
+    );
+  }
+
+  /// Full nav: header + labelled, sectioned items.
+  Widget _buildNavList(
+    BuildContext context,
+    bool isDark,
+    int selectedIndex,
+    List<_NavModule> modules,
+    VoidCallback close, {
+    bool showToggle = false,
+  }) {
+    return Column(
+      children: [
+        _buildDrawerUserHeader(isDark, showToggle: showToggle),
+        Expanded(
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.only(
+              top: 8,
+              bottom: MediaQuery.of(context).padding.bottom + 24,
+            ),
+            children: [
+              for (final (i, m) in modules.indexed) ...[
+                if (i == 0 || modules[i - 1].section != m.section) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  _buildDrawerSection(m.section, isDark),
+                ],
+                _buildDrawerItem(
+                  m.icon,
+                  m.label,
+                  () {
+                    setState(() => _selectedNavIndex = i);
+                    close();
+                  },
+                  isDark,
+                  isSelected: selectedIndex == i,
+                ),
+              ],
+              _buildDrawerItem(
+                Icons.logout_rounded,
+                'Logout',
+                () => ref.read(authStateProvider.notifier).signOut(),
+                isDark,
+                isError: true,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Collapsed nav: icon-only rail with tooltips; sections become dividers.
+  Widget _buildNavRail(
+    bool isDark,
+    int selectedIndex,
+    List<_NavModule> modules,
+  ) {
+    final divider = Container(
+      height: 1,
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      color: isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.black.withValues(alpha: 0.06),
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 16,
+            bottom: 12,
+          ),
+          child: Column(
+            children: [
+              _buildLogoMark(),
+              const SizedBox(height: 14),
+              _buildNavToggle(isDark),
+              const SizedBox(height: 14),
+              Tooltip(
+                message: widget.user.fullName,
+                child: _buildUserAvatar(40),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).padding.bottom + 24,
+            ),
+            children: [
+              for (final (i, m) in modules.indexed) ...[
+                if (i == 0 || modules[i - 1].section != m.section) divider,
+                _buildRailItem(
+                  m.icon,
+                  m.label,
+                  () => setState(() => _selectedNavIndex = i),
+                  isDark,
+                  isSelected: selectedIndex == i,
+                ),
+              ],
+              divider,
+              _buildRailItem(
+                Icons.logout_rounded,
+                'Logout',
+                () => ref.read(authStateProvider.notifier).signOut(),
+                isDark,
+                isError: true,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRailItem(
+    IconData icon,
+    String title,
+    VoidCallback onTap,
+    bool isDark, {
+    bool isError = false,
+    bool isSelected = false,
+  }) {
+    final activeColor = isDark
+        ? AppColors.primaryAmber
+        : AppColors.primaryOrange;
+    final color = isError
+        ? AppColors.error
+        : (isSelected
+              ? activeColor
+              : (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Center(
+        child: Tooltip(
+          message: title,
+          waitDuration: const Duration(milliseconds: 250),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(14),
+              hoverColor: activeColor.withValues(alpha: 0.08),
+              splashColor: activeColor.withValues(alpha: 0.12),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 48,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: isSelected
+                      ? activeColor.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                ),
+                child: Icon(icon, size: 20, color: color),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Tinted square button that expands / collapses the wide-window nav.
+  Widget _buildNavToggle(bool isDark) {
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final radius = BorderRadius.circular(10);
+    return Tooltip(
+      message: _navCollapsed ? 'Expand menu' : 'Collapse menu',
+      child: Material(
+        color: accent.withValues(alpha: 0.1),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: accent.withValues(alpha: 0.35)),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: _toggleNav,
+          hoverColor: accent.withValues(alpha: 0.12),
+          splashColor: accent.withValues(alpha: 0.2),
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(
+              _navCollapsed
+                  ? Icons.keyboard_double_arrow_right_rounded
+                  : Icons.keyboard_double_arrow_left_rounded,
+              size: 18,
+              color: accent,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogoMark() {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primaryAmber, AppColors.primaryOrange],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryOrange.withValues(alpha: 0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: const Icon(
+        Icons.restaurant_rounded,
+        color: Colors.white,
+        size: 18,
+      ),
+    );
+  }
+
+  Widget _buildUserAvatar(double size) {
+    final user = widget.user;
+    final initials = user.fullName.isNotEmpty
+        ? user.fullName
+              .split(' ')
+              .take(2)
+              .map((w) => w.isNotEmpty ? w[0] : '')
+              .join()
+              .toUpperCase()
+        : '?';
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: AppColors.primaryOrange.withValues(alpha: 0.5),
+          width: 1.5,
+        ),
+      ),
+      child: ClipOval(
+        child: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
+            ? Image.network(
+                user.avatarUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _initialsAvatar(initials),
+              )
+            : _initialsAvatar(initials),
+      ),
     );
   }
 
@@ -466,16 +710,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     return '${months[local.month - 1]} ${local.day}, ${local.year}  $h:$m $ampm';
   }
 
-  Widget _buildDrawerUserHeader(bool isDark) {
+  Widget _buildDrawerUserHeader(bool isDark, {bool showToggle = false}) {
     final user = widget.user;
-    final initials = user.fullName.isNotEmpty
-        ? user.fullName
-              .split(' ')
-              .take(2)
-              .map((w) => w.isNotEmpty ? w[0] : '')
-              .join()
-              .toUpperCase()
-        : '?';
 
     return Container(
       width: double.infinity,
@@ -490,29 +726,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primaryAmber, AppColors.primaryOrange],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryOrange.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.restaurant_rounded,
-                  color: Colors.white,
-                  size: 18,
-                ),
-              ),
+              _buildLogoMark(),
               const SizedBox(width: 12),
               Text(
                 'Rasabhojan',
@@ -523,33 +737,14 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   letterSpacing: -0.5,
                 ),
               ),
+              if (showToggle) ...[const Spacer(), _buildNavToggle(isDark)],
             ],
           ),
           const SizedBox(height: 24),
           // User Profile Row
           Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primaryOrange.withValues(alpha: 0.5),
-                    width: 1.5,
-                  ),
-                ),
-                child: ClipOval(
-                  child: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
-                      ? Image.network(
-                          user.avatarUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              _initialsAvatar(initials),
-                        )
-                      : _initialsAvatar(initials),
-                ),
-              ),
+              _buildUserAvatar(44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -739,5 +934,11 @@ class _NavModule {
   final IconData icon;
   final String label;
   final Widget screen;
-  const _NavModule(this.icon, this.label, this.screen);
+  final String section;
+  const _NavModule(
+    this.icon,
+    this.label,
+    this.screen, {
+    this.section = 'NAVIGATION',
+  });
 }

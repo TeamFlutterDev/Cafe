@@ -99,11 +99,12 @@ class _StaffConsumptionScreenState
                     ),
                   );
                 }
-                final sorted = [...rows]..sort(
-                  (a, b) => _sortDesc
-                      ? b.totalConsumed.compareTo(a.totalConsumed)
-                      : a.totalConsumed.compareTo(b.totalConsumed),
-                );
+                final sorted = [...rows]
+                  ..sort(
+                    (a, b) => _sortDesc
+                        ? b.totalConsumed.compareTo(a.totalConsumed)
+                        : a.totalConsumed.compareTo(b.totalConsumed),
+                  );
                 return _buildTable(isDark, sorted);
               },
             ),
@@ -189,7 +190,11 @@ class _StaffConsumptionScreenState
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.info),
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 16,
+            color: AppColors.info,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
