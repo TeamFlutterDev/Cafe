@@ -58,6 +58,9 @@ class ApiException implements Exception {
 
 // ─── Classifier ───────────────────────────────────────────────────────────────
 
+/// The plain-language message for any error thrown by a backend call.
+String friendlyApiError(Object e) => _classify(e).userMessage;
+
 ApiException _classify(Object e) {
   if (e is ApiException) return e;
   if (e is LocalDbException) {

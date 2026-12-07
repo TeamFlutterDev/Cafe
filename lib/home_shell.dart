@@ -15,6 +15,7 @@ import 'features/pos/presentation/quick_bill_screen.dart';
 import 'features/pos/presentation/classic_pos_screen.dart';
 import 'features/orders/tables_screen.dart';
 import 'features/reports/bills_screen.dart';
+import 'features/reports/sales_reports_screen.dart';
 import 'features/admin/presentation/company_master_screen.dart';
 import 'features/admin/presentation/settings_screen.dart';
 import 'features/admin/presentation/user_master_screen.dart';
@@ -175,6 +176,12 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             Icons.receipt_long_rounded,
             'Bills & History',
             BillsScreen(companyId: user.companyId),
+          ),
+        if (perms.canViewReports)
+          _NavModule(
+            Icons.insights_rounded,
+            'Reports',
+            SalesReportsScreen(companyId: user.companyId),
           ),
         if (perms.canManageTables)
           _NavModule(
