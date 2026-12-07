@@ -13,6 +13,7 @@ import '../../../providers/providers.dart';
 import 'stock/recipe_editor_screen.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
+import '../../../core/widgets/app_image.dart';
 
 /// Manages the SELLING ITEMS (variants) that belong to one Item Group.
 ///
@@ -686,6 +687,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
 
   Widget _nameCell(ItemVariant v) {
     final t = AdminTokens.of(context);
+    final provider = appImageProvider(v.imageUrl);
     return Row(
       children: [
         Container(
@@ -694,14 +696,14 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
           decoration: BoxDecoration(
             color: t.accentTint,
             borderRadius: BorderRadius.circular(10),
-            image: v.imageUrl != null
+            image: provider != null
                 ? DecorationImage(
-                    image: NetworkImage(v.imageUrl!),
+                    image: provider,
                     fit: BoxFit.cover,
                   )
                 : null,
           ),
-          child: v.imageUrl == null
+          child: provider == null
               ? Icon(Icons.fastfood_outlined, size: 18, color: t.accentText)
               : null,
         ),
@@ -1102,7 +1104,7 @@ class _VariantEditorState extends State<_VariantEditor> {
   Widget _header(AdminTokens t) {
     final ImageProvider? image = _pickedImageBytes != null
         ? MemoryImage(_pickedImageBytes!)
-        : (_imageUrl != null ? NetworkImage(_imageUrl!) : null);
+        : appImageProvider(_imageUrl);
     return Row(
       children: [
         Tooltip(

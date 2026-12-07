@@ -11,6 +11,7 @@ import '../../../core/utils/network_check.dart' as net;
 import '../../../models/access.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart' show currentAccessProvider;
+import '../../../core/widgets/app_image.dart';
 import '../../../core/widgets/shell_menu_button.dart';
 import 'widgets/admin_ui.dart';
 
@@ -277,9 +278,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
     final (pillBg, pillFg) = _rolePillColors(_profile.role);
     final ImageProvider? image = _pickedImageBytes != null
         ? MemoryImage(_pickedImageBytes!)
-        : (_profile.avatarUrl?.isNotEmpty == true
-              ? NetworkImage(_profile.avatarUrl!)
-              : null);
+        : appImageProvider(_profile.avatarUrl);
     final initials = _profile.fullName
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)

@@ -92,6 +92,7 @@ flutter:
     - assets/rasabhojan.png
     - assets/login_preview_dark_desktop.jpg
     - assets/login_preview_light_mobile.jpg
+    - assets/images/menu/
     - assets/sounds/
     - assets/sql/
 
