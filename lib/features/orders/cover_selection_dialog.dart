@@ -6,6 +6,7 @@ import '../../core/backend/backend.dart';
 import '../../core/utils/api_helper.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
+import '../../core/access/access_guard.dart';
 
 /// Returned when a user picks a cover to order for or add a new cover.
 class CoverSelectionResult {
@@ -89,6 +90,7 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
   }
 
   Future<void> _addAndSelectCover() async {
+    if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
     if (_sessionId == null) return;
     setState(() => _saving = true);
     try {
@@ -117,6 +119,7 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
   }
 
   Future<void> _billCover(TableCover cover) async {
+    if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
     final total = _coverTotals[cover.id] ?? 0;
     if (total == 0) {
       AppFeedback.warn(context, 'No orders for this cover yet');

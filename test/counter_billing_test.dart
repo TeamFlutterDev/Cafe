@@ -3,6 +3,7 @@ import 'package:cafe/features/orders/widgets/cart_pane.dart';
 import 'package:cafe/features/orders/widgets/counter_bill_dialog.dart';
 import 'package:cafe/features/orders/widgets/table_panel.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
+import 'package:cafe/models/access.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
@@ -427,7 +428,7 @@ void main() {
                       discountPresets: [5, 10],
                       maxDiscountPercent: 15,
                     ),
-                    permissions: UserPermission.all('u1'),
+                    access: Access.admin,
                     companyName: 'RasaBhojan',
                     waiterName: 'Arjun',
                     onSubmit: (sub) async {
@@ -502,7 +503,7 @@ void main() {
                 allowCustomDiscount: true,
                 maxDiscountPercent: 15,
               ),
-              permissions: UserPermission.forRole('u2', 'cashier'),
+              access: resolveAccess(userRole: 'cashier'),
               companyName: 'RasaBhojan',
               onSubmit: (_) async => (billNumber: 'INV-1', billIds: ['b1']),
               onPrintPreview: (_, __) async {},
@@ -550,7 +551,7 @@ void main() {
                   openCovers: [c1],
                   initialSelectedCovers: [c1],
                   settings: const CompanySettings(companyId: 'co1'),
-                  permissions: UserPermission.all('u1'),
+                  access: Access.admin,
                   companyName: 'RasaBhojan',
                   onSubmit: (sub) async {
                     submitted = sub;

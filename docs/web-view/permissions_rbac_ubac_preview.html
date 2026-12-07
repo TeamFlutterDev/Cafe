@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RasaBhojan — Roles &amp; User Access (Preview)</title>
+<style>
+  :root{--bg:#F7F5F2;--surface:#fff;--soft:#F1EDE8;--tint:#FFF8F0;--border:#E8E2DA;--ink:#1C1917;--muted:#78716C;
+    --brand:#EA580C;--brand-soft:#FFF1E8;--ok:#15803D;--ok-bg:#DCFCE7;--no:#DC2626;--no-bg:#FEE2E2;--ask:#B45309;--ask-bg:#FEF3C7}
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  header{padding:22px 28px 0} h1{margin:0;font-size:24px} header p{margin:6px 0 0;color:var(--muted)}
+  nav{display:flex;gap:4px;padding:16px 28px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  nav button{border:0;background:none;padding:10px 14px;font:700 14px inherit;font-family:inherit;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}
+  nav button[aria-selected=true]{color:var(--brand);border-color:var(--brand)}
+  main{padding:20px 28px 60px}
+  .split{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px}
+  .item{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:10px;padding:10px;cursor:pointer;font:inherit;color:inherit}
+  .item:hover{background:var(--tint)} .item.on{background:var(--brand-soft);border-color:var(--brand)}
+  .item small{display:block;color:var(--muted)}
+  .btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:8px 14px;font:700 13px inherit;font-family:inherit;cursor:pointer}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px} .bar h2{margin:0;font-size:18px;flex:1}
+  details{border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+  summary{padding:11px 14px;cursor:pointer;font-weight:800;display:flex;gap:10px;align-items:center}
+  summary span{margin-left:auto;font-weight:600;color:var(--muted);font-size:12px}
+  .row{display:flex;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--border);flex-wrap:wrap}
+  .row .name{flex:1;min-width:190px}
+  .seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}
+  .seg button{border:0;background:none;border-radius:999px;padding:5px 11px;font:600 12px inherit;font-family:inherit;color:var(--muted);cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .seg button.allow[aria-pressed=true]{background:var(--ok-bg);color:var(--ok)}
+  .seg button.ask[aria-pressed=true]{background:var(--ask-bg);color:var(--ask)}
+  .seg button.deny[aria-pressed=true]{background:var(--no-bg);color:var(--no)}
+  .tag{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .allow-t{background:var(--ok-bg);color:var(--ok)} .ask-t{background:var(--ask-bg);color:var(--ask)} .deny-t{background:var(--no-bg);color:var(--no)}
+  .menu{max-width:280px} .menu h4{margin:14px 0 6px;font-size:11px;color:var(--muted);letter-spacing:.06em}
+  .menu div{padding:9px 12px;border-radius:10px;background:var(--soft);margin-bottom:4px;font-weight:600}
+  .two{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start} .two>.card{flex:1;min-width:280px}
+  table{width:100%;border-collapse:collapse;background:var(--surface)} th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{font-size:11px;text-transform:uppercase;color:var(--muted)}
+  .note{background:var(--tint);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+  @media(max-width:760px){.split{grid-template-columns:1fr} main,header,nav{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Roles &amp; User Access</h1>
+  <p>Preview with demo data. Nothing is saved. A <b>role</b> gives the normal access; a <b>user</b> can have extra Allow or No on top of it.</p>
+</header>
+<nav id="tabs" role="tablist"></nav>
+<main>
+  <section id="p-roles"></section>
+  <section id="p-users" hidden></section>
+  <section id="p-sees" hidden></section>
+  <section id="p-today" hidden></section>
+</main>
+<script>
+// [group, screen, [[key, action, today, canAskManager]]]
+// today: C = checked now, M = only the menu is hidden, N = not checked
+const SCREENS = [
+ ["BILLING","POS Terminal",[["pos.view","Open screen","M"],["pos.bill","Create & print bill","M"],["pos.discount","Give discount","N",1]]],
+ ["BILLING","Tables & KOT",[["tab.view","Open screen","M"],["tab.kot","Take order / send KOT","M"],["tab.cover","Add or remove a cover","M"],["tab.cancelItem","Reduce / cancel sent items","C",1],["tab.cancelPrinted","Cancel items after bill is printed","N",1],["tab.waiter","Change table waiter","C"],["tab.prebill","Print bill only","M"],["tab.settle","Settle (take payment)","M"],["tab.discount","Give discount","C"],["tab.discountMax","Discount above the limit","C",1],["tab.reprint","Reprint bill","C",1]]],
+ ["BILLING","Kitchen Monitor",[["kit.view","Open screen","M"],["kit.status","Change item / ticket status","M"]]],
+ ["BILLING","Bills & History",[["bill.view","Open screen","M"],["bill.edit","Edit a bill","C",1],["bill.cancel","Cancel a bill","C",1],["bill.print","Print / download a bill","N"]]],
+ ["BILLING","Reports",[["rep.view","View reports","M"],["rep.export","Print / Excel export","M"]]],
+ ["ADMIN","Company Master",[["com.view","View","M"],["com.edit","Edit company details","M"]]],
+ ["ADMIN","Settings",[["set.view","View","M"],["set.numbers","Change bill & KOT numbers","M"],["set.tax","Change tax & other settings","M"],["set.server","Change server (also needs setup PIN)","C"]]],
+ ["ADMIN","Printing",[["prn.view","View","M"],["prn.printer","Add / remove printers","M"],["prn.layout","Change KOT routing & layout","M"]]],
+ ["ADMIN","User Master",[["usr.view","View users","M"],["usr.edit","Add / edit users","M"],["usr.access","Change roles & access","M"],["usr.logout","Force logout","M"]]],
+ ["ADMIN","Table Master",[["tm.view","View","M"],["tm.edit","Add / edit tables","M"],["tm.alloc","Allocate waiters","M"]]],
+ ["ADMIN","Categories & Sections",[["cat.view","View","M"],["cat.edit","Add / rename / hide / reorder","M"]]],
+ ["ADMIN","Menu Timings",[["mt.view","View","M"],["mt.edit","Add / edit timings","M"]]],
+ ["ADMIN","Item Group & Item Variant",[["itm.view","View","M"],["itm.edit","Add / edit items","M"],["itm.price","Change price","M"],["itm.delete","Delete items","M"]]],
+ ["ADMIN","Stock & Inventory",[["stk.view","View stock","M"],["stk.material","Add / edit / delete materials","M"],["stk.grn","Stock in (GRN)","M"],["stk.waste","Log waste","M"],["stk.count","Day-end count & shift handover","M"],["stk.recipe","Edit recipes","M"]]],
+];
+const ALL = SCREENS.flatMap(s=>s[2].map(a=>a[0]));
+const pick = (list, v="allow") => Object.fromEntries(list.map(k=>[k,v]));
+const area = p => ALL.filter(k=>k.startsWith(p+"."));
+const ROLES = {
+  Admin:{note:"Everything. Cannot be changed.",locked:true,p:pick(ALL)},
+  Manager:{note:"Runs the floor and the menu",p:pick([...["pos","tab","kit","bill","rep","tm","cat","mt","itm","stk"].flatMap(area)])},
+  Cashier:{note:"Billing counter",p:{...pick([...area("pos"),"tab.view","tab.kot","tab.cover","tab.waiter","tab.prebill","tab.settle","tab.discount","tab.reprint","kit.view","bill.view","bill.print","rep.view"]),...pick(["tab.cancelItem","tab.discountMax","bill.cancel"],"ask")}},
+  Waiter:{note:"Takes orders",p:pick(["tab.view","tab.kot","tab.cover","tab.prebill"])},
+  Kitchen:{note:"Kitchen display only",p:pick(area("kit"))},
+};
+const USERS = [
+  {name:"Ravi",role:"Waiter",over:{"tab.settle":"allow","tab.discount":"ask"}},
+  {name:"Meena",role:"Cashier",over:{"rep.view":"deny"}},
+  {name:"Arun",role:"Manager",over:{}},
+  {name:"Chef Kumar",role:"Kitchen",over:{"stk.view":"allow","stk.waste":"allow"}},
+];
+const state = {tab:"roles",role:"Cashier",user:0,open:new Set(["Tables & KOT"])};
+const $ = id => document.getElementById(id);
+function el(tag, props={}, kids=[]){const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
+const label = {allow:"Allow",ask:"Ask manager",deny:"No"};
+const tag = v => el("span",{className:"tag "+v+"-t",textContent:label[v]});
+const roleValue = (r,k) => ROLES[r].p[k] || "deny";
+const effective = (u,k) => u.over[k] || roleValue(u.role,k);
+function seg(options, value, onPick, disabled){
+  return el("span",{className:"seg"},options.map(([v,t,cls])=>{
+    const b=el("button",{textContent:t,className:cls||"",disabled:!!disabled,onclick:()=>onPick(v)});
+    b.setAttribute("aria-pressed",value===v);return b}));
+}
+function sections(valueOf, summaryOf, control){
+  return SCREENS.map(([group,screen,actions])=>{
+    const d=el("details",{open:state.open.has(screen)},[
+      el("summary",{},[screen, el("span",{textContent:group+" · "+summaryOf(actions)})]),
+      ...actions.map(([k,name,,ask])=>el("div",{className:"row"},[el("div",{className:"name",textContent:name}),...control(k,!!ask,valueOf(k))]))]);
+    d.ontoggle=()=>d.open?state.open.add(screen):state.open.delete(screen);
+    return d;
+  });
+}
+const count = (actions, valueOf) => actions.filter(a=>valueOf(a[0])!=="deny").length+" of "+actions.length+" allowed";
+
+function renderRoles(){
+  const r=ROLES[state.role];
+  const list=el("div",{className:"card"},[
+    ...Object.entries(ROLES).map(([n,v])=>el("button",{className:"item"+(n===state.role?" on":""),onclick:()=>{state.role=n;render()}},[el("b",{textContent:n}),el("small",{textContent:v.note})])),
+    el("button",{className:"btn",textContent:"+ New role",style:"width:100%;margin-top:8px",onclick:()=>{const n="Captain";ROLES[n]=ROLES[n]||{note:"Copied from "+state.role,p:{...r.p}};state.role=n;render()}})]);
+  const valueOf=k=>roleValue(state.role,k);
+  const right=el("div",{},[
+    el("div",{className:"bar"},[el("h2",{textContent:state.role+" — role access"}),el("button",{className:"btn",textContent:"Copy role"}),el("button",{className:"btn primary",textContent:"Save"})]),
+    ...(r.locked?[el("div",{className:"note",textContent:"Admin always has full access, so nobody can lock the restaurant out."})]:[]),
+    ...sections(valueOf, a=>count(a,valueOf), (k,ask,v)=>[
+      seg([["allow","Allow","allow"],...(ask?[["ask","Ask manager","ask"]]:[]),["deny","No","deny"]], v, nv=>{r.p[k]=nv;render()}, r.locked)])]);
+  $("p-roles").replaceChildren(el("div",{className:"split"},[list,right]));
+}
+function userList(){
+  return el("div",{className:"card"},USERS.map((u,i)=>el("button",{className:"item"+(i===state.user?" on":""),onclick:()=>{state.user=i;render()}},
+    [el("b",{textContent:u.name}),el("small",{textContent:u.role+(Object.keys(u.over).length?" · "+Object.keys(u.over).length+" changes":"")})])));
+}
+function renderUsers(){
+  const u=USERS[state.user];
+  const role=el("select",{onchange:e=>{u.role=e.target.value;render()}},Object.keys(ROLES).map(n=>el("option",{textContent:n,selected:n===u.role})));
+  const valueOf=k=>effective(u,k);
+  const right=el("div",{},[
+    el("div",{className:"bar"},[el("h2",{textContent:u.name}),"Role ",role,el("button",{className:"btn",textContent:"Reset to role",onclick:()=>{u.over={};render()}}),el("button",{className:"btn primary",textContent:"Save"})]),
+    el("div",{className:"note",textContent:"“Role” follows the role. Allow / No here applies only to this user and wins over the role. The coloured tag is the result."}),
+    ...(u.role==="Admin"?[el("div",{className:"note",textContent:"Admin users have everything; user changes do not apply."})]:[]),
+    ...sections(valueOf, a=>count(a,valueOf), (k,ask,v)=>[
+      seg([["role","Role"],["allow","Allow","allow"],...(ask?[["ask","Ask manager","ask"]]:[]),["deny","No","deny"]], u.over[k]||"role",
+        nv=>{nv==="role"?delete u.over[k]:u.over[k]=nv;render()}, u.role==="Admin"),
+      tag(u.role==="Admin"?"allow":v)])]);
+  $("p-users").replaceChildren(el("div",{className:"split"},[userList(),right]));
+}
+function renderSees(){
+  const u=USERS[state.user], can=k=>u.role==="Admin"?"allow":effective(u,k);
+  const menu=el("div",{className:"card menu"},[el("b",{textContent:"Menu for "+u.name})]);
+  let group="";
+  SCREENS.forEach(([g,screen,actions])=>{
+    if(can(actions[0][0])==="deny")return;
+    if(g!==group){group=g;menu.append(el("h4",{textContent:g}))}
+    menu.append(el("div",{textContent:screen}));
+  });
+  menu.append(el("h4",{textContent:"ACCOUNT"}),el("div",{textContent:"My Profile (always)"}));
+  const buttons=el("div",{className:"card"},[el("b",{textContent:"Tables & KOT buttons"}),
+    ...SCREENS[1][2].slice(1).map(([k,name])=>el("div",{className:"row"},[el("div",{className:"name",textContent:name}),
+      el("span",{textContent:{allow:"Button shown",ask:"Shown, asks manager PIN",deny:"Hidden"}[can(k)]}),tag(can(k))]))]);
+  $("p-sees").replaceChildren(el("div",{className:"split"},[userList(),el("div",{className:"two"},[menu,buttons])]));
+}
+function renderToday(){
+  const text={C:["allow","Checked"],M:["ask","Menu only"],N:["deny","Not checked"]};
+  const rows=SCREENS.flatMap(([,screen,actions])=>actions.map(([,name,t])=>el("tr",{},[
+    el("td",{textContent:screen}),el("td",{textContent:name}),el("td",{},[el("span",{className:"tag "+text[t][0]+"-t",textContent:text[t][1]})])])));
+  $("p-today").replaceChildren(
+    el("div",{className:"note",innerHTML:"<b>What the app does today.</b> It has 5 fixed roles and 16 on/off switches per user (User Master). Found in the code:<ul>"+
+      "<li><b>Waiter and Cashier defaults can open Table Master and Categories &amp; Sections</b>, because one switch (“Manage tables”) controls both taking orders and editing tables.</li>"+
+      "<li>Modern POS discount is not checked at all.</li>"+
+      "<li>Two pairs of switches overlap (two for discount, two for cancelling items). Turning one off does not block the action.</li>"+
+      "<li>“View dashboard” is saved but controls nothing.</li>"+
+      "<li>The settings “manager approval” for cancel after print and reprint are saved but not applied.</li>"+
+      "<li>Access changes apply only at the next login.</li>"+
+      "<li>Checks are in the app screens only, not in the database.</li></ul>"}),
+    el("p",{innerHTML:"<span class='tag allow-t'>Checked</span> the action has its own check &nbsp; <span class='tag ask-t'>Menu only</span> anyone who can open the screen can do it &nbsp; <span class='tag deny-t'>Not checked</span> no check for this action"}),
+    el("div",{style:"overflow:auto"},[el("table",{},[el("thead",{},[el("tr",{},["Screen","Action","Today"].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])]));
+}
+const TABS=[["roles","① Roles",renderRoles],["users","② User access",renderUsers],["sees","③ What the user sees",renderSees],["today","④ Screens & actions today",renderToday]];
+function render(){
+  $("tabs").replaceChildren(...TABS.map(([id,t])=>{const b=el("button",{textContent:t,onclick:()=>{state.tab=id;render()}});b.setAttribute("aria-selected",state.tab===id);return b}));
+  TABS.forEach(([id,,fn])=>{$("p-"+id).hidden=state.tab!==id;if(state.tab===id)fn()});
+}
+render();
+</script>
+</body>
+</html>

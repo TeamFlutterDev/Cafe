@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-07 (Step 10 DB setup, connectivity, Server switch & login fixes ready for Windows MySQL Workbench check; remaining items marked pending)
+**Last updated:** 2026-12-07 (Roles & user access coded; not yet tried in a running app)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -9,6 +9,8 @@
 ---
 
 ## 1. Next action
+
+**Try Roles & Access** (menu → Admin → Roles & Access). Cloud: run the "Roles & user access" SQL (Supabase doc §11) on the test project first. Local: an existing database needs **Install tables** again (schema version 2). Sign in as admin, then as a waiter and a cashier, and check the menu, buttons and manager approval. **Existing users now follow the built-in role access**, so check each person's access before real use.
 
 0. **Try Local mode DB create, connect & login on Windows** (Step 10): pull `feature/local-mysql` on Windows, create an empty schema in MySQL Workbench, launch the app → Local server → PIN (`1234` in debug) → enter MySQL details → Test connection → Install tables → Create restaurant & first admin → Register device (`D1`) → Sign in → check Admin/Settings → **Server → Change server** works.
 1. **User (when ready for Supabase):** run the Step 2, Step 3, Step 4, and Step 5 SQL **in that order, on a TEST Supabase project first** (see §7a) — `docs/superpowers/specs/2026-12-05-supabase-additive-changes.md`, **section 11**.
@@ -18,7 +20,7 @@
    - **Admin → User Master / Table Master** (`Is waiter`, colour slots, permissions, table allocation) and **Tables & KOT** with `Waiter mode = One main system` (table-number jump, free table → Cover 1 menu, edit sent items + Cancel KOT, pre-bill yellow state, combined/separate cover billing, and reprint).
 3. Fix whatever is found.
 4. **Try printing on real printers** (Step 8): one LAN thermal printer first (Admin → Printing → add it → Save & test print), then set the KOT routing and this device's bill printer, then send a KOT and settle a bill. Bluetooth and installed-USB printers have never been run.
-5. When the user says OK → start **Step 9: Reports** (`waiter_table_reports_preview.html`) — the Cloud release point.
+5. **Try Step 9** (menu → **Reports**) on real data: compare totals with Bills & History for the same dates, then try Print (A4/A5) and Excel. Run the Step 3–5 SQL first, then the Step 9 index. After the user's OK this is the Cloud release point.
 5. Step 6 also needs the **Step 6 SQL** (independent of 3–5) and a try-out: Admin → **Menu Timings**, tick timings on an Item Group, then the POS timing chip.
 
 ---
@@ -61,7 +63,7 @@ State management: Riverpod. All data goes through `lib/core/backend/backend.dart
 |---|---|---|
 | `waiter_allocation_preview.html` | Waiter mode, table allocation | Built (Step 4) |
 | `counter_order_flow_preview.html` | Find table → cover → items → KOT → bill | Built (Step 5) |
-| `waiter_table_reports_preview.html` | Waiter-wise sales, table-wise covers, print A4/A5 | No — Step 9 |
+| `waiter_table_reports_preview.html` | Waiter-wise sales, table-wise covers, print A4/A5 | Built (Step 9) |
 | `local_mode_setup_preview.html` | ① Cloud/Local setup ② sync ③ categories/sections/timings ④ item/table/user forms ⑤ POS timing chip | Part of ③ and ④ (categories/sections + user/table waiter & permissions built) |
 | `settings_config_preview.html` | Bill/KOT numbers, printers, routing, layout, tax & others | Tabs ① & ⑤ built (Step 3); tabs ②–④ built as **Admin → Printing** (Step 8) |
 
@@ -82,7 +84,8 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | 6 | Item timings | **Code written**, analyzer + 30 new tests pass (118 total) + web build OK. **Step 6 SQL not run; not seen in a running app** |
 | 7 | Kitchen updates (per-device chime, cancel slips) | **Code written**, analyzer + new tests pass + web build OK. **Not seen in a running app; no sound tested on a real device; needs Step 5 SQL for cancel slips** |
 | 8 | Direct printing + KOT routing + layouts | **Code written**, analyzer + 102 new tests pass (252 total) + web build OK. **No real printer tried; Bluetooth and USB paths untested; Step 8 SQL not run** |
-| 9 | New reports | Not started → Cloud release point |
+| 9 | New reports | **Code written**, analyzer + tests pass (322, 113 skipped) + web build OK. **Not run on real data; print and Excel not tried on a device** → Cloud release point after user OK |
+| RBAC | Roles & user access | **Code written**, analyzer + tests pass (with MySQL 9.6; one test expects MySQL 8). **Not tried in a running app or on Supabase** |
 | 10 | Local MySQL (online) | **DB setup, connectivity, Server switch & login entry flow ready** (code + widget/unit tests pass). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing click-through in Local mode, multi-device 3–5 s polling, images/avatars, and phone/client-PC run |
 | 11 | Offline + sync | Not started |
 | 12 | Windows exe + installer + backup | Not started |
@@ -131,6 +134,41 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 - `Waiter` column/filter on the REST API (`/tables/:id/waiter`) has no server behind it.
 - Tap-table-goes-straight-to-menu (free table skips side panel) and table-number jump box moved into Step 5 (`Counter flow`) — now built.
 
+### Roles & user access (what was built)
+| File | Change |
+|---|---|
+| `lib/models/access.dart` | 52 actions, built-in roles, effective access rules |
+| `lib/core/access/{access_guard,access_store}.dart` | `ensureAccess` + manager approval dialog; load/save |
+| `lib/features/admin/presentation/roles_access_screen.dart`, `widgets/access_editor.dart` | **Admin → Roles & Access**: Roles, User access, What they see |
+| `lib/home_shell.dart` and screens | Menu and actions follow access; old `permissionsProvider` removed; User Master's switches replaced by role choice (incl. custom roles) |
+| `lib/core/backend/*`, `assets/sql/local_schema.sql` | Two new tables (`access_role`, `user_access`), `verifyPassword`; local schema version 2 |
+
+Design: `superpowers/specs/2026-12-07-roles-access-design.md`.
+
+**Left over:**
+- Checks are in the app only; the database does not enforce them.
+- Most denied actions show a message when tapped; only some buttons are hidden.
+- The Settings "manager approval" switches for reprint and cancel-after-print are still not applied; use the role's "Ask manager" instead.
+- No delete or rename for roles.
+- The REST backend has no endpoints for roles, and nobody can approve there.
+
+### Step 9 details (what was built)
+| File | Change |
+|---|---|
+| `lib/models/sales_report.dart` | Pure calculations: bills from `getBills` rows, date presets, waiter/table summaries, trend, paged loading |
+| `lib/features/reports/sales_reports_screen.dart`, `report_data.dart`, `widgets/{waiter_report_view,table_report_view,sales_report_parts}.dart` | New **Reports** menu entry (permission `canViewReports`): two tabs, filters, summary boxes, bar chart, sortable tables, trend, floor map, bill drill-down |
+| `lib/features/reports/report_pdf.dart` | Print A4/A5, portrait/landscape, with or without charts |
+| `lib/features/reports/xlsx_writer.dart`, `widgets/report_file*.dart` | Excel export written without a new package. Web downloads, computers save to Downloads, phones open the share sheet |
+| `pubspec.yaml`, `macos/Runner/*.entitlements` | `path_provider` made a direct dependency (same version); macOS may write to Downloads |
+| `test/{sales_report,sales_reports_screen,xlsx_writer}_test.dart` | New tests |
+
+**Rules as built:** sales = subtotal − discount (before GST). Only settled bills count (open bills are left out, so totals can differ from Bills & History). Cancelled bills are left out and counted. A combined bill is one bill with its guests counted once. Dates are calendar dates of `bill_date`, not the business-day cut-off. The table tab leaves out takeaway bills. Old bills without `pax` count 0 guests.
+
+**Left over from Step 9:**
+- The offline "this device only" banner comes with Step 11.
+- Tamil and other non-Latin names do not print in the PDF (same limit as the old report PDF).
+- Excel sharing on Android uses the PDF share call; untested on a phone.
+
 ### Step 10 details (what was built)
 
 Local mode = the app talks directly to the restaurant PC's MySQL 8 (no backend server). **Online only**; offline + sync is Step 11.
@@ -138,7 +176,8 @@ Local mode = the app talks directly to the restaurant PC's MySQL 8 (no backend s
 - Schema: `assets/sql/local_schema.sql` (29 tables, 2 stock views, `schema_version`). Same table/column names as Supabase so the app's models are unchanged. Installed from the setup screen (`LocalSchema.split` handles LF and Windows CRLF).
 - Connection layer: `lib/core/local/local_db.dart` (pool, transactions, plain-language errors, TLS on, `ApiException` mapping in `api_helper.dart`).
 - Backend: `lib/core/backend/local/` (`LocalMySqlBackend implements PosBackend`, split into auth, company, catalog, orders, billing, inventory). Orders, settlement, edit-sent-items and stock movements are single transactions; bill/KOT numbers are taken inside them, so a failed save skips no number. Passwords are bcrypt hashes; `last_login` is millisecond-aligned with MySQL `DATETIME(3)` so `AuthNotifier.validateSession()` never logs the user back out on entry.
-- Startup & switching: `lib/core/local/app_bootstrap.dart`, `lib/main.dart` (`AppRoot`), setup screens `lib/features/setup/{setup_flow,setup_pin_dialog}.dart`. A device with an existing Cloud sign-in is never asked. A new or signed-out install sees Cloud / Local once. Web offers Cloud only. `--dart-define=APP_MODE=cloud|local` skips the question. **Admin → Settings → Server** (and Local **Login → Change server**) verify the setup PIN (`SetupPin`) and re-open `SetupFlow` to switch Cloud ↔ Local or change MySQL details.
+- Startup & switching: `lib/core/local/app_bootstrap.dart`, `lib/main.dart` (`AppRoot`), setup screens `lib/features/setup/{setup_flow,setup_pin_dialog}.dart`. A device with an existing Cloud sign-in is never asked. A new or signed-out install sees Cloud / Local once. Web offers Cloud only. `--dart-define=APP_MODE=cloud|local` skips the question. **Admin → Settings → Server** (and Local **Login → Change server**) verify the setup PIN (`SetupPin`) and re-open `SetupFlow` to switch Cloud ↔ Local or change MySQL details. Nothing saved is erased until the new setup is finished, and the first setup screen offers **Cancel and keep the current server** (from Settings you are signed out first, so you sign in again after cancelling).
+- Simultaneous saving: the number counter is write-locked at once, and `LocalDb.transaction` reruns a transaction MySQL aborted for a deadlock or lock timeout, so transaction code must not change anything outside the database.
 - Setup UX & login polish: `SetupFlow` shows existing restaurant name on reconnect, preserves the Create Restaurant form while typing, previews the next device prefix (`P1`/`D1`) and existing devices, and confirms registration before Login. `LoginScreen` hides Cloud-only company registration in Local mode. `SchemaWarningBanner` also surfaces `LocalDb.unknownColumns`. `macos/Runner/*.entitlements` now includes `com.apple.security.network.client`.
 - Setup PIN: release builds need `--dart-define=SETUP_PIN_HASH=<sha256 of "cafe-setup:<pin>">`; without it a release build refuses Local setup. Debug accepts `1234`.
 - Tests: `test/local/` (`setup_flow_test.dart`, `app_mode_test.dart`, `app_bootstrap_test.dart`, etc.). MySQL integration tests run when MySQL is available: `CAFE_TEST_MYSQL_PORT=<port> flutter test -j 1 test/local` (`-j 1` is required: the files share one database). Without it those MySQL tests are skipped.
@@ -149,6 +188,7 @@ Local mode = the app talks directly to the restaurant PC's MySQL 8 (no backend s
 - **Multi-device live polling (3–5 s):** `TablesScreen` does not auto-poll `tablesProvider` every 3–5 s yet, and `KitchenScreen` polls every 20 s (spec §1.7).
 - **Item pictures & profile photos:** `uploadItemImage`, `uploadAvatar`, and `company_registration` still throw `"not available in Local mode yet"` (`media` table not implemented yet).
 - **Restricted MySQL app user (`pos_app`):** setup saves the credentials entered during install (which need `CREATE`/`CREATE VIEW` rights); using a separate limited `SELECT/INSERT/UPDATE` user for daily operation is not split in UI yet.
+- **Re-registration on server change:** finishing Local setup again registers the device again, so it gets a new bill prefix even on the same server (seen in the code, not tried).
 - **Sync / offline / devices list:** no sync indicator, no devices admin screen, no offline use (Step 11).
 
 ### Step 8 details (what was built)
@@ -324,7 +364,7 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 
 ## 8. Repo state
 
-- Step 2 and Steps 3–7 are committed on branch **`feature/local-mysql`** (`2084a70`, `5c6b91e`); Steps 8 & 10 are committed locally on **`feature/local-mysql`** (not merged into `main`; push to `origin` pending GitHub permission for `trofeonode/Cafe.git`).
+- Step 2 and Steps 3–7 are committed on branch **`feature/local-mysql`** (`2084a70`, `5c6b91e`); Steps 8 & 10 are committed and pushed too (`3240521`, `d9f8cc1`; not merged into `main`). The 2026-12-07 fixes for simultaneous saving and for cancelling a server change are committed (`f1d8c5f`), and Step 9 (reports) is committed on this branch.
 - That commit also includes the earlier login screen redesign (`login_screen.dart`, `widgets/`, preview images, `pubspec.yaml`, its test).
 - Check: `flutter analyze` (only the 3 old style notes) and `flutter test` (all non-skipped tests pass; MySQL integration tests and the live-API test are skipped unless their server is configured).
 - Do **not** run `dart format` on whole existing files: it rewrites a lot of old code.
@@ -347,3 +387,10 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 2026-12-07 | Step 8 (printing) coded: receipt model, ESC/POS encoder, layouts, KOT routing, queue + retry, LAN/Bluetooth/installed/dialog transports, Printing screen, KOT/CANCEL/bill printing wired; 252 tests pass; SQL not run, no real printer tried |
 | 2026-12-07 | Step 10 (Local MySQL, online) coded: schema, connection layer, Local backend, first-launch setup screens; tests run on a real MySQL 8; web build OK; not yet tried by hand in a running app |
 | 2026-12-07 | Step 10 DB setup/connectivity/login polish: fixed Create Restaurant form reset bug & millisecond `last_login` session-kick bug, added Settings → Server & Login Change Server (PIN-gated), hid Cloud registration in Local mode, added device prefix preview/existing-devices list, wired `LocalDb.unknownColumns` banner & `LocalDbException` error mapping, added macOS network client entitlement & `SetupFlow`/login/bootstrap tests; remaining Step 10 items marked pending |
+| 2026-12-07 | Fixed `LocalDb.save`/`updateWhere` pool deadlock inside `transaction()` when `poolSize == 1` (`writableColumns` & `primaryKey` now use `via`) that caused Create Restaurant to hang after Install Tables |
+| 2026-12-07 | Fixed: orders/KOT numbering failed with "Deadlock found" when devices saved at the same moment; Change server erased the saved server before a new one was set up (now cancellable) |
+| 2026-12-07 | Step 9 (reports) coded and committed: waiter-wise sales, table-wise covers, drill-down, print A4/A5, Excel; 322 tests pass, web build OK; not yet tried on real data |
+| 2026-12-07 | Roles & user access coded (preview locked): role and per-user access, manager approval, checks on all screens; not yet tried in a running app |
+| 2026-12-07 | Counter keyboard flow matched to the locked preview: search ready on open, Enter adds the first match, "t2" opens table 2, number keys pick a waiter, Enter starts a new cover; covered by `test/counter_keyboard_test.dart` |
+| 2026-12-07 | Main-system Tables and order screens rebuilt to match `counter_order_flow_preview.html` (wide windows). Admin also sees the figures and All/Occupied/Available filters; other roles see only the preview. Own-device mode and phones unchanged. Keys covered by `test/counter_keys_flow_test.dart`; not yet tried by hand |
+| 2026-12-07 | UI run in a browser with demo data. Open, not yet fixed: a free table with no waiter asks to assign one (preview never asks); Enter does not start a new cover after Esc back to the panel; waiter box says "Keys 1–1" with one waiter; bill box not restyled |

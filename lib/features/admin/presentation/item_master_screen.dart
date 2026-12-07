@@ -13,6 +13,7 @@ import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../admin/presentation/item_variant_screen.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Item Group management.
 ///
@@ -263,8 +264,13 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   }
 
   Future<void> _save() async {
+    if (!await ensureAccess(context, 'itm.edit') || !mounted) return;
     if (_isLoading) return; // guard against double-taps
     if (!_formKey.currentState!.validate()) return;
+    final newRate = double.tryParse(_rateController.text.trim()) ?? 0;
+    if (newRate != (_selectedItem?.baseRate ?? 0)) {
+      if (!await ensureAccess(context, 'itm.price') || !mounted) return;
+    }
     setState(() => _isLoading = true);
 
     try {
@@ -356,6 +362,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   }
 
   Future<void> _confirmDelete(Item item) async {
+    if (!await ensureAccess(context, 'itm.delete') || !mounted) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

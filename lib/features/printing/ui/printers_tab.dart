@@ -11,6 +11,7 @@ import '../print_models.dart';
 import '../printer_transports.dart';
 import '../printing_providers.dart';
 import '../sample_receipts.dart';
+import '../../../core/access/access_guard.dart';
 
 String connectionLabel(PrinterConnection c) => switch (c) {
   PrinterConnection.lan => 'LAN / Wi-Fi',
@@ -91,6 +92,7 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
   }
 
   Future<bool> _save(PrinterConfig p) async {
+    if (!await ensureAccess(context, 'prn.printer') || !mounted) return false;
     try {
       await Backend.savePrinter(p.toJson());
       ref.invalidate(printersProvider(widget.companyId));
@@ -104,6 +106,7 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
   }
 
   Future<void> _delete(PrinterConfig p) async {
+    if (!await ensureAccess(context, 'prn.printer') || !mounted) return;
     try {
       await Backend.deletePrinter(p.id);
       ref.invalidate(printersProvider(widget.companyId));

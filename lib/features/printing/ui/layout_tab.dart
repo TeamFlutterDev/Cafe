@@ -12,6 +12,7 @@ import '../receipt_doc.dart';
 import '../receipt_layouts.dart';
 import '../sample_receipts.dart';
 import 'receipt_preview.dart';
+import '../../../core/access/access_guard.dart';
 
 enum _PreviewKind { bill, unpaid, reprint, kot, cancel }
 
@@ -49,6 +50,7 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
   });
 
   Future<void> _save() async {
+    if (!await ensureAccess(context, 'prn.layout') || !mounted) return;
     setState(() => _saving = true);
     try {
       await Backend.savePrintConfig({

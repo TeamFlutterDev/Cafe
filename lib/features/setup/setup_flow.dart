@@ -46,6 +46,7 @@ class SetupFlow extends StatefulWidget {
   const SetupFlow({
     super.key,
     required this.onDone,
+    this.onCancel,
     this.onChooseCloud,
     this.onTestConnection,
     this.onInstallSchema,
@@ -57,6 +58,9 @@ class SetupFlow extends StatefulWidget {
 
   /// Called once the choice is saved; the app then starts normally.
   final VoidCallback onDone;
+
+  /// Set when an already set-up device is changing server; null on first launch.
+  final VoidCallback? onCancel;
   final SetupChooseCloudFn? onChooseCloud;
   final SetupTestConnectionFn? onTestConnection;
   final SetupInstallSchemaFn? onInstallSchema;
@@ -94,6 +98,7 @@ class _SetupFlowState extends State<SetupFlow> {
               padding: const EdgeInsets.all(24),
               child: switch (_step) {
                 _Step.welcome => _Welcome(
+                  onCancel: widget.onCancel,
                   onCloud: _chooseCloud,
                   onLocal: () => setState(() => _step = _Step.pin),
                 ),
@@ -193,7 +198,8 @@ class _Message extends StatelessWidget {
 // ─── Welcome ─────────────────────────────────────────────────────────────────
 
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.onCloud, required this.onLocal});
+  const _Welcome({required this.onCloud, required this.onLocal, this.onCancel});
+  final VoidCallback? onCancel;
   final VoidCallback onCloud;
   final VoidCallback onLocal;
 
@@ -220,6 +226,13 @@ class _Welcome extends StatelessWidget {
             title: 'Local server',
             text: "The restaurant's own computer. Needs our team's PIN.",
             onTap: onLocal,
+          ),
+        ],
+        if (onCancel != null) ...[
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: onCancel,
+            child: const Text('Cancel and keep the current server'),
           ),
         ],
       ],

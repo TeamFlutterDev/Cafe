@@ -8,6 +8,7 @@ import '../../../core/utils/api_helper.dart';
 import '../../../models/master_lists.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Categories & Sections — the master lists that replace typing a section
 /// name on every item group / table (locked preview: local_mode_setup ③).
@@ -177,6 +178,7 @@ class _CategorySectionMasterScreenState
   }
 
   Future<void> _editCategory(ItemCategory? existing) async {
+    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
     final companyId = _companyId;
     if (companyId == null) return;
     final result = await showDialog<_EditResult>(
@@ -213,6 +215,7 @@ class _CategorySectionMasterScreenState
   }
 
   Future<void> _editSection(TableSection? existing) async {
+    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
     final companyId = _companyId;
     if (companyId == null) return;
     final result = await showDialog<_EditResult>(
@@ -244,6 +247,7 @@ class _CategorySectionMasterScreenState
   /// Moves a row ([to] is already adjusted for the removed row) and saves the
   /// new order of every row whose position changed.
   Future<void> _reorderCategories(int from, int to) async {
+    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
     final before = _categories;
     final list = [...before];
     final moved = list.removeAt(from);
@@ -264,6 +268,7 @@ class _CategorySectionMasterScreenState
   }
 
   Future<void> _reorderSections(int from, int to) async {
+    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
     final before = _sections;
     final list = [...before];
     final moved = list.removeAt(from);
@@ -288,9 +293,9 @@ class _CategorySectionMasterScreenState
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
-    final perms = ref.watch(permissionsProvider);
-    final showCategories = perms?.canManageItems ?? true;
-    final showSections = perms?.canManageTables ?? true;
+    final canView = ref.watch(currentAccessProvider).can('cat.view');
+    final showCategories = canView;
+    final showSections = canView;
 
     return Scaffold(
       backgroundColor: t.bg,

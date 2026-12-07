@@ -20,6 +20,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../../core/access/access_guard.dart';
+import '../../core/widgets/window_class.dart';
+import 'widgets/counter_order_view.dart';
+import 'widgets/counter_style.dart';
 
 /// What the order page saved before it closed.
 typedef OrderResult = ({
@@ -96,6 +100,7 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
 class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  bool _searchReady = false;
   final _speech = SpeechToText();
   final _parser = LocalParserService();
 
@@ -155,6 +160,16 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
+
+    if (cart.isNotEmpty) {
+      if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
+    }
+    if (diff.requiresCancelReason) {
+      final key = widget.table.hasPrintedBill
+          ? 'tab.cancelPrinted'
+          : 'tab.cancelItem';
+      if (!await ensureAccess(context, key) || !mounted) return;
+    }
 
     String? cancelReason;
     if (diff.requiresCancelReason) {
@@ -456,7 +471,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final query = _search.text.trim().toLowerCase();
     final visible = all.where((e) {
       final (item, variant) = e;
-      if (_category != null && item.sectionLabel != _category) return false;
+      // A search looks in every category.
+      if (query.isEmpty && _category != null && item.sectionLabel != _category) {
+        return false;
+      }
       // Menu timings: list only the running timing's items plus all-day
       // items; search still finds everything.
       if (query.isEmpty && !timing.showsInGrid(item.id)) return false;
@@ -474,6 +492,9 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 840;
+        if (wide && widget.isMainSystem) {
+          return _counterLayout(box.maxWidth, categories, visible, cart, timing);
+        }
         final menu = _menu(s, visible, cart, timing);
         if (wide) {
           return Row(
@@ -570,7 +591,104 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
   }
 
+  /// The main-system screen of the locked preview.
+  Widget _counterLayout(
+    double width,
+    List<String> categories,
+    List<(Item, ItemVariant?)> visible,
+    List<CartItem> cart,
+    MenuTimingView timing,
+  ) {
+    _focusSearchOnce();
+    final s = CounterStyle(context);
+    final notifier = ref.read(cartProvider(_tableId).notifier);
+    final waiter = _waiter;
+    return Column(
+      children: [
+        CounterAppBar(
+          userName: ref.watch(authStateProvider).value?.fullName ?? '',
+        ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: CounterMenu(
+                  searchController: _search,
+                  searchFocus: _searchFocus,
+                  onSearchChanged: () => setState(() {}),
+                  onSearchSubmitted: () => _addFirstMatch(visible),
+                  onBack: _leave,
+                  categories: categories,
+                  category: _category,
+                  onCategory: (c) => setState(() {
+                    _category = c;
+                    _search.clear();
+                  }),
+                  items: visible,
+                  quantityOf: (item, variant) => cart
+                      .where(
+                        (ci) =>
+                            ci.item.id == item.id &&
+                            ci.variant?.id == variant?.id,
+                      )
+                      .fold(0, (a, ci) => a + ci.qty),
+                  onAdd: (item, variant) {
+                    if (!_saving) notifier.addItem(item, variant);
+                  },
+                  tileWrapper: (item, tile) => OutOfTimeMark(
+                    outOfTime: timing.isOutOfTime(item.id),
+                    child: tile,
+                  ),
+                  timingChip: timing.isConfigured
+                      ? MenuTimingChip(companyId: widget.companyId)
+                      : null,
+                ),
+              ),
+              VerticalDivider(width: 1, color: s.border),
+              SizedBox(
+                width: width < 1100 ? 340 : 400,
+                child: CounterTicket(
+                  title: '${widget.table.tableName} · ${widget.coverLabel}',
+                  isNewCover: widget.coverId == null,
+                  waiterName: waiter?.fullName,
+                  waiterColor: waiter != null
+                      ? effectiveWaiterColor(waiter, widget.waiters)
+                      : kNoWaiterColor,
+                  canChangeWaiter: widget.canChangeWaiter,
+                  onChangeWaiter: _changeWaiter,
+                  pax: _pax,
+                  onChangePax: widget.askPax
+                      ? (v) => setState(() => _pax = v)
+                      : null,
+                  cart: cart,
+                  sent: widget.sent,
+                  sentTotal: widget.sentTotal,
+                  editingSent: _editingSent,
+                  editedSentQty: _editedSentQty,
+                  diff: _sentDiff,
+                  saving: _saving,
+                  onChangeQty: (ci, qty) =>
+                      notifier.updateQty(ci.item.id, qty, ci.variant?.id),
+                  onEditSent: widget.canEditSent
+                      ? () => setState(() => _editingSent = true)
+                      : null,
+                  onChangeSentQty: (line, qty) => setState(() {
+                    _editedSentQty[line.mergeKey] = qty.clamp(0, 999);
+                  }),
+                  onSend: () => _send(bill: false),
+                  onBill: () => _send(bill: true),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _changeWaiter() async {
+    if (!await ensureAccess(context, 'tab.waiter') || !mounted) return;
     final res = await WaiterPickerDialog.show(
       context,
       tableName: widget.table.tableName,
@@ -675,6 +793,36 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
   }
 
+  /// At the counter the cashier types straight away. Phones are left alone so
+  /// the keyboard does not cover the menu.
+  void _focusSearchOnce() {
+    if (_searchReady) return;
+    _searchReady = true;
+    if (!widget.isMainSystem ||
+        widget.startInEditSent ||
+        !context.isWideWindow) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  /// Enter in the search box adds the first match and selects the text, so the
+  /// next item can be typed over it (Enter again adds one more).
+  void _addFirstMatch(List<(Item, ItemVariant?)> visible) {
+    final keys = HardwareKeyboard.instance;
+    // Ctrl/Cmd+Enter sends the KOT instead.
+    if (keys.isControlPressed || keys.isMetaPressed) return;
+    if (_saving || _search.text.trim().isEmpty || visible.isEmpty) return;
+    final (item, variant) = visible.first;
+    ref.read(cartProvider(_tableId).notifier).addItem(item, variant);
+    _search.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _search.text.length,
+    );
+  }
+
   Widget _menu(
     TablesStyle s,
     List<(Item, ItemVariant?)> visible,
@@ -684,6 +832,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final showImages =
         ref.watch(companyProvider(widget.companyId)).value?.showItemImages ??
         true;
+    _focusSearchOnce();
     return Column(
       children: [
         Padding(
@@ -702,9 +851,12 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   controller: _search,
                   focusNode: _searchFocus,
                   onChanged: (_) => setState(() {}),
+                  // Keeps the cursor in the box after Enter.
+                  onEditingComplete: () {},
+                  onSubmitted: (_) => _addFirstMatch(visible),
                   style: s.text(15),
                   decoration: InputDecoration(
-                    hintText: 'Search menu  (press /)',
+                    hintText: 'Search menu  ( / )   Enter = add first match',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     suffixIcon: _search.text.isEmpty
                         ? null

@@ -22,6 +22,10 @@ import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/access/access_guard.dart';
+import 'widgets/counter_floor.dart';
+import 'widgets/counter_style.dart';
+import 'widgets/counter_table_panel.dart';
 
 /// Tables management screen
 class TablesScreen extends ConsumerStatefulWidget {
@@ -49,12 +53,19 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   final _jumpCtrl = TextEditingController();
   final _jumpFocus = FocusNode();
 
+  /// Holds focus on this screen so "/" and Esc keep working.
+  final _keys = FocusNode(debugLabel: 'tables-keys');
+
   /// Drops expired paid covers and keeps the "seated" times current.
   late final Timer _ticker;
 
   @override
   void initState() {
     super.initState();
+    // So "/" works as soon as the screen opens, without a click first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _keys.requestFocus();
+    });
     _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted) return;
       setState(() {});
@@ -70,6 +81,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     _ticker.cancel();
     _jumpCtrl.dispose();
     _jumpFocus.dispose();
+    _keys.dispose();
     super.dispose();
   }
 
@@ -97,29 +109,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   }
 
   void _jumpToTable(String rawQuery, List<CafeTable> tables) {
-    final q = rawQuery.trim().toLowerCase();
-    if (q.isEmpty) return;
-
-    CafeTable? match;
-    for (final t in tables) {
-      if (t.tableNumber.trim().toLowerCase() == q) {
-        match = t;
-        break;
-      }
-    }
-    if (match == null) {
-      // Allow typing "5" to match "T5" or "Table 5" when unambiguous.
-      final digitsMatches = tables.where((t) {
-        final norm = t.tableNumber.trim().toLowerCase().replaceFirst(
-          RegExp(r'^(table|t)\s*'),
-          '',
-        );
-        return norm == q;
-      }).toList();
-      if (digitsMatches.length == 1) {
-        match = digitsMatches.first;
-      }
-    }
+    if (rawQuery.trim().isEmpty) return;
+    final match = matchTable(rawQuery, tables);
     if (match == null) {
       AppFeedback.warn(context, 'No table matching "$rawQuery"');
       return;
@@ -127,10 +118,19 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     _select(match);
   }
 
-  void _close() => setState(() {
-    _table = null;
-    _sessionId = null;
-  });
+  void _close() {
+    setState(() {
+      _table = null;
+      _sessionId = null;
+    });
+    _keys.requestFocus();
+  }
+
+  void _refresh() {
+    ref.invalidate(tablesProvider(widget.companyId));
+    final sid = _sessionId;
+    if (sid != null) _load(sid, quiet: true);
+  }
 
   /// Prints the kitchen slips of an order (KOT, CANCEL, extra items) and
   /// tells the cashier how it went. Never blocks or fails the order: with no
@@ -376,13 +376,16 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final waiters =
         ref.read(companyWaitersProvider(widget.companyId)).value ??
         const <UserProfile>[];
+    if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
+    // Another cover on a table that already has one.
+    if (existing == null && forTable == null) {
+      if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
+    }
     final user = ref.read(authStateProvider).value;
-    final perms = ref.read(permissionsProvider);
-    final canChange = (user?.isAdmin ?? false) || (perms?.canChangeWaiter ?? true);
+    final access = ref.read(currentAccessProvider);
+    final canChange = access.can('tab.waiter');
     final canEditSent =
-        (user?.isAdmin ?? false) ||
-        (perms?.canCancelItems ?? true) ||
-        (perms?.canVoidItems ?? false);
+        access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
 
     final resolved = resolveTableWaiter(table, waiters);
     var activeWaiter = resolved.waiter;
@@ -438,6 +441,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       ),
     );
     if (!mounted) return;
+    if (isMainSystem) _keys.requestFocus();
     if (forTable == null && _table?.id != table.id) return;
     if (result == null) {
       if (sid != null) await _load(sid, quiet: true);
@@ -530,6 +534,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       return;
     }
 
+    if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
     final mode = await showDialog<String>(
       context: context,
       builder: (_) => PaymentDialog(total: total, coverName: title),
@@ -610,8 +615,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     required CompanySettings settings,
   }) async {
     final user = ref.read(authStateProvider).value;
-    final perms = ref.read(permissionsProvider) ??
-        UserPermission.forRole(user?.id ?? '', user?.role ?? 'cashier');
+    final access = ref.read(currentAccessProvider);
     final companyName =
         ref.read(companyProvider(widget.companyId)).value?.companyName ??
             'Restaurant';
@@ -633,7 +637,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       openCovers: openCovers,
       initialSelectedCovers: initialSelectedCovers,
       settings: settings,
-      permissions: perms,
+      access: access,
       companyName: companyName,
       waiterName: resolved.name,
       onSubmit: (sub) async {
@@ -702,6 +706,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   }
 
   Future<void> _reprintPaidCover(CoverSummary cover) async {
+    if (!await ensureAccess(context, 'tab.reprint') || !mounted) return;
     final table = _table;
     if (table == null || _busy) return;
     final settings =
@@ -773,15 +778,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         ref.watch(companyWaitersProvider(widget.companyId)).value ??
         const <UserProfile>[];
     final user = ref.watch(authStateProvider).value;
-    final perms = ref.watch(permissionsProvider);
-    final canChangeWaiter =
-        (user?.isAdmin ?? false) || (perms?.canChangeWaiter ?? true);
+    final access = ref.watch(currentAccessProvider);
+    final canChangeWaiter = access.can('tab.waiter');
     final canEditSent =
-        (user?.isAdmin ?? false) ||
-        (perms?.canCancelItems ?? true) ||
-        (perms?.canVoidItems ?? false);
-    final canReprint =
-        (user?.isAdmin ?? false) || (perms?.canReprint ?? true);
+        access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
+    final canReprint = access.can('tab.reprint');
 
     final selected = _table;
     // Prefer the freshly fetched row so seated time and status stay current.
@@ -792,6 +793,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   .firstOrNull ??
               selected;
 
+    final counter = isMainSystem && context.isWideWindow;
     return CallbackShortcuts(
       bindings: {
         if (isMainSystem)
@@ -801,11 +803,18 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           const SingleActivator(LogicalKeyboardKey.escape): _close,
       },
       child: Focus(
+        focusNode: _keys,
         autofocus: true,
         child: Scaffold(
       body: SafeArea(
         child: Column(
           children: [
+            if (counter)
+              CounterAppBar(
+                userName: user?.fullName ?? '',
+                onRefresh: _refresh,
+              )
+            else
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: BoxDecoration(
@@ -833,11 +842,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   IconButton(
                     icon: const Icon(Icons.refresh_rounded),
                     tooltip: 'Refresh',
-                    onPressed: () {
-                      ref.invalidate(tablesProvider(widget.companyId));
-                      final sid = _sessionId;
-                      if (sid != null) _load(sid, quiet: true);
-                    },
+                    onPressed: _refresh,
                   ),
                 ],
               ),
@@ -874,6 +879,29 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                               b.tableNumber,
                             );
                           });
+                        if (counter) {
+                          return CounterFloor(
+                            tables: [...tables]
+                              ..sort(
+                                (a, b) => _naturalTableCompare(
+                                  a.tableNumber,
+                                  b.tableNumber,
+                                ),
+                              ),
+                            waiters: waiters,
+                            waiterFilter: _waiterFilter,
+                            onWaiterFilter: (w) =>
+                                setState(() => _waiterFilter = w),
+                            selectedId: _table?.id,
+                            onTap: _select,
+                            onJump: (q) => _jumpToTable(q, sorted),
+                            jumpController: _jumpCtrl,
+                            jumpFocusNode: _jumpFocus,
+                            adminExtras: user?.isAdmin ?? false,
+                            filter: _filter,
+                            onFilter: (f) => setState(() => _filter = f),
+                          );
+                        }
                         return TablesFloor(
                           tables: sorted,
                           filter: _filter,
@@ -932,6 +960,12 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final open = covers.where((c) => !c.paid && c.total > 0).toList();
     final total = open.fold<double>(0, (a, c) => a + c.total);
     final resolved = resolveTableWaiter(table, waiters);
+    void changeWaiter() => _pickAndAssignWaiter(
+      table,
+      waiters: waiters,
+      currentWaiterId: resolved.id,
+    );
+    final counter = isMainSystem && context.isWideWindow;
     return [
       Positioned.fill(
         child: GestureDetector(
@@ -944,7 +978,29 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         bottom: 0,
         right: 0,
         width: min(420, MediaQuery.sizeOf(context).width),
-        child: TablePanel(
+        child: counter
+            ? CounterTablePanel(
+                key: ValueKey(table.id),
+                table: table,
+                covers: covers,
+                total: total,
+                loading: _loading,
+                busy: _busy,
+                onClose: _close,
+                onAddItems: (c) => _openOrder(existing: c),
+                onEditSent: (c) => _openOrder(existing: c, editSent: true),
+                onReprintCover: _reprintPaidCover,
+                canEditSent: canEditSent,
+                canReprint: canReprint,
+                onBillCover: _billCover,
+                onNewCover: _openOrder,
+                onBillTable: () => _billTable(open, total),
+                waiterName: resolved.name,
+                waiterColor: resolved.color,
+                canChangeWaiter: canChangeWaiter,
+                onChangeWaiter: changeWaiter,
+              )
+            : TablePanel(
           key: ValueKey(table.id),
           table: table,
           covers: covers,

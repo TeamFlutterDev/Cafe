@@ -12,6 +12,7 @@ import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import 'stock/recipe_editor_screen.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Manages the SELLING ITEMS (variants) that belong to one Item Group.
 ///
@@ -222,6 +223,10 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
     required XFile? pickedImage,
     required String? currentImageUrl,
   }) async {
+    if (!await ensureAccess(context, 'itm.edit') || !mounted) return false;
+    if ((double.tryParse(overrideRateRaw) ?? 0) != (existing?.baseRate ?? 0)) {
+      if (!await ensureAccess(context, 'itm.price') || !mounted) return false;
+    }
     try {
       final user = ref.read(authStateProvider).value!;
       final id = existing?.id ?? const Uuid().v4();
@@ -841,6 +846,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
   }
 
   Future<void> _deleteVariant(ItemVariant v) async {
+    if (!await ensureAccess(context, 'itm.delete') || !mounted) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

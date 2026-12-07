@@ -19,6 +19,7 @@ import 'widgets/recipes_cogs_tab.dart';
 import 'widgets/shift_handover_tab.dart';
 import 'widgets/stock_ledger_tab.dart';
 import 'widgets/waste_loss_tab.dart';
+import '../../../../core/access/access_guard.dart';
 
 /// Unified Stock & Inventory Command Center matching `docs/web-view/stock_inventory_preview.html`.
 ///
@@ -84,6 +85,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
     String companyId, {
     RawMaterial? existing,
   }) async {
+    if (!await ensureAccess(context, 'stk.material') || !mounted) return;
     final demo = ref.read(inventoryDemoProvider);
     final saved = await showDialog<bool>(
       context: context,
@@ -131,6 +133,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
     required String invoiceNo,
     required String zone,
   }) async {
+    if (!await ensureAccess(context, 'stk.grn') || !mounted) return;
     final m = item.material;
     final addedBase = packs * m.effectivePackSize;
     final totalCost = packs * pricePerPack;
@@ -199,6 +202,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
     required String station,
     required String note,
   }) async {
+    if (!await ensureAccess(context, 'stk.waste') || !mounted) return;
     final m = item.material;
     final fullNote = note.isEmpty ? reason : '$reason — $note';
     final demo = ref.read(inventoryDemoProvider);
@@ -251,6 +255,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
             })>
         variances,
   }) async {
+    if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     final demo = ref.read(inventoryDemoProvider);
     for (final v in variances) {
       final note =
@@ -301,6 +306,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
             })>
         variances,
   ) async {
+    if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     final demo = ref.read(inventoryDemoProvider);
     for (final v in variances) {
       final note =
@@ -713,6 +719,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
           recipesByVariant: recipesByVariant,
           initialVariantId: _recipePresetVariantId,
           onUpsertLine: (line) async {
+            if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
             if (isDemo) {
               ref.read(inventoryDemoProvider.notifier).upsertDemoRecipeLine(line);
             } else {
@@ -722,6 +729,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
             if (mounted) AppFeedback.toast(context, 'Recipe updated');
           },
           onDeleteLine: (variantId, lineId) async {
+            if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
             if (isDemo) {
               ref
                   .read(inventoryDemoProvider.notifier)

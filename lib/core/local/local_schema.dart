@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'local_db.dart';
 
 /// Bump when `local_schema.sql` gains a change older databases need.
-const int kLocalSchemaVersion = 1;
+const int kLocalSchemaVersion = 2;
 
 class LocalSchema {
   LocalSchema._();

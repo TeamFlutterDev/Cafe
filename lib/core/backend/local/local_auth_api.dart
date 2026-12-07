@@ -102,6 +102,48 @@ mixin LocalAuthApi on LocalBackendBase {
   Future<Map<String, dynamic>?> getUserPermissions(String userId) =>
       db.one('SELECT * FROM user_permission WHERE user_id = :u', {'u': userId});
 
+  Future<List<Map<String, dynamic>>> getAccessRoles(String companyId) => db.rows(
+    'SELECT * FROM access_role WHERE company_id = :c ORDER BY role_name',
+    {'c': companyId},
+  );
+
+  Future<void> saveAccessRole(Map<String, dynamic> role) async {
+    await db.save('access_role', role, upsert: true);
+  }
+
+  Future<Map<String, dynamic>?> getUserAccess(String userId) =>
+      db.one('SELECT * FROM user_access WHERE user_id = :u', {'u': userId});
+
+  Future<void> saveUserAccess({
+    required String userId,
+    required String? roleKey,
+    required Map<String, String> overrides,
+  }) async {
+    await db.save('user_access', {
+      'user_id': userId,
+      'role_key': roleKey,
+      'overrides': overrides,
+    }, upsert: true);
+  }
+
+  Future<Map<String, dynamic>?> verifyPassword({
+    required String companyId,
+    required String username,
+    required String password,
+  }) async {
+    final row = await db.one(
+      'SELECT * FROM user_profiles WHERE company_id = :c AND username = :u '
+      'AND user_active = 1',
+      {'c': companyId, 'u': username.trim()},
+    );
+    if (row == null) return null;
+    final ok = await compute(_verifyOnIsolate, [
+      password,
+      row['password_hash'] as String? ?? '',
+    ]);
+    return ok ? withoutSecrets(row) : null;
+  }
+
   Future<void> upsertUserWithPermissions({
     required Map<String, dynamic> userData,
     required Map<String, dynamic> permissionData,

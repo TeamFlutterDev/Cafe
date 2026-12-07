@@ -1,3 +1,4 @@
+import 'package:cafe/core/local/local_schema.dart';
 import 'package:cafe/core/local/local_db.dart';
 import 'package:cafe/core/local/local_setup.dart';
 import 'package:cafe/core/theme/app_theme.dart';
@@ -11,6 +12,29 @@ void main() {
     theme: AppTheme.darkTheme,
     home: child,
   );
+
+  testWidgets('first launch has no Cancel button', (t) async {
+    await t.pumpWidget(wrap(SetupFlow(onDone: () {})));
+    expect(find.textContaining('Cancel'), findsNothing);
+  });
+
+  testWidgets('changing server can be cancelled without choosing anything', (t) async {
+    var cancelled = false;
+    var cloudChosen = false;
+    await t.pumpWidget(
+      wrap(
+        SetupFlow(
+          onDone: () {},
+          onCancel: () => cancelled = true,
+          onChooseCloud: () async => cloudChosen = true,
+        ),
+      ),
+    );
+    await t.tap(find.text('Cancel and keep the current server'));
+    await t.pumpAndSettle();
+    expect(cancelled, isTrue);
+    expect(cloudChosen, isFalse);
+  });
 
   testWidgets('Cloud choice finishes setup immediately', (t) async {
     var cloudChosen = false;
@@ -58,7 +82,7 @@ void main() {
                 serverVersion: '8.0.39',
                 database: cfg.database,
                 latencyMs: 4,
-                schemaVersion: schemaInstalled ? 1 : 0,
+                schemaVersion: schemaInstalled ? kLocalSchemaVersion : 0,
                 companyCount: 0,
               );
             },
@@ -217,7 +241,7 @@ void main() {
             serverVersion: '8.0.39',
             database: 'cafe',
             latencyMs: 3,
-            schemaVersion: 1,
+            schemaVersion: kLocalSchemaVersion,
             companyCount: 1,
             existingCompanyName: 'RasaBhojan Cafe',
             existingCompanyCode: 'CAFE',

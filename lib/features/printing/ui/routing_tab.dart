@@ -11,6 +11,7 @@ import '../kot_routing.dart';
 import '../print_models.dart';
 import '../printing_providers.dart';
 import '../receipt_layouts.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Tab ③ — where KOTs print (locked preview: settings_config ③).
 class RoutingTab extends ConsumerStatefulWidget {
@@ -36,6 +37,7 @@ class _RoutingTabState extends ConsumerState<RoutingTab> {
   });
 
   Future<void> _save() async {
+    if (!await ensureAccess(context, 'prn.layout') || !mounted) return;
     setState(() => _saving = true);
     try {
       await Backend.savePrintConfig({

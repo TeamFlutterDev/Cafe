@@ -1,0 +1,435 @@
+import 'package:flutter/material.dart';
+
+import '../../../models/models.dart';
+import '../../../models/waiter.dart';
+import 'counter_style.dart';
+import 'tables_floor.dart';
+import 'tables_style.dart';
+
+/// The main-system floor from the preview. Admins also get the status filters
+/// and the day's figures above it ([adminExtras]).
+class CounterFloor extends StatelessWidget {
+  const CounterFloor({
+    super.key,
+    required this.tables,
+    required this.waiters,
+    required this.waiterFilter,
+    required this.onWaiterFilter,
+    required this.selectedId,
+    required this.onTap,
+    required this.onJump,
+    this.jumpController,
+    this.jumpFocusNode,
+    this.adminExtras = false,
+    this.filter = TableFilter.all,
+    this.onFilter,
+  });
+
+  /// Already in table-number order.
+  final List<CafeTable> tables;
+  final List<UserProfile> waiters;
+
+  /// A waiter id, '' for tables with no waiter, or null for all.
+  final String? waiterFilter;
+  final ValueChanged<String?> onWaiterFilter;
+  final String? selectedId;
+  final ValueChanged<CafeTable> onTap;
+  final ValueChanged<String> onJump;
+  final TextEditingController? jumpController;
+  final FocusNode? jumpFocusNode;
+  final bool adminExtras;
+  final TableFilter filter;
+  final ValueChanged<TableFilter>? onFilter;
+
+  bool _lit(CafeTable t) {
+    final waiter = resolveTableWaiter(t, waiters).id ?? '';
+    final byWaiter = waiterFilter == null || waiter == waiterFilter;
+    final byStatus =
+        !adminExtras ||
+        switch (filter) {
+          TableFilter.all => true,
+          TableFilter.occupied => t.isOccupied,
+          TableFilter.free => t.isFree,
+        };
+    return byWaiter && byStatus;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = CounterStyle(context);
+    final sections = <String, List<CafeTable>>{};
+    for (final t in tables) {
+      final name = t.section?.trim() ?? '';
+      (sections[name.isEmpty ? 'Tables' : name] ??= []).add(t);
+    }
+    return Material(
+      color: s.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _filterBar(s),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final columns = box.maxWidth >= 1000
+                    ? 6
+                    : box.maxWidth >= 700
+                    ? 4
+                    : 3;
+                final width =
+                    (box.maxWidth - 36 - 12 * (columns - 1)) / columns;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                  children: [
+                    if (adminExtras) ..._adminExtras(s, box.maxWidth - 36),
+                    for (final e in sections.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 10),
+                        child: Text(
+                          e.key.toUpperCase(),
+                          style: s.body(
+                            12,
+                            weight: FontWeight.w700,
+                            color: s.subtle,
+                          ),
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          for (final t in e.value)
+                            SizedBox(width: width, child: _tile(s, t)),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterBar(CounterStyle s) {
+    int count(String id) => tables
+        .where((t) => (resolveTableWaiter(t, waiters).id ?? '') == id)
+        .length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: s.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                CounterChip(
+                  label: 'All tables',
+                  selected: waiterFilter == null,
+                  onTap: () => onWaiterFilter(null),
+                ),
+                for (final w in waiters)
+                  CounterChip(
+                    label: w.fullName,
+                    leading: WaiterDot(effectiveWaiterColor(w, waiters)),
+                    count: count(w.id),
+                    selected: waiterFilter == w.id,
+                    onTap: () =>
+                        onWaiterFilter(waiterFilter == w.id ? null : w.id),
+                  ),
+                CounterChip(
+                  label: 'No waiter',
+                  leading: const WaiterDot(kNoWaiterColor, hollow: true),
+                  count: count(''),
+                  selected: waiterFilter == '',
+                  onTap: () =>
+                      onWaiterFilter(waiterFilter == '' ? null : ''),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text('Table no.', style: s.body(13, color: s.muted)),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 130,
+            child: _JumpField(
+              controller: jumpController,
+              focusNode: jumpFocusNode,
+              onSubmitted: onJump,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const KeyCap('Enter'),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _adminExtras(CounterStyle s, double width) {
+    final occupied = tables.where((t) => t.isOccupied).toList();
+    final oldest = occupied
+        .map((t) => t.occupiedSince)
+        .whereType<DateTime>()
+        .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+    final figures = [
+      (
+        rupees(occupied.fold<double>(0, (a, t) => a + t.activeOrderTotal)),
+        'Running total',
+      ),
+      ('${occupied.fold<int>(0, (a, t) => a + t.activeCoverCount)}',
+          'Open covers'),
+      ('${tables.length - occupied.length}', 'Tables free'),
+      (oldest == null ? '—' : seatedFor(oldest), 'Longest seated'),
+    ];
+    final columns = width >= 640 ? 4 : 2;
+    final box = (width - 12 * (columns - 1)) / columns;
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (value, label, n) in [
+            (TableFilter.all, 'All', tables.length),
+            (TableFilter.occupied, 'Occupied', occupied.length),
+            (TableFilter.free, 'Available', tables.length - occupied.length),
+          ])
+            CounterChip(
+              label: label,
+              count: n,
+              selected: filter == value,
+              onTap: () => onFilter?.call(value),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final (value, label) in figures)
+            Container(
+              width: box,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                border: Border.all(color: s.border, width: 1.5),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(value, style: s.head(22)),
+                  Text(label, style: s.body(12, color: s.muted)),
+                ],
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 14),
+    ];
+  }
+
+  Widget _tile(CounterStyle s, CafeTable t) {
+    final waiter = resolveTableWaiter(t, waiters);
+    final busy = t.isOccupied;
+    final printed = busy && t.hasPrintedBill;
+    final since = t.occupiedSince;
+    final stripe = waiter.id == null && waiter.name == null
+        ? Colors.transparent
+        : waiter.color;
+    final selected = t.id == selectedId;
+    final covers = t.activeCoverCount;
+    return AnimatedOpacity(
+      key: ValueKey('tile-${t.id}'),
+      duration: const Duration(milliseconds: 150),
+      opacity: _lit(t) ? 1 : 0.28,
+      child: Material(
+        color: printed
+            ? s.printedBg
+            : busy
+            ? s.tint
+            : s.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected
+                ? CounterStyle.brand
+                : printed
+                ? s.printedBorder
+                : busy
+                ? s.busyBorder
+                : s.border,
+            width: selected ? 2.5 : 1.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onTap(t),
+          child: SizedBox(
+            height: 108,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 14,
+                  bottom: 14,
+                  child: Container(
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: stripe,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Text(
+                    printed
+                        ? '🖨 Bill printed'
+                        : busy
+                        ? '● Busy'
+                        : 'Free',
+                    style: s.body(
+                      11,
+                      weight: FontWeight.w700,
+                      color: printed
+                          ? s.warning
+                          : busy
+                          ? CounterStyle.brand
+                          : s.success,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(t.tableNumber, maxLines: 1, style: s.head(22)),
+                      const SizedBox(height: 4),
+                      if (waiter.name == null)
+                        Text(
+                          'No waiter',
+                          style: s
+                              .body(13, weight: FontWeight.w600, color: s.subtle)
+                              .copyWith(fontStyle: FontStyle.italic),
+                        )
+                      else
+                        Row(
+                          children: [
+                            WaiterDot(waiter.color),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                waiter.name!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: s.body(13, weight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              !busy
+                                  ? 'Tap to order'
+                                  : [
+                                      '$covers cover${covers == 1 ? '' : 's'}',
+                                      if (since != null) seatedFor(since),
+                                    ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: s.body(12, color: s.muted),
+                            ),
+                          ),
+                          if (busy)
+                            Text(
+                              rupees(t.activeOrderTotal),
+                              style: s.mono(12, color: s.muted),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JumpField extends StatefulWidget {
+  const _JumpField({
+    required this.onSubmitted,
+    this.controller,
+    this.focusNode,
+  });
+
+  final ValueChanged<String> onSubmitted;
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+
+  @override
+  State<_JumpField> createState() => _JumpFieldState();
+}
+
+class _JumpFieldState extends State<_JumpField> {
+  TextEditingController? _own;
+  TextEditingController get _controller =>
+      widget.controller ?? (_own ??= TextEditingController());
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = CounterStyle(context);
+    OutlineInputBorder line(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: color, width: 1.5),
+    );
+    return TextField(
+      controller: _controller,
+      focusNode: widget.focusNode,
+      textInputAction: TextInputAction.go,
+      style: s.mono(14),
+      decoration: InputDecoration(
+        hintText: 'e.g. 5',
+        hintStyle: s.mono(14, color: s.subtle),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+        enabledBorder: line(s.borderStrong),
+        focusedBorder: line(CounterStyle.brand),
+      ),
+      // Keeps the cursor here when nothing matched, ready to retype.
+      onEditingComplete: () {},
+      onSubmitted: (value) {
+        if (value.trim().isEmpty) return;
+        _controller.clear();
+        widget.onSubmitted(value.trim());
+      },
+    );
+  }
+}

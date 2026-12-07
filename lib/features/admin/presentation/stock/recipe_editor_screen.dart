@@ -10,6 +10,7 @@ import '../../../../core/widgets/network_error_view.dart';
 import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
+import '../../../../core/access/access_guard.dart';
 
 /// BOM (Bill of Materials) editor for a single item variant. Edits are held
 /// locally and written together by "Save recipe". Reached from the Item Variant
@@ -82,6 +83,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       setState(() => _draft = _lines.where((l) => l.id != line.id).toList());
 
   Future<void> _save() async {
+    if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
     final draft = _lines;
     if (draft.any((l) => l.qtyPerUnit <= 0)) {
       _snack('Quantity must be greater than 0', isError: true);
