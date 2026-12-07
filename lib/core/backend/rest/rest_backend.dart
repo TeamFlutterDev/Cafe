@@ -1,4 +1,6 @@
 import 'package:uuid/uuid.dart';
+import '../../../models/company_settings.dart';
+import '../../../models/counter_billing.dart';
 import '../../utils/api_helper.dart';
 import '../pos_backend.dart';
 import 'api_client.dart';
@@ -195,6 +197,22 @@ class RestBackend implements PosBackend {
     return _list(await _api.get('/company/hsn'));
   }
 
+  // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
+  @override
+  Future<Map<String, dynamic>?> getCompanySettings(String companyId) async {
+    return _map(await _api.get('/company/settings'));
+  }
+
+  @override
+  Future<void> saveCompanySettings(Map<String, dynamic> data) async {
+    await _api.put('/company/settings', body: data);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getNumberSeries(String companyId) async {
+    return _list(await _api.get('/company/number-series'));
+  }
+
   // ─── COMPANY SELF-REGISTRATION ─────────────────────────
   @override
   Future<Map<String, dynamic>> requestCompanyRegistration({
@@ -299,6 +317,8 @@ class RestBackend implements PosBackend {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    int sortOrder = 0,
     required int seatingCapacity,
     bool isActive = true,
   }) async {
@@ -306,6 +326,8 @@ class RestBackend implements PosBackend {
       'table_number': tableNumber,
       'section': section,
       'section_id': sectionId,
+      if (allocatedWaiterId != null) 'allocated_waiter_id': allocatedWaiterId,
+      'sort_order': sortOrder,
       'seating_capacity': seatingCapacity,
       'is_active': isActive,
     });
@@ -317,6 +339,9 @@ class RestBackend implements PosBackend {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    bool setAllocatedWaiter = false,
+    int? sortOrder,
     required int seatingCapacity,
     required bool isActive,
   }) async {
@@ -324,8 +349,25 @@ class RestBackend implements PosBackend {
       'table_number': tableNumber,
       'section': section,
       'section_id': sectionId,
+      if (setAllocatedWaiter) 'allocated_waiter_id': allocatedWaiterId,
+      if (sortOrder != null) 'sort_order': sortOrder,
       'seating_capacity': seatingCapacity,
       'is_active': isActive,
+    });
+  }
+
+  @override
+  Future<void> assignTableWaiter({
+    required String companyId,
+    required String tableId,
+    String? waiterId,
+    String? waiterName,
+    String? sessionId,
+  }) async {
+    await _api.patch('/tables/$tableId/waiter', body: {
+      'waiter_id': waiterId,
+      'waiter_name': waiterName,
+      if (sessionId != null) 'session_id': sessionId,
     });
   }
 
@@ -354,6 +396,35 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getMenuSessions(String companyId) async {
+    return _list(await _api.get('/menu-sessions'));
+  }
+
+  @override
+  Future<void> saveMenuSession(Map<String, dynamic> data) async {
+    await _api.put('/menu-sessions/${data['id']}', body: data);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getItemMenuSessions(
+    String companyId,
+  ) async {
+    return _list(await _api.get('/item-menu-sessions'));
+  }
+
+  @override
+  Future<void> setItemMenuSessions({
+    required String companyId,
+    required String itemId,
+    required List<String> sessionIds,
+  }) async {
+    await _api.put(
+      '/item-menu-sessions/$itemId',
+      body: {'session_ids': sessionIds},
+    );
+  }
+
+  @override
   Future<bool> isTableOccupied(String tableId) async {
     final res = await _api.get('/tables/$tableId/occupied');
     return (res as Map)['occupied'] == true;
@@ -374,6 +445,96 @@ class RestBackend implements PosBackend {
   @override
   Future<List<Map<String, dynamic>>> getDetailedItemsForSession(String sessionId) async {
     return _list(await _api.get('/sessions/$sessionId/items'));
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getSessionBills(String sessionId) async {
+    return _list(await _api.get('/sessions/$sessionId/bills'));
+  }
+
+  @override
+  Future<void> updateCoverPax(String coverId, int pax) async {
+    await _api.patch('/covers/$coverId/pax', body: {'pax': pax});
+  }
+
+  @override
+  Future<({String? cancelKotNumber, String? addKotNumber})> saveSentItemEdits({
+    required String companyId,
+    required String sessionId,
+    required String coverId,
+    required String editedBy,
+    required List<CoverLine> originalRawLines,
+    required Map<String, int> targetQtyByMergeKey,
+    String? cancelReason,
+    String? waiterId,
+  }) async {
+    final res = await _api.post(
+      '/covers/$coverId/sent-edits',
+      idempotencyKey: _uuid.v4(),
+      body: {
+        'session_id': sessionId,
+        'edited_by': editedBy,
+        'target_qty_by_key': targetQtyByMergeKey,
+        if (cancelReason != null) 'cancel_reason': cancelReason,
+        if (waiterId != null) 'waiter_id': waiterId,
+      },
+    );
+    final body = Map<String, dynamic>.from(res as Map);
+    return (
+      cancelKotNumber: body['cancelKotNumber'] as String?,
+      addKotNumber: body['addKotNumber'] as String?,
+    );
+  }
+
+  @override
+  Future<({String billNumber, List<String> billIds})> settleOrPreBillCovers({
+    required String companyId,
+    required String sessionId,
+    required String tableId,
+    required String tableName,
+    required String billedBy,
+    required List<CoverSummary> covers,
+    required BillSplitMode splitMode,
+    required DiscountKind discountKind,
+    required double discountValue,
+    required GstType gstType,
+    required RoundOffMode roundOffMode,
+    required String paymentMode,
+    required bool printOnly,
+    double serviceChargePercent = 0,
+    String? waiterId,
+    String? waiterName,
+  }) async {
+    final res = await _api.post(
+      '/sessions/$sessionId/counter-bill',
+      idempotencyKey: _uuid.v4(),
+      body: {
+        'table_id': tableId,
+        'table_name': tableName,
+        'billed_by': billedBy,
+        'cover_ids': covers.map((c) => c.cover.id).toList(),
+        'split_mode': splitMode.name,
+        'discount_kind': discountKind.wire,
+        'discount_value': discountValue,
+        'gst_type': gstType.wire,
+        'round_off': roundOffMode.wire,
+        'payment_mode': paymentMode,
+        'print_only': printOnly,
+        'service_charge_percent': serviceChargePercent,
+        if (waiterId != null) 'waiter_id': waiterId,
+        if (waiterName != null) 'waiter_name': waiterName,
+      },
+    );
+    final body = Map<String, dynamic>.from(res as Map);
+    return (
+      billNumber: body['billNumber'] as String? ?? '',
+      billIds: List<String>.from(body['billIds'] as List? ?? const []),
+    );
+  }
+
+  @override
+  Future<void> reprintBill(String billId) async {
+    await _api.post('/bills/$billId/reprint', body: const {});
   }
 
   @override
@@ -429,6 +590,8 @@ class RestBackend implements PosBackend {
     required String companyId,
     required String billedBy,
     String? tableSessionId,
+    String? waiterId,
+    String? waiterName,
     required double subtotal,
     double taxAmount = 0,
     double discountAmount = 0,
@@ -443,6 +606,8 @@ class RestBackend implements PosBackend {
       idempotencyKey: _uuid.v4(),
       body: {
         'table_session_id': tableSessionId,
+        if (waiterId != null) 'waiter_id': waiterId,
+        if (waiterName != null) 'waiter_name': waiterName,
         'subtotal': subtotal,
         'discount_amount': discountAmount,
         'discount_type': discountType,
@@ -508,6 +673,11 @@ class RestBackend implements PosBackend {
     required String openedBy,
     required List<dynamic> cart,
     String? coverId,
+    String? waiterId,
+    String? waiterName,
+    String? enteredBy,
+    int pax = 1,
+    String? tableName,
   }) async {
     final cartJson = cart.map((ci) {
       final c = ci as dynamic;
@@ -532,7 +702,16 @@ class RestBackend implements PosBackend {
     final res = await _api.post(
       '/orders/kot',
       idempotencyKey: _uuid.v4(),
-      body: {'table_id': tableId, 'cover_id': coverId, 'cart': cartJson},
+      body: {
+        'table_id': tableId,
+        'cover_id': coverId,
+        if (waiterId != null) 'waiter_id': waiterId,
+        if (waiterName != null) 'waiter_name': waiterName,
+        if (enteredBy != null) 'entered_by': enteredBy,
+        'pax': pax,
+        if (tableName != null) 'table_name': tableName,
+        'cart': cartJson,
+      },
     );
     final body = Map<String, dynamic>.from(res as Map);
     return (sessionId: body['sessionId'] as String, coverId: body['coverId'] as String);
@@ -551,6 +730,11 @@ class RestBackend implements PosBackend {
   @override
   Future<void> updateKotItemStatus(String kotItemId, String status) async {
     await _api.patch('/kot-items/$kotItemId', body: {'status': status});
+  }
+
+  @override
+  Future<void> markKotSeen(String kotId) async {
+    await _api.patch('/kots/$kotId/seen');
   }
 
   // ─── INVENTORY: RAW MATERIAL ───────────────────────────

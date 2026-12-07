@@ -17,6 +17,8 @@ class KdsTicketCard extends StatelessWidget {
     required this.onStepBackKot,
     required this.onBumpKot,
     required this.onCycleItem,
+    this.lateMinutes = 10,
+    this.onSeen,
   });
 
   final KotMaster kot;
@@ -28,6 +30,12 @@ class KdsTicketCard extends StatelessWidget {
   final VoidCallback onStepBackKot;
   final VoidCallback onBumpKot;
   final ValueChanged<KotItem> onCycleItem;
+
+  /// Minutes after which a waiting ticket turns red ("Mark KOT late after").
+  final int lateMinutes;
+
+  /// Called when the kitchen taps the ticket (stops a repeating chime).
+  final VoidCallback? onSeen;
 
   @override
   Widget build(BuildContext context) {
@@ -53,15 +61,19 @@ class KdsTicketCard extends StatelessWidget {
     return ValueListenableBuilder<DateTime>(
       valueListenable: clockListenable,
       builder: (context, now, _) {
-        final tier = computeSlaTier(kot, now);
+        final tier = computeSlaTier(kot, now, lateMinutes: lateMinutes);
         final isUrgent = tier == SlaTier.urgent;
+        final isCancel = kot.isCancel;
         final borderColor = hasMatch
             ? t.brand
-            : isUrgent
+            : (isUrgent || isCancel)
             ? t.urgent
             : t.border;
 
-        return AnimatedOpacity(
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: onSeen,
+          child: AnimatedOpacity(
           duration: const Duration(milliseconds: 160),
           opacity: dimmed ? 0.36 : 1.0,
           child: Container(
@@ -70,11 +82,11 @@ class KdsTicketCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: borderColor,
-                width: (hasMatch || isUrgent) ? 1.6 : 1.0,
+                width: (hasMatch || isUrgent || isCancel) ? 1.6 : 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: isUrgent
+                  color: (isUrgent || isCancel)
                       ? t.urgent.withValues(alpha: t.isDark ? 0.16 : 0.1)
                       : Colors.black.withValues(alpha: t.isDark ? 0.35 : 0.06),
                   blurRadius: 14,
@@ -88,11 +100,17 @@ class KdsTicketCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildHeader(now, tier),
-                _buildProgressStrip(doneLines, totalLines, progress, allDone),
-                _buildItemsList(hasMatch),
-                _buildFooter(allDone),
+                if (isCancel) ...[
+                  _buildCancelBody(),
+                  _buildCancelFooter(),
+                ] else ...[
+                  _buildProgressStrip(doneLines, totalLines, progress, allDone),
+                  _buildItemsList(hasMatch),
+                  _buildFooter(allDone),
+                ],
               ],
             ),
+          ),
           ),
         );
       },
@@ -101,14 +119,15 @@ class KdsTicketCard extends StatelessWidget {
 
   Widget _buildHeader(DateTime now, SlaTier tier) {
     final isUrgent = tier == SlaTier.urgent;
-    final topColor = isUrgent
+    final isCancel = kot.isCancel;
+    final topColor = (isUrgent || isCancel)
         ? t.urgent
         : switch (kot.status) {
             KotStatus.inProgress => t.fire,
             KotStatus.done => t.ready,
             _ => t.pending,
           };
-    final headBg = isUrgent
+    final headBg = (isUrgent || isCancel)
         ? t.urgentHead
         : switch (kot.status) {
             KotStatus.inProgress => t.fireHead,
@@ -116,11 +135,15 @@ class KdsTicketCard extends StatelessWidget {
             _ => t.pendingHead,
           };
 
-    final (statusLabel, pillColor, pillBg) = switch (kot.status) {
-      KotStatus.inProgress => ('ON FIRE', t.fire, t.fireBg),
-      KotStatus.done => ('READY ✓', t.ready, t.readyBg),
-      _ => ('QUEUED', t.pending, t.pendingBg),
-    };
+    final (statusLabel, pillColor, pillBg) = isCancel
+        ? (kot.status == KotStatus.done
+              ? ('ACKNOWLEDGED', t.muted, t.surface3)
+              : ('✖ CANCEL', Colors.white, t.urgent))
+        : switch (kot.status) {
+            KotStatus.inProgress => ('ON FIRE', t.fire, t.fireBg),
+            KotStatus.done => ('READY ✓', t.ready, t.readyBg),
+            _ => ('QUEUED', t.pending, t.pendingBg),
+          };
 
     final timerText = formatElapsedMmSs(kot.createdAt, now);
     final timerBg = switch (tier) {
@@ -423,6 +446,83 @@ class KdsTicketCard extends StatelessWidget {
                   ),
                 ],
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// CANCEL slip: why, and what to stop making.
+  Widget _buildCancelBody() {
+    final reason = (kot.cancelReason ?? '').trim();
+    return Padding(
+      padding: EdgeInsets.all(compact ? 8 : 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: t.urgentBg,
+              borderRadius: BorderRadius.circular(9),
+              border: Border(left: BorderSide(color: t.urgent, width: 3)),
+            ),
+            child: Text(
+              reason.isEmpty ? 'Cancelled' : reason,
+              style: t.body(13, weight: FontWeight.w800, color: t.urgent),
+            ),
+          ),
+          for (final item in kot.items)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Text(
+                    '− ${item.qty}',
+                    style: t.mono(16, weight: FontWeight.w800, color: t.urgent),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      item.itemNameSnapshot,
+                      style: t.body(14, weight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCancelFooter() {
+    final acknowledged = kot.status == KotStatus.done;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: t.surface2,
+        border: Border(top: BorderSide(color: t.border)),
+      ),
+      child: SizedBox(
+        height: 40,
+        child: ElevatedButton(
+          onPressed: acknowledged ? onBumpKot : () => onAdvanceKot(KotStatus.done),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: acknowledged ? t.ready : t.urgent,
+            foregroundColor: acknowledged ? const Color(0xFF052E16) : Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          child: Text(
+            acknowledged ? 'Clear' : 'Got it — stop making this',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.body(
+              13,
+              weight: FontWeight.w800,
+              color: acknowledged ? const Color(0xFF052E16) : Colors.white,
             ),
           ),
         ),

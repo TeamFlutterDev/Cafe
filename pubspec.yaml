@@ -88,7 +88,7 @@ flutter:
     - assets/rasabhojan.png
     - assets/login_preview_dark_desktop.jpg
     - assets/login_preview_light_mobile.jpg
-    - assets/sounds/ding_dong.wav
+    - assets/sounds/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

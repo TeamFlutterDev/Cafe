@@ -2,11 +2,16 @@ import 'package:cafe/core/backend/backend.dart';
 import 'package:cafe/core/services/local_parser_service.dart';
 import 'package:cafe/core/utils/api_helper.dart';
 import 'package:cafe/core/widgets/network_error_view.dart';
+import 'package:cafe/features/orders/widgets/cancel_reason_dialog.dart';
 import 'package:cafe/features/orders/widgets/cart_pane.dart';
 import 'package:cafe/features/orders/widgets/menu_tile.dart';
-import 'package:cafe/features/orders/widgets/table_panel.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
+import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/models/company_settings.dart';
+import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
+import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
+import 'package:cafe/models/waiter.dart';
 import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +24,7 @@ typedef OrderResult = ({
   String coverId,
   bool bill,
   List<(String, int)> sent,
+  String? cancelKotNumber,
 });
 
 /// Full-screen order taking: categories, menu and cart side by side.
@@ -37,6 +43,16 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
     this.sessionId,
     this.sent = const [],
     this.sentTotal = 0,
+    this.isMainSystem = false,
+    this.initialWaiter,
+    this.waiters = const [],
+    this.canChangeWaiter = true,
+    this.initialPax = 1,
+    this.rawSent = const [],
+    this.startInEditSent = false,
+    this.canEditSent = true,
+    this.askPax = false,
+    this.cancelReasons = kDefaultCancelReasons,
   });
 
   final String companyId;
@@ -54,6 +70,16 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
   final String? sessionId;
   final List<CoverLine> sent;
   final double sentTotal;
+  final bool isMainSystem;
+  final UserProfile? initialWaiter;
+  final List<UserProfile> waiters;
+  final bool canChangeWaiter;
+  final int initialPax;
+  final List<CoverLine> rawSent;
+  final bool startInEditSent;
+  final bool canEditSent;
+  final bool askPax;
+  final List<String> cancelReasons;
 
   @override
   ConsumerState<OrderComposerScreen> createState() =>
@@ -68,12 +94,19 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   String? _category;
   bool _saving = false;
-  bool _cartOpen = false;
+  late bool _cartOpen = widget.startInEditSent && widget.sent.isNotEmpty;
   bool _listening = false;
   String _heard = '';
 
   /// Cover row created for this order whose KOT has not been saved yet.
   String? _createdCoverId;
+  late UserProfile? _waiter = widget.initialWaiter;
+  late int _pax = widget.initialPax < 1 ? 1 : widget.initialPax;
+  late bool _editingSent =
+      widget.startInEditSent && widget.sent.isNotEmpty && widget.canEditSent;
+  final Map<String, int> _editedSentQty = {};
+
+  SentItemDiff get _sentDiff => diffSentLines(widget.sent, _editedSentQty);
 
   String get _tableId => widget.table.id;
 
@@ -88,54 +121,114 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   Future<void> _send({required bool bill}) async {
     if (_saving) return;
     final cart = ref.read(cartProvider(_tableId));
-    if (cart.isEmpty) {
+    final diff = _sentDiff;
+
+    if (cart.isEmpty && !diff.hasChanges) {
       // Nothing new: "go to bill" for what is already in the kitchen.
       final coverId = widget.coverId;
       final sessionId = widget.sessionId;
       if (bill && coverId != null && sessionId != null) {
+        if (_pax != widget.initialPax) {
+          try {
+            await Backend.updateCoverPax(coverId, _pax);
+          } catch (_) {}
+        }
+        if (!mounted) return;
         Navigator.of(context).pop<OrderResult>((
           sessionId: sessionId,
           coverId: coverId,
           bill: true,
           sent: const [],
+          cancelKotNumber: null,
         ));
       }
       return;
     }
+
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
+
+    String? cancelReason;
+    if (diff.requiresCancelReason) {
+      cancelReason = await CancelReasonDialog.show(
+        context,
+        cancelledLines: diff.cancelledLines,
+        reasons: widget.cancelReasons,
+      );
+      if (cancelReason == null || !mounted) return;
+    }
 
     final sent = [for (final ci in cart) (ci.itemName, ci.qty)];
     setState(() => _saving = true);
     try {
+      String? cancelKotNumber;
+      var resolvedSessionId = widget.sessionId ?? widget.newCoverSessionId;
       var coverId = widget.coverId ?? _createdCoverId;
-      final newSession = widget.newCoverSessionId;
-      if (coverId == null && newSession != null) {
-        final data = await Backend.createCover(
-          sessionId: newSession,
-          companyId: widget.companyId,
-          coverNumber: widget.coverNumber,
+
+      if (diff.hasChanges && coverId != null && resolvedSessionId != null) {
+        final rawSource =
+            widget.rawSent.isNotEmpty ? widget.rawSent : widget.sent;
+        final editRes = await safeApiCall(
+          () => Backend.saveSentItemEdits(
+            companyId: user.companyId,
+            sessionId: resolvedSessionId!,
+            coverId: coverId!,
+            editedBy: user.id,
+            originalRawLines: rawSource,
+            targetQtyByMergeKey: _editedSentQty,
+            cancelReason: cancelReason,
+            waiterId: widget.isMainSystem ? _waiter?.id : user.id,
+          ),
+          timeout: const Duration(seconds: 25),
         );
-        coverId = _createdCoverId = data['id'] as String;
+        cancelKotNumber = editRes.cancelKotNumber;
       }
-      final result = await safeApiCall(
-        () => Backend.saveOrderWithKot(
-          companyId: user.companyId,
-          tableId: _tableId,
-          openedBy: user.id,
-          cart: cart,
-          coverId: coverId,
-        ),
-        timeout: const Duration(seconds: 25),
-      );
-      _createdCoverId = null;
-      ref.read(cartProvider(_tableId).notifier).clear();
+
+      if (cart.isNotEmpty) {
+        final newSession = widget.newCoverSessionId;
+        if (coverId == null && newSession != null) {
+          final data = await Backend.createCover(
+            sessionId: newSession,
+            companyId: widget.companyId,
+            coverNumber: widget.coverNumber,
+            pax: _pax,
+          );
+          coverId = _createdCoverId = data['id'] as String;
+        }
+        final result = await safeApiCall(
+          () => Backend.saveOrderWithKot(
+            companyId: user.companyId,
+            tableId: _tableId,
+            openedBy: user.id,
+            cart: cart,
+            coverId: coverId,
+            waiterId: widget.isMainSystem ? _waiter?.id : user.id,
+            waiterName: widget.isMainSystem ? _waiter?.fullName : user.fullName,
+            enteredBy: user.id,
+            pax: _pax,
+            tableName: widget.table.tableName,
+          ),
+          timeout: const Duration(seconds: 25),
+        );
+        resolvedSessionId = result.sessionId;
+        coverId = result.coverId;
+        _createdCoverId = null;
+        ref.read(cartProvider(_tableId).notifier).clear();
+      }
+
+      if (coverId != null && _pax != widget.initialPax) {
+        try {
+          await Backend.updateCoverPax(coverId, _pax);
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       Navigator.of(context).pop<OrderResult>((
-        sessionId: result.sessionId,
-        coverId: result.coverId,
+        sessionId: resolvedSessionId ?? '',
+        coverId: coverId ?? '',
         bill: bill,
         sent: sent,
+        cancelKotNumber: cancelKotNumber,
       ));
     } catch (e, st) {
       debugPrint('SAVE_ORDER_ERROR: $e\n$st');
@@ -240,6 +333,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           const SingleActivator(LogicalKeyboardKey.slash):
               _searchFocus.requestFocus,
           const SingleActivator(LogicalKeyboardKey.escape): _leave,
+          const SingleActivator(LogicalKeyboardKey.enter, control: true):
+              () => _send(bill: false),
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+              () => _send(bill: false),
         },
         child: Focus(
           autofocus: true,
@@ -263,6 +360,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   }
 
   Widget _layout(TablesStyle s, List<Item> items, List<CartItem> cart) {
+    final timing = watchMenuTiming(ref, widget.companyId);
     final categories =
         items.map((i) => i.sectionLabel).whereType<String>().toSet().toList()
           ..sort();
@@ -279,6 +377,9 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final visible = all.where((e) {
       final (item, variant) = e;
       if (_category != null && item.sectionLabel != _category) return false;
+      // Menu timings: list only the running timing's items plus all-day
+      // items; search still finds everything.
+      if (query.isEmpty && !timing.showsInGrid(item.id)) return false;
       return query.isEmpty ||
           item.itemName.toLowerCase().contains(query) ||
           (variant?.variantName.toLowerCase().contains(query) ?? false);
@@ -293,7 +394,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 840;
-        final menu = _menu(s, visible, cart);
+        final menu = _menu(s, visible, cart, timing);
         if (wide) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -389,8 +490,44 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
   }
 
+  Future<void> _changeWaiter() async {
+    final res = await WaiterPickerDialog.show(
+      context,
+      tableName: widget.table.tableName,
+      waiters: widget.waiters,
+      currentWaiterId: _waiter?.id,
+    );
+    if (res == null || !res.picked || !mounted) return;
+    final picked = res.waiter;
+    try {
+      await Backend.assignTableWaiter(
+        companyId: widget.companyId,
+        tableId: widget.table.id,
+        waiterId: picked?.id,
+        waiterName: picked?.fullName,
+        sessionId: widget.sessionId,
+      );
+      ref.invalidate(tablesProvider(widget.companyId));
+      if (!mounted) return;
+      setState(() => _waiter = picked);
+      AppFeedback.success(
+        context,
+        picked == null
+            ? 'Table ${widget.table.tableName} set to No waiter'
+            : 'Table ${widget.table.tableName} assigned to ${picked.fullName}',
+      );
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    }
+  }
+
   Widget _cartPane(List<CartItem> cart, {VoidCallback? onClose}) {
     final notifier = ref.read(cartProvider(_tableId).notifier);
+    final waiter = _waiter;
+    final waiterColor = waiter != null
+        ? effectiveWaiterColor(waiter, widget.waiters)
+        : kNoWaiterColor;
+    final sentDiff = _sentDiff;
     return CartPane(
       title:
           'Table ${widget.table.tableName} · ${widget.coverLabel}'
@@ -405,6 +542,24 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       onSend: () => _send(bill: false),
       onSendAndBill: () => _send(bill: true),
       onClose: onClose,
+      showWaiterControls: widget.isMainSystem,
+      waiterName: waiter?.fullName,
+      waiterColor: waiterColor,
+      canChangeWaiter: widget.canChangeWaiter,
+      onChangeWaiter: _changeWaiter,
+      showPaxControl: widget.isMainSystem && widget.askPax,
+      pax: _pax,
+      onChangePax: (v) => setState(() => _pax = v),
+      editingSent: _editingSent,
+      canEditSent: widget.canEditSent,
+      onToggleEditSent: widget.sent.isNotEmpty && widget.canEditSent
+          ? () => setState(() => _editingSent = !_editingSent)
+          : null,
+      editedSentQty: _editedSentQty,
+      onChangeSentQty: (line, qty) => setState(() {
+        _editedSentQty[line.mergeKey] = qty.clamp(0, 999);
+      }),
+      sentDiff: sentDiff,
     );
   }
 
@@ -444,6 +599,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     TablesStyle s,
     List<(Item, ItemVariant?)> visible,
     List<CartItem> cart,
+    MenuTimingView timing,
   ) {
     final showImages =
         ref.watch(companyProvider(widget.companyId)).value?.showItemImages ??
@@ -503,6 +659,14 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
             ],
           ),
         ),
+        if (timing.isConfigured)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MenuTimingChip(companyId: widget.companyId),
+            ),
+          ),
         Expanded(
           child: visible.isEmpty
               ? Center(
@@ -527,8 +691,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                           ci.item.id == item.id &&
                           ci.variant?.id == variant?.id,
                     );
-                    return MenuTile(
+                    return OutOfTimeMark(
                       key: ValueKey('${item.id}_${variant?.id ?? ''}'),
+                      outOfTime: timing.isOutOfTime(item.id),
+                      child: MenuTile(
                       item: item,
                       variant: variant,
                       showImage: showImages,
@@ -539,6 +705,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                             .read(cartProvider(_tableId).notifier)
                             .addItem(item, variant);
                       },
+                    ),
                     );
                   },
                 ),

@@ -1,3 +1,5 @@
+import '../../models/company_settings.dart';
+import '../../models/counter_billing.dart';
 import '../services/supabase_service.dart';
 import 'pos_backend.dart';
 
@@ -99,6 +101,19 @@ class SupabaseBackend implements PosBackend {
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       SupabaseService.getCompanyHsns(companyId);
 
+  // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
+  @override
+  Future<Map<String, dynamic>?> getCompanySettings(String companyId) =>
+      SupabaseService.getCompanySettings(companyId);
+
+  @override
+  Future<void> saveCompanySettings(Map<String, dynamic> data) =>
+      SupabaseService.saveCompanySettings(data);
+
+  @override
+  Future<List<Map<String, dynamic>>> getNumberSeries(String companyId) =>
+      SupabaseService.getNumberSeries(companyId);
+
   // ─── COMPANY SELF-REGISTRATION ─────────────────────────
   @override
   Future<Map<String, dynamic>> requestCompanyRegistration({
@@ -187,6 +202,8 @@ class SupabaseBackend implements PosBackend {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    int sortOrder = 0,
     required int seatingCapacity,
     bool isActive = true,
   }) => SupabaseService.createTable(
@@ -194,6 +211,8 @@ class SupabaseBackend implements PosBackend {
     tableNumber: tableNumber,
     section: section,
     sectionId: sectionId,
+    allocatedWaiterId: allocatedWaiterId,
+    sortOrder: sortOrder,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
   );
@@ -204,6 +223,9 @@ class SupabaseBackend implements PosBackend {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    bool setAllocatedWaiter = false,
+    int? sortOrder,
     required int seatingCapacity,
     required bool isActive,
   }) => SupabaseService.updateTable(
@@ -211,8 +233,26 @@ class SupabaseBackend implements PosBackend {
     tableNumber: tableNumber,
     section: section,
     sectionId: sectionId,
+    allocatedWaiterId: allocatedWaiterId,
+    setAllocatedWaiter: setAllocatedWaiter,
+    sortOrder: sortOrder,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
+  );
+
+  @override
+  Future<void> assignTableWaiter({
+    required String companyId,
+    required String tableId,
+    String? waiterId,
+    String? waiterName,
+    String? sessionId,
+  }) => SupabaseService.assignTableWaiter(
+    companyId: companyId,
+    tableId: tableId,
+    waiterId: waiterId,
+    waiterName: waiterName,
+    sessionId: sessionId,
   );
 
   @override
@@ -232,6 +272,29 @@ class SupabaseBackend implements PosBackend {
       SupabaseService.saveTableSection(data);
 
   @override
+  Future<List<Map<String, dynamic>>> getMenuSessions(String companyId) =>
+      SupabaseService.getMenuSessions(companyId);
+
+  @override
+  Future<void> saveMenuSession(Map<String, dynamic> data) =>
+      SupabaseService.saveMenuSession(data);
+
+  @override
+  Future<List<Map<String, dynamic>>> getItemMenuSessions(String companyId) =>
+      SupabaseService.getItemMenuSessions(companyId);
+
+  @override
+  Future<void> setItemMenuSessions({
+    required String companyId,
+    required String itemId,
+    required List<String> sessionIds,
+  }) => SupabaseService.setItemMenuSessions(
+    companyId: companyId,
+    itemId: itemId,
+    sessionIds: sessionIds,
+  );
+
+  @override
   Future<bool> isTableOccupied(String tableId) =>
       SupabaseService.isTableOccupied(tableId);
 
@@ -247,6 +310,76 @@ class SupabaseBackend implements PosBackend {
   @override
   Future<List<Map<String, dynamic>>> getDetailedItemsForSession(String sessionId) =>
       SupabaseService.getDetailedItemsForSession(sessionId);
+
+  @override
+  Future<List<Map<String, dynamic>>> getSessionBills(String sessionId) =>
+      SupabaseService.getSessionBills(sessionId);
+
+  @override
+  Future<void> updateCoverPax(String coverId, int pax) =>
+      SupabaseService.updateCoverPax(coverId, pax);
+
+  @override
+  Future<({String? cancelKotNumber, String? addKotNumber})> saveSentItemEdits({
+    required String companyId,
+    required String sessionId,
+    required String coverId,
+    required String editedBy,
+    required List<CoverLine> originalRawLines,
+    required Map<String, int> targetQtyByMergeKey,
+    String? cancelReason,
+    String? waiterId,
+  }) => SupabaseService.saveSentItemEdits(
+    companyId: companyId,
+    sessionId: sessionId,
+    coverId: coverId,
+    editedBy: editedBy,
+    originalRawLines: originalRawLines,
+    targetQtyByMergeKey: targetQtyByMergeKey,
+    cancelReason: cancelReason,
+    waiterId: waiterId,
+  );
+
+  @override
+  Future<({String billNumber, List<String> billIds})> settleOrPreBillCovers({
+    required String companyId,
+    required String sessionId,
+    required String tableId,
+    required String tableName,
+    required String billedBy,
+    required List<CoverSummary> covers,
+    required BillSplitMode splitMode,
+    required DiscountKind discountKind,
+    required double discountValue,
+    required GstType gstType,
+    required RoundOffMode roundOffMode,
+    required String paymentMode,
+    required bool printOnly,
+    double serviceChargePercent = 0,
+    String? waiterId,
+    String? waiterName,
+  }) => SupabaseService.settleOrPreBillCovers(
+    companyId: companyId,
+    sessionId: sessionId,
+    tableId: tableId,
+    tableName: tableName,
+    billedBy: billedBy,
+    covers: covers,
+    splitMode: splitMode,
+    discountKind: discountKind,
+    discountValue: discountValue,
+    gstType: gstType,
+    roundOffMode: roundOffMode,
+    paymentMode: paymentMode,
+    printOnly: printOnly,
+    serviceChargePercent: serviceChargePercent,
+    waiterId: waiterId,
+    waiterName: waiterName,
+  );
+
+  @override
+  Future<void> reprintBill(String billId) =>
+      SupabaseService.reprintBill(billId);
 
   @override
   Future<Map<String, dynamic>> createCover({
@@ -299,6 +432,8 @@ class SupabaseBackend implements PosBackend {
     required String companyId,
     required String billedBy,
     String? tableSessionId,
+    String? waiterId,
+    String? waiterName,
     required double subtotal,
     double taxAmount = 0,
     double discountAmount = 0,
@@ -311,6 +446,8 @@ class SupabaseBackend implements PosBackend {
     companyId: companyId,
     billedBy: billedBy,
     tableSessionId: tableSessionId,
+    waiterId: waiterId,
+    waiterName: waiterName,
     subtotal: subtotal,
     taxAmount: taxAmount,
     discountAmount: discountAmount,
@@ -372,12 +509,22 @@ class SupabaseBackend implements PosBackend {
     required String openedBy,
     required List<dynamic> cart,
     String? coverId,
+    String? waiterId,
+    String? waiterName,
+    String? enteredBy,
+    int pax = 1,
+    String? tableName,
   }) => SupabaseService.saveOrderWithKot(
     companyId: companyId,
     tableId: tableId,
     openedBy: openedBy,
     cart: cart,
     coverId: coverId,
+    waiterId: waiterId,
+    waiterName: waiterName,
+    enteredBy: enteredBy,
+    pax: pax,
+    tableName: tableName,
   );
 
   @override
@@ -391,6 +538,9 @@ class SupabaseBackend implements PosBackend {
   @override
   Future<void> updateKotItemStatus(String kotItemId, String status) =>
       SupabaseService.updateKotItemStatus(kotItemId, status);
+
+  @override
+  Future<void> markKotSeen(String kotId) => SupabaseService.markKotSeen(kotId);
 
   // ─── INVENTORY: RAW MATERIAL ───────────────────────────
   @override

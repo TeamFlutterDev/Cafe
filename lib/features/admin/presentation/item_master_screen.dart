@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../models/master_lists.dart';
+import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../admin/presentation/item_variant_screen.dart';
@@ -33,6 +34,11 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   /// Category pick-list. Empty until the Step 2 SQL is run — the form then
   /// keeps the old free-text "Section" field.
   List<ItemCategory> _categories = const [];
+
+  /// Menu timings and which groups belong to them. No timings (or the Step 6
+  /// SQL not run) = no "Available" choice on the form.
+  MenuTimingData _timing = MenuTimingData.empty;
+  Set<String> _selectedSessionIds = {};
   bool _isEditing = false;
 
   // List search
@@ -88,6 +94,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           Backend.getCompanyHsns(user.companyId),
         ]);
         final categories = await _loadCategories(user.companyId);
+        final timing = await _loadTiming(user.companyId);
         setState(() {
           _items = (results[0]).map((e) => Item.fromJson(e)).toList()
             ..sort((a, b) {
@@ -100,6 +107,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
             });
           _hsns = results[1];
           _categories = categories;
+          _timing = timing;
         });
       }
     } catch (e) {
@@ -117,6 +125,28 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       return sortedCategories(rows.map(ItemCategory.fromJson));
     } on Exception catch (e) {
       if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
+  }
+
+  Future<MenuTimingData> _loadTiming(String companyId) async {
+    try {
+      final results = await Future.wait([
+        Backend.getMenuSessions(companyId),
+        Backend.getItemMenuSessions(companyId),
+      ]);
+      final links = <String, Set<String>>{};
+      for (final r in results[1]) {
+        (links[r['item_id'] as String] ??= {}).add(
+          r['menu_session_id'] as String,
+        );
+      }
+      return MenuTimingData(
+        sessions: results[0].map(MenuSession.fromJson),
+        itemSessions: links,
+      );
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return MenuTimingData.empty;
       rethrow;
     }
   }
@@ -163,6 +193,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       _imageUrl = item.imageUrl;
       _pickedImage = null;
       _pickedImageBytes = null;
+      _selectedSessionIds = {...?_timing.itemSessions[item.id]};
     });
   }
 
@@ -180,6 +211,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     _imageUrl = null;
     _pickedImage = null;
     _pickedImageBytes = null;
+    _selectedSessionIds = {};
   }
 
   // ─── VALIDATION ─────────────────────────────────────────
@@ -276,6 +308,17 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       };
 
       await Backend.saveItemGroup(itemData);
+
+      // Timings are only editable once at least one exists; saving the
+      // choice (even "All day" = none) keeps the links in step with the form.
+      if (_timing.sessions.isNotEmpty) {
+        await Backend.setItemMenuSessions(
+          companyId: user.companyId,
+          itemId: id,
+          sessionIds: _selectedSessionIds.toList(),
+        );
+        ref.invalidate(menuTimingProvider(user.companyId));
+      }
 
       // Every group needs at least one sellable item. For a brand-new group
       // create an inheriting "Default" selling item so it is immediately
@@ -1194,6 +1237,10 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
             ],
           ),
         ],
+        if (_timing.sessions.any((s) => s.isActive)) ...[
+          const SizedBox(height: 14),
+          _timingPicker(),
+        ],
         const SizedBox(height: 14),
         AdminTextField(
           label: 'Colour tag',
@@ -1294,6 +1341,52 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  /// "Available: All day / Morning / Afternoon / Night". No choice = sold all
+  /// day; otherwise the group shows in the POS grid only while one of the
+  /// ticked timings runs (search still finds it and it can still be added).
+  Widget _timingPicker() {
+    final t = AdminTokens.of(context);
+    final active = _timing.sessions.where((s) => s.isActive).toList();
+    final ticked = active.where((s) => _selectedSessionIds.contains(s.id));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('AVAILABLE', style: adminLabelStyle(t)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _pill(
+              'All day',
+              selected: ticked.isEmpty,
+              onTap: () => setState(() => _selectedSessionIds = {}),
+            ),
+            for (final s in active)
+              _pill(
+                '${s.name} · ${formatTimeOfDay12h(s.startMinute)}–'
+                '${formatTimeOfDay12h(s.endMinute)}',
+                selected: _selectedSessionIds.contains(s.id),
+                onTap: () => setState(() {
+                  final next = {..._selectedSessionIds};
+                  next.contains(s.id) ? next.remove(s.id) : next.add(s.id);
+                  _selectedSessionIds = next;
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          ticked.isEmpty
+              ? 'Sold all day.'
+              : 'Shown in the POS during ${ticked.map((s) => s.name).join(', ')}. '
+                    'Search still finds it at any time.',
+          style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+        ),
+      ],
     );
   }
 

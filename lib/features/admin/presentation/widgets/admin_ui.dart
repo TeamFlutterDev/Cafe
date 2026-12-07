@@ -77,26 +77,28 @@ class AdminPageHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ShellMenuButton(color: t.text),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('ADMIN MASTERS', style: adminLabelStyle(t)),
-                const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: GoogleFonts.spaceGrotesk(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.3,
-                    color: t.text,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('ADMIN MASTERS', style: adminLabelStyle(t)),
+                  const SizedBox(height: 4),
+                  Text(
+                    title,
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      color: t.text,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: GoogleFonts.inter(fontSize: 14, color: t.muted),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(fontSize: 14, color: t.muted),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

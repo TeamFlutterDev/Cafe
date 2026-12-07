@@ -1,5 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
+import '../models/company_settings.dart';
+import '../models/master_lists.dart';
+import '../models/menu_timing.dart';
+import '../models/waiter.dart';
 import '../core/backend/backend.dart';
 import '../core/constants/app_constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -231,6 +235,38 @@ final companyProvider = FutureProvider.family<Company?, String>((
   return json != null ? Company.fromJson(json) : null;
 });
 
+// ─── COMPANY SETTINGS ────────────────────────────────────
+final companySettingsProvider = FutureProvider.family<CompanySettings, String>((
+  ref,
+  companyId,
+) async {
+  final company = await ref.watch(companyProvider(companyId).future);
+  try {
+    final row = await Backend.getCompanySettings(companyId);
+    if (row == null) {
+      return CompanySettings.defaultsFor(
+        companyId,
+        companyCode: company?.companyCode,
+        hasGst: company?.hasGst ?? true,
+      );
+    }
+    return CompanySettings.fromJson(
+      row,
+      fallbackCompanyCode: company?.companyCode,
+      fallbackHasGst: company?.hasGst ?? true,
+    );
+  } catch (e) {
+    if (isMissingTableError(e)) {
+      return CompanySettings.defaultsFor(
+        companyId,
+        companyCode: company?.companyCode,
+        hasGst: company?.hasGst ?? true,
+      );
+    }
+    rethrow;
+  }
+});
+
 // ─── ITEM GROUPS ─────────────────────────────────────────
 final itemGroupsProvider = FutureProvider.family<List<Item>, String>((
   ref,
@@ -247,6 +283,53 @@ final allItemsProvider = FutureProvider.family<List<Item>, String>((
 ) async {
   final res = await Backend.getAllItems(companyId);
   return res.map((e) => Item.fromJson(e)).toList();
+});
+
+// ─── MENU TIMINGS (Morning / Afternoon / Night) ──────────
+/// Timings and which item groups belong to them. Empty (= no filtering, no
+/// chip) until the Step 6 SQL is run and a timing is added.
+final menuTimingProvider = FutureProvider.family<MenuTimingData, String>((
+  ref,
+  companyId,
+) async {
+  try {
+    final results = await Future.wait([
+      Backend.getMenuSessions(companyId),
+      Backend.getItemMenuSessions(companyId),
+    ]);
+    final links = <String, Set<String>>{};
+    for (final r in results[1]) {
+      (links[r['item_id'] as String] ??= {}).add(r['menu_session_id'] as String);
+    }
+    return MenuTimingData(
+      sessions: results[0].map(MenuSession.fromJson),
+      itemSessions: links,
+    );
+  } on Exception catch (e) {
+    if (isMissingTableError(e)) return MenuTimingData.empty;
+    rethrow;
+  }
+});
+
+/// The menu the cashier switched to by hand ("show the Night menu"); null =
+/// follow the clock.
+final menuTimingPickProvider =
+    NotifierProvider<MenuTimingPickNotifier, String?>(
+      MenuTimingPickNotifier.new,
+    );
+
+class MenuTimingPickNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void pick(String? sessionId) => state = sessionId;
+}
+
+/// Current time, refreshed every 30 seconds so the running timing (and the
+/// POS grid) changes by itself when a timing starts or ends.
+final menuClockProvider = StreamProvider<DateTime>((ref) async* {
+  yield DateTime.now();
+  yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
 });
 
 // ─── SELECTED POS ITEM GROUP (session memory) ────────────
@@ -296,6 +379,14 @@ final companyUsersProvider = FutureProvider.family<List<UserProfile>, String>((
   final res = await Backend.getUsersForCompany(companyId);
   return res.map((e) => UserProfile.fromJson(e)).toList();
 });
+
+/// Active users marked as waiters (or with role `waiter`), in consistent order.
+final companyWaitersProvider =
+    Provider.family<AsyncValue<List<UserProfile>>, String>((ref, companyId) {
+      return ref
+          .watch(companyUsersProvider(companyId))
+          .whenData(activeWaitersFrom);
+    });
 
 // ─── CART ────────────────────────────────────────────────
 final cartProvider =

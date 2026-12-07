@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/widgets/window_class.dart';
+import 'core/widgets/schema_warning_banner.dart';
 import 'models/models.dart';
 import 'providers/providers.dart';
 import 'features/pos/presentation/modern_pos_screen.dart';
@@ -15,11 +16,13 @@ import 'features/pos/presentation/classic_pos_screen.dart';
 import 'features/orders/tables_screen.dart';
 import 'features/reports/bills_screen.dart';
 import 'features/admin/presentation/company_master_screen.dart';
+import 'features/admin/presentation/settings_screen.dart';
 import 'features/admin/presentation/user_master_screen.dart';
 import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
 import 'features/admin/presentation/category_section_master_screen.dart';
+import 'features/admin/presentation/menu_timing_screen.dart';
 import 'features/kitchen/kitchen_screen.dart';
 import 'features/admin/presentation/my_profile_screen.dart';
 import 'features/admin/presentation/stock/stock_dashboard_screen.dart';
@@ -212,7 +215,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             ),
       body: isWide
           ? _buildWideBody(context, isDark, safeIndex, modules)
-          : modules[safeIndex].screen,
+          : SchemaWarningBanner(child: modules[safeIndex].screen),
     );
   }
 
@@ -228,7 +231,10 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     final target = _navCollapsed ? _navCollapsedWidth : _navExpandedWidth;
     return Stack(
       children: [
-        Positioned.fill(left: target, child: modules[safeIndex].screen),
+        Positioned.fill(
+          left: target,
+          child: SchemaWarningBanner(child: modules[safeIndex].screen),
+        ),
         Positioned(
           left: 0,
           top: 0,
@@ -263,6 +269,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           CompanyMasterScreen(),
           section: section,
         ),
+      if (p.canManageSettings)
+        const _NavModule(
+          Icons.tune_rounded,
+          'Settings',
+          SettingsScreen(),
+          section: section,
+        ),
       if (p.canManageTables)
         const _NavModule(
           Icons.table_restaurant_rounded,
@@ -275,6 +288,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           Icons.label_rounded,
           'Categories & Sections',
           CategorySectionMasterScreen(),
+          section: section,
+        ),
+      if (p.canManageItems)
+        const _NavModule(
+          Icons.schedule_rounded,
+          'Menu Timings',
+          MenuTimingScreen(),
           section: section,
         ),
       if (p.canManageUsers)

@@ -105,13 +105,20 @@ class KdsTokens {
 }
 
 /// Computes the SLA aging tier for [kot] at [now].
-SlaTier computeSlaTier(KotMaster kot, DateTime now) {
-  if (kot.status == KotStatus.done || kot.createdAt == null) {
+///
+/// A ticket turns red ("late") after [lateMinutes] — the restaurant's
+/// "Mark KOT late after" setting — and amber from half of that. The default
+/// keeps the original 5 / 10 minute behaviour. Cancel slips are never "late":
+/// they have their own red style.
+SlaTier computeSlaTier(KotMaster kot, DateTime now, {int lateMinutes = 10}) {
+  if (kot.status == KotStatus.done ||
+      kot.isCancel ||
+      kot.createdAt == null) {
     return SlaTier.fresh;
   }
   final mins = now.difference(kot.createdAt!).inSeconds / 60.0;
-  if (mins >= 10) return SlaTier.urgent;
-  if (mins >= 5) return SlaTier.warn;
+  if (mins >= lateMinutes) return SlaTier.urgent;
+  if (mins >= lateMinutes / 2) return SlaTier.warn;
   return SlaTier.fresh;
 }
 

@@ -11,6 +11,7 @@ import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
 import '../../../models/models.dart';
+import '../../../models/waiter.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
 
@@ -77,6 +78,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   String _selectedRole = 'cashier';
   bool _isActive = true;
+  bool _isWaiterEligible = false;
+  int? _colorSlot;
   bool _showPassword = false;
   XFile? _pickedImage;
   Uint8List? _pickedImageBytes;
@@ -183,6 +186,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         _emailController.text = user.email ?? '';
         _selectedRole = user.role;
         _isActive = user.isActive;
+        _isWaiterEligible = user.isWaiterEligible;
+        _colorSlot = user.colorSlot;
         _avatarUrl = user.avatarUrl;
         _pickedImage = null;
         _pickedImageBytes = null;
@@ -211,6 +216,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     _emailController.clear();
     _selectedRole = 'cashier';
     _isActive = true;
+    _isWaiterEligible = false;
+    _colorSlot = null;
     _avatarUrl = null;
     _pickedImage = null;
     _pickedImageBytes = null;
@@ -251,6 +258,11 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         ).timeout(const Duration(seconds: 30));
       }
 
+      final isWaiter = _isWaiterEligible || _selectedRole == 'waiter';
+      final resolvedSlot = isWaiter
+          ? (_colorSlot ?? nextWaiterColorSlot(_users, excludeUserId: userId))
+          : null;
+
       final userData = {
         'id': userId,
         'company_id': authUser.companyId,
@@ -261,6 +273,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         'mob_number': _phoneController.text.trim(),
         'user_email': _emailController.text.trim(),
         'user_active': _isActive,
+        'is_waiter': isWaiter,
+        'color_slot': resolvedSlot,
         'avatar_url': currentAvatarUrl,
       };
 
@@ -715,7 +729,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
                 flex: 2,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: _rolePill(u.role),
+                  child: _roleAndWaiterPills(u),
                 ),
               ),
               Expanded(flex: 2, child: _statusDot(u.isActive)),
@@ -775,7 +789,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          _rolePill(u.role),
+                          _roleAndWaiterPills(u),
                           const SizedBox(width: 10),
                           _statusDot(u.isActive),
                         ],
@@ -907,6 +921,30 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
           color: fg,
         ),
       ),
+    );
+  }
+
+  Widget _roleAndWaiterPills(UserProfile u) {
+    final orderedWaiters = activeWaitersFrom(_users);
+    final waiterColor = u.canBeAllocatedAsWaiter
+        ? effectiveWaiterColor(u, orderedWaiters)
+        : null;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _rolePill(u.role),
+        if (waiterColor != null)
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: waiterColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+      ],
     );
   }
 
@@ -1250,6 +1288,29 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         ),
         const SizedBox(height: 16),
         AdminSwitchTile(
+          title: 'Is waiter',
+          subtitle:
+              'Shows in waiter lists, table allocation and waiter reports',
+          value: _isWaiterEligible || _selectedRole == 'waiter',
+          onChanged: (v) {
+            if (_selectedRole == 'waiter' && !v) return;
+            setState(() {
+              _isWaiterEligible = v;
+              if (v && _colorSlot == null) {
+                _colorSlot = nextWaiterColorSlot(
+                  _users,
+                  excludeUserId: _selectedUser?.id,
+                );
+              }
+            });
+          },
+        ),
+        if (_isWaiterEligible || _selectedRole == 'waiter') ...[
+          const SizedBox(height: 10),
+          _waiterColorPicker(t),
+        ],
+        const SizedBox(height: 14),
+        AdminSwitchTile(
           title: 'Active',
           subtitle: 'Allow this user to log in and work',
           value: _isActive,
@@ -1259,13 +1320,91 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     );
   }
 
+  Widget _waiterColorPicker(AdminTokens t) {
+    final selectedSlot =
+        _colorSlot ??
+        nextWaiterColorSlot(_users, excludeUserId: _selectedUser?.id);
+    final initial = _nameController.text.trim().isEmpty
+        ? 'W'
+        : _nameController.text.trim()[0].toUpperCase();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: BoxDecoration(
+        color: t.subtle,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('WAITER COLOUR', style: adminLabelStyle(t)),
+          const SizedBox(height: 4),
+          Text(
+            'Same colour across table tiles, chips and waiter reports.',
+            style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < kWaiterPalette.length; i++)
+                Semantics(
+                  label: 'Waiter colour ${i + 1}',
+                  selected: selectedSlot == i + 1,
+                  button: true,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => _colorSlot = i + 1),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kWaiterPalette[i],
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selectedSlot == i + 1
+                              ? t.text
+                              : Colors.transparent,
+                          width: 2.5,
+                        ),
+                      ),
+                      child: selectedSlot == i + 1
+                          ? Text(
+                              initial,
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _roleOption(String role) {
     final t = AdminTokens.of(context);
     final selected = _selectedRole.toLowerCase() == role;
     final (bg, fg) = _rolePalette(role, t.isDark);
     return InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => setState(() => _selectedRole = role),
+      onTap: () => setState(() {
+        _selectedRole = role;
+        if (role == 'waiter') {
+          _isWaiterEligible = true;
+          _colorSlot ??= nextWaiterColorSlot(
+            _users,
+            excludeUserId: _selectedUser?.id,
+          );
+        }
+      }),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
@@ -1348,6 +1487,24 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         ),
         const SizedBox(height: 12),
         _PermGroup(
+          title: 'Counter & waiter actions',
+          items: [
+            item(
+              'Can change waiter on a table',
+              p.canChangeWaiter,
+              'can_change_waiter',
+            ),
+            item('Can give discount', p.canGiveDiscount, 'can_give_discount'),
+            item(
+              'Can cancel sent items',
+              p.canCancelItems,
+              'can_cancel_items',
+            ),
+            item('Can reprint bills', p.canReprint, 'can_reprint'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _PermGroup(
           title: 'Access',
           items: [
             item('View dashboard', p.canViewDashboard, 'can_view_dashboard'),
@@ -1395,6 +1552,10 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         canManageSettings: value,
         canVoidItems: value,
         canManageStock: value,
+        canChangeWaiter: value,
+        canGiveDiscount: value,
+        canCancelItems: value,
+        canReprint: value,
       );
     });
   }
