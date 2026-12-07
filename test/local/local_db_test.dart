@@ -4,6 +4,39 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'mysql_env.dart';
 
+class _RecordingRunner implements SqlRunner {
+  final List<String> log = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> rows(String sql, [Map<String, dynamic>? params]) async {
+    log.add(sql);
+    if (sql.contains('information_schema.COLUMNS')) {
+      return [
+        {'name': 'id', 'extra': ''},
+        {'name': 'name', 'extra': ''},
+      ];
+    }
+    if (sql.contains('information_schema.KEY_COLUMN_USAGE')) {
+      return [
+        {'name': 'id'},
+      ];
+    }
+    return const [];
+  }
+
+  @override
+  Future<Map<String, dynamic>?> one(String sql, [Map<String, dynamic>? params]) async {
+    log.add(sql);
+    return null;
+  }
+
+  @override
+  Future<int> exec(String sql, [Map<String, dynamic>? params]) async {
+    log.add(sql);
+    return 1;
+  }
+}
+
 void main() {
   group('pure helpers (no server needed)', () {
     test('values arrive in the shapes the models read', () {
@@ -47,6 +80,23 @@ void main() {
       expect(statements.every((s) => !s.contains('\n--')), isTrue);
       expect(statements.first, startsWith('SET NAMES'));
       expect(statements.where((s) => s.startsWith('CREATE TABLE')).length, 29);
+    });
+
+    test('save and updateWhere inspect schema through `via` (no pool deadlock)', () async {
+      // Unreachable port: if writableColumns/primaryKey hit `this.rows` instead
+      // of `via.rows`, this would hang/fail trying to connect.
+      final db = LocalDb(
+        const LocalDbConfig(host: '127.0.0.1', port: 1, database: 'cafe', user: 'u', password: 'p'),
+        poolSize: 1,
+      );
+      final runner = _RecordingRunner();
+      await db.save('company_master', {'id': 'c1', 'name': 'Test'}, via: runner, upsert: true);
+      await db.updateWhere('company_master', {'name': 'Test 2'}, 'id = :id', {'id': 'c1'}, via: runner);
+      expect(runner.log.any((s) => s.contains('information_schema.COLUMNS')), isTrue);
+      expect(runner.log.any((s) => s.contains('information_schema.KEY_COLUMN_USAGE')), isTrue);
+      expect(runner.log.any((s) => s.startsWith('INSERT INTO `company_master`')), isTrue);
+      expect(runner.log.any((s) => s.startsWith('UPDATE `company_master` SET')), isTrue);
+      await db.close();
     });
   });
 
@@ -285,6 +335,22 @@ void main() {
         ),
       );
       await bad.close();
+    });
+
+    test('save() inside a transaction does not deadlock when poolSize is 1', () async {
+      final one = LocalDb(testMysqlConfig()!, poolSize: 1);
+      await one.transaction((tx) async {
+        await one.save('company_hsn', {
+          'id': 'h_pool1',
+          'company_id': 'c1',
+          'hsn_code': '9977',
+          'gst_rate': 5,
+        }, via: tx, upsert: true);
+        await one.updateWhere('company_hsn', {'gst_rate': 12}, 'id = :id', {'id': 'h_pool1'}, via: tx);
+      }).timeout(const Duration(seconds: 5));
+      final r = await one.one("SELECT gst_rate FROM company_hsn WHERE id = 'h_pool1'");
+      expect(r!['gst_rate'], 12.0);
+      await one.close();
     });
   });
 }
