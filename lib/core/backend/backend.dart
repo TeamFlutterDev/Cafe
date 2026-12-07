@@ -9,12 +9,17 @@ import 'supabase_backend.dart';
 /// names, same signatures, same return shapes — just `Backend.` instead of
 /// `SupabaseService.`. Which implementation actually runs is decided once, at
 /// compile time, by [AppConfig.useSupabase]; screens never see the switch.
+/// Local mode (the restaurant's own MySQL) replaces it once at startup with
+/// [use], before any screen is shown.
 class Backend {
   Backend._();
 
-  static final PosBackend _i = AppConfig.useSupabase
+  static PosBackend _i = AppConfig.useSupabase
       ? SupabaseBackend()
       : RestBackend();
+
+  /// Switches to another backend. Called only during startup.
+  static void use(PosBackend backend) => _i = backend;
 
   // ─── AUTH ──────────────────────────────────────────────
   static Future<void> init() => _i.init();
@@ -216,6 +221,30 @@ class Backend {
     waiterName: waiterName,
     sessionId: sessionId,
   );
+
+  static Future<List<Map<String, dynamic>>> getPrinters(String companyId) =>
+      _i.getPrinters(companyId);
+
+  static Future<void> savePrinter(Map<String, dynamic> data) =>
+      _i.savePrinter(data);
+
+  static Future<void> deletePrinter(String printerId) =>
+      _i.deletePrinter(printerId);
+
+  static Future<List<Map<String, dynamic>>> getPrinterRoutes(
+    String companyId,
+  ) => _i.getPrinterRoutes(companyId);
+
+  static Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  }) => _i.replacePrinterRoutes(companyId: companyId, routes: routes);
+
+  static Future<Map<String, dynamic>?> getPrintConfig(String companyId) =>
+      _i.getPrintConfig(companyId);
+
+  static Future<void> savePrintConfig(Map<String, dynamic> data) =>
+      _i.savePrintConfig(data);
 
   static Future<List<Map<String, dynamic>>> getMenuSessions(String companyId) =>
       _i.getMenuSessions(companyId);
@@ -436,7 +465,7 @@ class Backend {
     discountPercent: discountPercent,
   );
 
-  static Future<({String sessionId, String coverId})> saveOrderWithKot({
+  static Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,

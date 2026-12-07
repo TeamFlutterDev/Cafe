@@ -747,5 +747,82 @@ create index if not exists idx_kot_master_kitchen
 
 **Per device, not in the database:** chime on/off, chime sound, cancel-alert sound and "repeat until seen" are saved on each device (Settings → Kitchen). **Per restaurant:** "Mark KOT late after" is `company_settings.kot_late_minutes` (Step 3).
 
+### Step 8 — Printing (printers, KOT routing, bill & KOT layout)
+
+> Independent of Steps 3–7. Safe to re-run. **Not yet run on a real project.**
+> `company_print_config` already exists in the live database; this block only adds missing columns to it (and creates it if a database somehow lacks it).
+> Note: routing rows are keyed by the **category name** (lower-case) rather than a category id, so routing works with or without the Step 2 categories.
+
+```sql
+-- ─── 1. Printers (shared by the whole restaurant) ──────────────────────────
+-- address: LAN = IP, Bluetooth = MAC, USB = the printer's name on that PC.
+create table if not exists printer (
+  id          uuid primary key default gen_random_uuid(),
+  company_id  uuid not null references company_master(id) on delete cascade,
+  name        text not null,
+  connection  text not null default 'lan'
+              check (connection in ('lan', 'usb', 'bluetooth', 'system')),
+  address     text not null default '',
+  port        integer not null default 9100,
+  paper       text not null default '80',   -- '80' | '58' | 'A4' | 'A5'
+  cut_paper   boolean not null default true,
+  open_drawer boolean not null default false,
+  beep        boolean not null default false,
+  is_active   boolean not null default true,
+  sort_order  integer not null default 0,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists idx_printer_company
+  on printer (company_id, is_active, sort_order);
+
+-- ─── 2. Layout switches, copies, routing mode ──────────────────────────────
+create table if not exists company_print_config (
+  id          uuid primary key default gen_random_uuid(),
+  company_id  uuid not null references company_master(id) on delete cascade
+);
+create unique index if not exists uq_print_config_company
+  on company_print_config (company_id);
+
+alter table company_print_config
+  add column if not exists print_gstin            boolean not null default true,
+  add column if not exists print_hsn              boolean not null default false,
+  add column if not exists print_qr_code          boolean not null default true,
+  add column if not exists footer_text            text,
+  add column if not exists copies_bill            integer not null default 1,
+  add column if not exists copies_kot             integer not null default 1,
+  add column if not exists auto_print_kot         boolean not null default true,
+  add column if not exists auto_print_bill        boolean not null default false,
+  add column if not exists show_fssai             boolean not null default true,
+  add column if not exists show_table             boolean not null default true,
+  add column if not exists show_waiter            boolean not null default true,
+  add column if not exists show_pax               boolean not null default true,
+  add column if not exists show_tax_breakup       boolean not null default true,
+  add column if not exists kot_big_table          boolean not null default true,
+  add column if not exists kot_show_waiter        boolean not null default true,
+  add column if not exists kot_notes_bold         boolean not null default true,
+  add column if not exists kot_use_kitchen_name   boolean not null default true,
+  add column if not exists print_cancel_slip      boolean not null default true,
+  add column if not exists mark_duplicate_reprint boolean not null default true,
+  add column if not exists kot_route_mode         text not null default 'one',
+  add column if not exists default_kot_printer_id uuid references printer(id) on delete set null,
+  add column if not exists updated_at             timestamptz not null default now();
+
+-- ─── 3. KOT routing by category ────────────────────────────────────────────
+-- A category with no row here prints on the default KOT printer.
+create table if not exists printer_route (
+  company_id    uuid not null references company_master(id) on delete cascade,
+  category_key  text not null,                          -- lower-case category name
+  printer_id    uuid not null references printer(id) on delete cascade,
+  primary key (company_id, category_key)
+);
+create index if not exists idx_printer_route_printer
+  on printer_route (printer_id);
+```
+
+**After running:** open the app → Admin → **Printing** to add printers, choose where KOTs print, and set the bill and KOT layout. Until this SQL is run the Printing screen shows "Database update needed" and nothing is printed automatically.
+
+**Per device (not in the database):** which printer *this* device prints bills on.
+
 ### Later steps
 Each later step (timings, kitchen, printing/routing/layout, reports) adds its own block here, from the tables in §2–§3, when that step is built.

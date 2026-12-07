@@ -1,3 +1,5 @@
+import 'package:cafe/core/local/app_bootstrap.dart';
+import 'package:cafe/core/local/local_db.dart';
 import 'package:cafe/core/services/supabase_service.dart';
 import 'package:cafe/core/widgets/schema_warning_banner.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +10,10 @@ Widget host() => const MaterialApp(
 );
 
 void main() {
-  tearDown(() => SupabaseService.schemaWarnings.value = const {});
+  tearDown(() {
+    SupabaseService.schemaWarnings.value = const {};
+    activeLocalDb = null;
+  });
 
   testWidgets('shows nothing while the database is up to date', (t) async {
     await t.pumpWidget(host());
@@ -36,5 +41,19 @@ void main() {
     SupabaseService.schemaWarnings.value = {'pax', 'round_off'};
     await t.pump();
     expect(find.textContaining('round_off'), findsOneWidget);
+  });
+
+  testWidgets('also surfaces LocalDb unknownColumns in Local mode', (t) async {
+    final db = LocalDb(
+      const LocalDbConfig(host: '127.0.0.1', database: 'cafe', user: 'u', password: 'p'),
+    );
+    activeLocalDb = db;
+    await t.pumpWidget(host());
+    expect(find.textContaining('Local database update needed'), findsNothing);
+
+    db.noteUnknown('item_master', ['new_col']);
+    await t.pump();
+    expect(find.textContaining('Local database update needed'), findsOneWidget);
+    expect(find.textContaining('item_master.new_col'), findsOneWidget);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -31,6 +32,8 @@ class SettingsOtherTab extends StatelessWidget {
     required this.onDeviceSettingsChanged,
     required this.onGstinChanged,
     required this.isWide,
+    this.serverSummary,
+    this.onChangeServer,
   });
 
   final CompanySettings settings;
@@ -48,6 +51,8 @@ class SettingsOtherTab extends StatelessWidget {
   final ValueChanged<DeviceSettings> onDeviceSettingsChanged;
   final VoidCallback onGstinChanged;
   final bool isWide;
+  final String? serverSummary;
+  final VoidCallback? onChangeServer;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +74,8 @@ class SettingsOtherTab extends StatelessWidget {
         _businessDayCard(context),
         const SizedBox(height: 16),
         _securityCard(context),
+        const SizedBox(height: 16),
+        _serverCard(context),
       ],
     );
 
@@ -688,6 +695,47 @@ class SettingsOtherTab extends StatelessWidget {
             },
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _serverCard(BuildContext context) {
+    final t = AdminTokens.of(context);
+    return SettingsCard(
+      title: 'Server',
+      subtitle: 'Where this device stores and reads restaurant data.',
+      children: [
+        SettingsRow(
+          title: 'Active server',
+          subtitle: serverSummary ?? 'Cloud (Supabase)',
+          showDivider: !kIsWeb && onChangeServer != null,
+          control: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: t.accentTint,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              deviceSettings.deviceCode,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: t.accentText,
+              ),
+            ),
+          ),
+        ),
+        if (!kIsWeb && onChangeServer != null)
+          SettingsRow(
+            title: 'Cloud / Local server',
+            subtitle: 'Switching server or changing MySQL requires the setup PIN.',
+            showDivider: false,
+            control: AdminButton(
+              label: 'Change server',
+              icon: Icons.swap_horiz_rounded,
+              onPressed: onChangeServer,
+            ),
+          ),
       ],
     );
   }

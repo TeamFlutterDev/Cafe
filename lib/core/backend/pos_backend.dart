@@ -175,6 +175,24 @@ abstract interface class PosBackend {
     String? sessionId,
   });
 
+  // ─── PRINTING (printers, KOT routing, layout flags) ────
+  Future<List<Map<String, dynamic>>> getPrinters(String companyId);
+  Future<void> savePrinter(Map<String, dynamic> data);
+  Future<void> deletePrinter(String printerId);
+
+  /// KOT routing rows: `category_key` → `printer_id`.
+  Future<List<Map<String, dynamic>>> getPrinterRoutes(String companyId);
+
+  /// Makes [routes] (`category_key` → `printer_id`) the company's routing.
+  Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  });
+
+  /// The company's layout switches and routing mode (null = never saved).
+  Future<Map<String, dynamic>?> getPrintConfig(String companyId);
+  Future<void> savePrintConfig(Map<String, dynamic> data);
+
   // ─── MENU TIMINGS (Morning / Afternoon / Night) ────────
   /// All timings of the company (active and hidden).
   Future<List<Map<String, dynamic>>> getMenuSessions(String companyId);
@@ -322,7 +340,7 @@ abstract interface class PosBackend {
 
   /// [cart] is `List<CartItem>` in practice; kept as `dynamic` here — same as
   /// `SupabaseService` — so this file doesn't depend on `models.dart`.
-  Future<({String sessionId, String coverId})> saveOrderWithKot({
+  Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,

@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-07 (Step 7 code written; Steps 3–7 SQL untested, see §7a)
+**Last updated:** 2026-12-07 (Step 10 DB setup, connectivity, Server switch & login fixes ready for Windows MySQL Workbench check; remaining items marked pending)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -10,13 +10,15 @@
 
 ## 1. Next action
 
+0. **Try Local mode DB create, connect & login on Windows** (Step 10): pull `feature/local-mysql` on Windows, create an empty schema in MySQL Workbench, launch the app → Local server → PIN (`1234` in debug) → enter MySQL details → Test connection → Install tables → Create restaurant & first admin → Register device (`D1`) → Sign in → check Admin/Settings → **Server → Change server** works.
 1. **User (when ready for Supabase):** run the Step 2, Step 3, Step 4, and Step 5 SQL **in that order, on a TEST Supabase project first** (see §7a) — `docs/superpowers/specs/2026-12-05-supabase-additive-changes.md`, **section 11**.
 2. **User:** open the app to review:
    - **Admin → Categories & Sections** (once Step 2 SQL is run),
    - **Admin → Settings** (tabs ① & ⑤; shows defaults and saves per-device options even before SQL is run),
    - **Admin → User Master / Table Master** (`Is waiter`, colour slots, permissions, table allocation) and **Tables & KOT** with `Waiter mode = One main system` (table-number jump, free table → Cover 1 menu, edit sent items + Cancel KOT, pre-bill yellow state, combined/separate cover billing, and reprint).
 3. Fix whatever is found.
-4. When the user says OK → start **Step 8: Printing** (printers, KOT routing, bill/KOT layouts — Settings tabs ②–④ in `settings_config_preview.html`).
+4. **Try printing on real printers** (Step 8): one LAN thermal printer first (Admin → Printing → add it → Save & test print), then set the KOT routing and this device's bill printer, then send a KOT and settle a bill. Bluetooth and installed-USB printers have never been run.
+5. When the user says OK → start **Step 9: Reports** (`waiter_table_reports_preview.html`) — the Cloud release point.
 5. Step 6 also needs the **Step 6 SQL** (independent of 3–5) and a try-out: Admin → **Menu Timings**, tick timings on an Item Group, then the POS timing chip.
 
 ---
@@ -61,7 +63,7 @@ State management: Riverpod. All data goes through `lib/core/backend/backend.dart
 | `counter_order_flow_preview.html` | Find table → cover → items → KOT → bill | Built (Step 5) |
 | `waiter_table_reports_preview.html` | Waiter-wise sales, table-wise covers, print A4/A5 | No — Step 9 |
 | `local_mode_setup_preview.html` | ① Cloud/Local setup ② sync ③ categories/sections/timings ④ item/table/user forms ⑤ POS timing chip | Part of ③ and ④ (categories/sections + user/table waiter & permissions built) |
-| `settings_config_preview.html` | Bill/KOT numbers, printers, routing, layout, tax & others | Tabs ① & ⑤ built (Step 3); tabs ②–④ in Step 8 |
+| `settings_config_preview.html` | Bill/KOT numbers, printers, routing, layout, tax & others | Tabs ① & ⑤ built (Step 3); tabs ②–④ built as **Admin → Printing** (Step 8) |
 
 Other previews in that folder (login, chime sounds, recipe editor, bills history, kitchen monitor, stock) are from earlier work and are not part of this plan.
 
@@ -72,16 +74,16 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | Step | Work | Status |
 |---|---|---|
 | 0 | Branch + backup + test project | **Skipped** (user went straight to Step 1/2; branch `feature/local-mysql` created at first commit) |
-| 1 | Supabase additions | **SQL written per step** in §11 of the Supabase md. Steps 2, 3, 4, 5 and 6 blocks exist. Nothing run yet |
+| 1 | Supabase additions | **SQL written per step** in §11 of the Supabase md. Steps 2–8 blocks exist. Nothing run yet |
 | 2 | Categories & Sections | **Code written**, analyzer + tests pass. **Not run against the database, not seen in a running app, not user-approved** |
 | 3 | Settings & bill/KOT numbering | **Code written**, analyzer + 13 new tests pass. **Not run against Supabase yet (waiting for Step 3 SQL)** |
 | 4 | Waiters & allocation | **Code written**, analyzer + 9 new tests pass. **Not run against Supabase yet (waiting for Step 4 SQL)** |
 | 5 | Counter flow, covers & billing | **Code written**, analyzer + 12 new tests pass. **Not run against Supabase yet (waiting for Step 5 SQL)** |
 | 6 | Item timings | **Code written**, analyzer + 30 new tests pass (118 total) + web build OK. **Step 6 SQL not run; not seen in a running app** |
 | 7 | Kitchen updates (per-device chime, cancel slips) | **Code written**, analyzer + new tests pass + web build OK. **Not seen in a running app; no sound tested on a real device; needs Step 5 SQL for cancel slips** |
-| 8 | Direct printing + KOT routing + layouts | Not started (today: only PDF system print dialog via `printing`) |
+| 8 | Direct printing + KOT routing + layouts | **Code written**, analyzer + 102 new tests pass (252 total) + web build OK. **No real printer tried; Bluetooth and USB paths untested; Step 8 SQL not run** |
 | 9 | New reports | Not started → Cloud release point |
-| 10 | Local MySQL (online) | Not started |
+| 10 | Local MySQL (online) | **DB setup, connectivity, Server switch & login entry flow ready** (code + widget/unit tests pass). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing click-through in Local mode, multi-device 3–5 s polling, images/avatars, and phone/client-PC run |
 | 11 | Offline + sync | Not started |
 | 12 | Windows exe + installer + backup | Not started |
 
@@ -112,7 +114,7 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | `test/{company_settings_numbering,settings_screen}_test.dart` | 13 new unit + widget tests (FY rollover, formatting, missing-SQL banner, validation, discard, dark mode, 390px mobile) |
 
 **Left over from Step 3:**
-- Tabs ②–④ (Printers, KOT routing, Bill & KOT receipt layout) are Step 8.
+- Tabs ②–④ (Printers, KOT routing, Bill & KOT receipt layout) were built in Step 8 as Admin → Printing.
 - The REST endpoints (`/company/settings`, `/company/number-series`) have no server behind them.
 
 ### Step 4 details (what was built)
@@ -128,6 +130,63 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 **Left over from Step 4:**
 - `Waiter` column/filter on the REST API (`/tables/:id/waiter`) has no server behind it.
 - Tap-table-goes-straight-to-menu (free table skips side panel) and table-number jump box moved into Step 5 (`Counter flow`) — now built.
+
+### Step 10 details (what was built)
+
+Local mode = the app talks directly to the restaurant PC's MySQL 8 (no backend server). **Online only**; offline + sync is Step 11.
+
+- Schema: `assets/sql/local_schema.sql` (29 tables, 2 stock views, `schema_version`). Same table/column names as Supabase so the app's models are unchanged. Installed from the setup screen (`LocalSchema.split` handles LF and Windows CRLF).
+- Connection layer: `lib/core/local/local_db.dart` (pool, transactions, plain-language errors, TLS on, `ApiException` mapping in `api_helper.dart`).
+- Backend: `lib/core/backend/local/` (`LocalMySqlBackend implements PosBackend`, split into auth, company, catalog, orders, billing, inventory). Orders, settlement, edit-sent-items and stock movements are single transactions; bill/KOT numbers are taken inside them, so a failed save skips no number. Passwords are bcrypt hashes; `last_login` is millisecond-aligned with MySQL `DATETIME(3)` so `AuthNotifier.validateSession()` never logs the user back out on entry.
+- Startup & switching: `lib/core/local/app_bootstrap.dart`, `lib/main.dart` (`AppRoot`), setup screens `lib/features/setup/{setup_flow,setup_pin_dialog}.dart`. A device with an existing Cloud sign-in is never asked. A new or signed-out install sees Cloud / Local once. Web offers Cloud only. `--dart-define=APP_MODE=cloud|local` skips the question. **Admin → Settings → Server** (and Local **Login → Change server**) verify the setup PIN (`SetupPin`) and re-open `SetupFlow` to switch Cloud ↔ Local or change MySQL details.
+- Setup UX & login polish: `SetupFlow` shows existing restaurant name on reconnect, preserves the Create Restaurant form while typing, previews the next device prefix (`P1`/`D1`) and existing devices, and confirms registration before Login. `LoginScreen` hides Cloud-only company registration in Local mode. `SchemaWarningBanner` also surfaces `LocalDb.unknownColumns`. `macos/Runner/*.entitlements` now includes `com.apple.security.network.client`.
+- Setup PIN: release builds need `--dart-define=SETUP_PIN_HASH=<sha256 of "cafe-setup:<pin>">`; without it a release build refuses Local setup. Debug accepts `1234`.
+- Tests: `test/local/` (`setup_flow_test.dart`, `app_mode_test.dart`, `app_bootstrap_test.dart`, etc.). MySQL integration tests run when MySQL is available: `CAFE_TEST_MYSQL_PORT=<port> flutter test -j 1 test/local` (`-j 1` is required: the files share one database). Without it those MySQL tests are skipped.
+
+**Pending in Step 10:**
+- **Manual check on Windows + MySQL Workbench:** create empty DB → connect → install tables → create restaurant → register device → sign in → test `Settings → Server` switch and full POS/Tables/KOT/Billing/Kitchen flow in Local mode.
+- **Phone / multi-device test:** never run on Android/iOS over Wi-Fi or against a client's server yet.
+- **Multi-device live polling (3–5 s):** `TablesScreen` does not auto-poll `tablesProvider` every 3–5 s yet, and `KitchenScreen` polls every 20 s (spec §1.7).
+- **Item pictures & profile photos:** `uploadItemImage`, `uploadAvatar`, and `company_registration` still throw `"not available in Local mode yet"` (`media` table not implemented yet).
+- **Restricted MySQL app user (`pos_app`):** setup saves the credentials entered during install (which need `CREATE`/`CREATE VIEW` rights); using a separate limited `SELECT/INSERT/UPDATE` user for daily operation is not split in UI yet.
+- **Sync / offline / devices list:** no sync indicator, no devices admin screen, no offline use (Step 11).
+
+### Step 8 details (what was built)
+All new code is in `lib/features/printing/`.
+
+| File | Change |
+|---|---|
+| `docs/superpowers/specs/2026-12-05-supabase-additive-changes.md` | **Step 8 SQL** in §11: `printer`, `printer_route` (keyed by lower-case **category name**, not id), extra columns on the existing `company_print_config` |
+| `receipt_doc.dart`, `receipt_render.dart` | Paper-independent receipt model (text, pair, rule, QR, blank); fixed-width row layout shared by PDF and the on-screen preview |
+| `escpos_encoder.dart` | ESC/POS bytes: bold, double size, invert, alignment, QR (`GS ( k`), cut, cash drawer, beep. Plain ASCII only (₹ → `Rs`, other scripts → `?`) |
+| `receipt_layouts.dart`, `sample_receipts.dart` | Bill (Regular / Composition / No GST, FSSAI, HSN, tax breakup, UPI QR with amount, NOT PAID, DUPLICATE, footer), KOT and CANCEL slips — match the locked Settings preview |
+| `kot_routing.dart` | One printer or by category; slips numbered "1 of 2"; fallbacks to the default printer |
+| `print_models.dart` | `PrinterConfig`, `PrinterConnection` (lan, usb, bluetooth, system), `PrintFlags` (uses the live `company_print_config` column names where they exist) |
+| `printer_transports.dart` | **LAN** (raw TCP, port 9100, tested against a real local socket), **Bluetooth** (`print_bluetooth_thermal`), **USB = a printer installed on a Windows/Mac/Linux computer** (PDF via `printing`, no dialog), **System dialog** |
+| `print_queue.dart`, `print_service.dart` | A printer that is off keeps the slip (saved on the device, survives restart, retried every 30 s, dropped after 12 h); the print dialog is never queued; copies; cash drawer only on cash bills |
+| `print_coordinator.dart` | Loads printers + layout, routes and prints KOTs / CANCEL slips / bills; **does nothing when no printer is set up**, and never blocks an order |
+| `bill_printing.dart` | Turns computed bill groups into print data; thermal bill printing with PDF fallback |
+| `printing_providers.dart` | `printersProvider`, `printSetupProvider`, `printIdentityProvider`, `printServiceProvider`, `printCoordinatorProvider` |
+| `ui/printing_screen.dart`, `printers_tab.dart`, `routing_tab.dart`, `layout_tab.dart`, `receipt_preview.dart` | New **Admin → Printing** screen with three tabs (Printers · KOT routing · Bill & KOT layout) and a live paper preview |
+| `ui/print_queue_banner.dart`, `lib/home_shell.dart` | Red banner "N slips waiting — printer can't be reached" with Retry now / Discard |
+| `lib/features/orders/order_composer_screen.dart`, `tables_screen.dart` | KOT, extra-items KOT and CANCEL slip are printed after Send (in the background, with a toast) |
+| `lib/features/orders/widgets/counter_bill_dialog.dart` | Bill print uses this device's bill printer if set; otherwise the old PDF print runs unchanged |
+| `lib/core/services/device_settings_service.dart` | `billPrinterId` (per device) |
+| `lib/core/services/supabase_service.dart`, `backend/*` | printer / route / print-config CRUD; `saveOrderWithKot` now also returns `kotNumber` |
+| `ios/Runner/Info.plist`, `pubspec.yaml` | Bluetooth + local-network usage text; `print_bluetooth_thermal` added |
+| `test/printing/*` | 102 tests |
+
+**Decisions made while building (not asked):** USB means "installed printer" (PDF through the driver) — raw USB ESC/POS is not built; KOTs never go to an A4 / System-dialog printer; routing is by category **name**; "Mark reprints DUPLICATE" is always on; the printing screen is its own menu item rather than tabs inside Settings (the Settings tab strip points to it).
+
+**Left over from Step 8:**
+- **Nothing has been tried on a real printer.** Bluetooth (esp. Android 12+ runtime permission — the app only checks it, doesn't ask) and installed-USB printing are completely untested.
+- Local-language (Tamil) names and the logo are not printed (need image mode); the switch is shown disabled.
+- Reports still use the old PDF / system dialog; Quick Bill and Classic POS still print through the old PDF path.
+- Bills are printed only from the counter bill dialog and the reprint; the older payment dialog is unchanged.
+- No automatic KOT printing for the older POS screens (they don't create KOTs).
+- `auto_print_bill` is stored but not used (the bill button itself prints).
+- REST endpoints (`/printers`, `/printer-routes`, `/print-config`) have no server behind them.
+- macOS entitlements / Windows Bluetooth were not checked.
 
 ### Step 7 details (what was built)
 | File | Change |
@@ -265,9 +324,9 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 
 ## 8. Repo state
 
-- Step 2 is committed on branch **`feature/local-mysql`** (not pushed, not merged into `main`). Step 3, Step 4, and Step 5 changes are currently uncommitted on **`feature/local-mysql`** (commit only when asked).
+- Step 2 and Steps 3–7 are committed on branch **`feature/local-mysql`** (`2084a70`, `5c6b91e`); Steps 8 & 10 are committed locally on **`feature/local-mysql`** (not merged into `main`; push to `origin` pending GitHub permission for `trofeonode/Cafe.git`).
 - That commit also includes the earlier login screen redesign (`login_screen.dart`, `widgets/`, preview images, `pubspec.yaml`, its test).
-- Check: `flutter analyze` (only the 3 old style notes) and `flutter test` (78 pass; 1 live-API test in `rest_backend_live_test.dart` skipped without `API_BASE_URL`).
+- Check: `flutter analyze` (only the 3 old style notes) and `flutter test` (all non-skipped tests pass; MySQL integration tests and the live-API test are skipped unless their server is configured).
 - Do **not** run `dart format` on whole existing files: it rewrites a lot of old code.
 
 ---
@@ -285,3 +344,6 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 2026-12-07 | Steps 3–5 reviewed; fixes: Step 5 SQL rewritten (round_off, stock trigger, 2 atomic functions), `planSentItemEdits` + RPC calls, schema warning banner; 88 tests pass; SQL not yet run |
 | 2026-12-07 | Step 6 (item timings) coded: model + tests, SQL, backend, Menu Timings screen, Item Group chips, POS chip/filter, sale stamping; 118 tests pass; SQL not run |
 | 2026-12-07 | Step 7 (kitchen) coded: per-device chime, sounds, cancel alert, repeat-until-seen, late-after setting, red CANCEL ticket, markKotSeen; SQL = one index; SQL not run |
+| 2026-12-07 | Step 8 (printing) coded: receipt model, ESC/POS encoder, layouts, KOT routing, queue + retry, LAN/Bluetooth/installed/dialog transports, Printing screen, KOT/CANCEL/bill printing wired; 252 tests pass; SQL not run, no real printer tried |
+| 2026-12-07 | Step 10 (Local MySQL, online) coded: schema, connection layer, Local backend, first-launch setup screens; tests run on a real MySQL 8; web build OK; not yet tried by hand in a running app |
+| 2026-12-07 | Step 10 DB setup/connectivity/login polish: fixed Create Restaurant form reset bug & millisecond `last_login` session-kick bug, added Settings → Server & Login Change Server (PIN-gated), hid Cloud registration in Local mode, added device prefix preview/existing-devices list, wired `LocalDb.unknownColumns` banner & `LocalDbException` error mapping, added macOS network client entitlement & `SetupFlow`/login/bootstrap tests; remaining Step 10 items marked pending |

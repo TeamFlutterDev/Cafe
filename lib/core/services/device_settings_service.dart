@@ -19,6 +19,7 @@ class DeviceSettings {
     this.kitchenChimeSound = 'Bell',
     this.kitchenCancelSound = 'Alarm',
     this.repeatChimeUntilSeen = false,
+    this.billPrinterId,
   });
 
   final String deviceCode;
@@ -27,18 +28,26 @@ class DeviceSettings {
   final String kitchenCancelSound;
   final bool repeatChimeUntilSeen;
 
+  /// The printer THIS device prints bills on (null = ask / system dialog).
+  final String? billPrinterId;
+
   DeviceSettings copyWith({
     String? deviceCode,
     bool? kitchenChimeEnabled,
     String? kitchenChimeSound,
     String? kitchenCancelSound,
     bool? repeatChimeUntilSeen,
+    String? billPrinterId,
+    bool clearBillPrinter = false,
   }) => DeviceSettings(
     deviceCode: deviceCode ?? this.deviceCode,
     kitchenChimeEnabled: kitchenChimeEnabled ?? this.kitchenChimeEnabled,
     kitchenChimeSound: kitchenChimeSound ?? this.kitchenChimeSound,
     kitchenCancelSound: kitchenCancelSound ?? this.kitchenCancelSound,
     repeatChimeUntilSeen: repeatChimeUntilSeen ?? this.repeatChimeUntilSeen,
+    billPrinterId: clearBillPrinter
+        ? null
+        : (billPrinterId ?? this.billPrinterId),
   );
 }
 
@@ -50,6 +59,7 @@ class DeviceSettingsService {
   static const _keyChimeSound = 'kitchen_chime_sound';
   static const _keyCancelSound = 'kitchen_cancel_sound';
   static const _keyRepeatChime = 'kitchen_repeat_chime';
+  static const _keyBillPrinter = 'bill_printer_id';
 
   static String defaultDeviceCode() {
     if (kIsWeb) return 'D1';
@@ -76,6 +86,7 @@ class DeviceSettingsService {
       kitchenCancelSound:
           kKitchenCancelSounds.contains(cancelSound) ? cancelSound : 'Alarm',
       repeatChimeUntilSeen: prefs.getBool(_keyRepeatChime) ?? false,
+      billPrinterId: prefs.getString(_keyBillPrinter),
     );
   }
 
@@ -91,6 +102,10 @@ class DeviceSettingsService {
       prefs.setString(_keyChimeSound, settings.kitchenChimeSound),
       prefs.setString(_keyCancelSound, settings.kitchenCancelSound),
       prefs.setBool(_keyRepeatChime, settings.repeatChimeUntilSeen),
+      if (settings.billPrinterId == null)
+        prefs.remove(_keyBillPrinter)
+      else
+        prefs.setString(_keyBillPrinter, settings.billPrinterId!),
     ]);
   }
 }

@@ -272,6 +272,39 @@ class SupabaseBackend implements PosBackend {
       SupabaseService.saveTableSection(data);
 
   @override
+  Future<List<Map<String, dynamic>>> getPrinters(String companyId) =>
+      SupabaseService.getPrinters(companyId);
+
+  @override
+  Future<void> savePrinter(Map<String, dynamic> data) =>
+      SupabaseService.savePrinter(data);
+
+  @override
+  Future<void> deletePrinter(String printerId) =>
+      SupabaseService.deletePrinter(printerId);
+
+  @override
+  Future<List<Map<String, dynamic>>> getPrinterRoutes(String companyId) =>
+      SupabaseService.getPrinterRoutes(companyId);
+
+  @override
+  Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  }) => SupabaseService.replacePrinterRoutes(
+    companyId: companyId,
+    routes: routes,
+  );
+
+  @override
+  Future<Map<String, dynamic>?> getPrintConfig(String companyId) =>
+      SupabaseService.getPrintConfig(companyId);
+
+  @override
+  Future<void> savePrintConfig(Map<String, dynamic> data) =>
+      SupabaseService.savePrintConfig(data);
+
+  @override
   Future<List<Map<String, dynamic>>> getMenuSessions(String companyId) =>
       SupabaseService.getMenuSessions(companyId);
 
@@ -503,7 +536,7 @@ class SupabaseBackend implements PosBackend {
   );
 
   @override
-  Future<({String sessionId, String coverId})> saveOrderWithKot({
+  Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,

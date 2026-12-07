@@ -23,6 +23,8 @@ import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
 import 'features/admin/presentation/category_section_master_screen.dart';
 import 'features/admin/presentation/menu_timing_screen.dart';
+import 'features/printing/ui/printing_screen.dart';
+import 'features/printing/ui/print_queue_banner.dart';
 import 'features/kitchen/kitchen_screen.dart';
 import 'features/admin/presentation/my_profile_screen.dart';
 import 'features/admin/presentation/stock/stock_dashboard_screen.dart';
@@ -215,7 +217,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             ),
       body: isWide
           ? _buildWideBody(context, isDark, safeIndex, modules)
-          : SchemaWarningBanner(child: modules[safeIndex].screen),
+          : PrintQueueBanner(
+              child: PrintQueueBanner(
+            child: SchemaWarningBanner(child: modules[safeIndex].screen),
+          ),
+            ),
     );
   }
 
@@ -233,7 +239,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       children: [
         Positioned.fill(
           left: target,
-          child: SchemaWarningBanner(child: modules[safeIndex].screen),
+          child: PrintQueueBanner(
+            child: SchemaWarningBanner(child: modules[safeIndex].screen),
+          ),
         ),
         Positioned(
           left: 0,
@@ -295,6 +303,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           Icons.schedule_rounded,
           'Menu Timings',
           MenuTimingScreen(),
+          section: section,
+        ),
+      if (p.canManageSettings)
+        const _NavModule(
+          Icons.print_rounded,
+          'Printing',
+          PrintingScreen(),
           section: section,
         ),
       if (p.canManageUsers)

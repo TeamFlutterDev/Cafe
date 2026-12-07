@@ -943,6 +943,81 @@ class SupabaseService {
         .eq('section_id', data['id'] as String);
   }
 
+  // ─── PRINTING ──────────────────────────────────────────
+  static Future<List<Map<String, dynamic>>> getPrinters(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('printer')
+        .select()
+        .eq('company_id', companyId)
+        .order('sort_order')
+        .order('name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> savePrinter(Map<String, dynamic> data) async {
+    await client.from('printer').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// Routes and default-printer links to a deleted printer are cleared by the
+  /// database; the app also falls back to the default printer for them.
+  static Future<void> deletePrinter(String printerId) async {
+    await client.from('printer').delete().eq('id', printerId);
+  }
+
+  static Future<List<Map<String, dynamic>>> getPrinterRoutes(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('printer_route')
+        .select('category_key, printer_id')
+        .eq('company_id', companyId);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  /// Adds/updates the routes first, then removes the ones no longer set, so a
+  /// failure half-way never leaves a category with no route at all.
+  static Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  }) async {
+    if (routes.isNotEmpty) {
+      await client.from('printer_route').upsert([
+        for (final e in routes.entries)
+          {
+            'company_id': companyId,
+            'category_key': e.key,
+            'printer_id': e.value,
+          },
+      ], onConflict: 'company_id,category_key');
+    }
+    final existing = await getPrinterRoutes(companyId);
+    for (final row in existing) {
+      final key = row['category_key'] as String;
+      if (!routes.containsKey(key)) {
+        await client
+            .from('printer_route')
+            .delete()
+            .eq('company_id', companyId)
+            .eq('category_key', key);
+      }
+    }
+  }
+
+  static Future<Map<String, dynamic>?> getPrintConfig(String companyId) =>
+      getPrintSettings(companyId);
+
+  static Future<void> savePrintConfig(Map<String, dynamic> data) async {
+    await client.from('company_print_config').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'company_id');
+  }
+
   // ─── MENU TIMINGS ──────────────────────────────────────
   static Future<List<Map<String, dynamic>>> getMenuSessions(
     String companyId,
@@ -1925,7 +2000,7 @@ class SupabaseService {
   /// Creates (or reuses) table_session → cover → open bill_master + bill_items → kot_master + kot_items.
   /// If [coverId] is null the order is placed under Cover 1 (created if it doesn't exist yet).
   /// Returns the session ID and the cover ID actually used.
-  static Future<({String sessionId, String coverId})> saveOrderWithKot({
+  static Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,
@@ -2138,7 +2213,11 @@ class SupabaseService {
     }).toList();
     await client.from('kot_item').insert(kotItems);
 
-    return (sessionId: sessionId, coverId: effectiveCoverId);
+    return (
+      sessionId: sessionId,
+      coverId: effectiveCoverId,
+      kotNumber: kotNumber,
+    );
   }
 
   /// Applies "edit already-sent items" for one cover as ONE database

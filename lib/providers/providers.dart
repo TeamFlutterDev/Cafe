@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
 import '../models/company_settings.dart';
@@ -159,12 +160,17 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
 
   /// True when two timestamp strings refer to the same moment, tolerating
   /// representation differences (e.g. "…Z" vs "…+00:00", trimmed fractional
-  /// zeros). Falls back to exact string equality if either fails to parse.
+  /// zeros, or MySQL DATETIME(3) millisecond truncation vs Dart microseconds).
+  /// Falls back to exact string equality if either fails to parse.
+  @visibleForTesting
+  static bool sameInstant(String a, String b) => _sameInstant(a, b);
+
   static bool _sameInstant(String a, String b) {
     final da = DateTime.tryParse(a);
     final db = DateTime.tryParse(b);
     if (da == null || db == null) return a == b;
-    return da.toUtc().isAtSameMomentAs(db.toUtc());
+    return da.toUtc().difference(db.toUtc()).abs() <=
+        const Duration(milliseconds: 2);
   }
 }
 

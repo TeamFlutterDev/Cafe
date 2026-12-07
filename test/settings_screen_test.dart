@@ -194,6 +194,8 @@ void main() {
     expect(find.text('Ordering & billing'), findsOneWidget);
     expect(find.text('Kitchen'), findsOneWidget);
     expect(find.text('Security'), findsOneWidget);
+    expect(find.text('Server'), findsOneWidget);
+    expect(find.text('Change server'), findsOneWidget);
 
     // Switch GST type to Composition
     await tester.tap(find.text('Composition'));

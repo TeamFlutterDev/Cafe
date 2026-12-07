@@ -12,6 +12,8 @@ import 'package:cafe/features/orders/widgets/table_panel.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/features/printing/print_coordinator.dart';
+import 'package:cafe/features/printing/printing_providers.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
@@ -129,6 +131,25 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     _table = null;
     _sessionId = null;
   });
+
+  /// Prints the kitchen slips of an order (KOT, CANCEL, extra items) and
+  /// tells the cashier how it went. Never blocks or fails the order: with no
+  /// printer set up nothing happens at all.
+  Future<void> _printSlips(List<KotPrintRequest> prints) async {
+    if (prints.isEmpty) return;
+    final coordinator = ref.read(printCoordinatorProvider(widget.companyId));
+    for (final r in prints) {
+      final summary = await coordinator.printKot(r);
+      if (!mounted || summary.skipped) continue;
+      final what = '${r.isCancel ? 'CANCEL' : 'KOT'} ${r.kotNumber}';
+      final message = summary.message(what);
+      if (summary.allSent) {
+        AppFeedback.success(context, message);
+      } else {
+        AppFeedback.warn(context, message);
+      }
+    }
+  }
 
   Future<void> _load(String sessionId, {bool quiet = false}) async {
     if (!quiet) setState(() => _loading = true);
@@ -423,6 +444,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       return;
     }
 
+    // Kitchen slips print in the background; the toast says how it went.
+    unawaited(_printSlips(result.prints));
     ref.invalidate(tablesProvider(widget.companyId));
     setState(() {
       _sessionId = result.sessionId;
@@ -717,6 +740,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         printOnly: false,
         paymentMode: cover.paymentMode ?? 'cash',
         waiterName: resolved.name,
+        isReprint: true,
       );
       if (!mounted) return;
       final sid = _sessionId;

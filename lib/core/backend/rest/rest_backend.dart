@@ -396,6 +396,45 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getPrinters(String companyId) async {
+    return _list(await _api.get('/printers'));
+  }
+
+  @override
+  Future<void> savePrinter(Map<String, dynamic> data) async {
+    await _api.put('/printers/${data['id']}', body: data);
+  }
+
+  @override
+  Future<void> deletePrinter(String printerId) async {
+    await _api.delete('/printers/$printerId');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getPrinterRoutes(String companyId) async {
+    return _list(await _api.get('/printer-routes'));
+  }
+
+  @override
+  Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  }) async {
+    await _api.put('/printer-routes', body: {'routes': routes});
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getPrintConfig(String companyId) async {
+    final res = await _api.get('/print-config');
+    return res is Map<String, dynamic> ? res : null;
+  }
+
+  @override
+  Future<void> savePrintConfig(Map<String, dynamic> data) async {
+    await _api.put('/print-config', body: data);
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getMenuSessions(String companyId) async {
     return _list(await _api.get('/menu-sessions'));
   }
@@ -667,7 +706,7 @@ class RestBackend implements PosBackend {
   }
 
   @override
-  Future<({String sessionId, String coverId})> saveOrderWithKot({
+  Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,
@@ -714,7 +753,11 @@ class RestBackend implements PosBackend {
       },
     );
     final body = Map<String, dynamic>.from(res as Map);
-    return (sessionId: body['sessionId'] as String, coverId: body['coverId'] as String);
+    return (
+      sessionId: body['sessionId'] as String,
+      coverId: body['coverId'] as String,
+      kotNumber: body['kotNumber'] as String?,
+    );
   }
 
   @override

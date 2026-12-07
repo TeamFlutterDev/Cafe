@@ -11,6 +11,9 @@ import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
+import 'package:cafe/features/printing/kot_routing.dart';
+import 'package:cafe/features/printing/print_coordinator.dart';
+import 'package:cafe/features/printing/receipt_layouts.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +28,10 @@ typedef OrderResult = ({
   bool bill,
   List<(String, int)> sent,
   String? cancelKotNumber,
+
+  /// Kitchen slips to print once the order screen has closed (the Tables
+  /// screen prints them and shows the result).
+  List<KotPrintRequest> prints,
 });
 
 /// Full-screen order taking: categories, menu and cart side by side.
@@ -140,6 +147,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           bill: true,
           sent: const [],
           cancelKotNumber: null,
+          prints: const [],
         ));
       }
       return;
@@ -162,6 +170,37 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     setState(() => _saving = true);
     try {
       String? cancelKotNumber;
+      final prints = <KotPrintRequest>[];
+      final menu = ref.read(allItemsProvider(widget.companyId)).value ?? const [];
+      final waiterName = widget.isMainSystem
+          ? _waiter?.fullName
+          : user.fullName;
+      KotPrintRequest slip(
+        String number, {
+        required List<KotPrintItem> items,
+        bool isCancel = false,
+        String? reason,
+      }) => KotPrintRequest(
+        kotNumber: number,
+        time: DateTime.now(),
+        items: items,
+        tableLabel: widget.table.tableName,
+        coverLabel: widget.coverLabel,
+        waiterName: waiterName,
+        isCancel: isCancel,
+        cancelReason: reason,
+        editedBy: user.fullName,
+      );
+      KotPrintItem lineItem(CoverLine line, int qty) {
+        final item = menu.where((i) => i.id == line.itemId).firstOrNull;
+        return KotPrintItem(
+          name: line.name,
+          kitchenName: item?.kitchenName,
+          qty: qty,
+          categoryKey: categoryRouteKey(item?.sectionLabel),
+        );
+      }
+
       var resolvedSessionId = widget.sessionId ?? widget.newCoverSessionId;
       var coverId = widget.coverId ?? _createdCoverId;
 
@@ -182,6 +221,29 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           timeout: const Duration(seconds: 25),
         );
         cancelKotNumber = editRes.cancelKotNumber;
+        if (editRes.cancelKotNumber != null) {
+          prints.add(
+            slip(
+              editRes.cancelKotNumber!,
+              isCancel: true,
+              reason: cancelReason,
+              items: [
+                for (final c in diff.cancelledLines)
+                  lineItem(c.line, c.cancelledQty),
+              ],
+            ),
+          );
+        }
+        if (editRes.addKotNumber != null) {
+          prints.add(
+            slip(
+              editRes.addKotNumber!,
+              items: [
+                for (final a in diff.addedLines) lineItem(a.line, a.addedQty),
+              ],
+            ),
+          );
+        }
       }
 
       if (cart.isNotEmpty) {
@@ -213,6 +275,23 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         resolvedSessionId = result.sessionId;
         coverId = result.coverId;
         _createdCoverId = null;
+        if (result.kotNumber != null) {
+          prints.add(
+            slip(
+              result.kotNumber!,
+              items: [
+                for (final ci in cart)
+                  KotPrintItem(
+                    name: ci.itemName,
+                    kitchenName: ci.variant?.kitchenName ?? ci.item.kitchenName,
+                    qty: ci.qty,
+                    notes: ci.notes,
+                    categoryKey: categoryRouteKey(ci.item.sectionLabel),
+                  ),
+              ],
+            ),
+          );
+        }
         ref.read(cartProvider(_tableId).notifier).clear();
       }
 
@@ -229,6 +308,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         bill: bill,
         sent: sent,
         cancelKotNumber: cancelKotNumber,
+        prints: prints,
       ));
     } catch (e, st) {
       debugPrint('SAVE_ORDER_ERROR: $e\n$st');

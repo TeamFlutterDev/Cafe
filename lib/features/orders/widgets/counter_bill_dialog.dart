@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../printing/bill_printing.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
@@ -45,8 +46,43 @@ Future<void> printCounterBillsPdf(
   required bool printOnly,
   required String paymentMode,
   String? waiterName,
+  DiscountKind discountKind = DiscountKind.flat,
+  double? discountValue,
+  double? cashReceived,
+  bool isReprint = false,
 }) async {
   if (groups.isEmpty) return;
+
+  // A bill printer set for this device prints directly (thermal / installed
+  // printer). With none set, fall through to the print dialog exactly as before.
+  final thermal = await printCounterBillsThermal(
+    context,
+    companyId: settings.companyId,
+    groups: groups,
+    billNumber: billNumber,
+    settings: settings,
+    printOnly: printOnly,
+    paymentMode: paymentMode,
+    tableName: tableName,
+    discountKind: discountKind,
+    discountValue:
+        discountValue ?? groups.fold<double>(0, (s, g) => s + g.discountAmount),
+    waiterName: waiterName,
+    cashReceived: cashReceived,
+    isDuplicate: isReprint,
+  );
+  if (!thermal.skipped) {
+    if (context.mounted) {
+      final message = thermal.message('Bill $billNumber');
+      if (thermal.allSent) {
+        AppFeedback.success(context, message);
+      } else {
+        AppFeedback.warn(context, message);
+      }
+    }
+    return;
+  }
+
   try {
     pw.ThemeData? theme;
     try {
@@ -514,6 +550,9 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
             printOnly: printOnly,
             paymentMode: _paymentMode,
             waiterName: widget.waiterName,
+            discountKind: _discountKind,
+            discountValue: _discountValue,
+            cashReceived: submission.cashReceived,
           );
         }
       }

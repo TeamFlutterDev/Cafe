@@ -1,15 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/local/app_bootstrap.dart';
 import '../../../core/services/device_settings_service.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/master_lists.dart';
 import '../../../providers/providers.dart';
+import '../../setup/setup_pin_dialog.dart';
 import 'widgets/admin_ui.dart';
 import 'widgets/settings_numbering_tab.dart';
 import 'widgets/settings_other_tab.dart';
@@ -276,6 +279,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
+  String get _serverSummary {
+    final cfg = activeLocalDb?.config;
+    if (cfg == null) return 'Cloud (Supabase)';
+    return 'Local MySQL · ${cfg.host}:${cfg.port} / ${cfg.database}';
+  }
+
+  Future<void> _changeServer() async {
+    final ok = await showSetupPinDialog(context);
+    if (!ok || !mounted) return;
+    await ref.read(authStateProvider.notifier).signOut();
+    await AppBootstrap.resetToSetup();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
@@ -367,6 +383,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 onGstinChanged: () =>
                                     setState(() => _dirty = true),
                                 isWide: isWide,
+                                serverSummary: _serverSummary,
+                                onChangeServer: kIsWeb ? null : _changeServer,
                               ),
                           ],
                         ],
@@ -433,7 +451,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             child: Text(
-              'Printers, KOT routing & receipt layout arrive in Step 8',
+              'Printers, KOT routing & receipt layout are under Admin → Printing',
               style: GoogleFonts.inter(fontSize: 12, color: t.muted),
             ),
           ),
@@ -485,6 +503,7 @@ class _ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
+    final isLocal = AppBootstrap.isLocalMode;
     return AdminCard(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -493,7 +512,9 @@ class _ErrorBanner extends StatelessWidget {
           Text('Couldn’t load settings', style: adminHeadingStyle(t)),
           const SizedBox(height: 6),
           Text(
-            'Check the internet connection and try again.',
+            isLocal
+                ? 'Could not reach the local MySQL server. Check Wi-Fi and that MySQL is running.'
+                : 'Check the internet connection and try again.',
             style: GoogleFonts.inter(fontSize: 13, color: t.muted),
           ),
           const SizedBox(height: 14),
