@@ -2,6 +2,7 @@ import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Shared compact row showing a table's waiter with a "Change" / "Assign" link.
 class WaiterBannerRow extends StatelessWidget {
@@ -135,7 +136,12 @@ class WaiterPickerDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final isNew = currentWaiterId == null;
-    return AlertDialog(
+    void pick(UserProfile? waiter) =>
+        Navigator.of(context).pop<WaiterPickResult>((
+          picked: true,
+          waiter: waiter,
+        ));
+    final dialog = AlertDialog(
       backgroundColor: s.panel,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Column(
@@ -150,6 +156,11 @@ class WaiterPickerDialog extends StatelessWidget {
             'Table $tableName',
             style: s.text(13, color: s.mute),
           ),
+          if (waiters.isNotEmpty)
+            Text(
+              'Keys 1–${waiters.length > 9 ? 9 : waiters.length} pick a waiter',
+              style: s.text(12, color: s.mute),
+            ),
         ],
       ),
       content: SizedBox(
@@ -177,6 +188,7 @@ class WaiterPickerDialog extends StatelessWidget {
                       for (var i = 0; i < waiters.length; i++)
                         _WaiterOptionTile(
                           waiter: waiters[i],
+                          keyNumber: i < 9 ? i + 1 : null,
                           color: effectiveWaiterColor(waiters[i], waiters),
                           isCurrent: waiters[i].id == currentWaiterId,
                           onTap: () => Navigator.of(context).pop<WaiterPickResult>((
@@ -236,6 +248,25 @@ class WaiterPickerDialog extends StatelessWidget {
         ),
       ],
     );
+
+    const digits = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+      LogicalKeyboardKey.digit6,
+      LogicalKeyboardKey.digit7,
+      LogicalKeyboardKey.digit8,
+      LogicalKeyboardKey.digit9,
+    ];
+    return CallbackShortcuts(
+      bindings: {
+        for (var i = 0; i < waiters.length && i < digits.length; i++)
+          SingleActivator(digits[i]): () => pick(waiters[i]),
+      },
+      child: Focus(autofocus: true, child: dialog),
+    );
   }
 }
 
@@ -245,7 +276,11 @@ class _WaiterOptionTile extends StatelessWidget {
     required this.color,
     required this.isCurrent,
     required this.onTap,
+    this.keyNumber,
   });
+
+  /// The keyboard key that picks this waiter.
+  final int? keyNumber;
 
   final UserProfile waiter;
   final Color color;
@@ -297,6 +332,8 @@ class _WaiterOptionTile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: s.text(13.5, weight: FontWeight.w700),
                 ),
+                if (keyNumber != null)
+                  Text('Key $keyNumber', style: s.text(10, color: s.mute)),
                 if (isCurrent) ...[
                   const SizedBox(height: 2),
                   Text(

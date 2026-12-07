@@ -9,6 +9,7 @@ import '../../../core/widgets/network_error_view.dart';
 
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Quick Bill Screen — tea shops, fast billing
 /// Minimal UI — just a grid of items and instant billing
@@ -318,6 +319,7 @@ class QuickBillScreen extends ConsumerWidget {
     List<CartItem> cart,
     UserProfile user,
   ) async {
+    if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
     final discount = ref.read(discountProvider);
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);

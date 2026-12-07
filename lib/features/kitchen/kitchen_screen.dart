@@ -16,6 +16,7 @@ import 'kitchen_alerts.dart';
 import 'widgets/kds_prep_rail.dart';
 import 'widgets/kds_style.dart';
 import 'widgets/kds_ticket_card.dart';
+import '../../core/access/access_guard.dart';
 
 enum _KdsView { grid, board }
 
@@ -197,6 +198,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   Future<void> _advanceKot(KotMaster kot, String newStatus) async {
+    if (!await ensureAccess(context, 'kit.status') || !mounted) return;
     _markSeen(kot);
     try {
       final futures = <Future<void>>[
@@ -224,6 +226,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   Future<void> _stepBackKot(KotMaster kot) async {
+    if (!await ensureAccess(context, 'kit.status') || !mounted) return;
     final targetStatus = kot.status == KotStatus.done
         ? KotStatus.inProgress
         : KotStatus.pending;
@@ -247,6 +250,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   Future<void> _cycleItem(KotMaster kot, KotItem item) async {
+    if (!await ensureAccess(context, 'kit.status') || !mounted) return;
     _markSeen(kot);
     final nextItemStatus = switch (item.status) {
       KotItemStatus.pending => KotItemStatus.inProgress,

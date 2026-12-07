@@ -1,3 +1,4 @@
+import 'package:cafe/core/local/local_schema.dart';
 import 'package:cafe/core/local/local_db.dart';
 import 'package:cafe/core/local/local_setup.dart';
 import 'package:cafe/core/theme/app_theme.dart';
@@ -81,7 +82,7 @@ void main() {
                 serverVersion: '8.0.39',
                 database: cfg.database,
                 latencyMs: 4,
-                schemaVersion: schemaInstalled ? 1 : 0,
+                schemaVersion: schemaInstalled ? kLocalSchemaVersion : 0,
                 companyCount: 0,
               );
             },
@@ -240,7 +241,7 @@ void main() {
             serverVersion: '8.0.39',
             database: 'cafe',
             latencyMs: 3,
-            schemaVersion: 1,
+            schemaVersion: kLocalSchemaVersion,
             companyCount: 1,
             existingCompanyName: 'RasaBhojan Cafe',
             existingCompanyCode: 'CAFE',

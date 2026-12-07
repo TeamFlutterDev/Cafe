@@ -10,6 +10,7 @@ import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
 import '../../../../core/widgets/shell_menu_button.dart';
+import '../../../../core/access/access_guard.dart';
 
 /// Raw materials list + add/edit. Mirrors the Item Group admin screen:
 /// gradient app bar, card list, FAB, and a soft-delete flow. Add/edit uses a
@@ -48,6 +49,7 @@ class _RawMaterialScreenState extends ConsumerState<RawMaterialScreen> {
   }
 
   Future<void> _confirmDelete(RawMaterial m) async {
+    if (!await ensureAccess(context, 'stk.material') || !mounted) return;
     // Warn if the material is still referenced by recipes.
     int usage = 0;
     try {
@@ -358,6 +360,7 @@ class _RawMaterialEditorSheetState
   }
 
   Future<void> _save() async {
+    if (!await ensureAccess(context, 'stk.material') || !mounted) return;
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);

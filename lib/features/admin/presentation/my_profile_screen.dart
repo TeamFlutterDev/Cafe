@@ -2,28 +2,30 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
+import '../../../models/access.dart';
 import '../../../models/models.dart';
+import '../../../providers/providers.dart' show currentAccessProvider;
 import '../../../core/widgets/shell_menu_button.dart';
 import 'widgets/admin_ui.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
-class MyProfileScreen extends StatefulWidget {
+class MyProfileScreen extends ConsumerStatefulWidget {
   final UserProfile user;
   const MyProfileScreen({super.key, required this.user});
 
   @override
-  State<MyProfileScreen> createState() => _MyProfileScreenState();
+  ConsumerState<MyProfileScreen> createState() => _MyProfileScreenState();
 }
 
-class _MyProfileScreenState extends State<MyProfileScreen> {
+class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
   bool _isLoading = false;
-  UserPermission? _permissions;
   XFile? _pickedImage;
   Uint8List? _pickedImageBytes;
 
@@ -42,7 +44,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     super.initState();
     _profile = widget.user;
     _resetForm();
-    _loadPermissions();
   }
 
   @override
@@ -79,28 +80,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   }
 
   // ─── Data ──────────────────────────────────────────────────────────────────
-
-  Future<void> _loadPermissions() async {
-    if (_isLoading) return;
-    setState(() => _isLoading = true);
-    try {
-      if (!await _checkNetworkAndWarn()) return;
-      final data = await Backend.getUserPermissions(
-        _profile.id,
-      ).timeout(const Duration(seconds: 10));
-      if (data != null && mounted) {
-        setState(() => _permissions = UserPermission.fromJson(data));
-      }
-    } on TimeoutException {
-      _showError('Request timed out.', onRetry: _loadPermissions);
-    } on SocketException {
-      _showError('Network error.', onRetry: _loadPermissions);
-    } catch (e) {
-      _showError('Failed to load: $e', onRetry: _loadPermissions);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
 
   /// Fills the form from the saved profile and drops any unsaved photo.
   void _resetForm() {
@@ -325,8 +304,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       ],
     );
 
-    final p = _permissions;
-    final on = p == null ? null : _permGroups(p).expand((g) => g.$2);
+    final p = ref.watch(currentAccessProvider);
+    final on = _permGroups(p).expand((g) => g.$2);
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -468,8 +447,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 stat('Member since', _formatDate(_profile.createdAt!)),
               if (_profile.lastLogin != null)
                 stat('Last login', _formatDateTime(_profile.lastLogin!)),
-              if (on != null)
-                stat(
+              stat(
                   'Access',
                   '${on.where((x) => x.$2).length} of ${on.length} on',
                 ),
@@ -608,39 +586,18 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   // ─── Permissions ───────────────────────────────────────────────────────────
 
-  static List<(String, List<(String, bool)>)> _permGroups(UserPermission p) => [
-    (
-      'Billing',
-      [
-        ('Create bills / KOTs', p.canCreateBill),
-        ('Edit bill items', p.canEditBill),
-        ('Void items', p.canVoidItems),
-        ('Cancel bills', p.canCancelBill),
-        ('Apply discounts', p.canApplyDiscount),
-      ],
-    ),
-    (
-      'Access',
-      [
-        ('View dashboard', p.canViewDashboard),
-        ('View reports', p.canViewReports),
-      ],
-    ),
-    (
-      'Administration',
-      [
-        ('Manage menu items', p.canManageItems),
-        ('Manage tables', p.canManageTables),
-        ('Manage users', p.canManageUsers),
-        ('System settings', p.canManageSettings),
-        ('Manage stock', p.canManageStock),
-      ],
-    ),
+  static List<(String, List<(String, bool)>)> _permGroups(Access access) => [
+    for (final screen in kAccessScreens)
+      if (access.can(screen.viewKey))
+        (
+          screen.name,
+          [for (final a in screen.actions) (a.label, access.can(a.key))],
+        ),
   ];
 
   Widget _permissionsCard() {
     final t = AdminTokens.of(context);
-    final p = _permissions;
+    final p = ref.watch(currentAccessProvider);
     return AdminCard(
       padding: const EdgeInsets.all(22),
       child: Column(
@@ -648,21 +605,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         children: [
           _cardTitle('What you can do', 'Ask an admin to change'),
           const SizedBox(height: 16),
-          if (p == null)
-            _isLoading
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : Align(
-                    alignment: Alignment.centerLeft,
-                    child: AdminButton(
-                      label: 'Load permissions',
-                      icon: Icons.refresh_rounded,
-                      onPressed: _loadPermissions,
-                    ),
-                  )
-          else
             for (final (title, items) in _permGroups(p)) ...[
               Row(
                 children: [

@@ -13,6 +13,7 @@ import '../../../models/models.dart';
 import '../../../models/waiter.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Table Master — create and edit dining tables (table layout management).
 ///
@@ -151,6 +152,10 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     required String? allocatedWaiterId,
     required bool isActive,
   }) async {
+    if (!await ensureAccess(context, 'tm.edit') || !mounted) return false;
+    if (allocatedWaiterId != existing?.allocatedWaiterId) {
+      if (!await ensureAccess(context, 'tm.alloc') || !mounted) return false;
+    }
     if (!await _checkNetworkAndWarn()) return false;
 
     final user = ref.read(authStateProvider).value;
@@ -1263,6 +1268,7 @@ class _BulkAllocationDialogState extends State<_BulkAllocationDialog> {
   bool _saving = false;
 
   Future<void> _save() async {
+    if (!await ensureAccess(context, 'tm.alloc') || !mounted) return;
     if (_saving) return;
     final changed = [
       for (final t in widget.tables)

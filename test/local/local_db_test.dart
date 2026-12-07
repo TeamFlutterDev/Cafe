@@ -79,7 +79,7 @@ void main() {
       expect(statements.length, greaterThan(25));
       expect(statements.every((s) => !s.contains('\n--')), isTrue);
       expect(statements.first, startsWith('SET NAMES'));
-      expect(statements.where((s) => s.startsWith('CREATE TABLE')).length, 29);
+      expect(statements.where((s) => s.startsWith('CREATE TABLE')).length, 31);
     });
 
     test('save and updateWhere inspect schema through `via` (no pool deadlock)', () async {
@@ -111,7 +111,7 @@ void main() {
         'SELECT COUNT(*) AS n FROM information_schema.TABLES '
         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'",
       );
-      expect(tables.single['n'], 29);
+      expect(tables.single['n'], 31);
       expect(await LocalSchema.installedVersion(db), kLocalSchemaVersion);
     });
 

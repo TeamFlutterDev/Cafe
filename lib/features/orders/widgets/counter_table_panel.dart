@@ -1,0 +1,402 @@
+import 'package:flutter/material.dart';
+
+import '../../../models/counter_billing.dart';
+import '../../../models/models.dart';
+import 'counter_style.dart';
+import 'tables_floor.dart' show seatedFor;
+import 'tables_style.dart';
+import 'waiter_picker_dialog.dart';
+
+/// The busy-table side panel from the preview: expandable cover cards, then
+/// "Bill whole table" and "New cover". New cover has the focus, so Enter
+/// starts one.
+class CounterTablePanel extends StatefulWidget {
+  const CounterTablePanel({
+    super.key,
+    required this.table,
+    required this.covers,
+    required this.total,
+    required this.loading,
+    required this.busy,
+    required this.onClose,
+    required this.onAddItems,
+    required this.onEditSent,
+    required this.onBillCover,
+    required this.onNewCover,
+    required this.onBillTable,
+    required this.onReprintCover,
+    this.canEditSent = true,
+    this.canReprint = true,
+    this.waiterName,
+    required this.waiterColor,
+    this.canChangeWaiter = true,
+    this.onChangeWaiter,
+  });
+
+  final CafeTable table;
+  final List<CoverSummary> covers;
+
+  /// Unpaid amount for the whole table.
+  final double total;
+  final bool loading;
+  final bool busy;
+  final VoidCallback onClose;
+  final ValueChanged<CoverSummary> onAddItems;
+  final ValueChanged<CoverSummary> onEditSent;
+  final ValueChanged<CoverSummary> onBillCover;
+  final VoidCallback onNewCover;
+  final VoidCallback onBillTable;
+  final ValueChanged<CoverSummary> onReprintCover;
+  final bool canEditSent;
+  final bool canReprint;
+  final String? waiterName;
+  final Color waiterColor;
+  final bool canChangeWaiter;
+  final VoidCallback? onChangeWaiter;
+
+  @override
+  State<CounterTablePanel> createState() => _CounterTablePanelState();
+}
+
+class _CounterTablePanelState extends State<CounterTablePanel> {
+  final _newCoverFocus = FocusNode();
+  Set<String>? _expanded;
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _newCoverFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = CounterStyle(context);
+    final open = widget.covers.where((c) => !c.paid).toList();
+    final ordered = [...open, ...widget.covers.where((c) => c.paid)];
+    if (!widget.loading) {
+      // A single running cover starts opened.
+      _expanded ??= {if (open.length == 1) open.first.cover.id};
+      if (!_focused) {
+        _focused = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _newCoverFocus.requestFocus();
+        });
+      }
+    }
+    final next =
+        widget.covers.fold<int>(
+          0,
+          (a, c) => c.cover.coverNumber > a ? c.cover.coverNumber : a,
+        ) +
+        1;
+    return Material(
+      color: s.surface,
+      elevation: 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: s.border)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Text(widget.table.tableNumber, style: s.head(20)),
+                    const SizedBox(width: 10),
+                    if (!widget.loading)
+                      CounterBadge(
+                        open.isEmpty ? 'All paid' : '${open.length} running',
+                        background: s.brandSoft,
+                        color: s.brandInk,
+                      ),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: widget.onClose,
+                      tooltip: 'Close (Esc)',
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                WaiterBannerRow(
+                  waiterName: widget.waiterName,
+                  waiterColor: widget.waiterColor,
+                  canChange: widget.canChangeWaiter && !widget.busy,
+                  onChange: widget.onChangeWaiter,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ColoredBox(
+              color: s.bg,
+              child: widget.loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
+                      children: [for (final c in ordered) _card(s, c)],
+                    ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: s.border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _button(
+                    s,
+                    open.length > 1
+                        ? 'Bill whole table · ${rupees(widget.total)}'
+                        : 'Bill whole table',
+                    widget.busy || widget.total <= 0
+                        ? null
+                        : widget.onBillTable,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _button(
+                    s,
+                    '＋ New cover $next',
+                    widget.busy || widget.loading ? null : widget.onNewCover,
+                    background: CounterStyle.brand,
+                    focusNode: _newCoverFocus,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _button(
+    CounterStyle s,
+    String label,
+    VoidCallback? onTap, {
+    Color? background,
+    FocusNode? focusNode,
+  }) => OutlinedButton(
+    focusNode: focusNode,
+    onPressed: onTap,
+    style:
+        OutlinedButton.styleFrom(
+          backgroundColor: background ?? s.surface,
+          foregroundColor: background == null ? s.ink : Colors.white,
+          disabledForegroundColor: s.subtle,
+          disabledBackgroundColor: background?.withValues(alpha: 0.45),
+          minimumSize: const Size.fromHeight(44),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ).copyWith(
+          // The focused button is ringed, so Enter is not a surprise.
+          side: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: s.ink, width: 2)
+                : BorderSide(color: background ?? s.borderStrong, width: 1.5),
+          ),
+        ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: s.body(
+        13.5,
+        weight: FontWeight.w700,
+        color: background != null
+            ? Colors.white
+            : onTap == null
+            ? s.subtle
+            : s.ink,
+      ),
+    ),
+  );
+
+  Widget _card(CounterStyle s, CoverSummary c) {
+    final id = c.cover.id;
+    final expanded = _expanded?.contains(id) ?? false;
+    final since = c.cover.createdAt;
+    final subtitle = c.paid
+        ? 'Bill ${c.settlementNo ?? c.billNumber ?? ''}'
+        : [
+            '${c.cover.pax} guest${c.cover.pax == 1 ? '' : 's'}',
+            '${c.lines.length} item${c.lines.length == 1 ? '' : 's'}',
+            if (since != null) seatedFor(since),
+          ].join(' · ');
+    return Container(
+      key: ValueKey(id),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: c.paid ? s.soft : s.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: expanded ? CounterStyle.brand : s.border,
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(() {
+              final next = {...?_expanded};
+              expanded ? next.remove(id) : next.add(id);
+              _expanded = next;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.paid ? s.successBg : s.brandSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      c.paid ? '✓' : '${c.cover.coverNumber}',
+                      style: s.head(
+                        14,
+                        color: c.paid ? s.success : s.brandInk,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              c.cover.displayName,
+                              style: s.body(14, weight: FontWeight.w700),
+                            ),
+                            if (c.paid)
+                              CounterBadge(
+                                'Paid · ${(c.paymentMode ?? '').toUpperCase()}',
+                                background: s.successBg,
+                                color: s.success,
+                              )
+                            else if (c.isPrinted)
+                              CounterBadge(
+                                '🖨 Bill printed',
+                                background: s.warningBg,
+                                color: s.warning,
+                              ),
+                          ],
+                        ),
+                        Text(subtitle, style: s.body(12, color: s.muted)),
+                      ],
+                    ),
+                  ),
+                  Text(rupees(c.total), style: s.mono(15)),
+                  const SizedBox(width: 8),
+                  Icon(
+                    expanded
+                        ? Icons.arrow_drop_up_rounded
+                        : Icons.arrow_drop_down_rounded,
+                    color: s.subtle,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Divider(height: 12, color: s.borderStrong),
+                  for (final l in c.lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 36,
+                            child: Text(
+                              '${l.qty}×',
+                              style: s.mono(13, color: s.muted),
+                            ),
+                          ),
+                          Expanded(child: Text(l.name, style: s.body(13))),
+                          Text(rupees(l.lineTotal), style: s.mono(13)),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  if (c.paid)
+                    if (widget.canReprint)
+                      _button(
+                        s,
+                        '🖨 Reprint bill',
+                        widget.busy ? null : () => widget.onReprintCover(c),
+                      )
+                    else
+                      const SizedBox.shrink()
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 10,
+                          child: _button(
+                            s,
+                            '＋ Add',
+                            widget.busy ? null : () => widget.onAddItems(c),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 10,
+                          child: _button(
+                            s,
+                            '✎ Edit',
+                            widget.busy ||
+                                    !widget.canEditSent ||
+                                    c.lines.isEmpty
+                                ? null
+                                : () => widget.onEditSent(c),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 13,
+                          child: _button(
+                            s,
+                            'Bill ${rupees(c.total)}',
+                            widget.busy || c.total <= 0
+                                ? null
+                                : () => widget.onBillCover(c),
+                            background: const Color(0xFF15803D),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

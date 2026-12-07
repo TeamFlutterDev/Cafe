@@ -8,6 +8,7 @@ import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../models/models.dart';
 import 'bills_style.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Right-hand sticky receipt inspector (or modal sheet on narrow screens).
 class BillReceiptInspector extends StatelessWidget {
@@ -595,6 +596,7 @@ Future<void> shareSingleBillPdf(
   Bill bill,
   String companyName,
 ) async {
+  if (!await ensureAccess(context, 'bill.print') || !context.mounted) return;
   try {
     final bytes = await _buildSingleBillPdf(bill, companyName);
     final label = (bill.billNumber ?? bill.id.substring(0, 8))
@@ -612,7 +614,8 @@ Future<void> showThermalReceiptPreview(
   BuildContext context,
   Bill bill,
   String companyName,
-) {
+) async {
+  if (!await ensureAccess(context, 'bill.print') || !context.mounted) return;
   final t = BillsTokens.of(context);
   final billNo = bill.billNumber ?? bill.id.substring(0, 8);
   final dateStr = bill.createdAt != null

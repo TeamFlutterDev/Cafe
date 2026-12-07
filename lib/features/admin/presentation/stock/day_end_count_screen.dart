@@ -10,6 +10,7 @@ import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
 import 'stock_common.dart';
+import '../../../../core/access/access_guard.dart';
 
 /// End-of-day physical count. Manager enters the actual counted stock per
 /// material; the screen shows live variance vs the system's theoretical stock
@@ -86,6 +87,7 @@ class _DayEndCountScreenState extends ConsumerState<DayEndCountScreen> {
   }
 
   Future<void> _submit(List<CurrentStockRow> rows) async {
+    if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     if (_submitting) return;
     final pending = _pendingVariances(rows);
     if (pending.isEmpty) return;

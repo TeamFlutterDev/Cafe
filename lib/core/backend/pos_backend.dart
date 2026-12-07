@@ -53,6 +53,30 @@ abstract interface class PosBackend {
 
   Future<Map<String, dynamic>?> getUserPermissions(String userId);
 
+  // ─── ROLES & ACCESS ────────────────────────────────────
+  /// Saved roles (`access_role` rows). Built-in roles that were never changed
+  /// have no row.
+  Future<List<Map<String, dynamic>>> getAccessRoles(String companyId);
+
+  Future<void> saveAccessRole(Map<String, dynamic> role);
+
+  /// The user's `user_access` row: custom role and own Allow/No settings.
+  Future<Map<String, dynamic>?> getUserAccess(String userId);
+
+  Future<void> saveUserAccess({
+    required String userId,
+    required String? roleKey,
+    required Map<String, String> overrides,
+  });
+
+  /// The active user of this restaurant with this username and password, or
+  /// null. Used for manager approval: it does NOT sign anyone in or out.
+  Future<Map<String, dynamic>?> verifyPassword({
+    required String companyId,
+    required String username,
+    required String password,
+  });
+
   Future<void> upsertUserWithPermissions({
     required Map<String, dynamic> userData,
     required Map<String, dynamic> permissionData,

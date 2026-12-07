@@ -1,4 +1,5 @@
 import 'package:cafe/core/local/password_hasher.dart';
+import 'package:cafe/models/access.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/master_lists.dart';
 import 'package:cafe/models/menu_timing.dart';
@@ -13,6 +14,44 @@ void main() {
     late Env e;
     setUp(() async => e = await Env.create());
     tearDown(() async => e.dispose());
+
+    group('roles and access', () {
+      test('a role is saved once per restaurant and read back', () async {
+        Map<String, dynamic> role(String name) => {
+          'company_id': e.companyId,
+          'role_key': 'captain',
+          'role_name': name,
+          'note': '',
+          'base_role': 'waiter',
+          'permissions': {'tab.view': 'allow'},
+        };
+        await e.be.saveAccessRole(role('Captain'));
+        await e.be.saveAccessRole(role('Head captain'));
+        final rows = await e.be.getAccessRoles(e.companyId);
+        expect(rows, hasLength(1));
+        expect(rows.single['role_name'], 'Head captain');
+        expect(AccessRole.fromRow(rows.single).levels, {'tab.view': AccessLevel.allow});
+      });
+
+      test('a user\'s role and own settings are saved and replaced', () async {
+        expect(await e.be.getUserAccess(e.adminId), isNull);
+        await e.be.saveUserAccess(userId: e.adminId, roleKey: 'captain', overrides: {'rep.view': 'deny'});
+        await e.be.saveUserAccess(userId: e.adminId, roleKey: null, overrides: {});
+        final row = await e.be.getUserAccess(e.adminId);
+        expect(row!['role_key'], isNull);
+        expect(levelsFrom(row['overrides']), isEmpty);
+      });
+
+      test('a password check approves without signing anyone in', () async {
+        final ok = await e.be.verifyPassword(companyId: e.companyId, username: 'AARAV', password: 'secret123');
+        expect(ok!['id'], e.adminId);
+        expect(ok.containsKey('password_hash'), isFalse);
+        expect(await e.be.verifyPassword(companyId: e.companyId, username: 'aarav', password: 'no'), isNull);
+        expect(await e.be.verifyPassword(companyId: 'other', username: 'aarav', password: 'secret123'), isNull);
+        final status = await e.be.getUserSessionStatus(e.adminId);
+        expect(status!['is_login'], isFalse);
+      });
+    });
 
     // ─── Sign-in ───────────────────────────────────────────────────────────
 

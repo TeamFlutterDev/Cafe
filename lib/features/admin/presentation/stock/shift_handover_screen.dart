@@ -12,6 +12,7 @@ import '../../../../models/models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
 import 'stock_common.dart';
+import '../../../../core/access/access_guard.dart';
 
 /// Per-staff, per-shift consumption variance, captured manually (no IoT).
 ///
@@ -151,6 +152,7 @@ class _ShiftHandoverScreenState extends ConsumerState<ShiftHandoverScreen> {
   }
 
   Future<void> _submitEndOfShift(double theoretical) async {
+    if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     if (_staffId == null || _materialId == null) {
       _snack('Pick staff and material', AppColors.warning);
       return;
