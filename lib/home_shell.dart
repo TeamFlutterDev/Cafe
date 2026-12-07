@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
+import 'core/widgets/app_image.dart';
 import 'core/widgets/window_class.dart';
 import 'core/widgets/schema_warning_banner.dart';
 import 'models/access.dart';
@@ -688,13 +689,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         ),
       ),
       child: ClipOval(
-        child: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
-            ? Image.network(
-                user.avatarUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _initialsAvatar(initials),
-              )
-            : _initialsAvatar(initials),
+        child: AppImage(
+          url: user.avatarUrl,
+          fit: BoxFit.cover,
+          fallback: _initialsAvatar(initials),
+        ),
       ),
     );
   }

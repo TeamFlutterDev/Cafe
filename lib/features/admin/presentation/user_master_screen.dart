@@ -16,6 +16,7 @@ import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../core/access/access_store.dart';
+import '../../../core/widgets/app_image.dart';
 import '../../../models/access.dart';
 
 // ─── Role meta ───────────────────────────────────────────────────────────────
@@ -961,11 +962,12 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   Widget _avatar(UserProfile u, {double size = 38}) {
     final (bg, fg) = _rolePalette(u.role, AdminTokens.of(context).isDark);
-    if (u.avatarUrl != null && u.avatarUrl!.isNotEmpty) {
+    final provider = appImageProvider(u.avatarUrl);
+    if (provider != null) {
       return CircleAvatar(
         radius: size / 2,
         backgroundColor: bg,
-        backgroundImage: NetworkImage(u.avatarUrl!),
+        backgroundImage: provider,
       );
     }
     final initials = u.fullName
@@ -1112,9 +1114,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     final name = _nameController.text.trim();
     ImageProvider? image = _pickedImageBytes != null
         ? MemoryImage(_pickedImageBytes!)
-        : (_avatarUrl != null && _avatarUrl!.isNotEmpty)
-        ? NetworkImage(_avatarUrl!)
-        : null;
+        : appImageProvider(_avatarUrl);
     return Row(
       children: [
         Tooltip(
