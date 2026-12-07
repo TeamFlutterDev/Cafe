@@ -1,0 +1,263 @@
+/// One-time setup of a restaurant's local database and of each device:
+/// check the connection, install the tables, create the restaurant and its
+/// first admin, and register the device. Used by the setup screens; all of it
+/// runs directly against the restaurant's MySQL.
+library;
+
+import 'package:uuid/uuid.dart';
+
+import '../../models/company_settings.dart';
+import 'local_db.dart';
+import 'local_schema.dart';
+import 'password_hasher.dart';
+
+class ConnectionReport {
+  const ConnectionReport({
+    required this.serverVersion,
+    required this.database,
+    required this.latencyMs,
+    required this.schemaVersion,
+    required this.companyCount,
+    this.existingCompanyName,
+    this.existingCompanyCode,
+  });
+
+  final String serverVersion;
+  final String database;
+  final int latencyMs;
+
+  /// 0 = the tables have not been installed yet.
+  final int schemaVersion;
+  final int companyCount;
+  final String? existingCompanyName;
+  final String? existingCompanyCode;
+
+  bool get schemaInstalled => schemaVersion > 0;
+  bool get schemaOutdated => schemaInstalled && schemaVersion < kLocalSchemaVersion;
+  bool get hasRestaurant => companyCount > 0;
+}
+
+class RegisteredDevice {
+  const RegisteredDevice({
+    required this.id,
+    required this.code,
+    required this.name,
+  });
+
+  final String id;
+
+  /// Bill prefix of this device: `P3` for a phone/tablet, `D2` for a PC.
+  final String code;
+  final String name;
+}
+
+class LocalSetup {
+  LocalSetup._();
+
+  static const _uuid = Uuid();
+
+  /// Connects and reports what is on the server. Throws a [LocalDbException]
+  /// with a plain-language message when it can't.
+  static Future<ConnectionReport> testConnection(LocalDbConfig config) async {
+    final db = LocalDb(config, poolSize: 1);
+    try {
+      final watch = Stopwatch()..start();
+      final info = await db.one('SELECT VERSION() AS v, DATABASE() AS d');
+      watch.stop();
+      final schema = await LocalSchema.installedVersion(db);
+      var companies = 0;
+      String? existingName;
+      String? existingCode;
+      if (schema > 0) {
+        final row = await db.one('SELECT COUNT(*) AS n FROM company_master');
+        companies = (row?['n'] as int?) ?? 0;
+        if (companies > 0) {
+          final first = await db.one(
+            'SELECT company_name, company_code FROM company_master ORDER BY created_at LIMIT 1',
+          );
+          existingName = first?['company_name'] as String?;
+          existingCode = first?['company_code'] as String?;
+        }
+      }
+      return ConnectionReport(
+        serverVersion: '${info?['v']}',
+        database: '${info?['d']}',
+        latencyMs: watch.elapsedMilliseconds,
+        schemaVersion: schema,
+        companyCount: companies,
+        existingCompanyName: existingName,
+        existingCompanyCode: existingCode,
+      );
+    } finally {
+      await db.close();
+    }
+  }
+
+  /// Installs (or upgrades) the tables. Needs a user that may CREATE tables.
+  static Future<void> installSchema(LocalDbConfig config, {String? script}) async {
+    final db = LocalDb(config, poolSize: 1);
+    try {
+      await LocalSchema.apply(db, script: script);
+    } finally {
+      await db.close();
+    }
+  }
+
+  /// Creates the restaurant, its default settings and the first admin user.
+  /// Returns the new company id.
+  static Future<String> createRestaurant(
+    LocalDb db, {
+    required String companyName,
+    required String companyCode,
+    required bool hasGst,
+    required String adminName,
+    required String adminUsername,
+    required String adminPassword,
+    String? adminEmail,
+  }) async {
+    final name = companyName.trim();
+    final code = sanitizePrefix(companyCode);
+    final username = adminUsername.trim();
+    if (name.isEmpty) throw const LocalDbException('Enter the restaurant name.');
+    if (code.isEmpty) {
+      throw const LocalDbException('Enter a short restaurant code (letters and numbers).');
+    }
+    if (username.length < 3) {
+      throw const LocalDbException('The admin user name needs at least 3 characters.');
+    }
+    if (adminPassword.length < 6) {
+      throw const LocalDbException('The admin password needs at least 6 characters.');
+    }
+
+    final companyId = _uuid.v4();
+    final userId = _uuid.v4();
+    final hash = PasswordHasher.hash(adminPassword);
+
+    await db.transaction((tx) async {
+      await db.save('company_master', {
+        'id': companyId,
+        'company_code': code,
+        'company_name': name,
+        'has_gst': hasGst,
+        'is_verified': true,
+      }, via: tx);
+      await db.save(
+        'company_settings',
+        {
+          'id': _uuid.v4(),
+          ...CompanySettings.defaultsFor(
+            companyId,
+            companyCode: code,
+            hasGst: hasGst,
+          ).toJson(),
+        },
+        via: tx,
+      );
+      await db.save('user_profiles', {
+        'id': userId,
+        'company_id': companyId,
+        'employee_code': 'ADMIN01',
+        'user_name': adminName.trim().isEmpty ? 'Administrator' : adminName.trim(),
+        'username': username,
+        'password_hash': hash,
+        'user_role': 'admin',
+        'user_email': (adminEmail ?? '').trim().isEmpty ? null : adminEmail!.trim(),
+        'user_active': true,
+      }, via: tx);
+      await db.save('user_permission', {
+        'id': _uuid.v4(),
+        'user_id': userId,
+        'can_view_dashboard': true,
+        'can_create_bill': true,
+        'can_edit_bill': true,
+        'can_cancel_bill': true,
+        'can_apply_discount': true,
+        'can_manage_items': true,
+        'can_manage_tables': true,
+        'can_view_reports': true,
+        'can_manage_users': true,
+        'can_manage_settings': true,
+        'can_void_items': true,
+        'can_manage_stock': true,
+        'can_change_waiter': true,
+        'can_give_discount': true,
+        'can_cancel_items': true,
+        'can_reprint': true,
+      }, via: tx);
+    });
+    return companyId;
+  }
+
+  /// The device codes already used by this restaurant.
+  static Future<List<RegisteredDevice>> devices(LocalDb db, String companyId) async {
+    final rows = await db.rows(
+      'SELECT id, device_code, name FROM devices WHERE company_id = :c '
+      'ORDER BY device_code',
+      {'c': companyId},
+    );
+    return [
+      for (final r in rows)
+        RegisteredDevice(
+          id: r['id'] as String,
+          code: r['device_code'] as String,
+          name: r['name'] as String,
+        ),
+    ];
+  }
+
+  /// `P` + next number for phones/tablets, `D` + next number for computers.
+  static String nextDeviceCode(Iterable<String> existing, {required bool desktop}) {
+    final prefix = desktop ? 'D' : 'P';
+    var max = 0;
+    for (final c in existing) {
+      if (c.startsWith(prefix)) {
+        final n = int.tryParse(c.substring(1)) ?? 0;
+        if (n > max) max = n;
+      }
+    }
+    return '$prefix${max + 1}';
+  }
+
+  /// Registers this device and gives it its bill prefix. Safe if two devices
+  /// register at the same moment (the unique code makes one of them retry).
+  static Future<RegisteredDevice> registerDevice(
+    LocalDb db, {
+    required String companyId,
+    required String name,
+    required bool desktop,
+    String platform = 'unknown',
+    String? appVersion,
+  }) async {
+    final label = name.trim();
+    if (label.isEmpty) throw const LocalDbException('Give this device a name.');
+    for (var attempt = 0; attempt < 6; attempt++) {
+      final existing = await devices(db, companyId);
+      final code = nextDeviceCode([for (final d in existing) d.code], desktop: desktop);
+      final id = _uuid.v4();
+      try {
+        await db.save('devices', {
+          'id': id,
+          'company_id': companyId,
+          'name': label,
+          'platform': platform,
+          'device_code': code,
+          'app_version': appVersion,
+          'last_seen_at': DateTime.now().toUtc(),
+        });
+        return RegisteredDevice(id: id, code: code, name: label);
+      } on LocalDbException catch (e) {
+        if (!e.message.contains('already exists')) rethrow; // someone took the code
+      }
+    }
+    throw const LocalDbException('Could not get a device code. Try again.');
+  }
+
+  /// Marks the device as seen (shown on the devices list).
+  static Future<void> touchDevice(LocalDb db, String deviceId, {String? appVersion}) =>
+      db.updateWhere(
+        'devices',
+        {'last_seen_at': DateTime.now().toUtc(), 'app_version': appVersion},
+        'id = :id',
+        {'id': deviceId},
+      ).then((_) {});
+}

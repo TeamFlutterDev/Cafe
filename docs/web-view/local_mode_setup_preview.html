@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Local Mode, Sync, Masters &amp; Timings Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2; --surface: #FFFFFF; --surface-soft: #F1EDE8; --surface-tint: #FFF8F0;
+      --border: #E8E2DA; --border-strong: #D9CFC2;
+      --ink: #1C1917; --ink-muted: #78716C; --ink-subtle: #A8A29E;
+      --brand: #EA580C; --brand-hover: #C44500; --brand-soft: #FFF1E8; --brand-ink: #9A3412;
+      --success: #15803D; --success-bg: #DCFCE7; --warning: #B45309; --warning-bg: #FEF3C7;
+      --danger: #DC2626; --danger-bg: #FEE2E2; --info: #2563EB; --info-bg: #DBEAFE;
+      --shadow-sm: 0 1px 2px rgba(28,25,23,.04); --shadow-md: 0 8px 24px -6px rgba(28,25,23,.10); --shadow-lg: 0 20px 44px -12px rgba(28,25,23,.22);
+      --r-s: 8px; --r-m: 14px; --r-l: 20px; --fast: 150ms; --ease: cubic-bezier(.16,1,.3,1);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font-family: Inter, sans-serif; background: var(--bg); color: var(--ink); }
+    h1, h2, h3, h4 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button, input, select { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .muted { color: var(--ink-muted); }
+    header.top { padding: 24px 32px 0; }
+    header.top p { margin: 6px 0 0; color: var(--ink-muted); font-size: 14px; }
+    .tabs { display: flex; gap: 4px; padding: 16px 32px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); z-index: 10; }
+    .tab { border: 0; background: none; padding: 12px 14px; font: 700 14px Inter; color: var(--ink-muted); border-bottom: 3px solid transparent; cursor: pointer; }
+    .tab[aria-selected="true"] { color: var(--brand); border-color: var(--brand); }
+    main { padding: 24px 32px 60px; }
+    .lead { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+    .side { position: sticky; top: 70px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow-sm); padding: 18px 20px; }
+    .card h3 { font-size: 16px; }
+    .note { font-size: 13px; line-height: 1.6; color: var(--ink-muted); }
+    .note b { color: var(--ink); }
+    .note ul { padding-left: 18px; margin: 8px 0 0; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font: 700 11px Inter; white-space: nowrap; }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.err { background: var(--danger-bg); color: var(--danger); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.new { background: var(--brand); color: #fff; }
+    .btn { border: 1.5px solid var(--border-strong); background: var(--surface); border-radius: var(--r-m); padding: 10px 16px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn:active { transform: none; box-shadow: none; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: var(--brand-hover); }
+    .btn.ghost { border-color: transparent; background: transparent; color: var(--brand); }
+    .btn.block { width: 100%; }
+    .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+    .chip { border: 1.5px solid var(--border); background: var(--surface); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); display: inline-flex; align-items: center; gap: 7px; }
+    .chip:hover { border-color: var(--border-strong); }
+    .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+    /* Form */
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    .field > label, .field > .lab { font-size: 12px; font-weight: 700; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; }
+    .input, select.input { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--border-strong); background: var(--surface); font: 500 14px Inter; color: var(--ink); }
+    .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .input.mono { font-family: "JetBrains Mono"; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+    .switch-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .switch-row:last-child { border-bottom: 0; }
+    .switch-row .t { flex: 1; font-size: 14px; font-weight: 600; }
+    .switch-row .t small { display: block; font-weight: 500; color: var(--ink-muted); font-size: 12px; margin-top: 2px; }
+    .sw { width: 42px; height: 24px; border-radius: 12px; background: var(--border-strong); position: relative; border: 0; cursor: pointer; transition: background var(--fast); flex-shrink: 0; }
+    .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--fast) var(--ease); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .sw[aria-checked="true"] { background: var(--success); }
+    .sw[aria-checked="true"]::after { transform: translateX(18px); }
+    .newmark { outline: 2px dashed #FDBA74; outline-offset: 6px; border-radius: 10px; }
+
+    /* ---------- Phone mock ---------- */
+    .phone-wrap { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+    .phone { width: 380px; height: 760px; border-radius: 44px; background: #1C1917; padding: 12px; box-shadow: var(--shadow-lg); flex-shrink: 0; }
+    .screen { width: 100%; height: 100%; border-radius: 34px; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .statusbar { height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font: 700 13px Inter; flex-shrink: 0; }
+    .sbody { flex: 1; overflow: auto; padding: 8px 22px 24px; display: flex; flex-direction: column; }
+    .logo { width: 56px; height: 56px; border-radius: 16px; background: var(--brand); color: #fff; display: grid; place-items: center; font: 800 26px "Plus Jakarta Sans"; }
+    .choice { border: 2px solid var(--border); border-radius: var(--r-l); background: var(--surface); padding: 18px; cursor: pointer; text-align: left; display: flex; gap: 14px; align-items: center; transition: all var(--fast) var(--ease); width: 100%; }
+    .choice:hover { border-color: var(--brand); background: var(--brand-soft); transform: translateY(-1px); }
+    .choice .ic { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; background: var(--surface-soft); flex-shrink: 0; }
+    .choice b { font-size: 16px; display: block; }
+    .choice span { font-size: 13px; color: var(--ink-muted); }
+    .pin { display: flex; gap: 12px; justify-content: center; margin: 18px 0; }
+    .pin i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); }
+    .pin i.on { background: var(--ink); border-color: var(--ink); }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: auto; }
+    .key { height: 58px; border-radius: 16px; border: 0; background: var(--surface); font: 700 22px "Plus Jakarta Sans"; cursor: pointer; box-shadow: var(--shadow-sm); }
+    .key:active { background: var(--surface-soft); }
+    .test { border-radius: var(--r-m); padding: 12px 14px; font-size: 13px; line-height: 1.5; margin-bottom: 14px; }
+    .test.ok { background: var(--success-bg); color: #14532D; }
+    .test.err { background: var(--danger-bg); color: #7F1D1D; }
+    .test.run { background: var(--surface-soft); color: var(--ink-muted); }
+    .stepdots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 14px; }
+    .stepdots i { width: 22px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+    .stepdots i.on { background: var(--brand); }
+    .devlist { display: grid; gap: 6px; margin-bottom: 14px; }
+    .devrow { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; }
+    .devrow .px { font: 700 12px "JetBrains Mono"; background: var(--surface-soft); padding: 2px 7px; border-radius: 6px; }
+    .done { text-align: center; margin: auto 0; }
+    .done .big { width: 76px; height: 76px; border-radius: 50%; background: var(--success); color: #fff; display: grid; place-items: center; font-size: 36px; margin: 0 auto 16px; }
+
+    /* ---------- Sync ---------- */
+    .appbar-demo { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--border); margin-bottom: 10px; }
+    .syncpill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; font: 700 13px Inter; border: 0; cursor: pointer; }
+    .syncpill.ok { background: var(--success-bg); color: var(--success); }
+    .syncpill.warn { background: var(--warning-bg); color: var(--warning); }
+    .syncpill.err { background: var(--danger-bg); color: var(--danger); }
+    .syncpill .d { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .syncpill.warn .d { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+    .spin { display: inline-block; animation: rot 0.9s linear infinite; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .stat { background: var(--surface-soft); border-radius: var(--r-m); padding: 12px 14px; }
+    .stat span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); }
+    .stat b { display: block; font: 800 20px "Plus Jakarta Sans"; margin-top: 2px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+    table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.list th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); padding: 8px 10px; border-bottom: 1.5px solid var(--border-strong); }
+    table.list td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .banner { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: var(--r-m); font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+    .banner.warn { background: var(--warning-bg); color: #78350F; }
+    .banner.err { background: var(--danger-bg); color: #7F1D1D; }
+    .banner.info { background: var(--info-bg); color: #1E3A8A; }
+
+    /* ---------- Masters ---------- */
+    .masters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .mlist { display: grid; gap: 6px; margin-top: 12px; }
+    .mrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; }
+    .mrow .grip { color: var(--ink-subtle); cursor: grab; font-size: 14px; }
+    .mrow .nm { font-weight: 700; flex: 1; }
+    .mrow .ct { font-size: 12px; color: var(--ink-muted); }
+    .swatch { width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0; }
+    .colors { display: flex; gap: 6px; flex-wrap: wrap; }
+    .colors button { width: 28px; height: 28px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; }
+    .colors button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px #fff inset; }
+    .timeline { position: relative; height: 54px; border-radius: 12px; background: var(--surface-soft); margin: 14px 0 6px; overflow: hidden; }
+    .timeline .seg { position: absolute; top: 8px; bottom: 8px; border-radius: 8px; color: #fff; font: 700 11px Inter; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+    .timeline .now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+    .ticks { display: flex; justify-content: space-between; font: 500 10px "JetBrains Mono"; color: var(--ink-subtle); }
+    .days { display: flex; gap: 4px; }
+    .days button { width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: 700 12px Inter; cursor: pointer; color: var(--ink-muted); }
+    .days button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .warnline { font-size: 12px; color: var(--warning); font-weight: 600; margin-top: 6px; }
+
+    /* ---------- Forms tab ---------- */
+    .forms { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .form-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .legend-new { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); margin-bottom: 14px; }
+    .legend-new i { width: 26px; height: 14px; border: 2px dashed #FDBA74; border-radius: 4px; }
+    .timing-chips .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); }
+    .wopt { display: flex; align-items: center; gap: 8px; }
+    .slots { display: flex; gap: 6px; }
+    .slots span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 800 11px Inter; color: #fff; }
+    .slots span.sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+
+    /* ---------- POS ---------- */
+    .pos { display: grid; grid-template-columns: 1fr 330px; height: 640px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow-lg); overflow: hidden; }
+    .pos-menu { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--border); }
+    .pos-top { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    .sess { position: relative; }
+    .sess-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; border: 0; font: 700 13px Inter; cursor: pointer; color: #fff; white-space: nowrap; }
+    .sess-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-m); box-shadow: var(--shadow-lg); padding: 6px; width: 270px; }
+    .sess-opt { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; border: 0; background: none; cursor: pointer; text-align: left; font: 600 13px Inter; color: var(--ink); }
+    .sess-opt:hover { background: var(--surface-soft); }
+    .sess-opt small { margin-left: auto; color: var(--ink-muted); font-family: "JetBrains Mono"; font-size: 11px; }
+    .pos-cats { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+    .pos-items { flex: 1; overflow: auto; padding: 12px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-content: start; }
+    .pitem { position: relative; border: 1.5px solid var(--border); border-radius: var(--r-m); padding: 11px; background: var(--surface); cursor: pointer; text-align: left; min-height: 86px; display: flex; flex-direction: column; gap: 4px; transition: all var(--fast) var(--ease); font: inherit; color: inherit; }
+    .pitem:hover { border-color: var(--brand); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .pitem .in { font-weight: 700; font-size: 14px; }
+    .pitem .ip { font: 600 13px "JetBrains Mono"; color: var(--ink-muted); margin-top: auto; }
+    .pitem .tag { font-size: 10px; font-weight: 700; color: var(--ink-muted); }
+    .pitem.oot { background: var(--surface-soft); border-style: dashed; }
+    .pitem.oot .in { color: var(--ink-muted); }
+    .pitem.oot .tag { color: var(--warning); }
+    .pitem .q { position: absolute; top: 8px; right: 8px; min-width: 22px; height: 22px; border-radius: 11px; background: var(--brand); color: #fff; font: 800 12px Inter; display: grid; place-items: center; padding: 0 6px; }
+    .pos-ticket { display: flex; flex-direction: column; background: var(--surface-tint); }
+    .pos-ticket .hd { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .tlines { flex: 1; overflow: auto; padding: 6px 16px; }
+    .tline { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--border-strong); font-size: 14px; }
+    .tline .n { flex: 1; font-weight: 600; }
+    .tline .oot { font-size: 11px; font-weight: 700; color: var(--warning); display: block; }
+    .clock { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); margin-bottom: 14px; flex-wrap: wrap; }
+    .clock input[type=range] { flex: 1; min-width: 240px; accent-color: var(--brand); }
+    .clock .tm { font: 800 22px "JetBrains Mono"; min-width: 92px; }
+    .empty { padding: 40px 10px; text-align: center; color: var(--ink-subtle); font-size: 14px; line-height: 1.6; white-space: pre-line; }
+
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 200px); background: var(--ink); color: #fff; border-radius: var(--r-m); padding: 12px 18px; font-size: 14px; box-shadow: var(--shadow-lg); transition: transform 300ms var(--ease); z-index: 60; }
+    .toast.on { transform: translate(-50%, 0); }
+
+    @media (max-width: 1100px) { .lead, .grid2, .masters, .forms { grid-template-columns: 1fr; } .side { position: static; } .stats { grid-template-columns: repeat(2, 1fr); } .pos { grid-template-columns: 1fr; height: auto; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>Local mode, sync, masters &amp; item timings — preview</h1>
+    <p>Design preview with demo data. Dashed orange outline = new or changed field compared with today’s app.</p>
+  </header>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="setup">① First launch &amp; device setup</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="sync">② Sync status</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="masters">③ Categories · Sections · Timings</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="forms">④ Item · Table · User forms</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="pos">⑤ POS timing chip</button>
+  </nav>
+
+  <main>
+    <!-- ① SETUP -->
+    <section id="t-setup">
+      <div class="phone-wrap">
+        <div class="phone"><div class="screen">
+          <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+          <div class="sbody" id="setup-body"></div>
+        </div></div>
+        <div style="flex:1;min-width:300px;display:grid;gap:16px">
+          <div class="card">
+            <h3>Flow</h3>
+            <div class="chips" id="setup-jump" style="margin:12px 0"></div>
+            <div class="note">
+              <ul>
+                <li><b>Cloud</b> → today’s login, nothing changes.</li>
+                <li><b>Local server</b> → admin PIN (our team only) → server details → <b>Test connection</b> → register this device → login.</li>
+                <li>The device gets a <b>bill prefix</b> (P = phone, D = desktop). Bills look like <span class="mono">P3/2026-27/000001</span>.</li>
+                <li>The MySQL password is kept in the phone’s <b>secure storage</b>, never shown again.</li>
+                <li>On the Windows PC that runs MySQL, server = <span class="mono">127.0.0.1</span>.</li>
+                <li>Changing Cloud ↔ Local later: Settings → Server, needs the admin PIN.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Try it</h3>
+            <div class="note" style="margin-top:8px">PIN for the demo: <b class="mono">1234</b>. In the server form, change the IP to anything other than <span class="mono">192.168.1.10</span> to see the error message.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② SYNC -->
+    <section id="t-sync" hidden>
+      <div class="lead">
+        <div style="display:grid;gap:16px">
+          <div class="card">
+            <h3>App bar indicator</h3>
+            <div class="note" style="margin:6px 0 12px">Always visible in local mode. Tap it to open the sync screen.</div>
+            <div class="chips" id="sync-states" style="margin-bottom:12px"></div>
+            <div class="appbar-demo">
+              <div style="width:30px;height:30px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800">R</div>
+              <b>Tables</b><span style="flex:1"></span>
+              <button class="syncpill" id="pill"></button>
+              <span class="muted" style="font-size:13px">Counter 1</span>
+            </div>
+            <div id="banners"></div>
+          </div>
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <h3>Sync</h3><span class="badge" id="sync-badge"></span>
+              <span style="flex:1"></span>
+              <button class="btn primary" id="sync-now">⟳ Sync now</button>
+            </div>
+            <div class="stats" id="sync-stats"></div>
+            <h4 style="font-size:14px;margin:6px 0 8px">Waiting to send</h4>
+            <table class="list" id="pending-table"></table>
+            <h4 style="font-size:14px;margin:18px 0 8px">Failed <span class="muted" style="font-weight:500;font-size:12px">— never deleted; fix and retry</span></h4>
+            <table class="list" id="failed-table"></table>
+          </div>
+          <div class="card">
+            <h3>Devices <span class="muted" style="font-weight:500;font-size:13px">— admin, Settings → Devices</span></h3>
+            <table class="list" id="devices-table" style="margin-top:10px"></table>
+          </div>
+        </div>
+        <div class="side card note">
+          <h3 style="font-size:15px;color:var(--ink);margin-bottom:8px">Rules</h3>
+          <ul>
+            <li><b>🟢 Synced</b>: nothing waiting.</li>
+            <li><b>🟠 N waiting</b>: saved on this device, will send automatically (every 30–60 s, after each KOT/bill, when Wi-Fi returns).</li>
+            <li><b>🔴 Offline</b>: server not reachable. Orders and bills <b>still work</b>; data stays safe on the device.</li>
+            <li>Editing items, prices, users or tables needs the server; otherwise a banner explains why.</li>
+            <li>Reports offline show only this device’s data, with a banner.</li>
+            <li>Offline login works for 7 days since the last sync.</li>
+            <li>A failed row (e.g. duplicate bill number from a misconfigured device) is shown with the reason and a Retry.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ MASTERS -->
+    <section id="t-masters" hidden>
+      <div class="masters">
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:10px"><h3>Categories</h3><span class="badge new">NEW</span><span style="flex:1"></span><button class="btn sm primary" id="cat-add">＋ Add</button></div>
+          <div class="note" style="margin-top:6px">Replaces typing a “Section” on each item, so there are no typos and you can set the order.</div>
+          <div class="mlist" id="cat-list"></div>
+          <div id="cat-form" style="margin-top:14px" hidden>
+            <div class="field"><label for="cat-name">Category name</label><input class="input" id="cat-name" /></div>
+            <div class="field"><span class="lab">Colour</span><div class="colors" id="cat-colors"></div></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="cat-cancel">Cancel</button><button class="btn primary" id="cat-save">Save</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:10px"><h3>Sections</h3><span class="badge new">NEW</span><span style="flex:1"></span><button class="btn sm primary" id="sec-add">＋ Add</button></div>
+          <div class="note" style="margin-top:6px">Floor areas. Used by tables, the floor map and the table-wise report.</div>
+          <div class="mlist" id="sec-list"></div>
+          <div id="sec-form" style="margin-top:14px" hidden>
+            <div class="field"><label for="sec-name">Section name</label><input class="input" id="sec-name" /></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="sec-cancel">Cancel</button><button class="btn primary" id="sec-save">Save</button></div>
+          </div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <div style="display:flex;align-items:center;gap:10px"><h3>Menu Timings</h3><span class="badge new">NEW</span><span style="flex:1"></span><button class="btn sm primary" id="ms-add">＋ Add timing</button></div>
+          <div class="note" style="margin-top:6px">Items ticked for a timing show in the POS only during that time. Items with no timing are <b>All day</b>. Price is always the same.</div>
+          <div class="timeline" id="ms-timeline"></div>
+          <div class="ticks"><span>00:00</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>24:00</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px">
+            <div class="mlist" id="ms-list" style="margin-top:0;align-content:start"></div>
+            <div class="card" style="box-shadow:none;background:var(--surface-tint)" id="ms-form"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ④ FORMS -->
+    <section id="t-forms" hidden>
+      <div class="legend-new"><i></i> new or changed compared with today’s screen</div>
+      <div class="forms">
+        <!-- Item group -->
+        <div class="card">
+          <div class="form-h"><h3>Item Group</h3><span class="muted" style="font-size:13px">e.g. “Dosa”</span></div>
+          <div class="row2">
+            <div class="field"><label>Group name</label><input class="input" value="Dosa" /></div>
+            <div class="field"><label>Item code</label><input class="input mono" value="DOS" /></div>
+          </div>
+          <div class="field newmark"><label>Category <span class="badge new">changed</span></label>
+            <select class="input" id="f-cat"></select>
+            <span class="muted" style="font-size:12px">Was a typed “Section”. Now picked from Categories.</span></div>
+          <div class="row2">
+            <div class="field"><label>Food type</label><div class="chips" id="f-food"></div></div>
+            <div class="field"><label>Default HSN / GST</label><select class="input"><option>996331 · 5%</option><option>996332 · 18%</option></select></div>
+          </div>
+          <div class="field newmark"><span class="lab">Available <span class="badge new">new</span></span>
+            <div class="chips timing-chips" id="f-timing"></div>
+            <span class="muted" style="font-size:12px" id="f-timing-hint"></span></div>
+          <div class="field"><span class="lab">Default price for new selling items (₹)</span>
+            <input class="input mono" value="90" />
+            <span class="muted" style="font-size:12px">Only pre-fills new selling items. The real price lives on each selling item. (Replaces “Base rate”.)</span></div>
+          <div class="switch-row"><span class="t">Active</span><button class="sw" role="switch" aria-checked="true"></button></div>
+          <div class="switch-row"><span class="t">Visible in the POS</span><button class="sw" role="switch" aria-checked="true"></button></div>
+        </div>
+
+        <!-- Selling item -->
+        <div class="card">
+          <div class="form-h"><h3>Selling Item</h3><span class="muted" style="font-size:13px">inside “Dosa”</span></div>
+          <div class="row2">
+            <div class="field"><label>Item name</label><input class="input" value="Masala Dosa" /></div>
+            <div class="field"><label>Item group</label><select class="input"><option>Dosa</option></select></div>
+          </div>
+          <div class="row2 newmark">
+            <div class="field"><label>Price (₹) <span class="badge new">changed</span></label><input class="input mono" value="90" style="font-size:18px;font-weight:700" /></div>
+            <div class="field"><label>Price includes GST?</label><div class="chips" id="f-incl"></div></div>
+          </div>
+          <div class="muted" style="font-size:12px;margin:10px 0 14px">One clear price, always filled. Replaces “Rate override (0 = use group rate)”.</div>
+          <div class="row2">
+            <div class="field"><label>Kitchen name</label><input class="input" value="M DOSA" /></div>
+            <div class="field"><label>HSN code</label><select class="input"><option>Use group (5%)</option></select></div>
+          </div>
+          <div class="switch-row"><span class="t">Available<small>Turn off when sold out for the day</small></span><button class="sw" role="switch" aria-checked="true"></button></div>
+          <div class="switch-row"><span class="t">Default item<small>Added when the group is tapped in the POS</small></span><button class="sw" role="switch" aria-checked="true"></button></div>
+          <div class="switch-row"><span class="t">Active</span><button class="sw" role="switch" aria-checked="true"></button></div>
+          <div class="banner info" style="margin-top:12px">ℹ A group with only one selling item gets it automatically, named “Regular”.</div>
+        </div>
+
+        <!-- Table -->
+        <div class="card">
+          <div class="form-h"><h3>Table</h3></div>
+          <div class="row3">
+            <div class="field"><label>Table name</label><input class="input" value="T5" /></div>
+            <div class="field"><label>Seats</label><input class="input mono" value="4" /></div>
+            <div class="field newmark"><label>Order <span class="badge new">new</span></label><input class="input mono" value="5" /></div>
+          </div>
+          <div class="field newmark"><label>Section <span class="badge new">changed</span></label><select class="input" id="f-sec"></select>
+            <span class="muted" style="font-size:12px">Was typed text. Now picked from Sections.</span></div>
+          <div class="field newmark"><label>Waiter <span class="badge new">new</span></label>
+            <div class="chips" id="f-waiter"></div>
+            <span class="muted" style="font-size:12px">Used in “One main system” mode. Stays until changed.</span></div>
+          <div class="switch-row"><span class="t">Active<small>Inactive tables are hidden from billing</small></span><button class="sw" role="switch" aria-checked="true"></button></div>
+        </div>
+
+        <!-- User -->
+        <div class="card">
+          <div class="form-h"><h3>User</h3></div>
+          <div class="row2">
+            <div class="field"><label>Name</label><input class="input" value="Priya" /></div>
+            <div class="field"><label>Role</label><select class="input"><option>Staff</option><option>Manager</option><option>Admin</option></select></div>
+          </div>
+          <div class="newmark" style="margin-bottom:14px">
+            <div class="switch-row"><span class="t">Is waiter <span class="badge new">new</span><small>Shows in waiter lists, table allocation and waiter reports</small></span><button class="sw" role="switch" aria-checked="true" id="f-iswaiter"></button></div>
+            <div id="f-color-row" class="switch-row"><span class="t">Waiter colour<small>Given automatically in order. Same colour on every screen and report.</small></span><div class="slots" id="f-slots"></div></div>
+          </div>
+          <div class="newmark">
+            <div class="lab" style="font-size:12px;font-weight:700;color:var(--ink-muted);margin-bottom:4px">New permissions <span class="badge new">new</span></div>
+            <div class="switch-row"><span class="t">Can change waiter on a table</span><button class="sw" role="switch" aria-checked="false"></button></div>
+            <div class="switch-row"><span class="t">Can give discount</span><button class="sw" role="switch" aria-checked="true"></button></div>
+            <div class="switch-row"><span class="t">Can cancel sent items</span><button class="sw" role="switch" aria-checked="false"></button></div>
+            <div class="switch-row"><span class="t">Can reprint bills</span><button class="sw" role="switch" aria-checked="true"></button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑤ POS -->
+    <section id="t-pos" hidden>
+      <div class="clock">
+        <span style="font-weight:700">🕐 Demo clock</span>
+        <input type="range" id="clock" min="0" max="1439" step="5" aria-label="Time of day" />
+        <span class="tm" id="clock-t"></span>
+        <span class="muted" style="font-size:13px">Drag to see the menu change by time.</span>
+      </div>
+      <div class="lead">
+        <div class="pos">
+          <div class="pos-menu">
+            <div class="pos-top">
+              <div class="sess"><button class="sess-btn" id="sess-btn" aria-haspopup="true"></button><div class="sess-menu" id="sess-menu" hidden></div></div>
+              <input class="input" id="pos-search" placeholder="Search all items…" style="flex:1" />
+            </div>
+            <div class="pos-cats" id="pos-cats"></div>
+            <div class="pos-items" id="pos-items"></div>
+          </div>
+          <div class="pos-ticket">
+            <div class="hd"><b style="font:800 18px 'Plus Jakarta Sans'">T5 · Cover 1</b><div class="muted" style="font-size:12px;margin-top:2px">Waiter Priya</div></div>
+            <div class="tlines" id="tlines"></div>
+            <div style="padding:14px 16px;border-top:1px solid var(--border);background:var(--surface)"><button class="btn primary block" id="pos-send">Send KOT</button></div>
+          </div>
+        </div>
+        <div class="side card note">
+          <h3 style="font-size:15px;color:var(--ink);margin-bottom:8px">How it works</h3>
+          <ul>
+            <li>The chip shows the <b>current timing</b> and when it ends. The grid shows only that timing’s items + <b>All-day</b> items.</li>
+            <li>Tap the chip to <b>switch</b> to another timing’s menu.</li>
+            <li><b>Search finds every item.</b> Items outside their time are greyed with 🕐 but <b>can still be added</b>. Nothing is blocked.</li>
+            <li>The ticket marks them <b>“out of time”</b>, and that is saved on the order and bill for reporting.</li>
+            <li>Between timings (e.g. 4–7 pm) the chip says “No timing now” and only All-day items show.</li>
+            <li>Price is the same at all times.</li>
+            <li>Uses the device’s clock, so it works offline.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); kids.forEach(k => n.append(k)); return n; };
+    const toast = msg => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); };
+    const switchify = root => root.querySelectorAll(".sw").forEach(s => { if (!s.onclick) s.onclick = () => s.setAttribute("aria-checked", s.getAttribute("aria-checked") !== "true"); });
+
+    // ---------- Shared demo data ----------
+    const PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+    const WAITERS = [{ name: "Ravi", slot: 0 }, { name: "Suresh", slot: 1 }, { name: "Priya", slot: 2 }, { name: "Arun", slot: 3 }, { name: "Meena", slot: 4 }];
+    const CATS = [{ name: "Tiffin", color: "#EA580C", n: 8 }, { name: "Meals", color: "#15803D", n: 4 }, { name: "Beverages", color: "#2563EB", n: 5 }, { name: "Sweets", color: "#DB2777", n: 3 }];
+    const SECS = [{ name: "AC Hall", n: 6 }, { name: "Garden", n: 6 }, { name: "Terrace", n: 0 }];
+    const SESS = [
+      { id: "m", name: "Morning", icon: "🌅", start: 420, end: 690, days: [1,1,1,1,1,1,1], color: "#D97706" },
+      { id: "a", name: "Afternoon", icon: "☀️", start: 720, end: 960, days: [1,1,1,1,1,1,1], color: "#0D9488" },
+      { id: "n", name: "Night", icon: "🌙", start: 1140, end: 1410, days: [1,1,1,1,1,1,1], color: "#4338CA" },
+    ];
+    const ITEMS = [
+      ["Idli (2)", 50, "Tiffin", ["m"]], ["Pongal", 70, "Tiffin", ["m"]], ["Poori Masala", 80, "Tiffin", ["m"]], ["Kesari", 50, "Sweets", ["m"]],
+      ["Masala Dosa", 90, "Tiffin", ["m", "n"]], ["Onion Uttapam", 95, "Tiffin", ["m", "n"]], ["Parotta (2)", 70, "Tiffin", ["n"]], ["Chapati (2)", 60, "Tiffin", ["n"]],
+      ["South Meals", 160, "Meals", ["a"]], ["Mini Meals", 120, "Meals", ["a"]], ["Curd Rice", 80, "Meals", ["a", "n"]], ["Veg Biryani", 150, "Meals", ["a", "n"]],
+      ["Filter Coffee", 30, "Beverages", []], ["Masala Tea", 25, "Beverages", []], ["Badam Milk", 60, "Beverages", []], ["Fresh Lime", 40, "Beverages", []], ["Buttermilk", 30, "Beverages", ["a"]],
+      ["Gulab Jamun", 60, "Sweets", []], ["Payasam", 70, "Sweets", ["a"]],
+    ].map(([name, price, cat, s]) => ({ name, price, cat, s }));
+    const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+    const ampm = m => { const h = Math.floor(m / 60) % 24, mm = String(m % 60).padStart(2, "0"); return `${h % 12 || 12}:${mm} ${h < 12 ? "am" : "pm"}`; };
+    const inSess = (s, m) => s.end > s.start ? (m >= s.start && m < s.end) : (m >= s.start || m < s.end);
+    const sessById = id => SESS.find(s => s.id === id);
+
+    // ---------- Tabs ----------
+    document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+      document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x === b));
+      document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "t-" + b.dataset.tab);
+    });
+
+    // ================= ① SETUP =================
+    const setup = { step: "choose", pin: "", ip: "192.168.1.10", port: "3306", db: "rasabhojan", user: "pos_app", test: null, devName: "Waiter Phone 3", devType: "phone" };
+    const STEPS = [["choose", "Choose"], ["pin", "Admin PIN"], ["server", "Server"], ["device", "Register device"], ["done", "Done"], ["cloud", "Cloud (today)"]];
+    function renderJump() {
+      const box = $("setup-jump"); box.replaceChildren();
+      STEPS.forEach(([k, lab]) => { const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", setup.step === k); c.onclick = () => { setup.step = k; renderSetup(); }; box.append(c); });
+    }
+    function dots(n) { return el("div", { className: "stepdots" }, [1, 2, 3].map(i => el("i", { className: i <= n ? "on" : "" }))); }
+    function back(to) { const b = el("button", { className: "btn ghost sm", textContent: "← Back", style: "align-self:flex-start;padding-left:0" }); b.onclick = () => { setup.step = to; renderSetup(); }; return b; }
+    function inputField(label, key, opts = {}) {
+      const inp = el("input", { className: "input" + (opts.mono ? " mono" : ""), value: setup[key] ?? "", type: opts.type || "text", placeholder: opts.ph || "" });
+      inp.oninput = () => { setup[key] = inp.value; setup.test = null; renderTestBox(); };
+      return el("div", { className: "field" }, [el("label", { textContent: label }), inp]);
+    }
+    let testBox;
+    function renderTestBox() {
+      if (!testBox) return;
+      testBox.replaceChildren(); testBox.className = "";
+      if (!setup.test) return;
+      if (setup.test === "run") { testBox.className = "test run"; testBox.append(el("span", { className: "spin", textContent: "⟳" }), " Connecting to " + setup.ip + ":" + setup.port + " …"); }
+      if (setup.test === "ok") { testBox.className = "test ok"; testBox.append(el("b", { textContent: "✓ Connected" }), el("br"), "MySQL 8.0.39 · database “" + setup.db + "” · 12 ms · schema v1"); }
+      if (setup.test === "err") { testBox.className = "test err"; testBox.append(el("b", { textContent: "✗ Can’t reach the server" }), el("br"), "Check: same Wi-Fi as the main PC? IP correct? MySQL running? Port 3306 allowed in Windows Firewall?"); }
+      nextBtn && (nextBtn.disabled = setup.test !== "ok");
+    }
+    let nextBtn;
+    function renderSetup() {
+      renderJump();
+      const b = $("setup-body"); b.replaceChildren(); testBox = null; nextBtn = null;
+      const s = setup.step;
+      if (s === "choose") {
+        const cloud = el("button", { className: "choice" }, [el("span", { className: "ic", textContent: "☁️" }), el("span", {}, [el("b", { textContent: "Cloud" }), el("span", { textContent: "Data online. Works anywhere with internet." })])]);
+        const local = el("button", { className: "choice" }, [el("span", { className: "ic", textContent: "🖥️" }), el("span", {}, [el("b", { textContent: "Local server" }), el("span", { textContent: "Data on the restaurant’s own PC (MySQL). Works on the restaurant Wi-Fi, even without internet." })])]);
+        cloud.onclick = () => { setup.step = "cloud"; renderSetup(); };
+        local.onclick = () => { setup.step = "pin"; setup.pin = ""; renderSetup(); };
+        b.append(el("div", { style: "margin:40px 0 26px;text-align:center" }, [el("div", { className: "logo", style: "margin:0 auto 14px", textContent: "R" }), el("h2", { textContent: "Welcome to RasaBhojan", style: "font-size:22px" }), el("div", { className: "muted", style: "font-size:14px;margin-top:6px", textContent: "Where is this restaurant’s data kept?" })]),
+          el("div", { style: "display:grid;gap:12px" }, [cloud, local]),
+          el("div", { className: "muted", style: "font-size:12px;text-align:center;margin-top:auto", textContent: "Asked once. Can be changed later by the admin." }));
+      }
+      if (s === "pin") {
+        const pins = el("div", { className: "pin" }, [0, 1, 2, 3].map(i => el("i", { className: i < setup.pin.length ? "on" : "" })));
+        const pad = el("div", { className: "keypad" });
+        ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(k => {
+          const key = el("button", { className: "key", textContent: k }); if (!k) key.style.visibility = "hidden";
+          key.onclick = () => {
+            if (k === "⌫") setup.pin = setup.pin.slice(0, -1); else if (setup.pin.length < 4) setup.pin += k;
+            if (setup.pin.length === 4) { if (setup.pin === "1234") { setup.step = "server"; } else { toast("Wrong PIN"); setup.pin = ""; } }
+            renderSetup();
+          };
+          pad.append(key);
+        });
+        b.append(back("choose"), el("div", { style: "text-align:center;margin-top:30px" }, [el("div", { style: "font-size:34px", textContent: "🔒" }), el("h2", { textContent: "Admin PIN", style: "font-size:20px;margin-top:8px" }), el("div", { className: "muted", style: "font-size:13px;margin-top:4px", textContent: "Local setup is done by the RasaBhojan team" })]), pins, pad);
+      }
+      if (s === "server") {
+        testBox = el("div");
+        const test = el("button", { className: "btn block", textContent: "⚡ Test connection" });
+        test.onclick = () => { setup.test = "run"; renderTestBox(); setTimeout(() => { setup.test = setup.ip.trim() === "192.168.1.10" || setup.ip.trim() === "127.0.0.1" ? "ok" : "err"; renderTestBox(); }, 900); };
+        nextBtn = el("button", { className: "btn primary block", textContent: "Next →", disabled: setup.test !== "ok" });
+        nextBtn.onclick = () => { setup.step = "device"; renderSetup(); };
+        b.append(back("pin"), dots(1), el("h2", { textContent: "Server details", style: "font-size:20px" }), el("div", { className: "muted", style: "font-size:13px;margin:4px 0 16px", textContent: "The main PC where MySQL is installed." }),
+          el("div", { className: "row3", style: "grid-template-columns:2fr 1fr" }, [inputField("Server IP", "ip", { mono: true }), inputField("Port", "port", { mono: true })]),
+          inputField("Database", "db", { mono: true }), inputField("MySQL user", "user", { mono: true }), inputField("Password", "pw", { type: "password", ph: "••••••••" }),
+          testBox, el("div", { style: "display:grid;gap:8px;margin-top:auto" }, [test, nextBtn]));
+        renderTestBox();
+      }
+      if (s === "device") {
+        const prefix = setup.devType === "phone" ? "P3" : "D2";
+        const types = el("div", { className: "chips", style: "margin-bottom:14px" });
+        [["phone", "📱 Phone / tablet"], ["desktop", "🖥 Desktop PC"]].forEach(([k, lab]) => { const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", setup.devType === k); c.onclick = () => { setup.devType = k; renderSetup(); }; types.append(c); });
+        const list = el("div", { className: "devlist" }, [["Counter PC", "D1", "online"], ["Waiter Phone 1", "P1", "2 min ago"], ["Waiter Phone 2", "P2", "online"]].map(([n, p, t]) => el("div", { className: "devrow" }, [el("span", { className: "px", textContent: p }), el("span", { style: "flex:1;font-weight:600", textContent: n }), el("span", { className: "muted", style: "font-size:12px", textContent: t })])));
+        const reg = el("button", { className: "btn primary block", textContent: "Register this device" });
+        reg.onclick = () => { setup.step = "done"; renderSetup(); };
+        b.append(back("server"), dots(2), el("h2", { textContent: "Register this device", style: "font-size:20px" }), el("div", { className: "muted", style: "font-size:13px;margin:4px 0 14px", textContent: "Each device gets its own bill prefix so offline bills never clash." }),
+          inputField("Device name", "devName"), types,
+          el("div", { className: "stat", style: "margin-bottom:14px" }, [el("span", { textContent: "Bill prefix (automatic)" }), el("b", { className: "mono", textContent: prefix }), el("div", { className: "muted mono", style: "font-size:12px;margin-top:4px", textContent: `First bill: ${prefix}/2026-27/000001` })]),
+          el("div", { className: "lab muted", style: "font-size:12px;font-weight:700;margin-bottom:6px", textContent: "Already registered" }), list,
+          el("div", { style: "margin-top:auto" }, [reg]));
+      }
+      if (s === "done") {
+        const go = el("button", { className: "btn primary block", textContent: "Go to login" });
+        go.onclick = () => toast("→ Normal login screen (first login needs the server; then works offline for 7 days)");
+        b.append(dots(3), el("div", { className: "done" }, [el("div", { className: "big", textContent: "✓" }), el("h2", { textContent: "All set", style: "font-size:22px" }),
+          el("div", { className: "muted", style: "font-size:14px;margin:8px 0 18px;line-height:1.6", textContent: `${setup.devName} is registered as ${setup.devType === "phone" ? "P3" : "D2"}.\nMenu, tables and users are downloading…` }),
+          el("div", { className: "test ok", style: "text-align:left" }, ["✓ 32 items · 12 tables · 9 users · 14 images"])]), go);
+      }
+      if (s === "cloud") {
+        b.append(back("choose"), el("div", { style: "text-align:center;margin:60px 0 24px" }, [el("div", { className: "logo", style: "margin:0 auto 14px", textContent: "R" }), el("h2", { textContent: "Sign in", style: "font-size:22px" }), el("div", { className: "muted", style: "font-size:13px;margin-top:6px", textContent: "Today’s cloud login — unchanged" })]),
+          el("div", { className: "field" }, [el("label", { textContent: "Username" }), el("input", { className: "input", value: "counter1" })]),
+          el("div", { className: "field" }, [el("label", { textContent: "Password" }), el("input", { className: "input", type: "password", value: "xxxxxx" })]),
+          el("button", { className: "btn primary block", textContent: "Sign in" }));
+      }
+    }
+
+    // ================= ② SYNC =================
+    const sync = { state: "warn", pending: [["Bill", "P3/2026-27/000046", "T5 · ₹798", "just now"], ["KOT", "P3-K0118", "T5 Cover 2 · 3 items", "1 min ago"], ["Stock", "3 movements", "from KOT P3-K0118", "1 min ago"]], failed: [["Bill", "P2/2026-27/000011", "Bill number already used — check device P2’s prefix", 3]] };
+    const SYNC_STATES = [["ok", "🟢 Synced"], ["warn", "🟠 Waiting"], ["err", "🔴 Offline"]];
+    function renderSync() {
+      const st = $("sync-states"); st.replaceChildren();
+      SYNC_STATES.forEach(([k, lab]) => { const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", sync.state === k); c.onclick = () => { sync.state = k; if (k === "ok") sync.pending = []; renderSync(); }; st.append(c); });
+      const pill = $("pill"); pill.className = "syncpill " + sync.state; pill.replaceChildren(el("span", { className: "d" }), sync.state === "ok" ? "Synced" : sync.state === "warn" ? `${sync.pending.length} waiting` : "Offline");
+      pill.onclick = () => toast("Opens the Sync screen below");
+      const bn = $("banners"); bn.replaceChildren();
+      if (sync.state === "err") bn.append(
+        el("div", { className: "banner err" }, ["📡 Offline — orders and bills still work and are saved on this device. Table status may be out of date."]),
+        el("div", { className: "banner warn" }, ["✎ Editing items, prices, users or tables needs the server connection."]),
+        el("div", { className: "banner info" }, ["📊 Reports: showing this device only until the server is back."]));
+      const badge = $("sync-badge"); badge.className = "badge " + sync.state; badge.textContent = sync.state === "ok" ? "All sent" : sync.state === "warn" ? "Sending soon" : "Server not reachable";
+      const stats = $("sync-stats"); stats.replaceChildren(
+        ...[["Last sent", sync.state === "err" ? "42 min ago" : "just now"], ["Last received", sync.state === "err" ? "42 min ago" : "20 s ago"], ["Waiting", String(sync.pending.length)], ["Failed", String(sync.failed.length)]]
+          .map(([k, v]) => el("div", { className: "stat" }, [el("span", { textContent: k }), el("b", { textContent: v })])));
+      const pt = $("pending-table"); pt.replaceChildren(el("thead", {}, [el("tr", {}, ["Type", "Number", "Details", "Saved"].map(h => el("th", { textContent: h })))]));
+      const pb = el("tbody");
+      if (!sync.pending.length) pb.append(el("tr", {}, [el("td", { colSpan: 4, className: "muted", textContent: "Nothing waiting — everything is on the server." })]));
+      sync.pending.forEach(r => pb.append(el("tr", {}, r.map((c, i) => el("td", { className: i === 1 ? "mono" : "", textContent: c })))));
+      pt.append(pb);
+      const ft = $("failed-table"); ft.replaceChildren(el("thead", {}, [el("tr", {}, ["Type", "Number", "Reason", "Tries", ""].map(h => el("th", { textContent: h })))]));
+      const fb = el("tbody");
+      if (!sync.failed.length) fb.append(el("tr", {}, [el("td", { colSpan: 5, className: "muted", textContent: "No failed items." })]));
+      sync.failed.forEach((r, idx) => {
+        const retry = el("button", { className: "btn sm", textContent: "Retry" });
+        retry.onclick = () => { sync.failed.splice(idx, 1); toast("Sent ✓"); renderSync(); };
+        fb.append(el("tr", {}, [el("td", { textContent: r[0] }), el("td", { className: "mono", textContent: r[1] }), el("td", { style: "color:var(--danger)", textContent: r[2] }), el("td", { className: "mono", textContent: r[3] }), el("td", {}, [retry])]));
+      });
+      ft.append(fb);
+      const dt = $("devices-table"); dt.replaceChildren(el("thead", {}, [el("tr", {}, ["Device", "Prefix", "Type", "Last seen", "Waiting", "App"].map(h => el("th", { textContent: h })))]));
+      const db = el("tbody");
+      [["Counter PC", "D1", "Windows", "online", 0, "2.4.0"], ["Waiter Phone 1", "P1", "Android", "2 min ago", 0, "2.4.0"], ["Waiter Phone 2", "P2", "Android", "online", 1, "2.3.9"], ["Waiter Phone 3 (this)", "P3", "Android", sync.state === "err" ? "42 min ago" : "online", sync.pending.length, "2.4.0"]]
+        .forEach(r => db.append(el("tr", {}, [el("td", { style: "font-weight:700", textContent: r[0] }), el("td", { className: "mono", textContent: r[1] }), el("td", { textContent: r[2] }),
+          el("td", {}, [el("span", { className: "badge " + (r[3] === "online" ? "ok" : r[3].includes("42") ? "err" : "warn"), textContent: r[3] })]), el("td", { className: "mono", textContent: r[4] }),
+          el("td", {}, [r[5] === "2.3.9" ? el("span", { className: "badge warn", textContent: "2.3.9 · update" }) : el("span", { className: "mono", textContent: r[5] })])])));
+      dt.append(db);
+    }
+    $("sync-now").onclick = () => {
+      if (sync.state === "err") { toast("Server not reachable — will retry automatically"); return; }
+      const b = $("sync-now"); b.disabled = true; b.replaceChildren(el("span", { className: "spin", textContent: "⟳" }), " Syncing…");
+      setTimeout(() => { sync.pending = []; sync.state = "ok"; b.disabled = false; b.textContent = "⟳ Sync now"; renderSync(); toast("Synced ✓ — 3 sent, 4 received"); }, 1100);
+    };
+
+    // ================= ③ MASTERS =================
+    const CAT_COLORS = ["#EA580C", "#15803D", "#2563EB", "#DB2777", "#7C3AED", "#0D9488", "#CA8A04", "#57534E"];
+    let catForm = { color: CAT_COLORS[4] };
+    function renderCats() {
+      const list = $("cat-list"); list.replaceChildren();
+      CATS.forEach(c => list.append(el("div", { className: "mrow" }, [el("span", { className: "grip", textContent: "⋮⋮" }), Object.assign(el("span", { className: "swatch" }), { style: `background:${c.color}` }), el("span", { className: "nm", textContent: c.name }), el("span", { className: "ct", textContent: `${c.n} items` }), el("button", { className: "btn sm", textContent: "Edit" })])));
+      const cc = $("cat-colors"); cc.replaceChildren();
+      CAT_COLORS.forEach(col => { const b = el("button", { "aria-label": "Colour " + col }); b.style.background = col; b.setAttribute("aria-pressed", catForm.color === col); b.onclick = () => { catForm.color = col; renderCats(); }; cc.append(b); });
+      renderFormSelects();
+    }
+    $("cat-add").onclick = () => { $("cat-form").hidden = false; $("cat-name").value = ""; $("cat-name").focus(); };
+    $("cat-cancel").onclick = () => $("cat-form").hidden = true;
+    $("cat-save").onclick = () => { const n = $("cat-name").value.trim(); if (!n) return toast("Enter a name"); CATS.push({ name: n, color: catForm.color, n: 0 }); $("cat-form").hidden = true; renderCats(); toast(`Category “${n}” added`); };
+    function renderSecs() {
+      const list = $("sec-list"); list.replaceChildren();
+      SECS.forEach(s => list.append(el("div", { className: "mrow" }, [el("span", { className: "grip", textContent: "⋮⋮" }), el("span", { className: "nm", textContent: s.name }), el("span", { className: "ct", textContent: `${s.n} tables` }), el("button", { className: "btn sm", textContent: "Edit" })])));
+      renderFormSelects();
+    }
+    $("sec-add").onclick = () => { $("sec-form").hidden = false; $("sec-name").value = ""; $("sec-name").focus(); };
+    $("sec-cancel").onclick = () => $("sec-form").hidden = true;
+    $("sec-save").onclick = () => { const n = $("sec-name").value.trim(); if (!n) return toast("Enter a name"); SECS.push({ name: n, n: 0 }); $("sec-form").hidden = true; renderSecs(); toast(`Section “${n}” added`); };
+
+    let msEdit = SESS[0];
+    const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+    function renderSessions() {
+      const tl = $("ms-timeline"); tl.replaceChildren();
+      SESS.forEach(s => {
+        const parts = s.end > s.start ? [[s.start, s.end]] : [[s.start, 1440], [0, s.end]];
+        parts.forEach(([a, b]) => { const seg = el("div", { className: "seg", textContent: `${s.icon} ${s.name}` }); seg.style.left = (a / 1440 * 100) + "%"; seg.style.width = ((b - a) / 1440 * 100) + "%"; seg.style.background = s.color; tl.append(seg); });
+      });
+      const list = $("ms-list"); list.replaceChildren();
+      SESS.forEach(s => {
+        const count = ITEMS.filter(i => i.s.includes(s.id)).length;
+        const row = el("div", { className: "mrow", style: s === msEdit ? "border-color:var(--brand);background:var(--brand-soft)" : "cursor:pointer" }, [
+          Object.assign(el("span", { className: "swatch", textContent: "" }), { style: `background:${s.color}` }),
+          el("span", { className: "nm" }, [`${s.icon} ${s.name}`, el("div", { className: "ct mono", textContent: `${hhmm(s.start)} – ${hhmm(s.end)} · ${s.days.every(Boolean) ? "every day" : s.days.map((d, i) => d ? DAYS[i] : "").join("")}` })]),
+          el("span", { className: "ct", textContent: `${count} items` }),
+        ]);
+        row.onclick = () => { msEdit = s; renderSessions(); };
+        list.append(row);
+      });
+      const allDay = ITEMS.filter(i => !i.s.length).length;
+      list.append(el("div", { className: "mrow", style: "background:var(--surface-soft)" }, [el("span", { className: "swatch", style: "background:#A8A29E" }), el("span", { className: "nm" }, ["☀︎ All day", el("div", { className: "ct", textContent: "items with no timing ticked" })]), el("span", { className: "ct", textContent: `${allDay} items` })]));
+
+      const f = $("ms-form"); f.replaceChildren();
+      const s = msEdit;
+      const name = el("input", { className: "input", value: s.name }); name.oninput = () => { s.name = name.value; renderSessions(); setTimeout(() => { const x = $("ms-form").querySelector("input"); x && (x.focus(), x.setSelectionRange(99, 99)); }); };
+      const st = el("input", { className: "input mono", type: "time", value: hhmm(s.start) });
+      const en = el("input", { className: "input mono", type: "time", value: hhmm(s.end) });
+      const toMin = v => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+      st.onchange = () => { s.start = toMin(st.value); renderSessions(); renderPos(); };
+      en.onchange = () => { s.end = toMin(en.value); renderSessions(); renderPos(); };
+      const days = el("div", { className: "days" });
+      DAYS.forEach((d, i) => { const b = el("button", { textContent: d, "aria-label": ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i] }); b.setAttribute("aria-pressed", !!s.days[i]); b.onclick = () => { s.days[i] = s.days[i] ? 0 : 1; renderSessions(); }; days.append(b); });
+      const overlap = SESS.filter(o => o !== s && overlaps(o, s));
+      f.append(el("h4", { textContent: `Edit “${s.name}”`, style: "font-size:15px;margin-bottom:12px" }),
+        el("div", { className: "field" }, [el("label", { textContent: "Name" }), name]),
+        el("div", { className: "row2" }, [el("div", { className: "field" }, [el("label", { textContent: "From" }), st]), el("div", { className: "field" }, [el("label", { textContent: "To" }), en])]),
+        ...(s.end < s.start ? [el("div", { className: "muted", style: "font-size:12px;margin:-6px 0 10px", textContent: "↪ crosses midnight — that’s fine (e.g. 22:00 – 02:00)" })] : []),
+        el("div", { className: "field" }, [el("span", { className: "lab", textContent: "Days" }), days]),
+        ...(overlap.length ? [el("div", { className: "warnline", textContent: `⚠ Overlaps with ${overlap.map(o => o.name).join(", ")} — items of both will show in the overlap. Allowed.` })] : []),
+        el("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:12px" }, [el("button", { className: "btn", textContent: "Assign items…", onclick: () => toast("Opens item list with tick boxes, plus “tick a whole category”") }), el("button", { className: "btn primary", textContent: "Save", onclick: () => toast("Saved") })]));
+    }
+    function overlaps(a, b) { for (let m = 0; m < 1440; m += 5) if (inSess(a, m) && inSess(b, m)) return true; return false; }
+    $("ms-add").onclick = () => { const s = { id: "x" + SESS.length, name: "New timing", icon: "🕐", start: 960, end: 1080, days: [1,1,1,1,1,1,1], color: "#7C3AED" }; SESS.push(s); msEdit = s; renderSessions(); renderPos(); };
+
+    // ================= ④ FORMS =================
+    const formState = { food: "Veg", timing: ["m", "n"], incl: "No", waiter: 2 };
+    function renderFormSelects() {
+      const fc = $("f-cat"); fc.replaceChildren(...CATS.map(c => el("option", { textContent: c.name })));
+      const fs = $("f-sec"); fs.replaceChildren(...SECS.map(s => el("option", { textContent: s.name })));
+    }
+    function renderForms() {
+      renderFormSelects();
+      const food = $("f-food"); food.replaceChildren();
+      ["Veg", "Non-veg", "Egg"].forEach(v => { const c = el("button", { className: "chip", textContent: v }); c.setAttribute("aria-pressed", formState.food === v); c.onclick = () => { formState.food = v; renderForms(); }; food.append(c); });
+      const ft = $("f-timing"); ft.replaceChildren();
+      const all = el("button", { className: "chip", textContent: "☀︎ All day" }); all.setAttribute("aria-pressed", formState.timing.length === 0);
+      all.onclick = () => { formState.timing = []; renderForms(); };
+      ft.append(all);
+      SESS.forEach(s => { const c = el("button", { className: "chip", textContent: `${s.icon} ${s.name}` }); c.setAttribute("aria-pressed", formState.timing.includes(s.id)); c.onclick = () => { formState.timing = formState.timing.includes(s.id) ? formState.timing.filter(x => x !== s.id) : [...formState.timing, s.id]; renderForms(); }; ft.append(c); });
+      $("f-timing-hint").textContent = formState.timing.length ? `Shows in the POS: ${formState.timing.map(id => { const s = sessById(id); return `${s.name} (${hhmm(s.start)}–${hhmm(s.end)})`; }).join(", ")}. Can still be sold any time via search.` : "No timing ticked = shows all day.";
+      const inc = $("f-incl"); inc.replaceChildren();
+      ["No", "Yes"].forEach(v => { const c = el("button", { className: "chip", textContent: v }); c.setAttribute("aria-pressed", formState.incl === v); c.onclick = () => { formState.incl = v; renderForms(); }; inc.append(c); });
+      const fw = $("f-waiter"); fw.replaceChildren();
+      const none = el("button", { className: "chip", textContent: "No waiter" }); none.setAttribute("aria-pressed", formState.waiter === null); none.onclick = () => { formState.waiter = null; renderForms(); }; fw.append(none);
+      WAITERS.forEach((w, i) => { const d = el("span", { className: "dot" }); d.style.background = PALETTE[w.slot]; const c = el("button", { className: "chip" }, [d, w.name]); c.setAttribute("aria-pressed", formState.waiter === i); c.onclick = () => { formState.waiter = i; renderForms(); }; fw.append(c); });
+      const sl = $("f-slots"); sl.replaceChildren(...PALETTE.slice(0, 6).map((c, i) => { const s = el("span", { className: i === 2 ? "sel" : "", textContent: i === 2 ? "P" : "" }); s.style.background = c; s.title = i < 5 ? WAITERS[i].name : "free"; return s; }));
+    }
+    $("f-iswaiter").onclick = () => { const on = $("f-iswaiter").getAttribute("aria-checked") !== "true"; $("f-iswaiter").setAttribute("aria-checked", on); $("f-color-row").hidden = !on; };
+
+    // ================= ⑤ POS =================
+    const pos = { now: 8 * 60 + 30, pick: null, cat: "All", q: "", cart: {} };
+    const activeSess = m => SESS.filter(s => s.days.every(Boolean) || s.days[0]).filter(s => inSess(s, m));
+    function shownSess() { return pos.pick ? [sessById(pos.pick)] : activeSess(pos.now); }
+    function isOut(item) { if (!item.s.length) return false; return !activeSess(pos.now).some(s => item.s.includes(s.id)); }
+    function renderPos() {
+      $("clock").value = pos.now; $("clock-t").textContent = ampm(pos.now);
+      const cur = shownSess(), real = activeSess(pos.now);
+      const btn = $("sess-btn"); btn.replaceChildren();
+      if (cur.length) { const s = cur[0]; btn.style.background = s.color; btn.append(`${s.icon} ${s.name} menu`, el("span", { style: "opacity:.8;font-weight:600", textContent: pos.pick ? " · switched" : ` · till ${ampm(s.end)}` }), " ▾"); }
+      else { btn.style.background = "#57534E"; btn.append("☀︎ No timing now · all-day items ▾"); }
+      const menu = $("sess-menu"); menu.replaceChildren();
+      const opt = (label, sub, fn, col) => { const b = el("button", { className: "sess-opt" }, [el("span", { className: "dot", style: `background:${col}` }), label, el("small", { textContent: sub })]); b.onclick = () => { fn(); menu.hidden = true; renderPos(); }; return b; };
+      menu.append(opt("Auto (by clock)", real.length ? "now: " + real[0].name : "none now", () => pos.pick = null, "#1C1917"));
+      SESS.forEach(s => menu.append(opt(`${s.icon} ${s.name}`, `${hhmm(s.start)}–${hhmm(s.end)}`, () => pos.pick = s.id, s.color)));
+      const cats = $("pos-cats"); cats.replaceChildren();
+      ["All", ...CATS.map(c => c.name)].forEach(c => { const b = el("button", { className: "chip", textContent: c }); b.setAttribute("aria-pressed", pos.cat === c && !pos.q); b.onclick = () => { pos.cat = c; pos.q = ""; $("pos-search").value = ""; renderPos(); }; cats.append(b); });
+      const box = $("pos-items"); box.replaceChildren();
+      let list;
+      if (pos.q) list = ITEMS.filter(i => i.name.toLowerCase().includes(pos.q.toLowerCase()));
+      else list = ITEMS.filter(i => (pos.cat === "All" || i.cat === pos.cat) && (!i.s.length || cur.some(s => i.s.includes(s.id))));
+      list.forEach(i => {
+        const out = isOut(i);
+        const tag = !i.s.length ? "☀︎ all day" : out ? "🕐 " + i.s.map(id => sessById(id)?.name).join(" / ") + " item" : i.s.map(id => sessById(id)?.icon).join(" ");
+        const b = el("button", { className: "pitem" + (out ? " oot" : "") }, [el("span", { className: "tag", textContent: tag }), el("span", { className: "in", textContent: i.name }), el("span", { className: "ip", textContent: "₹" + i.price })]);
+        const q = pos.cart[i.name]?.q; if (q) b.append(el("span", { className: "q", textContent: q }));
+        b.onclick = () => { const c = pos.cart[i.name] || { q: 0, item: i, out }; pos.cart = { ...pos.cart, [i.name]: { ...c, q: c.q + 1, out } }; if (out) toast(`Added — marked “out of time” (${ampm(pos.now)})`); renderPos(); };
+        box.append(b);
+      });
+      if (!list.length) box.append(el("div", { className: "empty", style: "grid-column:1/-1", textContent: pos.q ? "No items match." : "No items for this timing in this category." }));
+      if (!pos.q && list.length) box.append(el("div", { className: "muted", style: "grid-column:1/-1;font-size:12px;text-align:center;padding:6px", textContent: "Looking for something else? Search shows every item." }));
+      const tl = $("tlines"); tl.replaceChildren();
+      const entries = Object.values(pos.cart);
+      if (!entries.length) tl.append(el("div", { className: "empty", textContent: "Tap items to add.\nTry searching “pongal” in the afternoon." }));
+      entries.forEach(e => tl.append(el("div", { className: "tline" }, [el("span", { className: "n" }, [e.item.name, ...(e.out ? [el("span", { className: "oot", textContent: "🕐 out of time" })] : [])]), el("span", { className: "mono", textContent: "× " + e.q }), el("span", { className: "mono", textContent: "₹" + e.q * e.item.price })])));
+    }
+    $("clock").oninput = e => { pos.now = +e.target.value; renderPos(); };
+    $("sess-btn").onclick = e => { e.stopPropagation(); $("sess-menu").hidden = !$("sess-menu").hidden; };
+    document.addEventListener("click", e => { if (!e.target.closest(".sess")) $("sess-menu").hidden = true; });
+    $("pos-search").oninput = e => { pos.q = e.target.value; renderPos(); };
+    $("pos-send").onclick = () => { const n = Object.values(pos.cart).filter(e => e.out).length; toast(`KOT sent${n ? ` · ${n} item(s) saved as “out of time”` : ""}`); pos.cart = {}; renderPos(); };
+
+    // ---------- init ----------
+    renderSetup(); renderSync(); renderCats(); renderSecs(); renderSessions(); renderForms(); renderPos();
+    document.querySelectorAll("main").forEach(switchify);
+  </script>
+</body>
+</html>

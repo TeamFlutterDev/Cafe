@@ -1,0 +1,100 @@
+/// Decides at startup which server this device talks to and prepares it.
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../backend/app_config.dart';
+import '../backend/backend.dart';
+import '../backend/local/local_mysql_backend.dart';
+import '../backend/rest/rest_backend.dart';
+import '../backend/supabase_backend.dart';
+import '../services/device_settings_service.dart';
+import 'app_mode.dart';
+import 'local_db.dart';
+import 'local_setup.dart';
+
+/// The running Local database (null in Cloud mode).
+LocalDb? activeLocalDb;
+
+class AppBootstrap {
+  AppBootstrap._();
+
+  static bool _supabaseInitialized = false;
+
+  /// Incremented when an admin chooses "Change server" so [AppRoot] re-opens
+  /// the setup wizard immediately.
+  static final ValueNotifier<int> setupRequested = ValueNotifier<int>(0);
+
+  static bool get isLocalMode => activeLocalDb != null;
+
+  /// Returns true when the app can open its normal screens, false when this
+  /// device still needs the first-launch setup.
+  static Future<bool> start() async {
+    var mode = await AppModeStore.loadMode();
+    if (mode == null && await AppModeStore.looksLikeExistingCloudInstall()) {
+      // Signed in to Cloud before this feature existed: never ask.
+      mode = AppMode.cloud;
+      await AppModeStore.saveMode(mode);
+    }
+    switch (mode) {
+      case null:
+        return false;
+      case AppMode.cloud:
+        await activeLocalDb?.close();
+        activeLocalDb = null;
+        Backend.use(AppConfig.useSupabase ? SupabaseBackend() : RestBackend());
+        if (!AppConfig.useSupabase || !_supabaseInitialized) {
+          await Backend.init();
+          if (AppConfig.useSupabase) _supabaseInitialized = true;
+        }
+        return true;
+      case AppMode.local:
+        final config = await AppModeStore.loadLocalConfig();
+        if (config == null) return false;
+        await activeLocalDb?.close();
+        final db = LocalDb(config);
+        activeLocalDb = db;
+        Backend.use(LocalMySqlBackend(db));
+        await Backend.init();
+        final deviceId = await AppModeStore.loadDeviceId();
+        if (deviceId != null) {
+          // Best effort: a server that is down is explained at sign-in.
+          try {
+            await LocalSetup.touchDevice(db, deviceId);
+          } on Object catch (e) {
+            debugPrint('Could not reach the local server at startup: $e');
+          }
+        }
+        return true;
+    }
+  }
+
+  /// Remembers a finished Cloud choice.
+  static Future<void> chooseCloud() => AppModeStore.saveMode(AppMode.cloud);
+
+  /// Remembers a finished Local setup, including this device's bill prefix.
+  static Future<void> finishLocalSetup({
+    required LocalDbConfig config,
+    required String companyId,
+    required RegisteredDevice device,
+  }) async {
+    await AppModeStore.saveLocalConfig(config, companyId: companyId, deviceId: device.id);
+    final current = await DeviceSettingsService.load();
+    await DeviceSettingsService.save(current.copyWith(deviceCode: device.code));
+    await AppModeStore.saveMode(AppMode.local);
+  }
+
+  /// Clears saved server/session state and asks [AppRoot] to show [SetupFlow].
+  /// Caller should verify [SetupPin] first.
+  static Future<void> resetToSetup() async {
+    await activeLocalDb?.close();
+    activeLocalDb = null;
+    await AppModeStore.clear();
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in ['user_session', 'session_last_login', 'user_permissions']) {
+      await prefs.remove(k);
+    }
+    setupRequested.value++;
+  }
+}

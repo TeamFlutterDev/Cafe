@@ -1,3 +1,6 @@
+import '../../models/company_settings.dart';
+import '../../models/counter_billing.dart';
+
 /// The app's whole data-access surface, as an interface.
 ///
 /// [SupabaseBackend] and [RestBackend] are the two implementations; [Backend]
@@ -73,6 +76,16 @@ abstract interface class PosBackend {
 
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId);
 
+  // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
+  /// Restaurant-wide settings (`company_settings`), or null if none saved yet.
+  Future<Map<String, dynamic>?> getCompanySettings(String companyId);
+
+  /// Upserts the restaurant's `company_settings` row.
+  Future<void> saveCompanySettings(Map<String, dynamic> data);
+
+  /// Current active bill/KOT counters (`number_series`) for this company.
+  Future<List<Map<String, dynamic>>> getNumberSeries(String companyId);
+
   // ─── COMPANY SELF-REGISTRATION ─────────────────────────
   Future<Map<String, dynamic>> requestCompanyRegistration({
     required Map<String, dynamic> company,
@@ -132,6 +145,9 @@ abstract interface class PosBackend {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
+    String? allocatedWaiterId,
+    int sortOrder = 0,
     required int seatingCapacity,
     bool isActive = true,
   });
@@ -140,11 +156,78 @@ abstract interface class PosBackend {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
+    String? allocatedWaiterId,
+    bool setAllocatedWaiter = false,
+    int? sortOrder,
     required int seatingCapacity,
     required bool isActive,
   });
 
+  /// Permanently assigns (or clears when [waiterId] is null) a table's
+  /// allocated waiter and moves any currently open session/KOTs/open bills
+  /// on that table to the new waiter.
+  Future<void> assignTableWaiter({
+    required String companyId,
+    required String tableId,
+    String? waiterId,
+    String? waiterName,
+    String? sessionId,
+  });
+
+  // ─── PRINTING (printers, KOT routing, layout flags) ────
+  Future<List<Map<String, dynamic>>> getPrinters(String companyId);
+  Future<void> savePrinter(Map<String, dynamic> data);
+  Future<void> deletePrinter(String printerId);
+
+  /// KOT routing rows: `category_key` → `printer_id`.
+  Future<List<Map<String, dynamic>>> getPrinterRoutes(String companyId);
+
+  /// Makes [routes] (`category_key` → `printer_id`) the company's routing.
+  Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  });
+
+  /// The company's layout switches and routing mode (null = never saved).
+  Future<Map<String, dynamic>?> getPrintConfig(String companyId);
+  Future<void> savePrintConfig(Map<String, dynamic> data);
+
+  // ─── MENU TIMINGS (Morning / Afternoon / Night) ────────
+  /// All timings of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getMenuSessions(String companyId);
+
+  /// Insert or update a timing.
+  Future<void> saveMenuSession(Map<String, dynamic> data);
+
+  /// Item group → timing links (`item_id`, `menu_session_id`) of the company.
+  /// An item group with no links is sold all day.
+  Future<List<Map<String, dynamic>>> getItemMenuSessions(String companyId);
+
+  /// Replaces the timings an item group is limited to ([sessionIds] empty =
+  /// all day).
+  Future<void> setItemMenuSessions({
+    required String companyId,
+    required String itemId,
+    required List<String> sessionIds,
+  });
+
   Future<bool> isTableOccupied(String tableId);
+
+  // ─── CATEGORIES & SECTIONS (master lists) ──────────────
+  /// All item categories of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getItemCategories(String companyId);
+
+  /// Insert or update a category. Renaming also updates the old
+  /// `item_master.section_label` text of items linked to it.
+  Future<void> saveItemCategory(Map<String, dynamic> data);
+
+  /// All table sections of the company (active and hidden).
+  Future<List<Map<String, dynamic>>> getTableSections(String companyId);
+
+  /// Insert or update a section. Renaming also updates the old
+  /// `table_master.section` text of tables linked to it.
+  Future<void> saveTableSection(Map<String, dynamic> data);
 
   // ─── TABLE COVERS ──────────────────────────────────────
   Future<List<Map<String, dynamic>>> getCoversForSession(String sessionId);
@@ -152,6 +235,42 @@ abstract interface class PosBackend {
   Future<Map<String, double>> getCoverTotals(String sessionId);
 
   Future<List<Map<String, dynamic>>> getDetailedItemsForSession(String sessionId);
+
+  Future<List<Map<String, dynamic>>> getSessionBills(String sessionId);
+
+  Future<void> updateCoverPax(String coverId, int pax);
+
+  Future<({String? cancelKotNumber, String? addKotNumber})> saveSentItemEdits({
+    required String companyId,
+    required String sessionId,
+    required String coverId,
+    required String editedBy,
+    required List<CoverLine> originalRawLines,
+    required Map<String, int> targetQtyByMergeKey,
+    String? cancelReason,
+    String? waiterId,
+  });
+
+  Future<({String billNumber, List<String> billIds})> settleOrPreBillCovers({
+    required String companyId,
+    required String sessionId,
+    required String tableId,
+    required String tableName,
+    required String billedBy,
+    required List<CoverSummary> covers,
+    required BillSplitMode splitMode,
+    required DiscountKind discountKind,
+    required double discountValue,
+    required GstType gstType,
+    required RoundOffMode roundOffMode,
+    required String paymentMode,
+    required bool printOnly,
+    double serviceChargePercent = 0,
+    String? waiterId,
+    String? waiterName,
+  });
+
+  Future<void> reprintBill(String billId);
 
   Future<Map<String, dynamic>> createCover({
     required String sessionId,
@@ -183,6 +302,8 @@ abstract interface class PosBackend {
     required String companyId,
     required String billedBy,
     String? tableSessionId,
+    String? waiterId,
+    String? waiterName,
     required double subtotal,
     double taxAmount = 0,
     double discountAmount = 0,
@@ -219,12 +340,17 @@ abstract interface class PosBackend {
 
   /// [cart] is `List<CartItem>` in practice; kept as `dynamic` here — same as
   /// `SupabaseService` — so this file doesn't depend on `models.dart`.
-  Future<({String sessionId, String coverId})> saveOrderWithKot({
+  Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,
     required List<dynamic> cart,
     String? coverId,
+    String? waiterId,
+    String? waiterName,
+    String? enteredBy,
+    int pax = 1,
+    String? tableName,
   });
 
   Future<List<Map<String, dynamic>>> getActiveKots(String companyId);
@@ -232,6 +358,10 @@ abstract interface class PosBackend {
   Future<void> updateKotStatus(String kotId, String status);
 
   Future<void> updateKotItemStatus(String kotItemId, String status);
+
+  /// Records that the kitchen acknowledged a ticket (first time only), so a
+  /// repeating chime can stop on every kitchen screen. Best effort.
+  Future<void> markKotSeen(String kotId);
 
   // ─── INVENTORY: RAW MATERIAL ───────────────────────────
   Future<List<Map<String, dynamic>>> getRawMaterials(String companyId);
@@ -243,6 +373,11 @@ abstract interface class PosBackend {
   // ─── INVENTORY: RECIPE ─────────────────────────────────
   Future<List<Map<String, dynamic>>> getRecipeForVariant(String itemVariantId);
 
+  Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  });
+
   Future<void> upsertRecipeLine(Map<String, dynamic> data);
 
   Future<void> deleteRecipeLine(String id);
@@ -251,6 +386,14 @@ abstract interface class PosBackend {
 
   // ─── INVENTORY: STOCK ──────────────────────────────────
   Future<List<Map<String, dynamic>>> getCurrentStock(String companyId);
+
+  Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  });
 
   Future<List<Map<String, dynamic>>> getStaffConsumption(
     String companyId, {
@@ -264,6 +407,7 @@ abstract interface class PosBackend {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,

@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Bills &amp; History UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F1EDE8;
+      --surface-tint: #FFF8F0;
+      --border: #E8E2DA;
+      --border-strong: #D9CFC2;
+      --ink: #1C1917;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+      --brand: #EA580C;
+      --brand-hover: #C44500;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04);
+      --shadow-md: 0 8px 24px -6px rgba(28, 25, 23, 0.08);
+      --shadow-lg: 0 20px 44px -12px rgba(28, 25, 23, 0.16);
+      --sidebar-bg: rgba(255, 255, 255, 0.92);
+      --receipt-paper: #FFFCF7;
+      --receipt-edge: #E8E0D4;
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-soft: #222233;
+      --surface-tint: #28211C;
+      --border: #2E2E42;
+      --border-strong: #3E3E58;
+      --ink: #F5F5F5;
+      --ink-muted: #A6A6BA;
+      --ink-subtle: #74748C;
+      --brand: #FF8F00;
+      --brand-hover: #FFA726;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-ink: #FFB74D;
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.15);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+      --sidebar-bg: rgba(24, 24, 34, 0.92);
+      --receipt-paper: #20202D;
+      --receipt-edge: #35354A;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .heading-font { font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif; }
+
+    /* ── Preview Control Strip ── */
+    .preview-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: #141210;
+      color: #F5F5F4;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #292524;
+      flex-wrap: wrap;
+    }
+    .preview-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .preview-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .preview-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pv-group {
+      display: inline-flex;
+      background: #221F1D;
+      border: 1px solid #38332E;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .pv-btn {
+      border: none;
+      background: transparent;
+      color: #A8A29E;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #EA580C; color: #FFF; }
+
+    /* ── Viewport Frame Wrapper ── */
+    .viewport-stage {
+      min-height: calc(100vh - 45px);
+      display: flex;
+      justify-content: center;
+      padding: 0;
+      transition: padding 0.2s ease;
+    }
+    .viewport-stage.device-framed {
+      padding: 20px 16px 40px;
+      background: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 12px,
+        rgba(120, 113, 108, 0.04) 12px,
+        rgba(120, 113, 108, 0.04) 24px
+      );
+    }
+    .app-frame {
+      width: 100%;
+      display: flex;
+      min-height: calc(100vh - 45px);
+      background: var(--bg);
+      transition: width 0.25s ease, border-radius 0.25s ease;
+    }
+    .viewport-stage.device-tablet .app-frame {
+      width: 860px;
+      max-width: 100%;
+      border-radius: 26px;
+      border: 6px solid #292524;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      min-height: 820px;
+    }
+    .viewport-stage.device-mobile .app-frame {
+      width: 398px;
+      max-width: 100%;
+      border-radius: 34px;
+      border: 8px solid #1C1917;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      min-height: 800px;
+    }
+
+    /* ── Sidebar (RasaBhojan App Shell) ── */
+    .sidebar {
+      width: 264px;
+      flex-shrink: 0;
+      padding: 14px 10px 14px 14px;
+      transition: width 0.25s ease;
+    }
+    .sidebar.collapsed { width: 84px; }
+    .sidebar-card {
+      height: 100%;
+      background: var(--sidebar-bg);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      position: sticky;
+      top: 58px;
+      max-height: calc(100vh - 72px);
+    }
+    .brand-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 6px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #EA580C, #FF8F00);
+      color: #FFF;
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+    }
+    .brand-meta { overflow: hidden; }
+    .brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700; font-size: 15px; line-height: 1.15;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 11px; color: var(--ink-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .collapse-btn {
+      width: 30px; height: 30px; border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-muted);
+      cursor: pointer;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .collapse-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+    .sidebar.collapsed .brand-meta,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .nav-section,
+    .sidebar.collapsed .user-pill-text { display: none; }
+    .sidebar.collapsed .brand-header { justify-content: center; flex-direction: column; gap: 8px; }
+
+    .nav-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    .nav-section {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.9px;
+      color: var(--ink-subtle); text-transform: uppercase;
+      padding: 12px 10px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13.5px; font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      border: none; background: transparent; width: 100%; text-align: left;
+      transition: all 0.15s ease;
+    }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 11px; }
+    .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-item.active {
+      background: linear-gradient(135deg, var(--brand), #F97316);
+      color: #FFF;
+      box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.38);
+    }
+    body.dark .nav-item.active { color: #141210; }
+    .nav-icon { width: 18px; height: 18px; flex-shrink: 0; }
+    .user-pill {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: var(--brand-soft); color: var(--brand-ink);
+      display: grid; place-items: center; font-weight: 800; font-size: 12px;
+      flex-shrink: 0;
+    }
+    .user-pill-text { overflow: hidden; }
+    .user-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+    .user-role { font-size: 11px; color: var(--ink-muted); }
+
+    .device-tablet .sidebar,
+    .device-mobile .sidebar { display: none; }
+
+    /* ── Main Content Area ── */
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 18px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .device-mobile .main { padding: 14px 14px 28px; gap: 12px; }
+
+    /* ── Page Header ── */
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .header-left { display: flex; align-items: flex-start; gap: 12px; }
+    .mobile-menu-btn {
+      display: none;
+      width: 38px; height: 38px; border-radius: 11px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink); align-items: center; justify-content: center;
+      cursor: pointer; margin-top: 4px;
+    }
+    .device-tablet .mobile-menu-btn,
+    .device-mobile .mobile-menu-btn { display: inline-flex; }
+    .eyebrow {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.9px;
+      color: var(--ink-muted); text-transform: uppercase;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success);
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
+    }
+    .page-title {
+      font-size: 28px; font-weight: 700; letter-spacing: -0.4px;
+      margin-top: 2px; line-height: 1.15;
+    }
+    .device-mobile .page-title { font-size: 22px; }
+    .page-sub { font-size: 13px; color: var(--ink-muted); margin-top: 3px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--surface-soft); }
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFF;
+      box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.35);
+    }
+    .btn-primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); color: #FFF; }
+    body.dark .btn-primary { color: #141210; }
+    .btn-danger-outline {
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, 0.3);
+      background: var(--danger-bg);
+    }
+    .btn-danger-outline:hover { background: var(--danger); color: #FFF; border-color: var(--danger); }
+    .btn-icon { width: 38px; padding: 0; justify-content: center; }
+    .btn-sm { height: 32px; padding: 0 10px; font-size: 12px; border-radius: 9px; }
+
+    /* ── Always-Visible Date Filter Strip ── */
+    .date-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+    .date-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .date-pills::-webkit-scrollbar { display: none; }
+    .date-pill {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .date-pill:hover { background: var(--surface-soft); color: var(--ink); }
+    .date-pill.active {
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      font-weight: 700;
+    }
+    .date-range-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: var(--surface-soft);
+      white-space: nowrap;
+    }
+
+    /* ── KPI Strip ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .device-tablet .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .device-mobile .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .kpi-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .device-mobile .kpi-card { padding: 13px 14px; border-radius: 15px; }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+    .kpi-icon {
+      width: 32px; height: 32px; border-radius: 10px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .kpi-val-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .kpi-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 25px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.1;
+    }
+    .device-mobile .kpi-val { font-size: 20px; }
+    .trend-chip {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .trend-up { background: var(--success-bg); color: var(--success); }
+    .trend-muted { background: var(--surface-soft); color: var(--ink-muted); }
+    .kpi-foot { font-size: 11.5px; color: var(--ink-muted); line-height: 1.35; }
+    .progress-track {
+      height: 5px; border-radius: 999px; background: var(--surface-soft); overflow: hidden;
+      display: flex;
+    }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+    /* ── Workspace Tabs ── */
+    .workspace-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-bar {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      box-shadow: var(--shadow-sm);
+    }
+    .device-mobile .tab-bar { width: 100%; }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+    .device-mobile .tab-btn { flex: 1; padding: 8px 6px; font-size: 12px; }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active {
+      background: var(--brand);
+      color: #FFF;
+      box-shadow: 0 4px 12px -2px rgba(234, 88, 12, 0.35);
+    }
+    body.dark .tab-btn.active { color: #141210; }
+    .tab-count {
+      font-size: 11px; font-weight: 700;
+      padding: 1px 7px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+    .tab-btn:not(.active) .tab-count {
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+    }
+    .tax-summary-inline {
+      display: inline-flex; align-items: center; gap: 14px;
+      font-size: 12px; color: var(--ink-muted);
+      padding: 7px 14px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .device-mobile .tax-summary-inline { display: none; }
+    .tax-summary-inline strong { color: var(--ink); font-weight: 700; }
+
+    /* ── Tab 1: Master-Detail Bill History ── */
+    .split-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 16px;
+      align-items: start;
+    }
+    .device-tablet .split-workspace,
+    .device-mobile .split-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .ledger-toolbar {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .toolbar-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box svg {
+      position: absolute; left: 12px;
+      color: var(--ink-muted); width: 16px; height: 16px;
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 54px 0 36px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .search-input:focus { border-color: var(--brand); background: var(--surface); }
+    .kbd-hint {
+      position: absolute; right: 10px;
+      font-size: 10.5px; font-weight: 600;
+      color: var(--ink-subtle);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 6px; border-radius: 6px;
+    }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .chip-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .filter-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .filter-chip:hover { border-color: var(--border-strong); color: var(--ink); }
+    .filter-chip.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--surface);
+    }
+    .chip-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    .device-mobile .table-wrap { display: none; }
+    table.ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    table.ledger-table thead th {
+      background: var(--surface-soft);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    table.ledger-table thead th.sortable { cursor: pointer; }
+    table.ledger-table thead th.sortable:hover { color: var(--ink); }
+    table.ledger-table thead th.right,
+    table.ledger-table tbody td.right { text-align: right; }
+    table.ledger-table tbody tr {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    table.ledger-table tbody tr:last-child { border-bottom: none; }
+    table.ledger-table tbody tr:hover { background: var(--surface-soft); }
+    table.ledger-table tbody tr.selected {
+      background: var(--surface-tint);
+      box-shadow: inset 3px 0 0 var(--brand);
+    }
+    table.ledger-table tbody tr.cancelled-row { opacity: 0.68; }
+    table.ledger-table tbody td {
+      padding: 12px 14px;
+      font-size: 13px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .bill-no-cell { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .bill-no-cell.struck { text-decoration: line-through; color: var(--ink-muted); }
+    .source-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 7px;
+      font-size: 11.5px; font-weight: 600;
+      background: var(--surface-soft); color: var(--ink);
+    }
+    .source-tag.takeaway { background: var(--brand-soft); color: var(--brand-ink); }
+    .pay-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+    }
+    .pay-CASH { background: var(--success-bg); color: var(--success); }
+    .pay-UPI { background: var(--info-bg); color: var(--info); }
+    .pay-CARD { background: var(--warning-bg); color: var(--warning); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 6px;
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px;
+    }
+    .status-paid { background: var(--success-bg); color: var(--success); }
+    .status-cancelled { background: var(--danger-bg); color: var(--danger); }
+
+    .row-actions {
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .icon-action {
+      width: 28px; height: 28px; border-radius: 7px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--ink-muted); cursor: pointer;
+      display: grid; place-items: center;
+      transition: all 0.12s ease;
+    }
+    .icon-action:hover { background: var(--surface); border-color: var(--border); color: var(--ink); }
+    .icon-action.danger:hover { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+
+    /* Mobile Cards List */
+    .mobile-bills-list { display: none; padding: 12px; flex-direction: column; gap: 10px; }
+    .device-mobile .mobile-bills-list { display: flex; }
+    .mobile-bill-card {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 15px;
+      padding: 13px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      cursor: pointer;
+    }
+    .mobile-bill-card.selected { border-color: var(--brand); background: var(--surface-tint); }
+
+    /* Table Pagination */
+    .table-footer {
+      padding: 11px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .pager { display: inline-flex; align-items: center; gap: 6px; }
+    .pager select {
+      height: 30px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 12px;
+    }
+
+    /* ── Right Sticky Receipt Inspector ── */
+    .inspector-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 58px;
+      overflow: hidden;
+    }
+    .device-tablet .inspector-card,
+    .device-mobile .inspector-card {
+      position: static;
+    }
+    .inspector-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface-soft);
+    }
+    .inspector-title-group { display: flex; flex-direction: column; gap: 2px; }
+    .inspector-eyebrow {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.8px;
+      color: var(--ink-muted); text-transform: uppercase;
+    }
+    .inspector-billno {
+      font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+    }
+    .copy-btn {
+      border: none; background: transparent; color: var(--ink-muted);
+      cursor: pointer; padding: 3px; border-radius: 5px; display: inline-flex;
+    }
+    .copy-btn:hover { color: var(--brand); background: var(--brand-soft); }
+
+    .receipt-paper {
+      margin: 14px;
+      padding: 16px;
+      background: var(--receipt-paper);
+      border: 1px dashed var(--receipt-edge);
+      border-radius: 14px;
+    }
+    .receipt-meta-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      padding-bottom: 12px; border-bottom: 1px dashed var(--receipt-edge);
+      font-size: 12px;
+    }
+    .meta-k { font-size: 10.5px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .meta-v { font-weight: 600; margin-top: 2px; }
+
+    .void-banner {
+      margin-bottom: 12px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    .receipt-items {
+      padding: 12px 0;
+      border-bottom: 1px dashed var(--receipt-edge);
+      display: flex; flex-direction: column; gap: 9px;
+      max-height: 250px; overflow-y: auto;
+    }
+    .r-item {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+      font-size: 13px;
+    }
+    .r-qty {
+      min-width: 28px; height: 24px; border-radius: 7px;
+      background: var(--surface-soft); color: var(--ink);
+      font-size: 11.5px; font-weight: 700;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .r-name-col { flex: 1; }
+    .r-name { font-weight: 600; line-height: 1.25; }
+    .r-sub { font-size: 11px; color: var(--ink-muted); margin-top: 1px; }
+    .r-amt { font-weight: 700; white-space: nowrap; }
+
+    .receipt-totals {
+      padding-top: 12px;
+      display: flex; flex-direction: column; gap: 6px;
+      font-size: 12.5px;
+    }
+    .t-row { display: flex; justify-content: space-between; color: var(--ink-muted); }
+    .t-row strong { color: var(--ink); font-weight: 600; }
+    .t-row.disc strong { color: var(--danger); }
+    .grand-total-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--brand-soft);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .grand-total-label { font-size: 13px; font-weight: 700; color: var(--brand-ink); }
+    .grand-total-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 22px; font-weight: 700; color: var(--brand);
+    }
+
+    .inspector-actions {
+      padding: 0 14px 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* ── Tab 2 & 3: Overview & Insights ── */
+    .insight-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--brand);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex; align-items: center; gap: 12px;
+      font-size: 13px;
+    }
+    .insight-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--brand-soft); color: var(--brand);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .span-8 { grid-column: span 8; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+    .span-12 { grid-column: span 12; }
+    .device-tablet .span-8, .device-tablet .span-4, .device-tablet .span-6,
+    .device-mobile .span-8, .device-mobile .span-4, .device-mobile .span-6 {
+      grid-column: span 12;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .chart-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .chart-title { font-size: 15px; font-weight: 700; }
+    .chart-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+
+    .audit-rows { display: flex; flex-direction: column; gap: 10px; }
+    .audit-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .audit-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .audit-row span { color: var(--ink-muted); }
+    .audit-row strong { font-weight: 700; }
+
+    .rank-list { display: flex; flex-direction: column; gap: 11px; }
+    .rank-item { display: flex; flex-direction: column; gap: 5px; }
+    .rank-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+    .rank-name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .rank-num {
+      width: 22px; height: 22px; border-radius: 6px;
+      background: var(--surface-soft); color: var(--ink-muted);
+      font-size: 11px; font-weight: 700; display: grid; place-items: center;
+    }
+    .rank-num.top1 { background: var(--brand-soft); color: var(--brand); }
+    .rank-meta { font-size: 12px; color: var(--ink-muted); }
+
+    .cover-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .cover-tile {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      background: var(--bg);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .cover-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 700;
+    }
+    .cover-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+    /* ── Modals (Edit Bill, Cancel Confirm, Thermal Print) ── */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 120;
+      background: rgba(15, 15, 20, 0.56);
+      backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      animation: popIn 0.16s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .modal-body { padding: 18px 20px; max-height: 70vh; overflow-y: auto; }
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      background: var(--surface-soft);
+    }
+    .qty-stepper {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface-soft);
+      padding: 3px; border-radius: 9px;
+    }
+    .qty-btn {
+      width: 26px; height: 26px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink); font-weight: 700; cursor: pointer;
+    }
+    .qty-btn:hover { border-color: var(--brand); color: var(--brand); }
+
+    /* Thermal Print Preview */
+    .thermal-sheet {
+      width: 300px; margin: 0 auto;
+      background: #FFFDF8; color: #111827;
+      padding: 20px 18px;
+      border: 1px solid #E5E7EB;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+    .thermal-center { text-align: center; }
+    .thermal-hr { border: none; border-top: 1px dashed #9CA3AF; margin: 10px 0; }
+    .thermal-row { display: flex; justify-content: space-between; gap: 8px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+      z-index: 200;
+      background: #1C1917; color: #FFF;
+      padding: 10px 16px; border-radius: 12px;
+      font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: var(--shadow-lg);
+      opacity: 0; pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+    .svg-chart { width: 100%; height: auto; display: block; }
+  </style>
+</head>
+<body>
+  <!-- Preview Toolbar -->
+  <div class="preview-bar">
+    <div class="preview-badge">
+      <span class="preview-dot"></span>
+      <span>RasaBhojan UI Preview · <strong>Bills &amp; History</strong> (Interactive Mockup — No App Code Changed)</span>
+    </div>
+    <div class="preview-controls">
+      <div class="pv-group" title="Switch Viewport">
+        <button class="pv-btn active" onclick="setDevice('desktop', this)">Desktop</button>
+        <button class="pv-btn" onclick="setDevice('tablet', this)">Tablet</button>
+        <button class="pv-btn" onclick="setDevice('mobile', this)">Mobile</button>
+      </div>
+      <div class="pv-group" title="Switch Theme">
+        <button class="pv-btn active" id="btn-light" onclick="setTheme('light', this)">Warm Light</button>
+        <button class="pv-btn" id="btn-dark" onclick="setTheme('dark', this)">Dark Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="viewport-stage" id="stage">
+    <div class="app-frame">
+      <!-- RasaBhojan Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-card">
+          <div class="brand-header">
+            <div class="brand-logo">
+              <div class="brand-mark">RB</div>
+              <div class="brand-meta">
+                <div class="brand-name">RasaBhojan</div>
+                <div class="brand-sub">Gourmet Coffee House</div>
+              </div>
+            </div>
+            <button class="collapse-btn" onclick="toggleSidebar()" title="Collapse sidebar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+          </div>
+          <nav class="nav-scroll">
+            <button class="nav-item" onclick="showToast('Preview focused on Bills & History')">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>
+              <span class="nav-label">POS Terminal</span>
+            </button>
+            <button class="nav-item" onclick="showToast('Preview focused on Bills & History')">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h16M6 10v8M18 10v8M3 14h18"/></svg>
+              <span class="nav-label">Tables &amp; KOT</span>
+            </button>
+            <button class="nav-item active">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-3 2-3-2-3 2-3-2-3 2Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+              <span class="nav-label">Bills &amp; History</span>
+            </button>
+            <button class="nav-item" onclick="showToast('Preview focused on Bills & History')">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4a7 7 0 0 0-7 7v4h14v-4a7 7 0 0 0-7-7Z"/><path d="M3 18h18"/></svg>
+              <span class="nav-label">Kitchen Monitor</span>
+            </button>
+            <div class="nav-section">Admin Masters</div>
+            <button class="nav-item" onclick="showToast('Preview focused on Bills & History')">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+              <span class="nav-label">Company Master</span>
+            </button>
+            <button class="nav-item" onclick="showToast('Preview focused on Bills & History')">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+              <span class="nav-label">User Master</span>
+            </button>
+            <button class="nav-item" onclick="showToast('Preview focused on Bills & History')">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              <span class="nav-label">Stock &amp; Inventory</span>
+            </button>
+          </nav>
+          <div class="user-pill">
+            <div class="avatar">AD</div>
+            <div class="user-pill-text">
+              <div class="user-name">Admin User</div>
+              <div class="user-role">ADMIN · Full Access</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Screen -->
+      <main class="main">
+        <!-- Page Header -->
+        <header class="page-header">
+          <div class="header-left">
+            <button class="mobile-menu-btn" onclick="showToast('Navigation drawer opens on tablet/mobile')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+            </button>
+            <div>
+              <div class="eyebrow">
+                <span>REPORTS &amp; LEDGER</span>
+                <span class="live-pill" id="header-badge">● Today · 14 Bills</span>
+              </div>
+              <h1 class="page-title heading-font">Bills &amp; History</h1>
+              <p class="page-sub">Inspect receipts, edit or void invoices, track GST, and analyze sales performance.</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-icon" onclick="refreshData()" title="Refresh">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
+            <button class="btn" onclick="exportCsv()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export CSV
+            </button>
+            <button class="btn btn-primary" onclick="showToast('Generated Sales_Report_20261204.pdf')">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              Export PDF
+            </button>
+          </div>
+        </header>
+
+        <!-- Date Filter Strip (Always Visible!) -->
+        <section class="date-strip">
+          <div class="date-pills" id="date-pills">
+            <button class="date-pill active" data-period="today" onclick="setPeriod('today', this)">Today</button>
+            <button class="date-pill" data-period="yesterday" onclick="setPeriod('yesterday', this)">Yesterday</button>
+            <button class="date-pill" data-period="week" onclick="setPeriod('week', this)">This Week</button>
+            <button class="date-pill" data-period="month" onclick="setPeriod('month', this)">This Month</button>
+            <button class="date-pill" data-period="wow" onclick="setPeriod('wow', this)">Week vs Week</button>
+            <button class="date-pill" data-period="yoy" onclick="setPeriod('yoy', this)">Year vs Year</button>
+            <button class="date-pill" data-period="custom" onclick="setPeriod('custom', this)">Custom Range</button>
+          </div>
+          <div class="date-range-badge" id="date-range-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>04 Dec 2026</span>
+          </div>
+        </section>
+
+        <!-- 4-Card KPI Strip -->
+        <section class="kpi-grid" id="kpi-grid"></section>
+
+        <!-- Workspace Tabs -->
+        <div class="workspace-nav">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="ledger" onclick="switchTab('ledger', this)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-3 2-3-2-3 2-3-2-3 2Z"/></svg>
+              Bill History
+              <span class="tab-count num" id="tab-bill-count">14</span>
+            </button>
+            <button class="tab-btn" data-tab="overview" onclick="switchTab('overview', this)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              Sales Overview
+            </button>
+            <button class="tab-btn" data-tab="insights" onclick="switchTab('insights', this)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 10 10h-10Z"/></svg>
+              Item &amp; Table Insights
+            </button>
+          </div>
+          <div class="tax-summary-inline num" id="tax-inline"></div>
+        </div>
+
+        <!-- TAB 1: BILL HISTORY (Master-Detail Split View) -->
+        <section id="view-ledger" class="split-workspace">
+          <!-- Left: Searchable Sortable Ledger Table -->
+          <div class="card">
+            <div class="ledger-toolbar">
+              <div class="toolbar-top">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="search-input" class="search-input" type="text" placeholder="Search bill #, table, cover, or item..." oninput="onSearchInput(this.value)" />
+                  <span class="kbd-hint">/</span>
+                </div>
+                <div class="chip-group">
+                  <button class="filter-chip active" data-status="ALL" onclick="setStatusFilter('ALL', this)">All Status</button>
+                  <button class="filter-chip" data-status="PAID" onclick="setStatusFilter('PAID', this)">Paid</button>
+                  <button class="filter-chip" data-status="CANCELLED" onclick="setStatusFilter('CANCELLED', this)">Cancelled</button>
+                </div>
+              </div>
+              <div class="filter-row">
+                <div class="chip-group">
+                  <button class="filter-chip active" data-pay="ALL" onclick="setPayFilter('ALL', this)">All Modes</button>
+                  <button class="filter-chip" data-pay="CASH" onclick="setPayFilter('CASH', this)"><span class="chip-dot" style="background:var(--success)"></span>Cash</button>
+                  <button class="filter-chip" data-pay="UPI" onclick="setPayFilter('UPI', this)"><span class="chip-dot" style="background:var(--info)"></span>UPI</button>
+                  <button class="filter-chip" data-pay="CARD" onclick="setPayFilter('CARD', this)"><span class="chip-dot" style="background:var(--warning)"></span>Card</button>
+                </div>
+                <div class="chip-group">
+                  <button class="filter-chip active" data-type="ALL" onclick="setTypeFilter('ALL', this)">All Orders</button>
+                  <button class="filter-chip" data-type="DINE_IN" onclick="setTypeFilter('DINE_IN', this)">Dine-In</button>
+                  <button class="filter-chip" data-type="TAKEAWAY" onclick="setTypeFilter('TAKEAWAY', this)">Takeaway</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Desktop Table -->
+            <div class="table-wrap">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th class="sortable" onclick="toggleSort('billNo')">Bill # <span id="sort-billNo"></span></th>
+                    <th class="sortable" onclick="toggleSort('time')">Date &amp; Time <span id="sort-time">↓</span></th>
+                    <th>Table / Cover</th>
+                    <th>Items</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th class="right sortable" onclick="toggleSort('amount')">Total (₹) <span id="sort-amount"></span></th>
+                    <th class="right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ledger-tbody"></tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div class="mobile-bills-list" id="mobile-bills-list"></div>
+
+            <!-- Pagination Footer -->
+            <div class="table-footer">
+              <span class="num" id="page-info">Showing 1–8 of 14 bills</span>
+              <div class="pager">
+                <select id="page-size" onchange="changePageSize(this.value)">
+                  <option value="8" selected>8 / page</option>
+                  <option value="12">12 / page</option>
+                  <option value="25">25 / page</option>
+                </select>
+                <button class="btn btn-sm" id="prev-page" onclick="stepPage(-1)">Prev</button>
+                <button class="btn btn-sm" id="next-page" onclick="stepPage(1)">Next</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Live Sticky Receipt Inspector -->
+          <aside class="inspector-card" id="inspector-card"></aside>
+        </section>
+
+        <!-- TAB 2: SALES OVERVIEW -->
+        <section id="view-overview" class="hidden">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="insight-banner">
+              <div class="insight-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Z"/><path d="M9 21h6"/></svg>
+              </div>
+              <div id="overview-insight-text"><strong>Live Payment Insight:</strong> UPI leads your counter at 54% of net revenue. Peak rush happened between 7:00 PM – 9:00 PM.</div>
+            </div>
+
+            <div class="analytics-grid">
+              <div class="chart-card span-8">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title" id="trend-title">Hourly Sales Trend</div>
+                    <div class="chart-sub" id="trend-sub">Net settled revenue across operating hours (cancelled bills excluded)</div>
+                  </div>
+                  <div class="pv-group" style="background:var(--surface-soft); border-color:var(--border);">
+                    <button class="pv-btn active" id="metric-rev" onclick="setChartMetric('rev', this)" style="color:var(--ink);">Revenue (₹)</button>
+                    <button class="pv-btn" id="metric-ord" onclick="setChartMetric('ord', this)" style="color:var(--ink-muted);">Orders</button>
+                  </div>
+                </div>
+                <div id="trend-chart-container"></div>
+              </div>
+
+              <div class="chart-card span-4">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Payment Split</div>
+                    <div class="chart-sub">Share of settled bills by tender</div>
+                  </div>
+                </div>
+                <div id="payment-donut-container"></div>
+              </div>
+
+              <div class="chart-card span-6">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Hourly Busy Hours</div>
+                    <div class="chart-sub">Peak dining &amp; takeaway throughput by hour</div>
+                  </div>
+                </div>
+                <div id="hourly-chart-container"></div>
+              </div>
+
+              <div class="chart-card span-6">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Tax &amp; Audit Summary</div>
+                    <div class="chart-sub">GST &amp; reconciliation breakdown for this period</div>
+                  </div>
+                </div>
+                <div class="audit-rows num" id="audit-summary-rows"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ITEM & TABLE INSIGHTS -->
+        <section id="view-insights" class="hidden">
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="insight-banner" style="border-left-color: #0D9488;">
+              <div class="insight-icon" style="background: rgba(13,148,136,0.12); color:#0D9488;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div><strong>Performance Highlight:</strong> <em>Hot Beverages</em> &amp; <em>South Indian</em> drive 63% of revenue. Table <strong>T-04</strong> &amp; <strong>Takeaway</strong> generated the highest volume today.</div>
+            </div>
+
+            <div class="analytics-grid">
+              <div class="chart-card span-6">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Sales by Category</div>
+                    <div class="chart-sub">Menu group contribution across valid bills</div>
+                  </div>
+                </div>
+                <div id="category-chart-container"></div>
+              </div>
+
+              <div class="chart-card span-6">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Top Selling Items</div>
+                    <div class="chart-sub">Ranked by item revenue &amp; quantity sold</div>
+                  </div>
+                </div>
+                <div class="rank-list num" id="top-items-container"></div>
+              </div>
+
+              <div class="chart-card span-6">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Table-wise Sales</div>
+                    <div class="chart-sub">Dine-in tables vs Takeaway counter</div>
+                  </div>
+                </div>
+                <div class="rank-list num" id="table-sales-container"></div>
+              </div>
+
+              <div class="chart-card span-6">
+                <div class="chart-head">
+                  <div>
+                    <div class="chart-title">Cover-wise Sales</div>
+                    <div class="chart-sub">Split checks tracked per seat/cover</div>
+                  </div>
+                </div>
+                <div class="cover-grid num" id="cover-sales-container"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Edit Bill Modal -->
+  <div class="modal-backdrop" id="edit-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span id="edit-modal-title">Edit Bill</span>
+        </div>
+        <button class="icon-action" onclick="closeModal('edit-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="edit-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('edit-modal')">Discard</button>
+        <button class="btn btn-primary" id="save-edit-btn" onclick="saveEditedBill()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cancel Confirmation Modal -->
+  <div class="modal-backdrop" id="cancel-modal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-head">
+        <div class="modal-title" style="color:var(--danger);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          Cancel Bill?
+        </div>
+        <button class="icon-action" onclick="closeModal('cancel-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="cancel-modal-body" style="font-size:13.5px; line-height:1.5; color:var(--ink-muted);"></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('cancel-modal')">Keep Bill</button>
+        <button class="btn btn-primary" style="background:var(--danger); border-color:var(--danger); color:#FFF;" onclick="confirmCancelBill()">Cancel Bill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thermal Print Preview Modal -->
+  <div class="modal-backdrop" id="print-modal">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-head">
+        <div class="modal-title">80mm Thermal Receipt</div>
+        <button class="icon-action" onclick="closeModal('print-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="print-modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('print-modal')">Close</button>
+        <button class="btn btn-primary" onclick="closeModal('print-modal'); showToast('Sent receipt to printer')">Print Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const COVER_COLORS = ['#2563EB', '#EA580C', '#CA8A04', '#DB2777', '#0D9488', '#7C3AED'];
+
+    const BASE_BILLS = [
+      { id: 'b14', billNumber: 'RB-1048', timeLabel: '04 Dec, 06:42 PM', hour: 18, ts: 1796390520, tableName: 'T-04', coverNumber: 2, coverLabel: 'Window Duo', orderType: 'DINE_IN', paymentMode: 'UPI', status: 'paid', cashier: 'Karthik', discount: 0,
+        items: [
+          { id: 'i1', name: 'Ghee Roast Masala Dosa', cat: 'South Indian', qty: 2, rate: 160, gst: 5 },
+          { id: 'i2', name: 'Madras Filter Coffee', cat: 'Hot Beverages', qty: 2, rate: 75, gst: 5 },
+          { id: 'i3', name: 'Crispy Medu Vada (2 pcs)', cat: 'Snacks', qty: 1, rate: 110, gst: 5 }
+        ]
+      },
+      { id: 'b13', billNumber: 'RB-1047', timeLabel: '04 Dec, 06:18 PM', hour: 18, ts: 1796389080, tableName: null, coverNumber: null, orderType: 'TAKEAWAY', paymentMode: 'CASH', status: 'paid', cashier: 'Karthik', discount: 40,
+        items: [
+          { id: 'i4', name: 'Paneer Tikka Panini', cat: 'Sandwiches', qty: 2, rate: 220, gst: 5 },
+          { id: 'i5', name: 'Iced Caramel Latte', cat: 'Cold Coffee', qty: 2, rate: 185, gst: 5 }
+        ]
+      },
+      { id: 'b12', billNumber: 'RB-1046', timeLabel: '04 Dec, 05:54 PM', hour: 17, ts: 1796387640, tableName: 'T-02', coverNumber: 1, coverLabel: 'Cover 1', orderType: 'DINE_IN', paymentMode: 'CARD', status: 'paid', cashier: 'Meera', discount: 0,
+        items: [
+          { id: 'i6', name: 'Artisan Cold Brew', cat: 'Cold Coffee', qty: 2, rate: 190, gst: 5 },
+          { id: 'i7', name: 'Tiramisu Jar', cat: 'Desserts', qty: 2, rate: 240, gst: 5 },
+          { id: 'i8', name: 'Garlic Herb Bruschetta', cat: 'Snacks', qty: 1, rate: 210, gst: 5 }
+        ]
+      },
+      { id: 'b11', billNumber: 'RB-1045', timeLabel: '04 Dec, 05:12 PM', hour: 17, ts: 1796385120, tableName: 'T-07', coverNumber: null, orderType: 'DINE_IN', paymentMode: 'UPI', status: 'paid', cashier: 'Karthik', discount: 100,
+        items: [
+          { id: 'i9', name: 'Classic Veg Club Sandwich', cat: 'Sandwiches', qty: 3, rate: 210, gst: 5 },
+          { id: 'i10', name: 'Hazelnut Cappuccino', cat: 'Hot Beverages', qty: 3, rate: 165, gst: 5 },
+          { id: 'i11', name: 'Dark Chocolate Brownie', cat: 'Desserts', qty: 2, rate: 150, gst: 5 }
+        ]
+      },
+      { id: 'b10', billNumber: 'RB-1044', timeLabel: '04 Dec, 04:39 PM', hour: 16, ts: 1796383140, tableName: 'T-01', coverNumber: null, orderType: 'DINE_IN', paymentMode: 'CASH', status: 'cancelled', cashier: 'Meera', discount: 0,
+        items: [
+          { id: 'i12', name: 'Cappuccino', cat: 'Hot Beverages', qty: 2, rate: 140, gst: 5 },
+          { id: 'i13', name: 'Butter Croissant', cat: 'Desserts', qty: 1, rate: 130, gst: 5 }
+        ]
+      },
+      { id: 'b9', billNumber: 'RB-1043', timeLabel: '04 Dec, 04:05 PM', hour: 16, ts: 1796381100, tableName: null, coverNumber: null, orderType: 'TAKEAWAY', paymentMode: 'UPI', status: 'paid', cashier: 'Karthik', discount: 0,
+        items: [
+          { id: 'i14', name: 'Madras Filter Coffee', cat: 'Hot Beverages', qty: 4, rate: 75, gst: 5 },
+          { id: 'i15', name: 'Masala Bun Maska', cat: 'Snacks', qty: 3, rate: 85, gst: 5 }
+        ]
+      },
+      { id: 'b8', billNumber: 'RB-1042', timeLabel: '04 Dec, 03:22 PM', hour: 15, ts: 1796378520, tableName: 'T-05', coverNumber: 3, coverLabel: 'Patio 3', orderType: 'DINE_IN', paymentMode: 'UPI', status: 'paid', cashier: 'Meera', discount: 50,
+        items: [
+          { id: 'i16', name: 'Podi Idli Platter', cat: 'South Indian', qty: 2, rate: 145, gst: 5 },
+          { id: 'i17', name: 'Fresh Lime Mint Cooler', cat: 'Cold Coffee', qty: 2, rate: 120, gst: 5 }
+        ]
+      },
+      { id: 'b7', billNumber: 'RB-1041', timeLabel: '04 Dec, 02:14 PM', hour: 14, ts: 1796374440, tableName: 'T-04', coverNumber: 1, coverLabel: 'Cover 1', orderType: 'DINE_IN', paymentMode: 'CARD', status: 'paid', cashier: 'Karthik', discount: 0,
+        items: [
+          { id: 'i18', name: 'Bisi Bele Bath Bowl', cat: 'South Indian', qty: 2, rate: 195, gst: 5 },
+          { id: 'i19', name: 'Curd Rice Tadka', cat: 'South Indian', qty: 1, rate: 155, gst: 5 },
+          { id: 'i20', name: 'Madras Filter Coffee', cat: 'Hot Beverages', qty: 2, rate: 75, gst: 5 }
+        ]
+      },
+      { id: 'b6', billNumber: 'RB-1040', timeLabel: '04 Dec, 01:40 PM', hour: 13, ts: 1796372400, tableName: 'T-03', coverNumber: 2, coverLabel: 'Cover 2', orderType: 'DINE_IN', paymentMode: 'UPI', status: 'paid', cashier: 'Meera', discount: 0,
+        items: [
+          { id: 'i21', name: 'Ghee Roast Masala Dosa', cat: 'South Indian', qty: 3, rate: 160, gst: 5 },
+          { id: 'i22', name: 'Onion Uttapam', cat: 'South Indian', qty: 1, rate: 150, gst: 5 },
+          { id: 'i23', name: 'Badam Milk', cat: 'Hot Beverages', qty: 2, rate: 110, gst: 5 }
+        ]
+      },
+      { id: 'b5', billNumber: 'RB-1039', timeLabel: '04 Dec, 12:55 PM', hour: 12, ts: 1796369700, tableName: null, coverNumber: null, orderType: 'TAKEAWAY', paymentMode: 'CASH', status: 'paid', cashier: 'Karthik', discount: 0,
+        items: [
+          { id: 'i24', name: 'Mini Tiffin Combo', cat: 'South Indian', qty: 2, rate: 210, gst: 5 }
+        ]
+      },
+      { id: 'b4', billNumber: 'RB-1038', timeLabel: '04 Dec, 11:32 AM', hour: 11, ts: 1796364720, tableName: 'T-02', coverNumber: null, orderType: 'DINE_IN', paymentMode: 'UPI', status: 'paid', cashier: 'Meera', discount: 0,
+        items: [
+          { id: 'i25', name: 'Avocado Toast Sourdough', cat: 'Sandwiches', qty: 2, rate: 270, gst: 5 },
+          { id: 'i26', name: 'Flat White', cat: 'Hot Beverages', qty: 2, rate: 155, gst: 5 }
+        ]
+      },
+      { id: 'b3', billNumber: 'RB-1037', timeLabel: '04 Dec, 10:48 AM', hour: 10, ts: 1796362080, tableName: 'T-06', coverNumber: null, orderType: 'DINE_IN', paymentMode: 'CASH', status: 'paid', cashier: 'Karthik', discount: 25,
+        items: [
+          { id: 'i27', name: 'Rava Kesari', cat: 'Desserts', qty: 2, rate: 95, gst: 5 },
+          { id: 'i28', name: 'Idli Vada Combo', cat: 'South Indian', qty: 2, rate: 130, gst: 5 }
+        ]
+      },
+      { id: 'b2', billNumber: 'RB-1036', timeLabel: '04 Dec, 09:40 AM', hour: 9, ts: 1796358000, tableName: null, coverNumber: null, orderType: 'TAKEAWAY', paymentMode: 'UPI', status: 'cancelled', cashier: 'Meera', discount: 0,
+        items: [
+          { id: 'i29', name: 'Cappuccino', cat: 'Hot Beverages', qty: 1, rate: 140, gst: 5 }
+        ]
+      },
+      { id: 'b1', billNumber: 'RB-1035', timeLabel: '04 Dec, 09:05 AM', hour: 9, ts: 1796355900, tableName: 'T-01', coverNumber: 1, coverLabel: 'Morning Booth', orderType: 'DINE_IN', paymentMode: 'CASH', status: 'paid', cashier: 'Karthik', discount: 0,
+        items: [
+          { id: 'i30', name: 'Madras Filter Coffee', cat: 'Hot Beverages', qty: 3, rate: 75, gst: 5 },
+          { id: 'i31', name: 'Ghee Pongal', cat: 'South Indian', qty: 2, rate: 135, gst: 5 }
+        ]
+      }
+    ];
+
+    const PERIOD_CONFIG = {
+      today: { label: '04 Dec 2026', title: 'Today', mult: 1, trend: '+12.4% vs prev' },
+      yesterday: { label: '03 Dec 2026', title: 'Yesterday', mult: 0.92, trend: '+4.1% vs prior' },
+      week: { label: '28 Nov – 04 Dec', title: 'This Week', mult: 6.4, trend: '+9.8% vs last wk' },
+      month: { label: '01 Dec – 04 Dec', title: 'This Month', mult: 4.1, trend: '+16.2% MoM' },
+      wow: { label: 'Week vs Last Week', title: 'Week Comparison', mult: 6.4, trend: '+11.3% WoW' },
+      yoy: { label: '2026 vs 2025', title: 'Year Comparison', mult: 42.0, trend: '+24.7% YoY' },
+      custom: { label: '20 Nov – 04 Dec', title: 'Custom Range', mult: 12.2, trend: '+7.5% vs prior' }
+    };
+
+    let state = {
+      bills: JSON.parse(JSON.stringify(BASE_BILLS)),
+      selectedBillId: 'b14',
+      period: 'today',
+      tab: 'ledger',
+      search: '',
+      payFilter: 'ALL',
+      statusFilter: 'ALL',
+      typeFilter: 'ALL',
+      sortBy: 'time',
+      sortAsc: false,
+      page: 1,
+      pageSize: 8,
+      chartMetric: 'rev',
+      editDraft: null,
+      cancelTargetId: null
+    };
+
+    const fmt = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const fmt2 = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function calcBill(b) {
+      const subtotal = b.items.reduce((s, it) => s + it.qty * it.rate, 0);
+      const tax = b.items.reduce((s, it) => s + it.qty * it.rate * (it.gst / 100), 0);
+      const total = Math.max(0, subtotal + tax - (b.discount || 0));
+      return { subtotal, tax, total };
+    }
+
+    function getFilteredBills() {
+      const q = state.search.trim().toLowerCase();
+      return state.bills
+        .filter(b => {
+          if (state.statusFilter !== 'ALL' && b.status.toUpperCase() !== state.statusFilter) return false;
+          if (state.payFilter !== 'ALL' && b.paymentMode !== state.payFilter) return false;
+          if (state.typeFilter !== 'ALL' && b.orderType !== state.typeFilter) return false;
+          if (q) {
+            const hay = `${b.billNumber} ${b.tableName || 'takeaway'} ${b.coverLabel || ''} ${b.cashier} ${b.items.map(i => i.name).join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          let cmp = 0;
+          if (state.sortBy === 'time') cmp = a.ts - b.ts;
+          else if (state.sortBy === 'billNo') cmp = a.billNumber.localeCompare(b.billNumber);
+          else if (state.sortBy === 'amount') cmp = calcBill(a).total - calcBill(b).total;
+          return state.sortAsc ? cmp : -cmp;
+        });
+    }
+
+    function renderAll() {
+      renderHeaderAndKpis();
+      renderLedger();
+      renderInspector();
+      if (state.tab === 'overview') renderOverviewCharts();
+      if (state.tab === 'insights') renderInsightsCharts();
+    }
+
+    function renderHeaderAndKpis() {
+      const cfg = PERIOD_CONFIG[state.period];
+      const mult = cfg.mult;
+      const valid = state.bills.filter(b => b.status !== 'cancelled');
+      const cancelledCount = state.bills.length - valid.length;
+
+      let netRev = 0, grossSub = 0, totalTax = 0, totalDisc = 0;
+      let cash = 0, upi = 0, card = 0;
+      valid.forEach(b => {
+        const c = calcBill(b);
+        netRev += c.total * mult;
+        grossSub += c.subtotal * mult;
+        totalTax += c.tax * mult;
+        totalDisc += (b.discount || 0) * mult;
+        if (b.paymentMode === 'CASH') cash += c.total * mult;
+        else if (b.paymentMode === 'UPI') upi += c.total * mult;
+        else card += c.total * mult;
+      });
+
+      const orders = Math.round(valid.length * mult);
+      const aov = orders > 0 ? netRev / orders : 0;
+      const cashPct = netRev > 0 ? Math.round((cash / netRev) * 100) : 0;
+      const digi = upi + card;
+      const digiPct = netRev > 0 ? 100 - cashPct : 0;
+
+      document.getElementById('header-badge').textContent = `● ${cfg.title} · ${Math.round(state.bills.length * mult)} Bills`;
+      document.getElementById('date-range-label').querySelector('span').textContent = cfg.label;
+      document.getElementById('tab-bill-count').textContent = state.bills.length;
+
+      document.getElementById('tax-inline').innerHTML = `
+        <span>Subtotal: <strong class="num">${fmt(grossSub)}</strong></span>
+        <span>GST: <strong class="num">${fmt(totalTax)}</strong></span>
+        <span>Discounts: <strong class="num" style="color:var(--danger)">-${fmt(totalDisc)}</strong></span>
+        <span>AOV: <strong class="num">${fmt(aov)}</strong></span>
+      `;
+
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Net Revenue</span>
+            <div class="kpi-icon" style="background:var(--brand-soft); color:var(--brand);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a4.5 4.5 0 0 0 0-9"/></svg>
+            </div>
+          </div>
+          <div class="kpi-val-row">
+            <div class="kpi-val num">${fmt(netRev)}</div>
+            <span class="trend-chip trend-up">↑ ${cfg.trend}</span>
+          </div>
+          <div class="kpi-foot num">Tax ${fmt(totalTax)} · Discount -${fmt(totalDisc)}</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Processed Bills</span>
+            <div class="kpi-icon" style="background:var(--info-bg); color:var(--info);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-3 2-3-2-3 2-3-2-3 2Z"/></svg>
+            </div>
+          </div>
+          <div class="kpi-val-row">
+            <div class="kpi-val num">${orders}</div>
+            <span class="trend-chip trend-muted">${Math.round(cancelledCount * mult)} cancelled</span>
+          </div>
+          <div class="kpi-foot num">Avg. Ticket Value: <strong>${fmt(aov)}</strong></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Cash Drawer</span>
+            <div class="kpi-icon" style="background:var(--success-bg); color:var(--success);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+            </div>
+          </div>
+          <div class="kpi-val-row">
+            <div class="kpi-val num">${fmt(cash)}</div>
+            <span class="trend-chip trend-muted num">${cashPct}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${cashPct}%; background:var(--success);"></div></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Digital (UPI + Card)</span>
+            <div class="kpi-icon" style="background:var(--warning-bg); color:var(--warning);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+            </div>
+          </div>
+          <div class="kpi-val-row">
+            <div class="kpi-val num">${fmt(digi)}</div>
+            <span class="trend-chip trend-muted num">${digiPct}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${netRev ? Math.round((upi/netRev)*100) : 0}%; background:var(--info);"></div>
+            <div class="progress-fill" style="width:${netRev ? Math.round((card/netRev)*100) : 0}%; background:var(--warning);"></div>
+          </div>
+          <div class="kpi-foot num">UPI ${fmt(upi)} · Card ${fmt(card)}</div>
+        </div>
+      `;
+    }
+
+    function renderLedger() {
+      const filtered = getFilteredBills();
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * state.pageSize;
+      const slice = filtered.slice(start, start + state.pageSize);
+
+      ['billNo', 'time', 'amount'].forEach(col => {
+        document.getElementById('sort-' + col).textContent =
+          state.sortBy === col ? (state.sortAsc ? '↑' : '↓') : '';
+      });
+
+      const tbody = document.getElementById('ledger-tbody');
+      const mobileList = document.getElementById('mobile-bills-list');
+
+      if (!slice.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:44px; color:var(--ink-muted);">No matching bills found for the active filters.</td></tr>`;
+        mobileList.innerHTML = `<div style="text-align:center; padding:32px; color:var(--ink-muted); font-size:13px;">No matching bills found.</div>`;
+      } else {
+        tbody.innerHTML = slice.map(b => {
+          const { total: amt } = calcBill(b);
+          const isVoid = b.status === 'cancelled';
+          const selected = b.id === state.selectedBillId;
+          const itemCount = b.items.reduce((s, i) => s + i.qty, 0);
+          const sourceText = b.tableName
+            ? `${b.tableName}${b.coverLabel ? ' · ' + b.coverLabel : ''}`
+            : 'Takeaway';
+          return `
+            <tr class="${selected ? 'selected' : ''} ${isVoid ? 'cancelled-row' : ''}" onclick="selectBill('${b.id}')">
+              <td><div class="bill-no-cell mono ${isVoid ? 'struck' : ''}">#${b.billNumber}</div></td>
+              <td class="num" style="color:var(--ink-muted); font-size:12.5px;">${b.timeLabel}</td>
+              <td><span class="source-tag ${b.tableName ? '' : 'takeaway'}">${sourceText}</span></td>
+              <td class="num" style="color:var(--ink-muted);">${itemCount} items</td>
+              <td><span class="pay-badge pay-${b.paymentMode}">${b.paymentMode}</span></td>
+              <td><span class="status-pill ${isVoid ? 'status-cancelled' : 'status-paid'}">${isVoid ? 'CANCELLED' : 'PAID'}</span></td>
+              <td class="right num" style="font-weight:700;">${fmt2(amt)}</td>
+              <td class="right" onclick="event.stopPropagation()">
+                <div class="row-actions">
+                  <button class="icon-action" title="Print Receipt" onclick="openPrintModal('${b.id}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                  </button>
+                  ${!isVoid ? `
+                  <button class="icon-action" title="Edit Bill" onclick="openEditModal('${b.id}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button class="icon-action danger" title="Cancel Bill" onclick="openCancelModal('${b.id}')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </button>` : ''}
+                </div>
+              </td>
+            </tr>`;
+        }).join('');
+
+        mobileList.innerHTML = slice.map(b => {
+          const { total: amt } = calcBill(b);
+          const isVoid = b.status === 'cancelled';
+          const selected = b.id === state.selectedBillId;
+          return `
+            <div class="mobile-bill-card ${selected ? 'selected' : ''}" onclick="selectBill('${b.id}', true)">
+              <div style="display:flex; flex-direction:column; gap:4px;">
+                <div style="display:flex; align-items:center; gap:7px;">
+                  <strong class="mono" style="${isVoid ? 'text-decoration:line-through;color:var(--ink-muted)' : ''}">#${b.billNumber}</strong>
+                  <span class="status-pill ${isVoid ? 'status-cancelled' : 'status-paid'}">${isVoid ? 'CANCELLED' : 'PAID'}</span>
+                </div>
+                <div style="font-size:12px; color:var(--ink-muted);">${b.timeLabel} · ${b.tableName || 'Takeaway'}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="num" style="font-weight:800; font-size:15px; color:var(--brand);">${fmt(amt)}</div>
+                <div style="margin-top:4px;"><span class="pay-badge pay-${b.paymentMode}">${b.paymentMode}</span></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      document.getElementById('page-info').textContent = total
+        ? `Showing ${start + 1}–${Math.min(start + state.pageSize, total)} of ${total} bills`
+        : '0 bills';
+      document.getElementById('prev-page').disabled = state.page <= 1;
+      document.getElementById('next-page').disabled = state.page >= totalPages;
+    }
+
+    function renderInspector() {
+      const b = state.bills.find(x => x.id === state.selectedBillId) || state.bills[0];
+      if (!b) return;
+      const { subtotal, tax, total } = calcBill(b);
+      const cgst = tax / 2, sgst = tax / 2;
+      const isVoid = b.status === 'cancelled';
+
+      document.getElementById('inspector-card').innerHTML = `
+        <div class="inspector-head">
+          <div class="inspector-title-group">
+            <span class="inspector-eyebrow">Receipt Inspector</span>
+            <div class="inspector-billno mono">
+              #${b.billNumber}
+              <button class="copy-btn" title="Copy Bill #" onclick="showToast('Copied #${b.billNumber}')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+          </div>
+          <span class="status-pill ${isVoid ? 'status-cancelled' : 'status-paid'}" style="font-size:11px; padding:4px 10px;">
+            ${isVoid ? 'CANCELLED' : 'PAID'}
+          </span>
+        </div>
+
+        <div class="receipt-paper">
+          ${isVoid ? `<div class="void-banner">✕ This bill has been voided and excluded from revenue totals.</div>` : ''}
+          <div class="receipt-meta-grid">
+            <div>
+              <div class="meta-k">Date &amp; Time</div>
+              <div class="meta-v num">${b.timeLabel}</div>
+            </div>
+            <div>
+              <div class="meta-k">Payment Mode</div>
+              <div class="meta-v"><span class="pay-badge pay-${b.paymentMode}">${b.paymentMode}</span></div>
+            </div>
+            <div>
+              <div class="meta-k">Order Source</div>
+              <div class="meta-v">${b.tableName ? `Table ${b.tableName}${b.coverLabel ? ' (' + b.coverLabel + ')' : ''}` : 'Takeaway Counter'}</div>
+            </div>
+            <div>
+              <div class="meta-k">Billed By</div>
+              <div class="meta-v">${b.cashier}</div>
+            </div>
+          </div>
+
+          <div class="receipt-items">
+            ${b.items.map(it => `
+              <div class="r-item">
+                <span class="r-qty num">${it.qty}×</span>
+                <div class="r-name-col">
+                  <div class="r-name">${it.name}</div>
+                  <div class="r-sub num">${fmt(it.rate)} each · ${it.gst}% GST</div>
+                </div>
+                <div class="r-amt num">${fmt2(it.qty * it.rate)}</div>
+              </div>`).join('')}
+          </div>
+
+          <div class="receipt-totals num">
+            <div class="t-row"><span>Subtotal</span><strong>${fmt2(subtotal)}</strong></div>
+            <div class="t-row"><span>CGST (2.5%)</span><strong>${fmt2(cgst)}</strong></div>
+            <div class="t-row"><span>SGST (2.5%)</span><strong>${fmt2(sgst)}</strong></div>
+            ${b.discount > 0 ? `<div class="t-row disc"><span>Discount</span><strong>-${fmt2(b.discount)}</strong></div>` : ''}
+            <div class="grand-total-box">
+              <span class="grand-total-label">${isVoid ? 'Voided Amount' : 'Total Paid'}</span>
+              <span class="grand-total-val num">${fmt2(total)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-actions">
+          <button class="btn" onclick="openPrintModal('${b.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Print Receipt
+          </button>
+          <button class="btn" onclick="showToast('Downloaded Invoice_${b.billNumber}.pdf')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download PDF
+          </button>
+          ${!isVoid ? `
+          <button class="btn" style="color:var(--brand); border-color:rgba(234,88,12,0.35);" onclick="openEditModal('${b.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Edit Bill
+          </button>
+          <button class="btn btn-danger-outline" onclick="openCancelModal('${b.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            Cancel Bill
+          </button>` : ''}
+        </div>
+      `;
+    }
+
+    function renderOverviewCharts() {
+      const valid = state.bills.filter(b => b.status !== 'cancelled');
+      const hourMap = {};
+      for (let h = 9; h <= 18; h++) hourMap[h] = { rev: 0, ord: 0 };
+      valid.forEach(b => {
+        if (!hourMap[b.hour]) hourMap[b.hour] = { rev: 0, ord: 0 };
+        hourMap[b.hour].rev += calcBill(b).total;
+        hourMap[b.hour].ord += 1;
+      });
+
+      const hours = Object.keys(hourMap).map(Number).sort((a,b) => a - b);
+      const vals = hours.map(h => state.chartMetric === 'rev' ? hourMap[h].rev : hourMap[h].ord);
+      const maxV = Math.max(1, ...vals) * 1.18;
+      const W = 620, H = 220, padL = 46, padB = 28, padT = 16, padR = 16;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      const pts = vals.map((v, i) => {
+        const x = padL + (i / (hours.length - 1)) * plotW;
+        const y = padT + plotH - (v / maxV) * plotH;
+        return [x, y, v, hours[i]];
+      });
+      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L${pts[pts.length-1][0].toFixed(1)},${padT + plotH} L${pts[0][0].toFixed(1)},${padT + plotH} Z`;
+
+      document.getElementById('trend-chart-container').innerHTML = `
+        <svg class="svg-chart" viewBox="0 0 ${W} ${H}">
+          <defs>
+            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#EA580C" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#EA580C" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          ${[0, 0.25, 0.5, 0.75, 1].map(f => {
+            const y = padT + plotH * (1 - f);
+            const label = state.chartMetric === 'rev' ? '₹' + Math.round(maxV * f) : Math.round(maxV * f);
+            return `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3"/>
+                    <text x="${padL-8}" y="${y+4}" text-anchor="end" font-size="10" fill="var(--ink-muted)">${label}</text>`;
+          }).join('')}
+          <path d="${areaPath}" fill="url(#areaGrad)"/>
+          <path d="${linePath}" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          ${pts.map(([x, y, v, h]) => `
+            <circle cx="${x}" cy="${y}" r="4.5" fill="var(--surface)" stroke="var(--brand)" stroke-width="2.5">
+              <title>${h > 12 ? (h-12)+' PM' : h+' AM'}: ${state.chartMetric === 'rev' ? fmt(v) : v + ' orders'}</title>
+            </circle>
+            <text x="${x}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">${h > 12 ? (h-12)+'p' : h+'a'}</text>
+          `).join('')}
+        </svg>
+      `;
+
+      // Payment Donut
+      let cash = 0, upi = 0, card = 0;
+      valid.forEach(b => {
+        const t = calcBill(b).total;
+        if (b.paymentMode === 'CASH') cash += t;
+        else if (b.paymentMode === 'UPI') upi += t;
+        else card += t;
+      });
+      const tot = Math.max(1, cash + upi + card);
+      const r = 52, cx = 75, cy = 75, circ = 2 * Math.PI * r;
+      const segs = [
+        { label: 'UPI', val: upi, color: 'var(--info)' },
+        { label: 'Cash', val: cash, color: 'var(--success)' },
+        { label: 'Card', val: card, color: 'var(--warning)' }
+      ];
+      let offset = 0;
+      const circles = segs.map(s => {
+        const len = (s.val / tot) * circ;
+        const c = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"/>`;
+        offset += len;
+        return c;
+      }).join('');
+
+      document.getElementById('payment-donut-container').innerHTML = `
+        <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap; justify-content:center;">
+          <svg width="150" height="150" viewBox="0 0 150 150">
+            ${circles}
+            <text x="75" y="71" text-anchor="middle" font-size="10" fill="var(--ink-muted)" font-weight="600">NET</text>
+            <text x="75" y="88" text-anchor="middle" font-size="14" fill="var(--ink)" font-weight="800">${fmt(tot)}</text>
+          </svg>
+          <div style="flex:1; min-width:130px; display:flex; flex-direction:column; gap:10px;">
+            ${segs.map(s => `
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px;">
+                <span style="display:flex; align-items:center; gap:7px; font-weight:600;">
+                  <span style="width:9px; height:9px; border-radius:50%; background:${s.color};"></span>${s.label}
+                </span>
+                <span class="num"><strong>${fmt(s.val)}</strong> <span style="color:var(--ink-muted)">(${Math.round((s.val/tot)*100)}%)</span></span>
+              </div>`).join('')}
+          </div>
+        </div>
+      `;
+
+      // Hourly Peak Bars
+      const maxHRev = Math.max(1, ...hours.map(h => hourMap[h].rev));
+      document.getElementById('hourly-chart-container').innerHTML = `
+        <div style="display:flex; align-items:flex-end; gap:8px; height:170px; padding-top:16px;">
+          ${hours.map(h => {
+            const v = hourMap[h].rev;
+            const pct = Math.max(6, Math.round((v / maxHRev) * 100));
+            const peak = v === maxHRev;
+            return `
+              <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; height:100%; justify-content:flex-end;">
+                <span class="num" style="font-size:10px; color:var(--ink-muted); font-weight:600;">${v > 0 ? Math.round(v/100)/10 + 'k' : ''}</span>
+                <div title="${fmt(v)}" style="width:100%; max-width:28px; height:${pct}%; border-radius:7px 7px 3px 3px; background:${peak ? 'var(--brand)' : 'var(--brand-soft)'}; border:1px solid ${peak ? 'var(--brand)' : 'rgba(234,88,12,0.22)'};"></div>
+                <span style="font-size:10.5px; color:var(--ink-muted);">${h > 12 ? (h-12)+'p' : h+'a'}</span>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+
+      // Audit Summary
+      let sub = 0, tax = 0, disc = 0, voided = 0;
+      state.bills.forEach(b => {
+        const c = calcBill(b);
+        if (b.status === 'cancelled') voided += c.total;
+        else { sub += c.subtotal; tax += c.tax; disc += (b.discount || 0); }
+      });
+      const net = sub + tax - disc;
+      const aov = valid.length ? net / valid.length : 0;
+      document.getElementById('audit-summary-rows').innerHTML = `
+        <div class="audit-row"><span>Gross Settled Revenue</span><strong>${fmt2(net)}</strong></div>
+        <div class="audit-row"><span>Taxable Subtotal (Before GST)</span><strong>${fmt2(sub)}</strong></div>
+        <div class="audit-row"><span>Total GST Collected (CGST + SGST)</span><strong>${fmt2(tax)}</strong></div>
+        <div class="audit-row"><span>Total Discounts Offered</span><strong style="color:var(--danger)">-${fmt2(disc)}</strong></div>
+        <div class="audit-row"><span>Voided / Cancelled Bills Value</span><strong style="color:var(--ink-muted)">${fmt2(voided)}</strong></div>
+        <div class="audit-row"><span>Average Order Value (AOV)</span><strong style="color:var(--brand)">${fmt2(aov)}</strong></div>
+      `;
+    }
+
+    function renderInsightsCharts() {
+      const valid = state.bills.filter(b => b.status !== 'cancelled');
+      const cats = {}, items = {}, tables = {}, covers = {};
+      valid.forEach(b => {
+        const bt = calcBill(b).total;
+        const tbl = b.tableName ? 'Table ' + b.tableName : 'Takeaway';
+        tables[tbl] = (tables[tbl] || 0) + bt;
+        if (b.coverNumber != null) {
+          const ck = `${tbl} · ${b.coverLabel || 'Cover ' + b.coverNumber}`;
+          if (!covers[ck]) covers[ck] = { label: ck, num: b.coverNumber, total: 0, count: 0 };
+          covers[ck].total += bt;
+          covers[ck].count += 1;
+        }
+        b.items.forEach(it => {
+          const line = it.qty * it.rate * (1 + it.gst / 100);
+          cats[it.cat] = (cats[it.cat] || 0) + line;
+          if (!items[it.name]) items[it.name] = { qty: 0, rev: 0 };
+          items[it.name].qty += it.qty;
+          items[it.name].rev += line;
+        });
+      });
+
+      const catColors = ['#EA580C', '#0D9488', '#2563EB', '#CA8A04', '#DB2777'];
+      const catEntries = Object.entries(cats).sort((a,b) => b[1] - a[1]);
+      const catTotal = Math.max(1, catEntries.reduce((s, e) => s + e[1], 0));
+      document.getElementById('category-chart-container').innerHTML = `
+        <div class="rank-list num">
+          ${catEntries.map(([name, val], idx) => {
+            const pct = Math.round((val / catTotal) * 100);
+            const col = catColors[idx % catColors.length];
+            return `
+              <div class="rank-item">
+                <div class="rank-top">
+                  <span class="rank-name"><span style="width:9px; height:9px; border-radius:50%; background:${col};"></span>${name}</span>
+                  <span><strong>${fmt(val)}</strong> <span class="rank-meta">(${pct}%)</span></span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:${col};"></div></div>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+
+      const topItems = Object.entries(items).sort((a,b) => b[1].rev - a[1].rev).slice(0, 6);
+      const maxItem = Math.max(1, ...topItems.map(i => i[1].rev));
+      document.getElementById('top-items-container').innerHTML = topItems.map(([name, d], idx) => `
+        <div class="rank-item">
+          <div class="rank-top">
+            <span class="rank-name"><span class="rank-num ${idx === 0 ? 'top1' : ''}">${idx + 1}</span>${name}</span>
+            <span><strong>${fmt(d.rev)}</strong> <span class="rank-meta">· ${d.qty} sold</span></span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.round((d.rev/maxItem)*100)}%; background:var(--brand);"></div></div>
+        </div>
+      `).join('');
+
+      const tableEntries = Object.entries(tables).sort((a,b) => b[1] - a[1]);
+      const maxTbl = Math.max(1, ...tableEntries.map(t => t[1]));
+      document.getElementById('table-sales-container').innerHTML = tableEntries.map(([name, val]) => `
+        <div class="rank-item">
+          <div class="rank-top">
+            <span class="rank-name">${name}</span>
+            <strong>${fmt(val)}</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.round((val/maxTbl)*100)}%; background:var(--info);"></div></div>
+        </div>
+      `).join('');
+
+      const coverList = Object.values(covers).sort((a,b) => b.total - a.total);
+      document.getElementById('cover-sales-container').innerHTML = coverList.map(c => {
+        const col = COVER_COLORS[(c.num - 1) % COVER_COLORS.length];
+        return `
+          <div class="cover-tile">
+            <div class="cover-badge" style="color:${col};"><span class="cover-dot" style="background:${col};"></span>${c.label}</div>
+            <div style="font-size:18px; font-weight:800;" class="num">${fmt(c.total)}</div>
+            <div style="font-size:11.5px; color:var(--ink-muted);">${c.count} settled bill${c.count > 1 ? 's' : ''}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Interactions ──
+    function selectBill(id, scrollOnMobile) {
+      state.selectedBillId = id;
+      renderLedger();
+      renderInspector();
+      if (scrollOnMobile) {
+        document.getElementById('inspector-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function setPeriod(period, btn) {
+      state.period = period;
+      document.querySelectorAll('#date-pills .date-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderAll();
+    }
+
+    function switchTab(tab, btn) {
+      state.tab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['ledger', 'overview', 'insights'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      renderAll();
+    }
+
+    function onSearchInput(v) { state.search = v; state.page = 1; renderLedger(); }
+    function setPayFilter(mode, btn) {
+      state.payFilter = mode; state.page = 1;
+      document.querySelectorAll('[data-pay]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); renderLedger();
+    }
+    function setStatusFilter(s, btn) {
+      state.statusFilter = s; state.page = 1;
+      document.querySelectorAll('[data-status]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); renderLedger();
+    }
+    function setTypeFilter(t, btn) {
+      state.typeFilter = t; state.page = 1;
+      document.querySelectorAll('[data-type]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); renderLedger();
+    }
+    function toggleSort(col) {
+      if (state.sortBy === col) state.sortAsc = !state.sortAsc;
+      else { state.sortBy = col; state.sortAsc = false; }
+      renderLedger();
+    }
+    function changePageSize(sz) { state.pageSize = Number(sz); state.page = 1; renderLedger(); }
+    function stepPage(delta) { state.page += delta; renderLedger(); }
+    function setChartMetric(m, btn) {
+      state.chartMetric = m;
+      document.getElementById('metric-rev').classList.toggle('active', m === 'rev');
+      document.getElementById('metric-ord').classList.toggle('active', m === 'ord');
+      renderOverviewCharts();
+    }
+
+    // ── Edit / Cancel / Print Modals ──
+    function openEditModal(id) {
+      const b = state.bills.find(x => x.id === id);
+      if (!b) return;
+      state.editDraft = JSON.parse(JSON.stringify(b));
+      document.getElementById('edit-modal-title').textContent = `Edit Bill #${b.billNumber}`;
+      renderEditModalBody();
+      document.getElementById('edit-modal').classList.add('open');
+    }
+
+    function renderEditModalBody() {
+      const d = state.editDraft;
+      const { subtotal, tax, total } = calcBill(d);
+      document.getElementById('save-edit-btn').disabled = d.items.length === 0;
+      document.getElementById('edit-modal-body').innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          ${d.items.length === 0 ? `<p style="color:var(--danger); text-align:center; padding:18px 0;">All items removed — cancel the bill instead.</p>` :
+            d.items.map((it, idx) => `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+                <div style="flex:1;">
+                  <div style="font-size:13.5px; font-weight:600;">${it.name}</div>
+                  <div style="font-size:11.5px; color:var(--ink-muted);" class="num">${fmt(it.rate)} each</div>
+                </div>
+                <div class="qty-stepper">
+                  <button class="qty-btn" onclick="adjDraftQty(${idx}, -1)">−</button>
+                  <span class="num" style="min-width:22px; text-align:center; font-weight:700;">${it.qty}</span>
+                  <button class="qty-btn" onclick="adjDraftQty(${idx}, 1)">+</button>
+                </div>
+                <button class="icon-action danger" onclick="adjDraftQty(${idx}, -999)" title="Remove item">✕</button>
+              </div>`).join('')}
+          <div class="receipt-totals num" style="padding-top:6px;">
+            <div class="t-row"><span>Subtotal</span><strong>${fmt2(subtotal)}</strong></div>
+            <div class="t-row"><span>Tax (5% GST)</span><strong>${fmt2(tax)}</strong></div>
+            ${d.discount > 0 ? `<div class="t-row disc"><span>Discount</span><strong>-${fmt2(d.discount)}</strong></div>` : ''}
+            <div class="grand-total-box">
+              <span class="grand-total-label">New Total</span>
+              <span class="grand-total-val num">${fmt2(total)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function adjDraftQty(idx, delta) {
+      const it = state.editDraft.items[idx];
+      it.qty += delta;
+      if (it.qty <= 0) state.editDraft.items.splice(idx, 1);
+      renderEditModalBody();
+    }
+
+    function saveEditedBill() {
+      const idx = state.bills.findIndex(x => x.id === state.editDraft.id);
+      if (idx >= 0) state.bills[idx] = state.editDraft;
+      closeModal('edit-modal');
+      renderAll();
+      showToast(`Bill #${state.editDraft.billNumber} updated`);
+    }
+
+    function openCancelModal(id) {
+      const b = state.bills.find(x => x.id === id);
+      if (!b) return;
+      state.cancelTargetId = id;
+      const { total } = calcBill(b);
+      document.getElementById('cancel-modal-body').innerHTML =
+        `Bill <strong class="mono" style="color:var(--ink)">#${b.billNumber}</strong> (<strong class="num" style="color:var(--ink)">${fmt2(total)}</strong>) will be marked <strong>CANCELLED</strong> and excluded from revenue totals. It stays visible in the audit ledger.`;
+      document.getElementById('cancel-modal').classList.add('open');
+    }
+
+    function confirmCancelBill() {
+      const b = state.bills.find(x => x.id === state.cancelTargetId);
+      if (b) {
+        b.status = 'cancelled';
+        closeModal('cancel-modal');
+        renderAll();
+        showToast(`Bill #${b.billNumber} cancelled`);
+      }
+    }
+
+    function openPrintModal(id) {
+      const b = state.bills.find(x => x.id === id);
+      if (!b) return;
+      const { subtotal, tax, total } = calcBill(b);
+      document.getElementById('print-modal-body').innerHTML = `
+        <div class="thermal-sheet">
+          <div class="thermal-center">
+            <div style="font-weight:700; font-size:14px;">RASABHOJAN</div>
+            <div>Gourmet Coffee House</div>
+            <div>GSTIN: 29AABCR1234F1Z5</div>
+          </div>
+          <hr class="thermal-hr"/>
+          <div class="thermal-row"><span>Bill: #${b.billNumber}</span><span>${b.paymentMode}</span></div>
+          <div class="thermal-row"><span>${b.timeLabel}</span><span>${b.tableName || 'Takeaway'}</span></div>
+          <hr class="thermal-hr"/>
+          ${b.items.map(it => `
+            <div class="thermal-row">
+              <span>${it.qty}x ${it.name.slice(0,20)}</span>
+              <span>${(it.qty * it.rate).toFixed(2)}</span>
+            </div>`).join('')}
+          <hr class="thermal-hr"/>
+          <div class="thermal-row"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
+          <div class="thermal-row"><span>CGST + SGST</span><span>${tax.toFixed(2)}</span></div>
+          ${b.discount > 0 ? `<div class="thermal-row"><span>Discount</span><span>-${b.discount.toFixed(2)}</span></div>` : ''}
+          <div class="thermal-row" style="font-weight:700; font-size:13px; margin-top:4px;">
+            <span>TOTAL</span><span>Rs. ${total.toFixed(2)}</span>
+          </div>
+          <hr class="thermal-hr"/>
+          <div class="thermal-center">${b.status === 'cancelled' ? '*** VOIDED BILL ***' : 'Thank you! Visit again.'}</div>
+        </div>
+      `;
+      document.getElementById('print-modal').classList.add('open');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+    function setTheme(mode, btn) {
+      document.body.classList.toggle('dark', mode === 'dark');
+      document.getElementById('btn-light').classList.toggle('active', mode === 'light');
+      document.getElementById('btn-dark').classList.toggle('active', mode === 'dark');
+      if (state.tab === 'overview') renderOverviewCharts();
+    }
+    function setDevice(mode, btn) {
+      const stage = document.getElementById('stage');
+      stage.className = 'viewport-stage' + (mode === 'desktop' ? '' : ` device-framed device-${mode}`);
+      btn.parentElement.querySelectorAll('.pv-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function refreshData() { renderAll(); showToast('Refreshed bills & analytics'); }
+    function exportCsv() {
+      const rows = [['Bill #', 'Date', 'Source', 'Payment', 'Status', 'Total']];
+      getFilteredBills().forEach(b => {
+        rows.push([b.billNumber, b.timeLabel, b.tableName || 'Takeaway', b.paymentMode, b.status.toUpperCase(), calcBill(b).total.toFixed(2)]);
+      });
+      const csv = rows.map(r => r.map(x => `"${x}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'rasabhojan_bills_preview.csv';
+      a.click();
+      showToast('Exported CSV for current filter');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        document.getElementById('search-input').focus();
+      } else if (e.key === 'Escape') {
+        ['edit-modal', 'cancel-modal', 'print-modal'].forEach(closeModal);
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

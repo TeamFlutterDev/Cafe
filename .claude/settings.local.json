@@ -37,6 +37,7 @@
     ]
   },
   "disabledMcpjsonServers": [
-    "supabase"
+    "supabase",
+    "figma"
   ]
 }
