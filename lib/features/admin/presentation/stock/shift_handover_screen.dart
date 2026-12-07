@@ -162,22 +162,29 @@ class _ShiftHandoverScreenState extends ConsumerState<ShiftHandoverScreen> {
       return;
     }
     final actualConsumption = start - end;
+    // KOT triggers already deducted `theoretical`. Only post the unrecorded
+    // variance (`theoretical - actualConsumption`) so consumption isn't
+    // deducted twice.
+    final variance = actualConsumption - theoretical;
+    final netAdjustment = -variance;
     setState(() => _busy = true);
     final user = ref.read(authStateProvider).value!;
     try {
-      await Backend.submitStockAdjustment(
-        companyId: user.companyId,
-        rawMaterialId: _materialId!,
-        qty: -actualConsumption, // negative: consumption
-        movementType: 'adjustment',
-        note: 'shift handover',
-        shiftLabel: _shift,
-        staffId: _staffId,
-      );
+      if (netAdjustment != 0) {
+        await Backend.submitStockAdjustment(
+          companyId: user.companyId,
+          rawMaterialId: _materialId!,
+          qty: netAdjustment,
+          movementType: 'handover_variance',
+          note:
+              'shift handover (actual ${_fmt(actualConsumption)} vs theo ${_fmt(theoretical)})',
+          shiftLabel: _shift,
+          staffId: _staffId,
+        );
+      }
       await _clearStart();
       ref.invalidate(currentStockProvider(user.companyId));
       if (mounted) {
-        final variance = actualConsumption - theoretical;
         _snack(
           'Handover logged • actual ${_fmt(actualConsumption)}, '
           'variance ${variance >= 0 ? '+' : ''}${_fmt(variance)}',

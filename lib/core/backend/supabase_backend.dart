@@ -202,12 +202,14 @@ class SupabaseBackend implements PosBackend {
     required String companyId,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     bool isActive = true,
   }) => SupabaseService.createTable(
     companyId: companyId,
     tableNumber: tableNumber,
     section: section,
+    sectionId: sectionId,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
   );
@@ -217,15 +219,33 @@ class SupabaseBackend implements PosBackend {
     required String id,
     required String tableNumber,
     String? section,
+    String? sectionId,
     required int seatingCapacity,
     required bool isActive,
   }) => SupabaseService.updateTable(
     id: id,
     tableNumber: tableNumber,
     section: section,
+    sectionId: sectionId,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
   );
+
+  @override
+  Future<List<Map<String, dynamic>>> getItemCategories(String companyId) =>
+      SupabaseService.getItemCategories(companyId);
+
+  @override
+  Future<void> saveItemCategory(Map<String, dynamic> data) =>
+      SupabaseService.saveItemCategory(data);
+
+  @override
+  Future<List<Map<String, dynamic>>> getTableSections(String companyId) =>
+      SupabaseService.getTableSections(companyId);
+
+  @override
+  Future<void> saveTableSection(Map<String, dynamic> data) =>
+      SupabaseService.saveTableSection(data);
 
   @override
   Future<bool> isTableOccupied(String tableId) =>
@@ -407,6 +427,15 @@ class SupabaseBackend implements PosBackend {
       SupabaseService.getRecipeForVariant(itemVariantId);
 
   @override
+  Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
+    String companyId, {
+    List<String> variantIds = const [],
+  }) => SupabaseService.getAllRecipesForCompany(
+    companyId,
+    variantIds: variantIds,
+  );
+
+  @override
   Future<void> upsertRecipeLine(Map<String, dynamic> data) =>
       SupabaseService.upsertRecipeLine(data);
 
@@ -421,6 +450,21 @@ class SupabaseBackend implements PosBackend {
   @override
   Future<List<Map<String, dynamic>>> getCurrentStock(String companyId) =>
       SupabaseService.getCurrentStock(companyId);
+
+  @override
+  Future<List<Map<String, dynamic>>> getStockLedger(
+    String companyId, {
+    DateTime? from,
+    DateTime? to,
+    String? rawMaterialId,
+    int limit = 250,
+  }) => SupabaseService.getStockLedger(
+    companyId,
+    from: from,
+    to: to,
+    rawMaterialId: rawMaterialId,
+    limit: limit,
+  );
 
   @override
   Future<List<Map<String, dynamic>>> getStaffConsumption(
@@ -441,6 +485,7 @@ class SupabaseBackend implements PosBackend {
     required String rawMaterialId,
     required double qty,
     String movementType = 'adjustment',
+    double? unitCost,
     String? note,
     String? shiftLabel,
     String? staffId,
@@ -449,6 +494,7 @@ class SupabaseBackend implements PosBackend {
     rawMaterialId: rawMaterialId,
     qty: qty,
     movementType: movementType,
+    unitCost: unitCost,
     note: note,
     shiftLabel: shiftLabel,
     staffId: staffId,

@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Waiter-wise Sales &amp; Table-wise Covers (Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2; --surface: #FFFFFF; --surface-soft: #F1EDE8; --surface-tint: #FFF8F0;
+      --border: #E8E2DA; --border-strong: #D9CFC2;
+      --ink: #1C1917; --ink-muted: #78716C; --ink-subtle: #A8A29E;
+      --brand: #EA580C; --brand-soft: #FFF1E8; --brand-ink: #9A3412;
+      --success: #15803D; --success-bg: #DCFCE7; --danger: #DC2626; --danger-bg: #FEE2E2;
+      --shadow-sm: 0 1px 2px rgba(28,25,23,.04); --shadow-md: 0 8px 24px -6px rgba(28,25,23,.10); --shadow-lg: 0 20px 44px -12px rgba(28,25,23,.22);
+      --r-s: 8px; --r-m: 14px; --r-l: 20px; --fast: 150ms; --ease: cubic-bezier(.16,1,.3,1);
+      /* data-viz roles (reference palette: single series + blue sequential ramp) */
+      --series-1: #257de0;
+      --seq-1: #cce3fd; --seq-2: #84b9f3; --seq-3: #338ced; --seq-4: #1b64be; --seq-5: #0e3d7e;
+      --grid: #EFEAE4;
+    }
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, sans-serif; background: var(--bg); color: var(--ink); }
+    h1, h2, h3 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .muted { color: var(--ink-muted); }
+
+    header.top { padding: 24px 32px 0; display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+    header.top p { margin: 6px 0 0; color: var(--ink-muted); font-size: 14px; }
+    .tabs { display: flex; gap: 4px; padding: 18px 32px 0; border-bottom: 1px solid var(--border); }
+    .tab { border: 0; background: none; padding: 12px 16px; font: 700 14px Inter; color: var(--ink-muted); border-bottom: 3px solid transparent; cursor: pointer; }
+    .tab[aria-selected="true"] { color: var(--brand); border-color: var(--brand); }
+
+    /* Filters: one row above the charts */
+    .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 16px 32px; }
+    .chip { border: 1.5px solid var(--border); background: var(--surface); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); display: inline-flex; align-items: center; gap: 6px; }
+    .chip:hover { border-color: var(--border-strong); }
+    .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .sep { width: 1px; height: 26px; background: var(--border); margin: 0 4px; }
+    .dates { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+    .dates input { padding: 6px 8px; border-radius: var(--r-s); border: 1.5px solid var(--border-strong); font: 600 13px Inter; }
+    .btn { border: 1.5px solid var(--border-strong); background: var(--surface); border-radius: var(--r-m); padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); }
+    .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .right { margin-left: auto; display: flex; gap: 8px; }
+    .range-note { padding: 0 32px; font-size: 13px; color: var(--ink-muted); }
+
+    main { padding: 8px 32px 60px; }
+    section[hidden] { display: none; }
+
+    /* Stat tiles */
+    .kpis { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 12px; margin: 12px 0 18px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); padding: 16px 18px; box-shadow: var(--shadow-sm); }
+    .kpi .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); }
+    .kpi .v { font: 800 26px "Plus Jakarta Sans"; margin-top: 6px; }
+    .kpi.hero { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .kpi.hero .k { color: #D6D3D1; }
+    .kpi.hero .v { font-size: 34px; }
+    .kpi .s { font-size: 12px; color: var(--ink-muted); margin-top: 4px; }
+    .kpi.hero .s { color: #A8A29E; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow-sm); padding: 18px 20px; }
+    .card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .card-h h3 { font-size: 16px; }
+    .card-h .sub { font-size: 12px; color: var(--ink-muted); }
+    .seg { display: inline-flex; background: var(--surface-soft); border-radius: 999px; padding: 3px; margin-left: auto; }
+    .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 999px; font: 600 12px Inter; color: var(--ink-muted); cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    /* Horizontal bar chart */
+    .bars { display: grid; gap: 4px; position: relative; }
+    .bar-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; cursor: pointer; border: 0; background: none; text-align: left; font: inherit; color: inherit; }
+    .bar-row:hover, .bar-row.on { background: var(--surface-tint); }
+    .bar-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-name.none { color: var(--ink-muted); font-style: italic; font-weight: 600; }
+    .bar-track { position: relative; height: 26px; background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px); background-size: 25% 100%; display: flex; align-items: center; }
+    .bar { height: 18px; border-radius: 0 4px 4px 0; background: var(--series-1); min-width: 2px; transition: width 400ms var(--ease); }
+    .bar.none { background: repeating-linear-gradient(45deg, #A8A29E 0 2px, #D6D3D1 2px 6px); }
+    .bar-val { margin-left: 8px; font: 700 12px "JetBrains Mono"; color: var(--ink); white-space: nowrap; }
+    .axis { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 2px 4px 0; }
+    .axis div:last-child { display: flex; justify-content: space-between; font: 500 11px "JetBrains Mono"; color: var(--ink-subtle); }
+
+    /* Tooltip */
+    .tip { position: fixed; pointer-events: none; z-index: 50; background: var(--ink); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.6; box-shadow: var(--shadow-lg); opacity: 0; transition: opacity 100ms; min-width: 170px; }
+    .tip.on { opacity: 1; }
+    .tip b { font-size: 13px; }
+    .tip .r { display: flex; justify-content: space-between; gap: 14px; }
+    .tip .r span:last-child { font-family: "JetBrains Mono"; }
+
+    /* Data table */
+    .tbl-wrap { overflow: auto; }
+    table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.data th { text-align: right; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted); padding: 9px 10px; border-bottom: 1.5px solid var(--border-strong); white-space: nowrap; cursor: pointer; user-select: none; }
+    table.data th:first-child, table.data td:first-child { text-align: left; }
+    table.data th.txt, table.data td.txt { text-align: left; }
+    table.data th:hover { color: var(--ink); }
+    table.data th[aria-sort] .arr::after { content: " ↓"; }
+    table.data th[aria-sort="ascending"] .arr::after { content: " ↑"; }
+    table.data td { padding: 10px; border-bottom: 1px solid var(--border); text-align: right; font-family: "JetBrains Mono"; font-weight: 500; white-space: nowrap; }
+    table.data td:first-child, table.data td.txt { font-family: Inter; font-weight: 700; }
+    table.data tbody tr { cursor: pointer; transition: background var(--fast); }
+    table.data tbody tr:hover, table.data tbody tr.on { background: var(--surface-tint); }
+    table.data tfoot td { font-weight: 800; border-top: 1.5px solid var(--border-strong); border-bottom: 0; background: var(--surface-soft); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 8px; vertical-align: 1px; }
+    .share { display: inline-flex; align-items: center; gap: 6px; }
+    .share i { display: inline-block; height: 6px; border-radius: 3px; background: var(--seq-2); }
+
+    /* Floor heatmap */
+    .floor { display: grid; gap: 14px; }
+    .floor h4 { margin: 0 0 8px; font: 700 12px Inter; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-subtle); }
+    .cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+    .cell { border: 0; border-radius: 10px; padding: 12px 10px; min-height: 86px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; transition: transform var(--fast) var(--ease), box-shadow var(--fast); font: inherit; }
+    .cell:hover, .cell.on { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+    .cell .t { font: 800 18px "Plus Jakarta Sans"; }
+    .cell .m { font: 700 13px "JetBrains Mono"; margin-top: auto; }
+    .cell .w { font-size: 11px; opacity: .85; }
+    .legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-muted); margin-top: 12px; }
+    .ramp { display: flex; gap: 2px; }
+    .ramp span { width: 34px; height: 10px; }
+    .ramp span:first-child { border-radius: 4px 0 0 4px; } .ramp span:last-child { border-radius: 0 4px 4px 0; }
+
+    /* Drill-down drawer */
+    .scrim { position: fixed; inset: 0; background: rgba(28,25,23,.3); opacity: 0; pointer-events: none; transition: opacity var(--fast); z-index: 30; }
+    .scrim.on { opacity: 1; pointer-events: auto; }
+    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 640px; max-width: 100vw; background: var(--surface); box-shadow: var(--shadow-lg); transform: translateX(100%); transition: transform 260ms var(--ease); z-index: 31; display: flex; flex-direction: column; }
+    .drawer.on { transform: none; }
+    .drawer-h { padding: 18px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+    .drawer-h .x { margin-left: auto; border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--ink-muted); }
+    .drawer-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+    .drawer-kpis div { background: var(--surface-soft); border-radius: var(--r-m); padding: 10px 12px; }
+    .drawer-kpis b { display: block; font: 800 18px "Plus Jakarta Sans"; }
+    .drawer-kpis span { font-size: 11px; color: var(--ink-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .drawer-body { flex: 1; overflow: auto; padding: 4px 20px 20px; }
+    .drawer-body table.data td, .drawer-body table.data th { padding: 9px 7px; }
+    .badge { display: inline-flex; padding: 2px 8px; border-radius: 999px; font: 700 11px Inter; }
+    .badge.cx { background: var(--danger-bg); color: var(--danger); }
+    .badge.mode { background: var(--surface-soft); color: var(--ink-muted); }
+
+    .notes { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .notes ul { margin: 0; padding-left: 20px; line-height: 1.7; font-size: 14px; }
+    .notes li b { color: var(--brand-ink); }
+
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 160%); background: var(--ink); color: #fff; border-radius: var(--r-m); padding: 12px 18px; font-size: 14px; box-shadow: var(--shadow-lg); transition: transform 300ms var(--ease); z-index: 60; }
+    .toast.on { transform: translate(-50%, 0); }
+
+    /* Trend (line chart) */
+    .trend-card { margin-top: 16px; }
+    .legend-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .lchip { border: 1.5px solid var(--border); background: var(--surface); border-radius: 999px; padding: 5px 11px 5px 9px; font: 600 12px Inter; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
+    .lchip .sw { width: 14px; height: 3px; border-radius: 2px; }
+    .lchip[aria-pressed="false"] { opacity: .45; }
+    .lchip[aria-pressed="false"] .sw { background: var(--ink-subtle) !important; }
+    .trend-svg { width: 100%; height: 280px; display: block; }
+    .trend-svg text { font: 500 11px "JetBrains Mono"; fill: var(--ink-subtle); }
+    .trend-note { font-size: 12px; color: var(--ink-muted); margin-top: 4px; }
+
+    /* Print dialog */
+    dialog { border: 0; border-radius: var(--r-l); padding: 0; box-shadow: var(--shadow-lg); color: var(--ink); }
+    dialog::backdrop { background: rgba(28,25,23,.45); }
+    #pdlg { width: 720px; max-width: calc(100vw - 40px); }
+    .pd { display: grid; grid-template-columns: 300px 1fr; }
+    .pd-left { background: var(--surface-soft); padding: 24px; display: grid; place-items: center; min-height: 380px; }
+    .sheet { background: #fff; box-shadow: var(--shadow-md); border: 1px solid var(--border); padding: 7% 7%; display: flex; flex-direction: column; gap: 6px; transition: width 300ms var(--ease), height 300ms var(--ease); overflow: hidden; }
+    .sheet .sh { font: 800 9px "Plus Jakarta Sans"; }
+    .sheet .ss { font: 500 6px Inter; color: #78716C; }
+    .sheet .sk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+    .sheet .sk i { height: 14px; background: #F1EDE8; border-radius: 2px; }
+    .sheet .sk i:first-child { background: #1C1917; }
+    .sheet .sc { height: 40px; border-radius: 2px; background: linear-gradient(to right, #257de0 0 70%, transparent 70%) 0 4px/100% 5px no-repeat, linear-gradient(to right, #257de0 0 62%, transparent 62%) 0 13px/100% 5px no-repeat, linear-gradient(to right, #257de0 0 55%, transparent 55%) 0 22px/100% 5px no-repeat, linear-gradient(to right, #257de0 0 40%, transparent 40%) 0 31px/100% 5px no-repeat; }
+    .sheet .st { flex: 1; background: repeating-linear-gradient(#fff 0 6px, #E8E2DA 6px 7px); border-top: 2px solid #D9CFC2; }
+    .sheet-cap { font: 700 12px "JetBrains Mono"; color: var(--ink-muted); text-align: center; margin-top: 10px; }
+    .pd-right { padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+    .lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); margin-bottom: 8px; }
+    .opt-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pd-foot { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .print-head { display: none; }
+
+    @media (max-width: 1100px) { .grid2, .notes { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } .kpi.hero { grid-column: 1 / -1; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @media print {
+      body { background: #fff; }
+      header.top, .tabs, .filters, .range-note, .notes, .drawer, .scrim, .tip, .toast, dialog, .seg, .card-h .sub, .legend-row button[aria-pressed="false"] { display: none !important; }
+      .print-head { display: flex; justify-content: space-between; align-items: end; border-bottom: 2px solid #1C1917; padding-bottom: 8px; margin-bottom: 12px; }
+      .print-head h2 { font-size: 20px; } .print-head div { font-size: 11px; color: #57534E; text-align: right; }
+      main { padding: 0; }
+      .card, .kpi { box-shadow: none; break-inside: avoid; }
+      .grid2 { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(5, 1fr); }
+      .kpi.hero { background: #fff; color: #1C1917; border: 2px solid #1C1917; }
+      .kpi.hero .k, .kpi.hero .s { color: #57534E; }
+      table.data tbody tr { break-inside: avoid; }
+      body.p-tables .chart-card, body.p-tables .trend-card { display: none !important; }
+      body.p-a5 { font-size: 11px; }
+      body.p-a5 .kpis { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      body.p-a5 .kpi .v { font-size: 16px; } body.p-a5 .kpi.hero .v { font-size: 20px; }
+      body.p-a5 table.data { font-size: 10px; } body.p-a5 table.data td, body.p-a5 table.data th { padding: 5px 4px; }
+      body.p-a5 .trend-svg { height: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Reports</h1>
+      <p>Preview with demo data. Waiter-wise sales and table-wise covers — same filters, click any bar, cell or row to see its bills.</p>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="waiter">👤 Waiter-wise sales</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="table">🍽 Table-wise covers</button>
+  </nav>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <div id="presets" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <span class="dates" id="custom-dates" hidden>
+      <input type="date" id="d-from" aria-label="From date" /> → <input type="date" id="d-to" aria-label="To date" />
+    </span>
+    <span class="sep"></span>
+    <div id="sections" style="display:flex;gap:6px"></div>
+    <div class="right">
+      <button class="btn" id="exp-print">🖨 Print</button>
+      <button class="btn" id="exp-xls">⬇ Excel</button>
+    </div>
+  </div>
+  <div class="range-note" id="range-note"></div>
+
+  <main>
+    <div class="print-head"><h2 id="ph-title">RasaBhojan — Waiter-wise sales</h2><div id="ph-sub"></div></div>
+    <div class="kpis" id="kpis"></div>
+
+    <!-- WAITER -->
+    <section id="sec-waiter">
+      <div class="grid2">
+        <div class="card chart-card">
+          <div class="card-h">
+            <h3 id="w-chart-title">Sales by waiter</h3>
+            <div class="seg" id="w-metric" role="group" aria-label="Chart measure"></div>
+          </div>
+          <div class="bars" id="w-bars"></div>
+          <div class="axis"><div></div><div id="w-axis"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Waiter summary</h3><span class="sub">click a column to sort · click a row for bills</span></div>
+          <div class="tbl-wrap"><table class="data" id="w-table"></table></div>
+        </div>
+      </div>
+      <div class="card trend-card">
+        <div class="card-h">
+          <h3 id="tr-title">Day-by-day sales by waiter</h3>
+          <span class="sub">hover for each day · tap a name to hide / show it</span>
+          <div class="seg" id="tr-metric" role="group" aria-label="Trend measure"></div>
+        </div>
+        <div class="legend-row" id="tr-legend"></div>
+        <svg class="trend-svg" id="tr-svg" viewBox="0 0 1000 280" preserveAspectRatio="none" role="img" aria-label="Line chart of daily sales by waiter"></svg>
+        <div class="trend-note" id="tr-note"></div>
+      </div>
+    </section>
+
+    <!-- TABLE -->
+    <section id="sec-table" hidden>
+      <div class="grid2">
+        <div class="card chart-card">
+          <div class="card-h">
+            <h3 id="t-chart-title">Guests by table</h3>
+            <div class="seg" id="t-metric" role="group" aria-label="Map measure"></div>
+          </div>
+          <div class="floor" id="t-floor"></div>
+          <div class="legend"><span>Low</span><div class="ramp" id="ramp"></div><span>High</span></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Table summary</h3><span class="sub">click a column to sort · click a row for bills</span></div>
+          <div class="tbl-wrap"><table class="data" id="t-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="notes">
+      <div class="card">
+        <h3 style="font-size:16px;margin-bottom:10px">How the numbers are counted</h3>
+        <ul>
+          <li><b>Sales</b> = bill amount after discount, <b>before GST</b>. Cancelled bills are left out (count shown separately).</li>
+          <li><b>Waiter</b> = the waiter saved on the bill at billing time — not today’s table allocation. Re-allocating a table never moves old sales.</li>
+          <li><b>Guests</b> = total pax on the bills. <b>Covers</b> = number of cover groups. <b>Sittings</b> = table openings (one group sitting down, may have several covers).</li>
+          <li><b>Avg / guest</b> = Sales ÷ Guests. <b>Avg bill</b> = Sales ÷ Bills.</li>
+          <li><b>No waiter</b> row keeps totals matching the full day sales.</li>
+          <li>Own-device mode: waiter = logged-in waiter. Main-system mode: waiter = table’s waiter. Same report for both.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="font-size:16px;margin-bottom:10px">Data needed (both Supabase &amp; local MySQL)</h3>
+        <ul>
+          <li><code>bills</code>: <code>waiter_id</code>, <code>waiter_name</code>, <code>table_id</code>, <code>table_name</code>, <code>pax</code>, <code>cover_count</code>, <code>status</code>, <code>created_at</code>.</li>
+          <li>Index <code>(company_id, created_at, waiter_id)</code> → waiter report.</li>
+          <li>Index <code>(company_id, created_at, table_id)</code> → table report.</li>
+          <li>One grouped query per report; the drill-down reads bills for one waiter / table in the same date range.</li>
+          <li>Export: Print (A4 / thermal summary) and Excel.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+
+  <div class="tip" id="tip" role="tooltip"></div>
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-label="Bills">
+    <div class="drawer-h"><h3 id="dr-title"></h3><button class="x" id="dr-close" aria-label="Close">✕</button></div>
+    <div class="drawer-kpis" id="dr-kpis"></div>
+    <div class="drawer-body"><table class="data" id="dr-table"></table></div>
+  </aside>
+  <dialog id="pdlg" aria-labelledby="pd-h">
+    <div class="pd">
+      <div class="pd-left"><div><div class="sheet" id="sheet"><div class="sh" id="sh-t"></div><div class="ss" id="sh-s"></div><div class="sk"><i></i><i></i><i></i><i></i></div><div class="sc" id="sh-c"></div><div class="st"></div></div><div class="sheet-cap" id="sheet-cap"></div></div></div>
+      <div class="pd-right">
+        <h3 id="pd-h" style="font-size:20px">Print report</h3>
+        <div><div class="lbl">Paper size</div><div class="opt-row" id="pd-size"></div></div>
+        <div><div class="lbl">Orientation</div><div class="opt-row" id="pd-orient"></div></div>
+        <div><div class="lbl">Include</div><div class="opt-row" id="pd-what"></div></div>
+        <div class="muted" style="font-size:13px;line-height:1.5">Prints the current tab with the selected date range and section. Hidden trend lines are left out.</div>
+        <div class="pd-foot"><button class="btn" id="pd-cancel">Cancel</button><button class="btn primary" id="pd-go">🖨 Print</button></div>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // ---------- Demo data ----------
+    const WAITERS = [
+      // fixed categorical order (validated palette) — a waiter keeps the same colour everywhere
+      { id: "ravi", name: "Ravi", color: "#257de0" }, { id: "suresh", name: "Suresh", color: "#f47230" },
+      { id: "priya", name: "Priya", color: "#00b894" }, { id: "arun", name: "Arun", color: "#f2a600" },
+      { id: "meena", name: "Meena", color: "#ee7fac" },
+    ];
+    const TABLES = [
+      { no: 1, sec: "AC Hall", w: "ravi" }, { no: 2, sec: "AC Hall", w: "ravi" }, { no: 3, sec: "AC Hall", w: "suresh" },
+      { no: 4, sec: "AC Hall", w: "suresh" }, { no: 5, sec: "AC Hall", w: "priya" }, { no: 6, sec: "AC Hall", w: "priya" },
+      { no: 7, sec: "Garden", w: "arun" }, { no: 8, sec: "Garden", w: null }, { no: 9, sec: "Garden", w: "meena" },
+      { no: 10, sec: "Garden", w: null }, { no: 11, sec: "Garden", w: "arun" }, { no: 12, sec: "Garden", w: "meena" },
+    ];
+    const TODAY = new Date(2026, 11, 5);
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const BILLS = [];
+    let billNo = 1;
+    for (let d = 44; d >= 0; d--) {
+      const day = new Date(TODAY); day.setDate(day.getDate() - d);
+      const weekend = [0, 6].includes(day.getDay());
+      TABLES.forEach(t => {
+        const sittings = Math.floor(rnd() * (weekend ? 5 : 4)) + (t.sec === "AC Hall" ? 1 : 0);
+        for (let s = 0; s < sittings; s++) {
+          const covers = rnd() < 0.7 ? 1 : rnd() < 0.8 ? 2 : 3;
+          const order = `${day.toDateString()}-T${t.no}-${s}`;
+          // occasionally another waiter served it (shows the bill keeps who actually served)
+          const wid = t.w && rnd() < 0.08 ? pick(WAITERS).id : t.w;
+          for (let c = 1; c <= covers; c++) {
+            const pax = 1 + Math.floor(rnd() * (covers > 1 ? 3 : 5));
+            const gross = Math.round(pax * (140 + rnd() * 160) / 5) * 5;
+            const disc = rnd() < 0.15 ? Math.round(gross * pick([0.05, 0.1, 0.15])) : 0;
+            const time = new Date(day); time.setHours(11 + Math.floor(rnd() * 11), Math.floor(rnd() * 60));
+            BILLS.push({ no: "P1-" + String(billNo++).padStart(6, "0"), at: time, table: t.no, sec: t.sec, order, cover: c, waiter: wid, pax,
+              sales: gross - disc, disc, mode: pick(["Cash", "UPI", "UPI", "Card"]), cancelled: rnd() < 0.02 });
+          }
+        }
+      });
+    }
+
+    // ---------- Helpers ----------
+    const $ = id => document.getElementById(id);
+    const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); kids.forEach(k => n.append(k)); return n; };
+    const money = n => "₹" + Math.round(n).toLocaleString("en-IN");
+    const short = n => n >= 100000 ? "₹" + (n / 100000).toFixed(1) + "L" : n >= 1000 ? "₹" + (n / 1000).toFixed(1) + "k" : "₹" + Math.round(n);
+    const num = n => Math.round(n).toLocaleString("en-IN");
+    const W = id => WAITERS.find(w => w.id === id);
+    const fmtDate = d => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    const startOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+    const NONE_COLOR = "#A8A29E";
+    const state = { trMetric: "sales", trHidden: new Set(), print: { size: "A4", orient: "portrait", what: "all" }, tab: "waiter", preset: "month", from: null, to: null, section: "All", wMetric: "sales", tMetric: "guests", wSort: ["sales", -1], tSort: ["guests", -1], sel: null };
+
+    // ---------- Filters ----------
+    const PRESETS = [["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 days"], ["month", "This month"], ["lastmonth", "Last month"], ["custom", "Custom…"]];
+    function range() {
+      const t = startOf(TODAY), end = new Date(t); end.setDate(end.getDate() + 1);
+      const d = n => { const x = new Date(t); x.setDate(x.getDate() + n); return x; };
+      switch (state.preset) {
+        case "today": return [t, end];
+        case "yesterday": return [d(-1), t];
+        case "7d": return [d(-6), end];
+        case "month": return [new Date(t.getFullYear(), t.getMonth(), 1), end];
+        case "lastmonth": return [new Date(t.getFullYear(), t.getMonth() - 1, 1), new Date(t.getFullYear(), t.getMonth(), 1)];
+        default: { const f = state.from || d(-6), to = state.to || t; const e = new Date(to); e.setDate(e.getDate() + 1); return [f, e]; }
+      }
+    }
+    function filtered() {
+      const [a, b] = range();
+      return BILLS.filter(x => x.at >= a && x.at < b && (state.section === "All" || x.sec === state.section));
+    }
+    function renderFilters() {
+      const p = $("presets"); p.replaceChildren();
+      PRESETS.forEach(([k, lab]) => {
+        const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", state.preset === k);
+        c.onclick = () => { state.preset = k; renderAll(); };
+        p.append(c);
+      });
+      $("custom-dates").hidden = state.preset !== "custom";
+      const s = $("sections"); s.replaceChildren();
+      ["All", "AC Hall", "Garden"].forEach(k => {
+        const c = el("button", { className: "chip", textContent: k === "All" ? "All sections" : k }); c.setAttribute("aria-pressed", state.section === k);
+        c.onclick = () => { state.section = k; renderAll(); };
+        s.append(c);
+      });
+      const [a, b] = range(); const last = new Date(b); last.setDate(last.getDate() - 1);
+      const all = filtered(), cx = all.filter(x => x.cancelled).length;
+      $("range-note").textContent = `${fmtDate(a)}${+a === +last ? "" : " – " + fmtDate(last)} ${last.getFullYear()} · ${state.section === "All" ? "all sections" : state.section} · ${cx} cancelled bill${cx === 1 ? "" : "s"} excluded`;
+    }
+
+    // ---------- Aggregation ----------
+    function agg(bills, keyFn) {
+      const m = new Map();
+      bills.filter(b => !b.cancelled).forEach(b => {
+        const k = keyFn(b);
+        const r = m.get(k) || { key: k, bills: 0, sales: 0, disc: 0, guests: 0, orders: new Set(), tables: new Set() };
+        r.bills++; r.sales += b.sales; r.disc += b.disc; r.guests += b.pax; r.orders.add(b.order); r.tables.add(b.table);
+        m.set(k, r);
+      });
+      return [...m.values()].map(r => ({ ...r, ordersN: r.orders.size, tablesN: r.tables.size, avgBill: r.sales / r.bills, perGuest: r.sales / r.guests, paxPerOrder: r.guests / r.orders.size }));
+    }
+    function totals(bills) {
+      const ok = bills.filter(b => !b.cancelled);
+      const sales = ok.reduce((s, b) => s + b.sales, 0), guests = ok.reduce((s, b) => s + b.pax, 0);
+      return { bills: ok.length, sales, guests, disc: ok.reduce((s, b) => s + b.disc, 0), orders: new Set(ok.map(b => b.order)).size, perGuest: guests ? sales / guests : 0, avgBill: ok.length ? sales / ok.length : 0 };
+    }
+
+    // ---------- KPIs (stat tiles) ----------
+    function renderKpis(bills) {
+      const t = totals(bills), box = $("kpis"); box.replaceChildren();
+      const tile = (k, v, s, hero) => el("div", { className: "kpi" + (hero ? " hero" : "") }, [el("div", { className: "k", textContent: k }), el("div", { className: "v mono", textContent: v }), el("div", { className: "s", textContent: s })]);
+      box.append(
+        tile("Net sales", money(t.sales), `after ${money(t.disc)} discount · excl. GST`, true),
+        tile("Bills", num(t.bills), `avg bill ${money(t.avgBill)}`),
+        tile("Guests", num(t.guests), `${t.orders ? (t.guests / t.orders).toFixed(1) : 0} per table sitting`),
+        tile("Avg per guest", money(t.perGuest), "sales ÷ guests"),
+        tile("Table sittings", num(t.orders), `${t.bills} covers billed`),
+      );
+    }
+
+    // ---------- Tooltip ----------
+    const tip = $("tip");
+    function showTip(e, title, rows) {
+      tip.replaceChildren(el("b", { textContent: title }), ...rows.map(([a, b]) => el("div", { className: "r" }, [el("span", { textContent: a }), el("span", { textContent: b })])));
+      tip.classList.add("on"); moveTip(e);
+    }
+    function moveTip(e) { const x = Math.min(e.clientX + 14, innerWidth - 200), y = e.clientY + 14; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+    const hideTip = () => tip.classList.remove("on");
+
+    // ---------- Sortable table ----------
+    function dataTable(tableEl, cols, rows, sortState, onSort, onRow, foot, selKey) {
+      const [sk, sd] = sortState;
+      const sorted = [...rows].sort((a, b) => (a.isNone - b.isNone) || ((a[sk] > b[sk] ? 1 : a[sk] < b[sk] ? -1 : 0) * sd));
+      const thead = el("thead", {}, [el("tr", {}, cols.map(c => {
+        const th = el("th", { className: c.txt ? "txt" : "" }, [c.label, el("span", { className: "arr" })]);
+        if (c.key === sk) th.setAttribute("aria-sort", sd < 0 ? "descending" : "ascending");
+        th.onclick = () => onSort(c.key === sk ? [sk, -sd] : [c.key, c.txt ? 1 : -1]);
+        return th;
+      }))]);
+      const tbody = el("tbody");
+      sorted.forEach(r => {
+        const tr = el("tr", { className: r.key === selKey ? "on" : "" }, cols.map(c => el("td", { className: c.txt ? "txt" : "" }, [c.render ? c.render(r) : String(r[c.key])])));
+        tr.tabIndex = 0;
+        tr.onclick = () => onRow(r); tr.onkeydown = e => { if (e.key === "Enter") onRow(r); };
+        tbody.append(tr);
+      });
+      const tfoot = el("tfoot", {}, [el("tr", {}, cols.map((c, i) => el("td", { className: c.txt ? "txt" : "", textContent: foot[i] ?? "" })))]);
+      tableEl.replaceChildren(thead, tbody, tfoot);
+    }
+
+    // ---------- WAITER REPORT ----------
+    const W_METRICS = [["sales", "Sales"], ["guests", "Guests"], ["perGuest", "Avg / guest"]];
+    function renderWaiter(bills) {
+      const rows = agg(bills, b => b.waiter || "none").map(r => ({ ...r, isNone: r.key === "none", name: r.key === "none" ? "No waiter" : W(r.key).name }));
+      const t = totals(bills);
+      rows.forEach(r => { r.share = t.sales ? r.sales / t.sales : 0; });
+
+      // metric switch
+      const seg = $("w-metric"); seg.replaceChildren();
+      W_METRICS.forEach(([k, lab]) => { const b = el("button", { textContent: lab }); b.setAttribute("aria-pressed", state.wMetric === k); b.onclick = () => { state.wMetric = k; renderAll(); }; seg.append(b); });
+      const mLab = W_METRICS.find(m => m[0] === state.wMetric)[1];
+      $("w-chart-title").textContent = `${mLab} by waiter`;
+
+      // bars: sorted by the measure, "No waiter" last
+      const key = state.wMetric, fmt = key === "guests" ? num : money;
+      const sorted = [...rows].sort((a, b) => (a.isNone - b.isNone) || b[key] - a[key]);
+      const max = Math.max(1, ...rows.map(r => r[key]));
+      const nice = niceMax(max);
+      const box = $("w-bars"); box.replaceChildren();
+      if (!rows.length) box.append(el("div", { className: "muted", style: "padding:30px 0;text-align:center", textContent: "No bills in this range." }));
+      sorted.forEach(r => {
+        const w = W(r.key);
+        const name = el("span", { className: "bar-name" + (r.isNone ? " none" : "") }, [...(w ? [dotEl(w.color)] : []), r.name]);
+        const bar = el("span", { className: "bar" + (r.isNone ? " none" : "") }); bar.style.width = (r[key] / nice * 100) + "%";
+        const row = el("button", { className: "bar-row" + (state.sel === "w:" + r.key ? " on" : ""), type: "button" }, [name, el("span", { className: "bar-track" }, [bar, el("span", { className: "bar-val", textContent: fmt(r[key]) })])]);
+        row.setAttribute("aria-label", `${r.name}: ${mLab} ${fmt(r[key])}`);
+        row.onmouseenter = e => showTip(e, r.name, [["Sales", money(r.sales)], ["Bills", num(r.bills)], ["Guests", num(r.guests)], ["Avg / guest", money(r.perGuest)], ["Share", (r.share * 100).toFixed(1) + "%"]]);
+        row.onmousemove = moveTip; row.onmouseleave = hideTip;
+        row.onclick = () => openDrill("w", r);
+        box.append(row);
+      });
+      const ax = $("w-axis"); ax.replaceChildren(...[0, .25, .5, .75, 1].map(f => el("span", { textContent: key === "guests" ? num(nice * f) : short(nice * f) })));
+
+      // table
+      const cols = [
+        { key: "name", label: "Waiter", txt: true, render: r => { const w = W(r.key); const s = el("span", {}, [...(w ? [dotEl(w.color)] : []), r.name]); if (r.isNone) s.style.cssText = "font-style:italic;color:#78716C"; return s; } },
+        { key: "bills", label: "Bills", render: r => num(r.bills) },
+        { key: "tablesN", label: "Tables", render: r => num(r.tablesN) },
+        { key: "guests", label: "Guests", render: r => num(r.guests) },
+        { key: "sales", label: "Sales", render: r => money(r.sales) },
+        { key: "disc", label: "Discount", render: r => r.disc ? money(r.disc) : "—" },
+        { key: "avgBill", label: "Avg bill", render: r => money(r.avgBill) },
+        { key: "perGuest", label: "Avg / guest", render: r => money(r.perGuest) },
+        { key: "share", label: "Share", render: r => el("span", { className: "share" }, [el("i", { style: `width:${Math.max(2, r.share * 60)}px` }), (r.share * 100).toFixed(1) + "%"]) },
+      ];
+      const tables = new Set(bills.filter(b => !b.cancelled).map(b => b.table)).size;
+      dataTable($("w-table"), cols, rows, state.wSort, s => { state.wSort = s; renderAll(); }, r => openDrill("w", r),
+        ["Total", num(t.bills), num(tables), num(t.guests), money(t.sales), money(t.disc), money(t.avgBill), money(t.perGuest), "100%"], state.sel?.slice(2));
+      renderTrend(bills);
+    }
+
+    // ---------- TREND (line chart, one line per waiter) ----------
+    const SVGNS = "http://www.w3.org/2000/svg";
+    const sv = (tag, attrs = {}) => { const n = document.createElementNS(SVGNS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); return n; };
+    function renderTrend(bills) {
+      const ok = bills.filter(b => !b.cancelled);
+      const [a, b] = range();
+      const hourly = (b - a) / 864e5 <= 1;
+      const buckets = [];
+      if (hourly) for (let h = 11; h <= 22; h++) buckets.push({ key: h, label: (h % 12 || 12) + (h < 12 ? "am" : "pm") });
+      else for (let d = new Date(a); d < b; d.setDate(d.getDate() + 1)) buckets.push({ key: d.toDateString(), label: fmtDate(d) });
+      const bk = x => hourly ? x.at.getHours() : x.at.toDateString();
+      const key = state.trMetric;
+      const series = [...WAITERS.map(w => ({ id: w.id, name: w.name, color: w.color })), { id: "none", name: "No waiter", color: NONE_COLOR, dash: "5 4" }]
+        .map(s => {
+          const vals = buckets.map(bu => ok.filter(x => (x.waiter || "none") === s.id && bk(x) === bu.key).reduce((t, x) => t + (key === "sales" ? x.sales : x.pax), 0));
+          return { ...s, vals };
+        }).filter(s => s.vals.some(v => v > 0));
+      const fmt = key === "sales" ? money : num;
+      $("tr-title").textContent = `${hourly ? "Hour-by-hour" : "Day-by-day"} ${key === "sales" ? "sales" : "guests"} by waiter`;
+      $("tr-note").textContent = hourly ? "Single day selected — showing by hour. Pick a longer range for day-by-day." : `${buckets.length} days · ${key === "sales" ? "net sales excl. GST" : "guests (pax)"}`;
+
+      const seg = $("tr-metric"); seg.replaceChildren();
+      [["sales", "Sales"], ["guests", "Guests"]].forEach(([k, lab]) => { const bt = el("button", { textContent: lab }); bt.setAttribute("aria-pressed", key === k); bt.onclick = () => { state.trMetric = k; renderAll(); }; seg.append(bt); });
+
+      const lg = $("tr-legend"); lg.replaceChildren();
+      series.forEach(s => {
+        const sw = el("span", { className: "sw" }); sw.style.background = s.dash ? `repeating-linear-gradient(90deg, ${s.color} 0 5px, transparent 5px 8px)` : s.color;
+        const c = el("button", { className: "lchip" }, [sw, s.name]);
+        c.setAttribute("aria-pressed", !state.trHidden.has(s.id));
+        c.onclick = () => { state.trHidden.has(s.id) ? state.trHidden.delete(s.id) : state.trHidden.add(s.id); renderAll(); };
+        lg.append(c);
+      });
+      const vis = series.filter(s => !state.trHidden.has(s.id));
+
+      const svg = $("tr-svg"); svg.replaceChildren();
+      const W0 = 1000, H0 = 280, L = 64, R = 16, T = 12, B = 30, pw = W0 - L - R, ph = H0 - T - B;
+      const max = niceMax(Math.max(1, ...vis.flatMap(s => s.vals)));
+      const x = i => L + (buckets.length === 1 ? pw / 2 : i * pw / (buckets.length - 1));
+      const y = v => T + ph - v / max * ph;
+      [0, .25, .5, .75, 1].forEach(f => {
+        svg.append(sv("line", { x1: L, x2: W0 - R, y1: y(max * f), y2: y(max * f), stroke: f === 0 ? "#D9CFC2" : "#EFEAE4", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+        const tx = sv("text", { x: L - 8, y: y(max * f) + 4, "text-anchor": "end" }); tx.textContent = key === "sales" ? short(max * f) : num(max * f); svg.append(tx);
+      });
+      const every = Math.ceil(buckets.length / 10);
+      buckets.forEach((bu, i) => { if (i % every && i !== buckets.length - 1) return; const tx = sv("text", { x: x(i), y: H0 - 8, "text-anchor": "middle" }); tx.textContent = bu.label; svg.append(tx); });
+      vis.forEach(s => {
+        const d = s.vals.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+        svg.append(sv("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", "vector-effect": "non-scaling-stroke", ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }));
+      });
+      // hover layer: crosshair + markers + tooltip
+      const cross = sv("line", { y1: T, y2: T + ph, stroke: "#1C1917", "stroke-width": 1, "vector-effect": "non-scaling-stroke", opacity: 0 });
+      const dots = sv("g"); svg.append(cross, dots);
+      const hit = sv("rect", { x: L - 10, y: 0, width: pw + 20, height: H0, fill: "transparent" });
+      hit.style.cursor = "crosshair";
+      hit.onmousemove = e => {
+        const r = svg.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width * W0;
+        const i = Math.max(0, Math.min(buckets.length - 1, Math.round((px - L) / (buckets.length === 1 ? 1 : pw / (buckets.length - 1)))));
+        cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", .25);
+        dots.replaceChildren(...vis.map(s => { const c = sv("ellipse", { cx: x(i), cy: y(s.vals[i]), rx: 5 * W0 / r.width, ry: 5 * H0 / r.height, fill: s.color, stroke: "#fff", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }); return c; }));
+        const rows = [...vis].sort((p, q) => q.vals[i] - p.vals[i]).map(s => [s.name, fmt(s.vals[i])]);
+        rows.push(["Total", fmt(vis.reduce((t, s) => t + s.vals[i], 0))]);
+        showTip(e, hourly ? buckets[i].label : new Date(buckets[i].key).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }), rows);
+      };
+      hit.onmouseleave = () => { cross.setAttribute("opacity", 0); dots.replaceChildren(); hideTip(); };
+      svg.append(hit);
+    }
+
+    // ---------- TABLE REPORT ----------
+    const T_METRICS = [["guests", "Guests"], ["bills", "Covers"], ["sales", "Sales"], ["perGuest", "Avg / guest"]];
+    const RAMP = ["--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+    function renderTable(bills) {
+      const rows = agg(bills, b => b.table).map(r => { const t = TABLES.find(x => x.no === r.key); return { ...r, isNone: false, name: "T" + r.key, sec: t.sec, w: t.w }; });
+      const t = totals(bills);
+      const seg = $("t-metric"); seg.replaceChildren();
+      T_METRICS.forEach(([k, lab]) => { const b = el("button", { textContent: lab }); b.setAttribute("aria-pressed", state.tMetric === k); b.onclick = () => { state.tMetric = k; renderAll(); }; seg.append(b); });
+      const key = state.tMetric, mLab = T_METRICS.find(m => m[0] === key)[1];
+      $("t-chart-title").textContent = `${mLab} by table`;
+      const fmt = ["guests", "bills"].includes(key) ? num : money;
+
+      // floor map — sequential single-hue ramp, binned into 5 steps
+      const vals = rows.map(r => r[key]); const lo = Math.min(...vals), hi = Math.max(...vals);
+      const step = v => hi === lo ? 2 : Math.min(4, Math.floor((v - lo) / (hi - lo) * 5));
+      const floor = $("t-floor"); floor.replaceChildren();
+      ["AC Hall", "Garden"].filter(s => state.section === "All" || s === state.section).forEach(sec => {
+        const cells = el("div", { className: "cells" });
+        TABLES.filter(x => x.sec === sec).forEach(tb => {
+          const r = rows.find(x => x.key === tb.no);
+          const w = W(tb.w);
+          const cell = el("button", { className: "cell" + (state.sel === "t:" + tb.no ? " on" : ""), type: "button" }, [
+            el("span", { className: "t", textContent: "T" + tb.no }),
+            el("span", { className: "w", textContent: w ? w.name : "No waiter" }),
+            el("span", { className: "m", textContent: r ? fmt(r[key]) : "—" }),
+          ]);
+          if (r) { const s = step(r[key]); cell.style.background = RAMP[s]; cell.style.color = s >= 3 ? "#fff" : "#1C1917"; }
+          else { cell.style.background = "#F1EDE8"; cell.style.color = "#A8A29E"; }
+          cell.setAttribute("aria-label", `Table ${tb.no}: ${mLab} ${r ? fmt(r[key]) : "no bills"}`);
+          if (r) {
+            cell.onmouseenter = e => showTip(e, `T${tb.no} · ${tb.sec}`, [["Sittings", num(r.ordersN)], ["Covers", num(r.bills)], ["Guests", num(r.guests)], ["Sales", money(r.sales)], ["Avg / guest", money(r.perGuest)], ["Guests / sitting", r.paxPerOrder.toFixed(1)]]);
+            cell.onmousemove = moveTip; cell.onmouseleave = hideTip;
+            cell.onclick = () => openDrill("t", r);
+          }
+          cells.append(cell);
+        });
+        floor.append(el("div", {}, [el("h4", { textContent: sec }), cells]));
+      });
+      $("ramp").replaceChildren(...RAMP.map(c => { const s = el("span"); s.style.background = c; return s; }));
+
+      const cols = [
+        { key: "name", label: "Table", txt: true, render: r => "T" + r.key },
+        { key: "sec", label: "Section", txt: true, render: r => r.sec },
+        { key: "w", label: "Waiter now", txt: true, render: r => { const w = W(r.w); return el("span", { style: w ? "" : "font-style:italic;color:#78716C" }, [...(w ? [dotEl(w.color)] : []), w ? w.name : "No waiter"]); } },
+        { key: "ordersN", label: "Sittings", render: r => num(r.ordersN) },
+        { key: "bills", label: "Covers", render: r => num(r.bills) },
+        { key: "guests", label: "Guests", render: r => num(r.guests) },
+        { key: "sales", label: "Sales", render: r => money(r.sales) },
+        { key: "paxPerOrder", label: "Guests / sitting", render: r => r.paxPerOrder.toFixed(1) },
+        { key: "perGuest", label: "Avg / guest", render: r => money(r.perGuest) },
+      ];
+      dataTable($("t-table"), cols, rows, state.tSort, s => { state.tSort = s; renderAll(); }, r => openDrill("t", r),
+        ["Total", "", "", num(t.orders), num(t.bills), num(t.guests), money(t.sales), t.orders ? (t.guests / t.orders).toFixed(1) : "0", money(t.perGuest)], state.sel?.startsWith("t:") ? +state.sel.slice(2) : null);
+    }
+
+    // ---------- Drill-down ----------
+    function openDrill(kind, r) {
+      hideTip();
+      state.sel = kind + ":" + r.key;
+      const bills = filtered().filter(b => kind === "w" ? (b.waiter || "none") === r.key : b.table === r.key).sort((a, b) => b.at - a.at);
+      $("dr-title").textContent = kind === "w" ? `${r.name} — bills` : `Table T${r.key} — bills`;
+      $("dr-kpis").replaceChildren(
+        el("div", {}, [el("span", { textContent: "Sales" }), el("b", { className: "mono", textContent: money(r.sales) })]),
+        el("div", {}, [el("span", { textContent: kind === "w" ? "Bills" : "Covers" }), el("b", { className: "mono", textContent: num(r.bills) })]),
+        el("div", {}, [el("span", { textContent: "Guests" }), el("b", { className: "mono", textContent: num(r.guests) })]),
+      );
+      const thead = el("thead", {}, [el("tr", {}, ["Bill", "Date", kind === "w" ? "Table" : "Waiter", "Cover", "Guests", "Amount", "Paid"].map((h, i) => el("th", { className: i < 3 || i === 6 ? "txt" : "", textContent: h })))]);
+      const tbody = el("tbody");
+      bills.forEach(b => {
+        const other = kind === "w" ? "T" + b.table : (W(b.waiter)?.name || "No waiter");
+        tbody.append(el("tr", { style: b.cancelled ? "opacity:.55" : "" }, [
+          el("td", { textContent: b.no }),
+          el("td", { className: "txt", style: "font-family:Inter;font-weight:500", textContent: b.at.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }),
+          el("td", { className: "txt", textContent: other }),
+          el("td", { textContent: "C" + b.cover }),
+          el("td", { textContent: b.pax }),
+          el("td", { textContent: money(b.sales) }),
+          el("td", { className: "txt" }, [b.cancelled ? el("span", { className: "badge cx", textContent: "Cancelled" }) : el("span", { className: "badge mode", textContent: b.mode })]),
+        ]));
+      });
+      $("dr-table").replaceChildren(thead, tbody);
+      $("drawer").classList.add("on"); $("scrim").classList.add("on");
+      renderAll(false);
+      setTimeout(() => $("dr-close").focus(), 50);
+    }
+    function closeDrill() { $("drawer").classList.remove("on"); $("scrim").classList.remove("on"); state.sel = null; renderAll(false); }
+
+    // ---------- Utils & wiring ----------
+    function dotEl(c) { const d = el("span", { className: "dot" }); d.style.background = c; return d; }
+    function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= v) || v; }
+    function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2500); }
+
+    function renderAll() {
+      renderFilters();
+      $("ph-title").textContent = "RasaBhojan — " + (state.tab === "waiter" ? "Waiter-wise sales" : "Table-wise covers");
+      $("ph-sub").textContent = $("range-note").textContent + " · printed " + new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const bills = filtered();
+      renderKpis(bills);
+      $("sec-waiter").hidden = state.tab !== "waiter"; $("sec-table").hidden = state.tab !== "table";
+      if (state.tab === "waiter") renderWaiter(bills); else renderTable(bills);
+    }
+    document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+      state.tab = b.dataset.tab; document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x === b)); renderAll();
+    });
+    $("d-from").valueAsDate = new Date(Date.UTC(2026, 10, 28)); $("d-to").valueAsDate = new Date(Date.UTC(2026, 11, 5));
+    const readDates = () => { const f = $("d-from").valueAsDate, t = $("d-to").valueAsDate; if (f && t) { state.from = new Date(f.getUTCFullYear(), f.getUTCMonth(), f.getUTCDate()); state.to = new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()); renderAll(); } };
+    $("d-from").onchange = readDates; $("d-to").onchange = readDates;
+    $("dr-close").onclick = closeDrill; $("scrim").onclick = closeDrill;
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && $("drawer").classList.contains("on")) closeDrill(); });
+    // ---------- Print (A4 default, A5 optional) ----------
+    const SIZES = { A4: [210, 297], A5: [148, 210] };
+    function renderPrintDlg() {
+      const p = state.print;
+      const opt = (box, list, k) => { const bx = $(box); bx.replaceChildren(); list.forEach(([v, lab]) => { const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", p[k] === v); c.onclick = () => { p[k] = v; renderPrintDlg(); }; bx.append(c); }); };
+      opt("pd-size", [["A4", "A4 (default)"], ["A5", "A5 (small)"]], "size");
+      opt("pd-orient", [["portrait", "Portrait"], ["landscape", "Landscape"]], "orient");
+      opt("pd-what", [["all", "Summary + charts + table"], ["tables", "Summary + table only"]], "what");
+      let [w, h] = SIZES[p.size]; if (p.orient === "landscape") [w, h] = [h, w];
+      const scale = 1.05; const sh = $("sheet");
+      sh.style.width = w * scale + "px"; sh.style.height = h * scale + "px";
+      $("sh-t").textContent = $("ph-title").textContent; $("sh-s").textContent = $("range-note").textContent;
+      $("sh-c").style.display = p.what === "all" ? "" : "none";
+      $("sheet-cap").textContent = `${p.size} · ${p.orient} · ${w}×${h} mm`;
+    }
+    function doPrint() {
+      const p = state.print;
+      let st = $("page-style"); if (!st) { st = el("style", { id: "page-style" }); document.head.append(st); }
+      st.textContent = `@page { size: ${p.size} ${p.orient}; margin: ${p.size === "A5" ? 8 : 12}mm; }`;
+      document.body.classList.toggle("p-a5", p.size === "A5");
+      document.body.classList.toggle("p-tables", p.what === "tables");
+      $("pdlg").close();
+      setTimeout(() => window.print(), 50);
+    }
+    $("exp-print").onclick = () => { renderPrintDlg(); $("pdlg").showModal(); };
+    $("pd-cancel").onclick = () => $("pdlg").close();
+    $("pd-go").onclick = doPrint;
+    $("exp-xls").onclick = () => toast(`Excel export of the ${state.tab === "waiter" ? "waiter-wise sales" : "table-wise covers"} report (demo)`);
+    renderAll();
+  </script>
+</body>
+</html>

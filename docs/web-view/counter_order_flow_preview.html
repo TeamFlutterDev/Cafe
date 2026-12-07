@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Counter (Main System) Order + Billing Flow Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2; --surface: #FFFFFF; --surface-soft: #F1EDE8; --surface-tint: #FFF8F0;
+      --border: #E8E2DA; --border-strong: #D9CFC2;
+      --ink: #1C1917; --ink-muted: #78716C; --ink-subtle: #A8A29E;
+      --brand: #EA580C; --brand-hover: #C44500; --brand-soft: #FFF1E8; --brand-ink: #9A3412;
+      --success: #15803D; --success-bg: #DCFCE7; --info: #2563EB; --info-bg: #DBEAFE;
+      --warning: #D97706; --warning-bg: #FEF3C7; --danger: #DC2626; --danger-bg: #FEE2E2;
+      --paper: #FFFCF7; --paper-edge: #E8E0D4;
+      --shadow-sm: 0 1px 2px rgba(28,25,23,.04); --shadow-md: 0 8px 24px -6px rgba(28,25,23,.10);
+      --shadow-lg: 0 20px 44px -12px rgba(28,25,23,.22);
+      --r-s: 8px; --r-m: 14px; --r-l: 20px;
+      --fast: 150ms; --ease: cubic-bezier(.16,1,.3,1);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, sans-serif; background: var(--bg); color: var(--ink); }
+    h1, h2, h3 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .muted { color: var(--ink-muted); }
+
+    /* ---------- Page chrome ---------- */
+    .page-head { padding: 22px 32px 6px; display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
+    .page-head p { margin: 6px 0 0; color: var(--ink-muted); font-size: 14px; }
+    .steps { display: flex; gap: 6px; padding: 12px 32px 16px; flex-wrap: wrap; }
+    .step { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--ink-muted); transition: all var(--fast) var(--ease); }
+    .step b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-soft); font-size: 12px; }
+    .step.on { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: var(--shadow-md); }
+    .step.on b { background: rgba(255,255,255,.25); }
+    .step.done { color: var(--success); border-color: #BBF7D0; }
+    .step.done b { background: var(--success-bg); }
+    .tapcount { font-size: 13px; color: var(--ink-muted); }
+    .tapcount strong { color: var(--brand); font-size: 18px; }
+
+    /* ---------- App mock ---------- */
+    .app { margin: 0 32px; height: 700px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow-lg); overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .appbar { height: 58px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .appbar .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; }
+    .appbar .who { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.danger { background: var(--danger-bg); color: var(--danger); }
+    .view { flex: 1; min-height: 0; display: none; }
+    .view.on { display: flex; }
+
+    /* Tables view */
+    .tables-view { flex-direction: column; }
+    .filterbar { display: flex; gap: 8px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .chip { border: 1.5px solid var(--border); background: var(--surface); border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all var(--fast) var(--ease); color: var(--ink); }
+    .chip:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .chip .n { font-size: 11px; opacity: .7; }
+    .jump { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .jump input { width: 130px; padding: 8px 12px; border-radius: var(--r-s); border: 1.5px solid var(--border-strong); font: 600 14px "JetBrains Mono"; }
+    .jump input:focus, .field:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    kbd { font: 600 11px "JetBrains Mono"; padding: 2px 6px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); color: var(--ink-muted); }
+    .grid-wrap { flex: 1; overflow: auto; padding: 16px 18px 24px; }
+    .section-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-subtle); margin: 6px 0 10px; }
+    .tgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 18px; }
+    .tile { position: relative; text-align: left; border: 1.5px solid var(--border); border-radius: var(--r-m); background: var(--surface); padding: 12px 12px 10px; cursor: pointer; min-height: 108px; display: flex; flex-direction: column; gap: 6px; transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast), border-color var(--fast); }
+    .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+    .tile.busy { background: var(--surface-tint); border-color: #FBD5BA; }
+    .tile.printed { background: #FFFBEB; border-color: #FCD34D; }
+    .tile.dim { opacity: .28; }
+    .tile.hit { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .tile .tno { font: 800 24px "Plus Jakarta Sans"; line-height: 1; }
+    .tile .wname { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+    .tile .wname.none { color: var(--ink-subtle); font-weight: 600; font-style: italic; }
+    .tile .meta { margin-top: auto; font-size: 12px; color: var(--ink-muted); display: flex; justify-content: space-between; }
+    .tile .status { position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 700; }
+    .tile .status.free { color: var(--success); }
+    .tile .status.busy { color: var(--brand); }
+    .tile .status.printed { color: var(--warning); }
+    .tile .stripe { position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; }
+
+    /* Table side panel */
+    .scrim { position: absolute; inset: 58px 0 0 0; background: rgba(28,25,23,.28); opacity: 0; pointer-events: none; transition: opacity var(--fast); }
+    .scrim.on { opacity: 1; pointer-events: auto; }
+    .panel { position: absolute; top: 58px; right: 0; bottom: 0; width: 420px; background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-lg); transform: translateX(100%); transition: transform 260ms var(--ease); display: flex; flex-direction: column; }
+    .panel.on { transform: none; }
+    .panel-head { padding: 16px 18px; border-bottom: 1px solid var(--border); }
+    .panel-body { flex: 1; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+    .panel-foot { padding: 14px 18px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .th-row { display: flex; align-items: center; gap: 10px; }
+    .th-title { font: 800 20px "Plus Jakarta Sans"; }
+    .waiter-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: var(--r-m); background: var(--surface-soft); }
+    .ava { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; flex-shrink: 0; }
+    .ava.none { background: var(--surface); color: var(--ink-subtle); border: 1.5px dashed var(--border-strong); }
+    .link { border: 0; background: none; color: var(--brand); font-weight: 700; font-size: 13px; cursor: pointer; padding: 4px 6px; border-radius: 6px; margin-left: auto; }
+    .link:hover { background: var(--brand-soft); }
+
+    /* Cover card (expandable) */
+    .cover { border: 1.5px solid var(--border); border-radius: var(--r-m); background: var(--surface); overflow: hidden; transition: border-color var(--fast), box-shadow var(--fast); }
+    .cover.open { border-color: var(--brand); box-shadow: var(--shadow-md); }
+    .cover.paid { background: var(--surface-soft); opacity: .8; }
+    .cover-head { width: 100%; border: 0; background: none; display: flex; align-items: center; gap: 12px; padding: 12px; cursor: pointer; text-align: left; }
+    .cover-head:hover { background: var(--surface-tint); }
+    .cn { width: 40px; height: 40px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-ink); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+    .cover.paid .cn { background: var(--success-bg); color: var(--success); }
+    .ct { font-weight: 700; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+    .cs { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+    .amt { margin-left: auto; font: 700 15px "JetBrains Mono"; }
+    .chev { color: var(--ink-subtle); transition: transform var(--fast) var(--ease); font-size: 12px; }
+    .cover.open .chev { transform: rotate(180deg); }
+    .cover-body { display: none; border-top: 1px dashed var(--border-strong); padding: 6px 12px 12px; }
+    .cover.open .cover-body { display: block; }
+    .ci { display: flex; gap: 8px; font-size: 13px; padding: 5px 0; }
+    .ci .q { width: 28px; color: var(--ink-muted); font-family: "JetBrains Mono"; }
+    .ci .n { flex: 1; }
+    .ci .p { font-family: "JetBrains Mono"; }
+    .cover-actions { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; margin-top: 10px; }
+    .cover-actions .btn { padding: 9px 8px; font-size: 13px; }
+
+    .btn { border: 1.5px solid var(--border-strong); background: var(--surface); border-radius: var(--r-m); padding: 11px 16px; font-weight: 700; font-size: 14px; cursor: pointer; color: var(--ink); transition: all var(--fast) var(--ease); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn:active { transform: translateY(0); box-shadow: none; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.primary:hover { background: var(--brand-hover); }
+    .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .btn.success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn.big { padding: 15px 18px; font-size: 16px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* Order view */
+    .menu { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+    .menu-top { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .field { flex: 1; padding: 10px 14px; border-radius: var(--r-m); border: 1.5px solid var(--border-strong); font: 500 14px Inter; }
+    .cats { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .items { flex: 1; overflow: auto; padding: 14px 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-content: start; }
+    .item { position: relative; border: 1.5px solid var(--border); border-radius: var(--r-m); padding: 12px; background: var(--surface); cursor: pointer; text-align: left; min-height: 84px; display: flex; flex-direction: column; gap: 4px; transition: all var(--fast) var(--ease); }
+    .item:hover { border-color: var(--brand); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .item:active { transform: scale(.97); }
+    .item .in { font-weight: 700; font-size: 14px; }
+    .item .ip { font: 600 13px "JetBrains Mono"; color: var(--ink-muted); margin-top: auto; }
+    .veg { width: 12px; height: 12px; border: 1.5px solid var(--success); border-radius: 2px; display: grid; place-items: center; }
+    .veg::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--success); }
+    .item .qb { position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; padding: 0 6px; animation: pop 220ms var(--ease); }
+    @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+    .ticket { width: 400px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--surface-tint); }
+    .ticket-head { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .stepper { display: inline-flex; align-items: center; border: 1.5px solid var(--border-strong); border-radius: 999px; overflow: hidden; background: var(--surface); }
+    .stepper button { border: 0; background: var(--surface); width: 30px; height: 28px; font-size: 16px; font-weight: 700; cursor: pointer; color: var(--ink); }
+    .stepper button:hover { background: var(--brand-soft); }
+    .stepper span { min-width: 26px; text-align: center; font: 700 14px "JetBrains Mono"; }
+    .lines { flex: 1; overflow: auto; padding: 8px 16px; }
+    .group-h { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-subtle); margin: 10px 0 2px; display: flex; justify-content: space-between; align-items: center; }
+    .line { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--border-strong); font-size: 14px; }
+    .line .ln { flex: 1; font-weight: 600; }
+    .line .lp { font: 600 13px "JetBrains Mono"; width: 64px; text-align: right; }
+    .line.sent { color: var(--ink-muted); }
+    .line .was { font-size: 11px; font-weight: 700; }
+    .line .was.down { color: var(--danger); }
+    .line .was.up { color: var(--success); }
+    .line.gone .ln { text-decoration: line-through; color: var(--danger); }
+    .empty { padding: 50px 10px; text-align: center; color: var(--ink-subtle); font-size: 14px; line-height: 1.6; white-space: pre-line; }
+    .ticket-foot { padding: 14px 16px; border-top: 1px solid var(--border); background: var(--surface); display: grid; gap: 10px; }
+    .total { display: flex; justify-content: space-between; font: 800 18px "Plus Jakarta Sans"; }
+    .foot-row { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; }
+
+    /* Dialogs */
+    dialog { border: 0; border-radius: var(--r-l); padding: 0; box-shadow: var(--shadow-lg); color: var(--ink); }
+    dialog::backdrop { background: rgba(28,25,23,.45); }
+    .dlg-h { padding: 18px 20px 12px; }
+    .dlg-h p { margin: 6px 0 0; font-size: 13px; color: var(--ink-muted); }
+    .dlg-f { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+    #wdlg { width: 520px; }
+    .wgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 6px 20px 16px; }
+    .wbtn { border: 1.5px solid var(--border); border-radius: var(--r-m); background: var(--surface); padding: 14px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; transition: all var(--fast) var(--ease); position: relative; }
+    .wbtn:hover { border-color: var(--brand); background: var(--brand-soft); transform: translateY(-1px); }
+    .wbtn .cur { position: absolute; top: 6px; right: 6px; font-size: 10px; }
+    .wbtn .k { font: 600 10px "JetBrains Mono"; color: var(--ink-subtle); }
+    .dlg-note { margin: 0 20px 16px; padding: 10px 12px; border-radius: var(--r-m); background: var(--warning-bg); color: #92400E; font-size: 13px; line-height: 1.5; }
+    #rdlg { width: 460px; }
+    .reasons { display: grid; gap: 8px; padding: 4px 20px 16px; }
+
+    /* Bill dialog */
+    #bdlg { width: 860px; max-width: calc(100vw - 40px); }
+    .bill { display: grid; grid-template-columns: 340px 1fr; min-height: 520px; }
+    .bill-left { background: var(--surface-soft); padding: 22px; max-height: 86vh; overflow: auto; }
+    .receipts { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+    .receipt .sum { font-weight: 700; border-top: 1px dotted #A8A29E; margin-top: 2px; padding-top: 2px; }
+    .bcovers { display: grid; gap: 6px; margin-top: 10px; }
+    .bcov { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--r-m); background: var(--surface); cursor: pointer; text-align: left; font: 600 14px Inter; transition: all var(--fast) var(--ease); }
+    .bcov:hover { border-color: var(--border-strong); }
+    .bcov[aria-checked="true"] { border-color: var(--success); background: #F0FDF4; }
+    .bcov .box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--border-strong); display: grid; place-items: center; font-size: 12px; color: #fff; flex-shrink: 0; }
+    .bcov[aria-checked="true"] .box { background: var(--success); border-color: var(--success); }
+    .bcov .bs { font-size: 12px; color: var(--ink-muted); font-weight: 500; }
+    .bcov .ba { margin-left: auto; font: 700 14px "JetBrains Mono"; }
+    .custom { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    .custom input { width: 120px; padding: 9px 12px; border-radius: var(--r-s); border: 1.5px solid var(--border-strong); font: 700 15px "JetBrains Mono"; }
+    .custom input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .custom .hint { font-size: 12px; color: var(--ink-muted); }
+    .receipt { width: 290px; background: var(--paper); border: 1px solid var(--paper-edge); padding: 18px 16px 22px; font: 500 12px "JetBrains Mono"; color: #292524; box-shadow: var(--shadow-md); position: relative; transition: transform 700ms var(--ease), opacity 700ms; }
+    .receipt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px; background: linear-gradient(-45deg, transparent 4px, var(--paper) 0) 0 0/8px 8px, linear-gradient(45deg, transparent 4px, var(--paper) 0) 0 0/8px 8px; }
+    .receipt.printing { transform: translateY(-120%); opacity: 0; }
+    .receipt .c { text-align: center; }
+    .receipt .hr { border-top: 1px dashed #A8A29E; margin: 8px 0; }
+    .receipt .r { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+    .receipt .r span:first-child { flex: 1; }
+    .receipt .big { font-size: 15px; font-weight: 700; }
+    .receipt .sub { color: #78716C; font-size: 11px; }
+    .bill-right { padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; max-height: 86vh; overflow: auto; }
+    .lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); margin-bottom: 8px; }
+    .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seg .chip { padding: 9px 14px; }
+    .pay { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .paybtn { border: 2px solid var(--border); border-radius: var(--r-m); background: var(--surface); padding: 14px 10px; cursor: pointer; font-weight: 800; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: all var(--fast) var(--ease); }
+    .paybtn small { font: 600 10px "JetBrains Mono"; color: var(--ink-subtle); }
+    .paybtn:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .paybtn[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+    .change { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: var(--r-m); background: var(--success-bg); color: var(--success); font-weight: 800; }
+    .grand { display: flex; justify-content: space-between; align-items: baseline; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
+    .grand .v { font: 800 30px "Plus Jakarta Sans"; }
+    .bill-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+
+    /* Toast */
+    .toast { position: absolute; left: 50%; bottom: 20px; transform: translate(-50%, 160%); background: var(--ink); color: #fff; border-radius: var(--r-m); padding: 12px 14px 12px 18px; display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow-lg); transition: transform 300ms var(--ease); font-size: 14px; z-index: 20; white-space: nowrap; }
+    .toast.on { transform: translate(-50%, 0); }
+    .toast .ok { width: 26px; height: 26px; border-radius: 50%; background: var(--success); display: grid; place-items: center; font-weight: 800; }
+    .toast button { border: 0; background: var(--brand); color: #fff; font-weight: 700; border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+    .toast button[hidden] { display: none; }
+
+    /* Notes */
+    .notes { margin: 26px 32px 50px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); padding: 20px 22px; }
+    .card h3 { font-size: 16px; margin-bottom: 10px; }
+    .card ul { margin: 0; padding-left: 20px; line-height: 1.7; font-size: 14px; }
+    .card li b { color: var(--brand-ink); }
+    .think { display: grid; gap: 8px; font-size: 14px; }
+    .think div { display: flex; gap: 10px; align-items: baseline; }
+    .think .q { font-style: italic; color: var(--ink-muted); min-width: 190px; }
+    .think h4 { margin: 10px 0 2px; font: 800 12px Inter; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-subtle); }
+
+    @media (max-width: 1100px) {
+      .tgrid { grid-template-columns: repeat(4, 1fr); }
+      .items { grid-template-columns: repeat(3, 1fr); }
+      .ticket { width: 340px; }
+      .notes { grid-template-columns: 1fr; }
+      .bill { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <div>
+      <h1>Counter flow — “One main system” mode</h1>
+      <p>Interactive preview: find table → cover → add / edit items → send KOT → bill &amp; print. Try T5 (2 running covers) for cover-wise billing.</p>
+    </div>
+    <div class="tapcount">Taps this action: <strong id="taps">0</strong> &nbsp;·&nbsp; <button class="link" id="reset" style="margin:0">Reset demo</button></div>
+  </div>
+
+  <div class="steps" aria-label="Flow progress">
+    <div class="step" data-step="1"><b>1</b> Find table</div>
+    <div class="step" data-step="2"><b>2</b> Pick cover</div>
+    <div class="step" data-step="3"><b>3</b> Add / edit items</div>
+    <div class="step" data-step="4"><b>4</b> Send KOT</div>
+    <div class="step" data-step="5"><b>5</b> Bill &amp; print</div>
+  </div>
+
+  <div class="app" id="app">
+    <div class="appbar">
+      <div class="logo">R</div>
+      <h2 style="font-size:17px">Tables</h2>
+      <span class="badge brand">Main system</span>
+      <div class="who"><span class="muted">Logged in:</span> <strong>Counter 1</strong> <span class="ava" style="background:#57534E;width:30px;height:30px;font-size:12px">C</span></div>
+    </div>
+
+    <!-- TABLES VIEW -->
+    <div class="view tables-view on" id="v-tables">
+      <div class="filterbar">
+        <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap" role="group" aria-label="Highlight a waiter's tables"></div>
+        <div class="jump">
+          <label for="jump" class="muted" style="font-size:13px">Table no.</label>
+          <input id="jump" placeholder="e.g. 5" inputmode="numeric" autocomplete="off" />
+          <kbd>Enter</kbd>
+        </div>
+      </div>
+      <div class="grid-wrap" id="grid"></div>
+    </div>
+
+    <!-- ORDER VIEW -->
+    <div class="view" id="v-order">
+      <div class="menu">
+        <div class="menu-top">
+          <button class="btn" id="back" title="Back (Esc)">← Back <kbd>Esc</kbd></button>
+          <input class="field" id="search" placeholder="Search item…  ( / )   Enter = add first match" autocomplete="off" />
+        </div>
+        <div class="cats" id="cats" role="group" aria-label="Categories"></div>
+        <div class="items" id="items"></div>
+      </div>
+      <div class="ticket">
+        <div class="ticket-head">
+          <div class="th-row">
+            <div class="th-title" id="t-title"></div>
+            <span class="badge" id="t-mode"></span>
+          </div>
+          <div class="waiter-row" id="t-waiter"></div>
+          <div class="th-row" style="margin-top:10px;font-size:13px">
+            <span class="muted">Guests</span>
+            <div class="stepper" aria-label="Guests">
+              <button id="pax-minus" aria-label="Fewer guests">−</button><span id="pax">1</span><button id="pax-plus" aria-label="More guests">+</button>
+            </div>
+            <span class="muted" style="font-size:12px">optional</span>
+          </div>
+        </div>
+        <div class="lines" id="lines"></div>
+        <div class="ticket-foot">
+          <div class="total"><span id="t-total-l">New items</span><span class="mono" id="t-total">₹0</span></div>
+          <div class="foot-row" id="foot-row">
+            <button class="btn" id="bill-this">Bill this cover</button>
+            <button class="btn primary big" id="send" disabled>Send KOT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table panel -->
+    <div class="scrim" id="scrim"></div>
+    <aside class="panel" id="panel" aria-label="Table details">
+      <div class="panel-head">
+        <div class="th-row">
+          <div class="th-title" id="p-title"></div>
+          <span class="badge brand" id="p-status"></span>
+          <button class="link" id="p-close" aria-label="Close">✕</button>
+        </div>
+        <div class="waiter-row" id="p-waiter"></div>
+      </div>
+      <div class="panel-body" id="p-covers"></div>
+      <div class="panel-foot">
+        <button class="btn" id="p-bill">Bill whole table</button>
+        <button class="btn primary" id="p-new">＋ New cover</button>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <span class="ok">✓</span><span id="toast-msg"></span><button id="toast-act" hidden></button>
+    </div>
+  </div>
+
+  <!-- Waiter dialog -->
+  <dialog id="wdlg" aria-labelledby="wdlg-h">
+    <div class="dlg-h"><h3 id="wdlg-h">Change waiter</h3><p id="wdlg-sub"></p></div>
+    <div class="wgrid" id="wgrid"></div>
+    <div class="dlg-note">This table will stay with the new waiter (permanent). Any running order on it moves too.</div>
+    <div class="dlg-f"><button class="btn" id="wdlg-cancel">Cancel</button></div>
+  </dialog>
+
+  <!-- Reduce / remove reason dialog -->
+  <dialog id="rdlg" aria-labelledby="rdlg-h">
+    <div class="dlg-h"><h3 id="rdlg-h">Why are items being removed?</h3><p id="rdlg-sub"></p></div>
+    <div class="reasons" id="reasons"></div>
+    <div class="dlg-note">These items were already sent to the kitchen. A <b>CANCEL slip</b> prints in the kitchen and stock is put back.</div>
+    <div class="dlg-f"><button class="btn" id="rdlg-cancel">Back to edit</button></div>
+  </dialog>
+
+  <!-- Bill dialog -->
+  <dialog id="bdlg" aria-labelledby="bdlg-h">
+    <div class="bill">
+      <div class="bill-left"><div class="receipts" id="receipts"></div></div>
+      <div class="bill-right">
+        <div class="th-row">
+          <h3 id="bdlg-h" style="font-size:20px">Bill</h3>
+          <span class="badge" id="b-badge"></span>
+          <button class="link" id="b-close" aria-label="Close">✕</button>
+        </div>
+        <div id="b-covers-box">
+          <div class="lbl">Covers on this bill</div>
+          <div class="seg" id="b-split"></div>
+          <div class="bcovers" id="b-covers"></div>
+        </div>
+        <div>
+          <div class="lbl">Discount</div>
+          <div class="seg" id="disc"></div>
+          <div class="custom" id="disc-custom"></div>
+        </div>
+        <div>
+          <div class="lbl">Payment</div>
+          <div class="pay" id="pay"></div>
+        </div>
+        <div id="cash-box">
+          <div class="lbl">Cash received</div>
+          <div class="seg" id="recv"></div>
+          <div class="change" id="change" style="margin-top:10px"></div>
+        </div>
+        <div class="grand"><span class="muted" style="font-weight:700">Total to pay</span><span class="v mono" id="b-total"></span></div>
+        <div class="bill-actions">
+          <button class="btn" id="b-prebill">🖨 Print bill only</button>
+          <button class="btn success big" id="b-settle">Settle &amp; Print <kbd style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">Enter</kbd></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <section class="notes">
+    <div class="card">
+      <h3>Following the counter person’s thinking</h3>
+      <div class="think">
+        <h4>Ordering</h4>
+        <div><span class="q">“Where’s my table?”</span><span>Waiter name + colour on every tile. Tap a name chip to light up only those tables. Or type the number + Enter.</span></div>
+        <div><span class="q">“New table.”</span><span>Free table → <b>straight to the menu</b> as Cover 1.</span></div>
+        <div><span class="q">“Same table, new group.”</span><span>Busy table → panel → big <b>＋ New cover</b>.</span></div>
+        <h4>Seeing &amp; editing a cover</h4>
+        <div><span class="q">“What did Cover 2 order?”</span><span>Tap the cover → it <b>expands</b> to show its items, with Add / Edit / Bill buttons.</span></div>
+        <div><span class="q">“They want more.”</span><span><b>＋ Add</b> → menu; sent items shown greyed above.</span></div>
+        <div><span class="q">“Remove one coffee.”</span><span><b>✎ Edit</b> → sent items get − / + . Removing asks a reason once → kitchen gets a CANCEL slip.</span></div>
+        <h4>Billing</h4>
+        <div><span class="q">“Cover 2 is leaving.”</span><span><b>Bill</b> on that cover only. Other covers keep running.</span></div>
+        <div><span class="q">“Whole table pays together.”</span><span><b>Bill whole table</b> → one bill, items grouped by cover with a total per cover.</span></div>
+        <div><span class="q">“Each cover pays separately.”</span><span>In the same screen: <b>Separate bill per cover</b> → one bill per cover, printed one after another. Untick any cover that isn’t leaving yet.</span></div>
+        <div><span class="q">“Give them the bill first.”</span><span><b>Print bill only</b> → table turns yellow “Bill printed”. Collect payment later with <b>Settle</b>.</span></div>
+        <div><span class="q">“They paid, done.”</span><span><b>Settle &amp; Print</b> (Enter) → bill prints, cover turns Paid, table frees when every cover is paid.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Rules in this flow</h3>
+      <ul>
+        <li>New table order: <b>1 tap + items + 1 tap</b>. Bill a cover: <b>3 taps</b> (table → Bill → Settle).</li>
+        <li>Waiter is <b>never asked</b> — it comes from the table. Change / Assign = permanent.</li>
+        <li><b>Adding</b> items to a sent cover = a new KOT for just the new items.</li>
+        <li><b>Reducing / removing</b> sent items needs a reason → CANCEL slip in the kitchen, stock returned, logged for the owner.</li>
+        <li>Edits allowed until the cover is <b>settled</b>. After “Print bill only”, editing reprints the bill.</li>
+        <li>After settle the cover is locked. Corrections go through the existing <b>Bills</b> screen (edit / cancel with reason).</li>
+        <li>Paid covers stay visible (greyed) with <b>Reprint</b> until the table is cleared.</li>
+        <li>Discount: None / 5 / 10 / 15% or <b>Custom</b> (% or ₹ amount). No split payment.</li>
+        <li>Bill saves waiter, guests, covers, discount, payment mode — feeds waiter-wise &amp; cover reports.</li>
+        <li>Keyboard: <kbd>/</kbd> search, <kbd>Esc</kbd> back, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> send KOT, <kbd>Enter</kbd> settle, <kbd>1</kbd>–<kbd>5</kbd> pick waiter.</li>
+      </ul>
+    </div>
+  </section>
+
+  <script>
+    const WAITERS = [
+      { id: "ravi", name: "Ravi", color: "#2563EB" },
+      { id: "suresh", name: "Suresh", color: "#7C3AED" },
+      { id: "priya", name: "Priya", color: "#DB2777" },
+      { id: "arun", name: "Arun", color: "#0D9488" },
+      { id: "meena", name: "Meena", color: "#CA8A04" },
+    ];
+    const MENU = [
+      { cat: "Tiffin", items: [["Idli (2)", 50], ["Masala Dosa", 90], ["Ghee Roast", 120], ["Medu Vada", 45], ["Pongal", 70], ["Onion Uttapam", 95], ["Poori Masala", 80], ["Rava Dosa", 100]] },
+      { cat: "Meals", items: [["South Meals", 160], ["Mini Meals", 120], ["Curd Rice", 80], ["Lemon Rice", 75], ["Sambar Rice", 85]] },
+      { cat: "Beverages", items: [["Filter Coffee", 30], ["Masala Tea", 25], ["Badam Milk", 60], ["Fresh Lime", 40], ["Buttermilk", 30]] },
+      { cat: "Sweets", items: [["Kesari", 50], ["Gulab Jamun", 60], ["Payasam", 70]] },
+    ];
+    const REASONS = ["Customer cancelled", "Wrong item entered", "Item not available", "Quality complaint"];
+    const GST = 0.05;
+    const L = (n, q, p) => ({ n, q, p });
+    const SEED = () => ([
+      { no: 1, sec: "AC Hall", w: "ravi" },
+      { no: 2, sec: "AC Hall", w: "ravi", covers: [{ no: 1, pax: 2, mins: 18, lines: [L("Masala Dosa", 2, 90), L("Filter Coffee", 2, 30)] }] },
+      { no: 3, sec: "AC Hall", w: "suresh" }, { no: 4, sec: "AC Hall", w: "suresh" },
+      { no: 5, sec: "AC Hall", w: "priya", covers: [
+        { no: 1, pax: 4, mins: 32, lines: [L("South Meals", 4, 160), L("Buttermilk", 4, 30)] },
+        { no: 2, pax: 2, mins: 9, lines: [L("Ghee Roast", 2, 120), L("Badam Milk", 2, 60)] }] },
+      { no: 6, sec: "AC Hall", w: "priya" },
+      { no: 7, sec: "Garden", w: "arun" }, { no: 8, sec: "Garden", w: null },
+      { no: 9, sec: "Garden", w: "meena", covers: [{ no: 1, pax: 3, mins: 41, printed: true, lines: [L("Idli (2)", 3, 50), L("Filter Coffee", 3, 30)] }] },
+      { no: 10, sec: "Garden", w: null }, { no: 11, sec: "Garden", w: "arun" }, { no: 12, sec: "Garden", w: "meena" },
+    ]);
+
+    let TABLES, state, billSeq;
+    const $ = id => document.getElementById(id);
+    const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); kids.forEach(k => n.append(k)); return n; };
+    const W = id => WAITERS.find(w => w.id === id);
+    const money = n => "₹" + Math.round(n).toLocaleString("en-IN");
+    const sum = lines => lines.reduce((s, l) => s + l.q * l.p, 0);
+    const openCovers = t => t.covers.filter(c => !c.paid);
+    const coverByNo = (t, no) => t.covers.find(c => c.no === no);
+
+    function reset() {
+      TABLES = SEED().map(t => ({ ...t, covers: (t.covers || []).map(c => ({ paid: false, printed: false, ...c })) }));
+      billSeq = 124;
+      state = { filter: null, table: null, coverNo: null, mode: "new", cart: {}, edits: {}, pax: 1, cat: "Tiffin", q: "", taps: 0, expanded: new Set(), bill: null };
+      closePanel(); show("tables"); renderChips(); renderGrid(); setStep(1); tap(0);
+    }
+    function tap(n = 1) { state.taps = n === 0 ? 0 : state.taps + n; $("taps").textContent = state.taps; }
+    function setStep(n) {
+      document.querySelectorAll(".step").forEach(s => { const k = +s.dataset.step; s.classList.toggle("on", k === n); s.classList.toggle("done", k < n); });
+    }
+    function show(v) { $("v-tables").classList.toggle("on", v === "tables"); $("v-order").classList.toggle("on", v === "order"); }
+
+    // ================= TABLES =================
+    function renderChips() {
+      const box = $("chips"); box.replaceChildren();
+      const all = el("button", { className: "chip", textContent: "All tables" });
+      all.setAttribute("aria-pressed", state.filter === null);
+      all.onclick = () => { state.filter = null; renderChips(); renderGrid(); };
+      box.append(all);
+      [...WAITERS, { id: "none", name: "No waiter", color: "transparent" }].forEach(w => {
+        const count = TABLES.filter(t => (t.w || "none") === w.id).length;
+        const dot = el("span", { className: "dot" }); dot.style.background = w.color;
+        if (w.id === "none") dot.style.border = "1.5px dashed #A8A29E";
+        const c = el("button", { className: "chip" }, [dot, w.name, el("span", { className: "n", textContent: count })]);
+        c.setAttribute("aria-pressed", state.filter === w.id);
+        c.onclick = () => { state.filter = state.filter === w.id ? null : w.id; tap(); renderChips(); renderGrid(); };
+        box.append(c);
+      });
+    }
+    function renderGrid(hit) {
+      const grid = $("grid"); grid.replaceChildren();
+      [...new Set(TABLES.map(t => t.sec))].forEach(sec => {
+        grid.append(el("div", { className: "section-h", textContent: sec }));
+        const g = el("div", { className: "tgrid" });
+        TABLES.filter(t => t.sec === sec).forEach(t => {
+          const w = W(t.w), open = openCovers(t), busy = open.length > 0;
+          const printed = busy && open.every(c => c.printed);
+          const stripe = el("span", { className: "stripe" }); stripe.style.background = w ? w.color : "transparent";
+          const dot = el("span", { className: "dot" }); dot.style.background = w ? w.color : "transparent";
+          const total = open.reduce((s, c) => s + sum(c.lines), 0);
+          const mins = busy ? Math.max(...open.map(c => c.mins)) : 0;
+          const status = printed ? ["printed", "🖨 Bill printed"] : busy ? ["busy", "● Busy"] : ["free", "Free"];
+          const tile = el("button", { className: "tile" + (printed ? " printed" : busy ? " busy" : "") + (hit === t.no ? " hit" : ""), type: "button" }, [
+            stripe,
+            el("span", { className: "status " + status[0], textContent: status[1] }),
+            el("span", { className: "tno", textContent: "T" + t.no }),
+            w ? el("span", { className: "wname" }, [dot, w.name]) : el("span", { className: "wname none", textContent: "No waiter" }),
+            el("span", { className: "meta" }, busy
+              ? [el("span", { textContent: `${open.length} cover${open.length > 1 ? "s" : ""} · ${mins}m` }), el("span", { className: "mono", textContent: money(total) })]
+              : [el("span", { textContent: "Tap to order" })]),
+          ]);
+          if (state.filter && (t.w || "none") !== state.filter) tile.classList.add("dim");
+          tile.setAttribute("aria-label", `Table ${t.no}, ${w ? w.name : "no waiter"}, ${status[1]}`);
+          tile.onclick = () => { tap(0); tap(); openTable(t); };
+          g.append(tile);
+        });
+        grid.append(g);
+      });
+    }
+
+    // ================= TABLE PANEL =================
+    function openTable(t) {
+      state.table = t;
+      if (openCovers(t).length === 0) { t.covers = []; startOrder(null, "new"); return; }  // free → straight to menu
+      state.expanded = new Set(openCovers(t).length === 1 ? [openCovers(t)[0].no] : []);
+      renderPanel(); $("panel").classList.add("on"); $("scrim").classList.add("on"); setStep(2);
+      setTimeout(() => $("p-new").focus(), 50);
+    }
+    function closePanel() { $("panel").classList.remove("on"); $("scrim").classList.remove("on"); }
+    function waiterRow(box, t) {
+      box.replaceChildren();
+      const w = W(t.w);
+      const ava = el("span", { className: "ava" + (w ? "" : " none"), textContent: w ? w.name[0] : "?" });
+      if (w) ava.style.background = w.color;
+      const txt = el("div", {}, [
+        el("div", { className: "muted", style: "font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em", textContent: "Waiter" }),
+        el("div", { style: "font-weight:800;font-size:15px", textContent: w ? w.name : "No waiter" }),
+      ]);
+      const btn = el("button", { className: "link", textContent: w ? "Change" : "＋ Assign" });
+      btn.onclick = () => { tap(); openWaiterDialog(); };
+      box.append(ava, txt, btn);
+    }
+    function renderPanel() {
+      const t = state.table, open = openCovers(t);
+      $("p-title").textContent = "T" + t.no;
+      $("p-status").textContent = open.length ? `${open.length} running` : "All paid";
+      waiterRow($("p-waiter"), t);
+      const body = $("p-covers"); body.replaceChildren();
+      const ordered = [...open, ...t.covers.filter(c => c.paid)];
+      ordered.forEach(c => body.append(coverCard(t, c)));
+      const nextNo = Math.max(0, ...t.covers.map(c => c.no)) + 1;
+      $("p-new").textContent = `＋ New cover ${nextNo}`;
+      const tableTotal = open.reduce((s, c) => s + sum(c.lines), 0);
+      $("p-bill").textContent = open.length > 1 ? `Bill whole table · ${money(tableTotal)}` : "Bill whole table";
+      $("p-bill").disabled = open.length === 0;
+    }
+    function coverCard(t, c) {
+      const isOpen = state.expanded.has(c.no);
+      const card = el("div", { className: "cover" + (isOpen ? " open" : "") + (c.paid ? " paid" : "") });
+      const tag = c.paid ? el("span", { className: "badge ok", textContent: `Paid · ${c.mode}` })
+        : c.printed ? el("span", { className: "badge warn", textContent: "🖨 Bill printed" }) : null;
+      const head = el("button", { className: "cover-head", type: "button" }, [
+        el("span", { className: "cn", textContent: c.paid ? "✓" : c.no }),
+        el("span", {}, [
+          el("div", { className: "ct" }, [`Cover ${c.no}`, ...(tag ? [tag] : [])]),
+          el("div", { className: "cs", textContent: c.paid ? `Bill ${c.bill}` : `${c.pax} guest${c.pax > 1 ? "s" : ""} · ${c.lines.length} item${c.lines.length > 1 ? "s" : ""} · ${c.mins}m` }),
+        ]),
+        el("span", { className: "amt", textContent: money(c.paid ? c.paidTotal : sum(c.lines)) }),
+        el("span", { className: "chev", textContent: "▼" }),
+      ]);
+      head.setAttribute("aria-expanded", isOpen);
+      head.onclick = () => { tap(); isOpen ? state.expanded.delete(c.no) : state.expanded.add(c.no); renderPanel(); };
+      const body = el("div", { className: "cover-body" });
+      c.lines.forEach(l => body.append(el("div", { className: "ci" }, [
+        el("span", { className: "q", textContent: l.q + "×" }), el("span", { className: "n", textContent: l.n }), el("span", { className: "p", textContent: money(l.q * l.p) }),
+      ])));
+      if (c.paid) {
+        const rp = el("button", { className: "btn", textContent: "🖨 Reprint bill", style: "width:100%;margin-top:10px" });
+        rp.onclick = () => { tap(); toast(`Reprinted ${c.bill}`); };
+        body.append(rp);
+      } else {
+        const add = el("button", { className: "btn", textContent: "＋ Add" });
+        add.onclick = () => { tap(); startOrder(c.no, "add"); };
+        const edit = el("button", { className: "btn", textContent: "✎ Edit" });
+        edit.onclick = () => { tap(); startOrder(c.no, "edit"); };
+        const bill = el("button", { className: "btn success", textContent: `Bill ${money(sum(c.lines))}` });
+        bill.onclick = () => { tap(); openBill([c.no]); };
+        body.append(el("div", { className: "cover-actions" }, [add, edit, bill]));
+      }
+      card.append(head, body);
+      return card;
+    }
+
+    // ================= ORDER / EDIT =================
+    function startOrder(coverNo, mode) {
+      closePanel();
+      const t = state.table;
+      const c = coverNo === null ? null : coverByNo(t, coverNo);
+      state.coverNo = coverNo; state.mode = mode; state.cart = {}; state.edits = {}; state.q = ""; $("search").value = "";
+      state.pax = c ? c.pax : 1;
+      const n = c ? c.no : Math.max(0, ...t.covers.map(x => x.no)) + 1;
+      $("t-title").textContent = `T${t.no} · Cover ${n}`;
+      const m = { new: ["ok", "New cover"], add: ["info", "Adding items"], edit: ["warn", "Editing"] }[mode];
+      $("t-mode").className = "badge " + m[0]; $("t-mode").textContent = m[1];
+      $("pax").textContent = state.pax;
+      waiterRow($("t-waiter"), t);
+      show("order"); setStep(3); renderCats(); renderItems(); renderLines();
+      setTimeout(() => $("search").focus(), 50);
+    }
+    function renderCats() {
+      const box = $("cats"); box.replaceChildren();
+      MENU.forEach(m => {
+        const c = el("button", { className: "chip", textContent: m.cat });
+        c.setAttribute("aria-pressed", state.cat === m.cat && !state.q);
+        c.onclick = () => { state.cat = m.cat; state.q = ""; $("search").value = ""; renderCats(); renderItems(); };
+        box.append(c);
+      });
+    }
+    function visibleItems() {
+      if (state.q) return MENU.flatMap(m => m.items).filter(([n]) => n.toLowerCase().includes(state.q.toLowerCase()));
+      return MENU.find(m => m.cat === state.cat).items;
+    }
+    function renderItems() {
+      const box = $("items"); box.replaceChildren();
+      visibleItems().forEach(([name, price]) => {
+        const q = state.cart[name]?.qty || 0;
+        const b = el("button", { className: "item", type: "button" }, [
+          el("span", { className: "veg" }), el("span", { className: "in", textContent: name }), el("span", { className: "ip", textContent: money(price) }),
+        ]);
+        if (q) b.append(el("span", { className: "qb", textContent: q }));
+        b.onclick = () => { tap(); add(name, price, 1); };
+        box.append(b);
+      });
+      if (!box.children.length) box.append(el("div", { className: "empty", style: "grid-column:1/-1", textContent: "No items match." }));
+    }
+    function add(name, price, d) {
+      const cur = state.cart[name] || { qty: 0, price };
+      const next = { qty: cur.qty + d, price };
+      const cart = { ...state.cart };
+      if (next.qty <= 0) delete cart[name]; else cart[name] = next;
+      state.cart = cart;
+      renderItems(); renderLines();
+    }
+    function editQty(i, d) {
+      const c = coverByNo(state.table, state.coverNo);
+      const cur = state.edits[i] ?? c.lines[i].q;
+      const nq = Math.max(0, cur + d);
+      const edits = { ...state.edits };
+      if (nq === c.lines[i].q) delete edits[i]; else edits[i] = nq;
+      state.edits = edits;
+      renderLines();
+    }
+    const stepper = (val, onMinus, onPlus, label) => {
+      const m = el("button", { textContent: "−", "aria-label": "Less " + label }); m.onclick = () => { tap(); onMinus(); };
+      const p = el("button", { textContent: "+", "aria-label": "More " + label }); p.onclick = () => { tap(); onPlus(); };
+      return el("span", { className: "stepper" }, [m, el("span", { textContent: val }), p]);
+    };
+    function renderLines() {
+      const box = $("lines"); box.replaceChildren();
+      const c = state.coverNo === null ? null : coverByNo(state.table, state.coverNo);
+      if (c) {
+        const toggle = state.mode === "edit" ? null : el("button", { className: "link", textContent: "✎ Edit sent", style: "font-size:11px" });
+        if (toggle) toggle.onclick = () => { tap(); state.mode = "edit"; $("t-mode").className = "badge warn"; $("t-mode").textContent = "Editing"; renderLines(); };
+        box.append(el("div", { className: "group-h" }, ["Already sent to kitchen", ...(toggle ? [toggle] : [])]));
+        c.lines.forEach((l, i) => {
+          const q = state.edits[i] ?? l.q, changed = q !== l.q;
+          const row = el("div", { className: "line sent" + (q === 0 ? " gone" : "") });
+          row.append(el("span", { className: "ln" }, [l.n, ...(changed ? [el("div", { className: "was " + (q < l.q ? "down" : "up"), textContent: q === 0 ? "remove · was " + l.q : (q < l.q ? "−" : "+") + Math.abs(q - l.q) + " · was " + l.q })] : [])]));
+          row.append(state.mode === "edit" ? stepper(q, () => editQty(i, -1), () => editQty(i, 1), l.n) : el("span", { className: "mono", textContent: "× " + l.q }));
+          row.append(el("span", { className: "lp", textContent: money(q * l.p) }));
+          box.append(row);
+        });
+      }
+      const entries = Object.entries(state.cart);
+      if (c && entries.length) box.append(el("div", { className: "group-h", textContent: "New — will go in next KOT" }));
+      entries.forEach(([n, { qty, price }]) => box.append(el("div", { className: "line" }, [
+        el("span", { className: "ln", textContent: n }), stepper(qty, () => add(n, price, -1), () => add(n, price, 1), n), el("span", { className: "lp", textContent: money(qty * price) }),
+      ])));
+      if (!c && !entries.length) box.append(el("div", { className: "empty", textContent: "Tap items on the left.\nOne tap = one quantity." }));
+
+      const hasEdits = Object.keys(state.edits).length > 0, hasNew = entries.length > 0;
+      const newTotal = entries.reduce((s, [, v]) => s + v.qty * v.price, 0);
+      const coverTotal = c ? c.lines.reduce((s, l, i) => s + (state.edits[i] ?? l.q) * l.p, 0) + newTotal : newTotal;
+      $("t-total-l").textContent = c ? "Cover total" : "Total";
+      $("t-total").textContent = money(coverTotal);
+      $("send").disabled = !hasEdits && !hasNew;
+      $("send").textContent = hasEdits && hasNew ? "Save & send KOT" : hasEdits ? "Save changes" : "Send KOT";
+      const showBill = c && !hasEdits && !hasNew;
+      $("bill-this").style.display = showBill ? "" : "none";
+      $("foot-row").style.gridTemplateColumns = showBill ? "1fr 1.5fr" : "1fr";
+      if (hasEdits || hasNew) setStep(4);
+    }
+    function trySend() {
+      if ($("send").disabled) return;
+      tap();
+      const c = state.coverNo === null ? null : coverByNo(state.table, state.coverNo);
+      const reductions = c ? Object.entries(state.edits).filter(([i, q]) => q < c.lines[i].q) : [];
+      if (reductions.length) {
+        $("rdlg-sub").textContent = reductions.map(([i, q]) => `${c.lines[i].n}: ${c.lines[i].q} → ${q}`).join(" · ");
+        const box = $("reasons"); box.replaceChildren();
+        REASONS.forEach((r, k) => { const b = el("button", { className: "btn", textContent: `${k + 1}. ${r}`, style: "justify-content:flex-start" }); b.onclick = () => { $("rdlg").close(); commit(r); }; box.append(b); });
+        $("rdlg").showModal();
+        return;
+      }
+      commit(null);
+    }
+    function commit(reason) {
+      const t = state.table;
+      const newLines = Object.entries(state.cart).map(([n, v]) => L(n, v.qty, v.price));
+      let c = state.coverNo === null ? null : coverByNo(t, state.coverNo);
+      if (!c) {
+        c = { no: Math.max(0, ...t.covers.map(x => x.no)) + 1, pax: state.pax, mins: 0, paid: false, printed: false, lines: newLines };
+        t.covers = [...t.covers, c];
+      } else {
+        const edited = c.lines.map((l, i) => ({ ...l, q: state.edits[i] ?? l.q })).filter(l => l.q > 0);
+        Object.assign(c, { pax: state.pax, lines: [...edited, ...newLines] });
+        if (c.lines.length === 0) t.covers = t.covers.filter(x => x !== c);
+      }
+      const parts = [];
+      if (newLines.length) parts.push("KOT sent");
+      if (reason) parts.push("CANCEL slip sent (" + reason + ")");
+      else if (Object.keys(state.edits).length) parts.push("changes saved");
+      if (c.printed && t.covers.includes(c)) { c.printed = false; parts.push("bill needs reprint"); }
+      const w = W(t.w);
+      show("tables"); renderGrid(t.no); renderChips(); setStep(1);
+      toast(`${parts.join(" · ")} — T${t.no} Cover ${c.no} · ${w ? w.name : "No waiter"} · ${state.taps} taps`, t.covers.includes(c) ? ["＋ Next cover", () => startOrder(null, "new")] : null);
+      tap(0);
+    }
+
+    // ================= BILL =================
+    function openBill(coverNos) {
+      const fromPanel = $("panel").classList.contains("on");
+      state.bill = { all: [...coverNos], covers: [...coverNos], split: false, discType: "%", disc: 0, custom: false, mode: "Cash", recv: null, fromPanel };
+      setStep(5); renderDiscount(); renderBill(); $("bdlg").showModal();
+      setTimeout(() => $("b-settle").focus(), 50);
+    }
+    const selCovers = () => state.bill.covers.map(no => coverByNo(state.table, no));
+    // Groups = one bill each. Combined → one group; separate → one group per cover.
+    function billGroups() {
+      const covers = selCovers();
+      if (!covers.length) return [];
+      const allSub = covers.reduce((s, c) => s + sum(c.lines), 0);
+      const groups = state.bill.split ? covers.map(c => [c]) : [covers];
+      return groups.map((g, i) => {
+        const sub = g.reduce((s, c) => s + sum(c.lines), 0);
+        const d = state.bill.discType === "%" ? sub * state.bill.disc / 100
+          : Math.min(sub, state.bill.disc * (allSub ? sub / allSub : 0));   // ₹ discount shared in proportion
+        const tax = (sub - d) * GST;
+        return { covers: g, sub, disc: d, tax, total: Math.round(sub - d + tax), billNo: "P1-" + String(billSeq + i).padStart(6, "0") };
+      });
+    }
+    function renderDiscount() {
+      const d = $("disc"); d.replaceChildren();
+      const b = state.bill;
+      [[0, "None"], [5, "5%"], [10, "10%"], [15, "15%"]].forEach(([p, lab]) => {
+        const c = el("button", { className: "chip", textContent: lab });
+        c.setAttribute("aria-pressed", !b.custom && b.discType === "%" && b.disc === p);
+        c.onclick = () => { tap(); Object.assign(b, { custom: false, discType: "%", disc: p }); renderDiscount(); renderBill(); };
+        d.append(c);
+      });
+      const cu = el("button", { className: "chip", textContent: "✎ Custom" });
+      cu.setAttribute("aria-pressed", b.custom);
+      cu.onclick = () => { tap(); Object.assign(b, { custom: true, disc: 0 }); renderDiscount(); renderBill(); setTimeout(() => $("disc-in")?.focus(), 30); };
+      d.append(cu);
+      const box = $("disc-custom"); box.replaceChildren();
+      if (!b.custom) return;
+      const inp = el("input", { id: "disc-in", type: "number", min: 0, value: b.disc || "", placeholder: "0" });
+      inp.oninput = () => {
+        let v = Math.max(0, +inp.value || 0);
+        if (b.discType === "%") v = Math.min(v, 100);
+        b.disc = v; renderBill();
+      };
+      const pct = el("button", { className: "chip", textContent: "%" }); pct.setAttribute("aria-pressed", b.discType === "%");
+      const amt = el("button", { className: "chip", textContent: "₹ amount" }); amt.setAttribute("aria-pressed", b.discType === "₹");
+      pct.onclick = () => { b.discType = "%"; b.disc = Math.min(b.disc, 100); renderDiscount(); renderBill(); };
+      amt.onclick = () => { b.discType = "₹"; renderDiscount(); renderBill(); };
+      box.append(inp, pct, amt, el("span", { className: "hint", textContent: b.discType === "%" ? "percent off" : "rupees off" }));
+    }
+    function receipt(g, t) {
+      const w = W(t.w), multi = g.covers.length > 1;
+      const r = el("div", { className: "receipt" });
+      const row = (a, b, cls = "") => el("div", { className: "r " + cls }, [el("span", { textContent: a }), el("span", { textContent: b })]);
+      r.append(
+        el("div", { className: "c big", textContent: "RASABHOJAN" }),
+        el("div", { className: "c sub", textContent: "Main Road · GSTIN 33ABCDE1234F1Z5" }),
+        el("div", { className: "hr" }),
+        row("Bill", g.billNo),
+        row("Table", `T${t.no} · ` + (multi ? "Covers " + g.covers.map(c => c.no).join(", ") : "Cover " + g.covers[0].no)),
+        row("Waiter", w ? w.name : "—"),
+        row("Guests", String(g.covers.reduce((s, c) => s + c.pax, 0))),
+        el("div", { className: "hr" }),
+      );
+      g.covers.forEach(c => {
+        if (multi) r.append(el("div", { className: "sub", textContent: `— Cover ${c.no} · ${c.pax} guest${c.pax > 1 ? "s" : ""} —`, style: "margin:4px 0 2px" }));
+        c.lines.forEach(l => r.append(row(`${l.q} × ${l.n}`, money(l.q * l.p))));
+        if (multi) r.append(row(`Cover ${c.no} total`, money(sum(c.lines)), "sum"));
+      });
+      r.append(el("div", { className: "hr" }), row("Subtotal", money(g.sub)));
+      if (g.disc) r.append(row(state.bill.discType === "%" ? `Discount ${state.bill.disc}%` : "Discount", "−" + money(g.disc)));
+      r.append(row("CGST 2.5%", money(g.tax / 2)), row("SGST 2.5%", money(g.tax / 2)), el("div", { className: "hr" }), row("TOTAL", money(g.total), "big"),
+        row("Paid by", state.bill.mode), el("div", { className: "hr" }), el("div", { className: "c sub", textContent: "Thank you! Visit again" }));
+      return r;
+    }
+    function renderBill() {
+      const t = state.table, b = state.bill, groups = billGroups();
+      const covers = selCovers(), multiAll = b.all.length > 1;
+      const total = groups.reduce((s, g) => s + g.total, 0);
+      $("bdlg-h").textContent = multiAll ? `Bill — T${t.no} (whole table)` : `Bill — T${t.no} · Cover ${b.all[0]}`;
+      const printed = covers.length && covers.every(c => c.printed);
+      $("b-badge").className = "badge " + (printed ? "warn" : "info");
+      $("b-badge").textContent = printed ? "Bill already printed" : `${covers.reduce((s, c) => s + c.pax, 0)} guests`;
+
+      // Covers on this bill (only for whole table)
+      $("b-covers-box").style.display = multiAll ? "" : "none";
+      if (multiAll) {
+        const seg = $("b-split"); seg.replaceChildren();
+        [[false, "One combined bill"], [true, "Separate bill per cover"]].forEach(([v, lab]) => {
+          const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", b.split === v);
+          c.onclick = () => { tap(); b.split = v; renderBill(); };
+          seg.append(c);
+        });
+        const list = $("b-covers"); list.replaceChildren();
+        b.all.forEach(no => {
+          const c = coverByNo(t, no), on = b.covers.includes(no);
+          const btn = el("button", { className: "bcov", type: "button" }, [
+            el("span", { className: "box", textContent: on ? "✓" : "" }),
+            el("span", {}, [el("div", { textContent: `Cover ${no}` }), el("div", { className: "bs", textContent: `${c.pax} guest${c.pax > 1 ? "s" : ""} · ${c.lines.length} items` + (c.printed ? " · bill printed" : "") })]),
+            el("span", { className: "ba", textContent: money(sum(c.lines)) }),
+          ]);
+          btn.setAttribute("role", "checkbox"); btn.setAttribute("aria-checked", on);
+          btn.onclick = () => { tap(); b.covers = on ? b.covers.filter(x => x !== no) : b.all.filter(x => x === no || b.covers.includes(x)); renderBill(); };
+          list.append(btn);
+        });
+      }
+
+      // Receipts
+      const rs = $("receipts"); rs.replaceChildren();
+      if (!groups.length) rs.append(el("div", { className: "empty", textContent: "Select at least one cover." }));
+      groups.forEach(g => rs.append(receipt(g, t)));
+
+      // Payment
+      const pay = $("pay"); pay.replaceChildren();
+      [["Cash", "💵", "C"], ["UPI", "📱", "U"], ["Card", "💳", "K"]].forEach(([m, ic, k]) => {
+        const p = el("button", { className: "paybtn" }, [el("span", { textContent: ic + " " + m }), el("small", { textContent: "key " + k })]);
+        p.setAttribute("aria-pressed", b.mode === m);
+        p.onclick = () => { tap(); setMode(m); };
+        pay.append(p);
+      });
+
+      // Cash
+      $("cash-box").style.display = b.mode === "Cash" && total ? "" : "none";
+      const recv = $("recv"); recv.replaceChildren();
+      const opts = [["Exact", total], ...[500, 1000, 2000].filter(v => v > total).slice(0, 3).map(v => [money(v), v])];
+      opts.forEach(([lab, v]) => { const c = el("button", { className: "chip", textContent: lab }); c.setAttribute("aria-pressed", b.recv === v); c.onclick = () => { tap(); b.recv = v; renderBill(); }; recv.append(c); });
+      $("change").replaceChildren(el("span", { textContent: "Return change" }), el("span", { className: "mono", textContent: money(Math.max(0, (b.recv ?? total) - total)) }));
+
+      $("b-total").textContent = money(total);
+      const n = groups.length;
+      $("b-settle").disabled = $("b-prebill").disabled = n === 0;
+      $("b-settle").firstChild.textContent = n > 1 ? `Settle & Print ${n} bills ` : "Settle & Print ";
+      $("b-prebill").textContent = n > 1 ? `🖨 Print ${n} bills only` : "🖨 Print bill only";
+    }
+    function setMode(m) { state.bill.mode = m; state.bill.recv = null; renderBill(); }
+    function preBill() {
+      const groups = billGroups(); if (!groups.length) return;
+      tap();
+      groups.forEach(g => g.covers.forEach(c => { c.printed = true; }));
+      const total = groups.reduce((s, g) => s + g.total, 0);
+      $("bdlg").close(); afterBill();
+      toast(`${groups.length > 1 ? groups.length + " bills" : "Bill"} printed for T${state.table.no} · ${money(total)} — waiting for payment`);
+    }
+    function settle() {
+      const groups = billGroups(); if (!groups.length) return;
+      tap();
+      const t = state.table, total = groups.reduce((s, g) => s + g.total, 0);
+      document.querySelectorAll("#receipts .receipt").forEach(r => r.classList.add("printing"));
+      setTimeout(() => {
+        groups.forEach(g => {
+          const share = g.total / g.covers.length;
+          g.covers.forEach(c => Object.assign(c, { paid: true, printed: false, bill: g.billNo, mode: state.bill.mode, paidTotal: g.covers.length > 1 ? share : g.total }));
+        });
+        billSeq += groups.length;
+        $("bdlg").close();
+        const left = openCovers(t).length, freed = left === 0;
+        afterBill(freed);
+        const nos = groups.map(g => g.billNo).join(", ");
+        toast(`Paid ${money(total)} by ${state.bill.mode} · ${nos} printed` + (freed ? ` · T${t.no} is free` : ` · T${t.no} still has ${left} cover(s)`));
+        tap(0);
+      }, 650);
+    }
+    function afterBill(freed = false) {
+      renderGrid(state.table.no); renderChips();
+      if (freed) { closePanel(); show("tables"); setStep(1); return; }
+      if (state.bill?.fromPanel) { renderPanel(); setStep(2); }
+      else { openTable(state.table); show("tables"); }
+    }
+
+    // ================= WAITER DIALOG =================
+    function openWaiterDialog() {
+      const t = state.table;
+      $("wdlg-h").textContent = t.w ? "Change waiter" : "Assign waiter";
+      $("wdlg-sub").textContent = `Table T${t.no} — tap a waiter. (Keys 1–${WAITERS.length})`;
+      const g = $("wgrid"); g.replaceChildren();
+      WAITERS.forEach((w, i) => {
+        const ava = el("span", { className: "ava", textContent: w.name[0] }); ava.style.background = w.color;
+        const b = el("button", { className: "wbtn", type: "button" }, [ava, w.name, el("span", { className: "k", textContent: "key " + (i + 1) })]);
+        if (t.w === w.id) b.append(el("span", { className: "cur badge ok", textContent: "current" }));
+        b.onclick = () => pickWaiter(w.id);
+        g.append(b);
+      });
+      $("wdlg").showModal();
+    }
+    function pickWaiter(id) {
+      tap(); state.table.w = id; $("wdlg").close();
+      waiterRow($("p-waiter"), state.table); waiterRow($("t-waiter"), state.table);
+      renderGrid(); renderChips();
+      toast(`T${state.table.no} now belongs to ${W(id).name}`);
+    }
+
+    // ================= TOAST =================
+    let toastTimer;
+    function toast(msg, action = null) {
+      $("toast-msg").textContent = msg;
+      const a = $("toast-act");
+      a.hidden = !action;
+      if (action) { a.textContent = action[0]; a.onclick = () => { $("toast").classList.remove("on"); tap(0); tap(); action[1](); }; }
+      $("toast").classList.add("on");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), 6000);
+    }
+
+    // ================= WIRING =================
+    $("p-close").onclick = () => { closePanel(); setStep(1); };
+    $("scrim").onclick = () => { closePanel(); setStep(1); };
+    $("p-new").onclick = () => { tap(); startOrder(null, "new"); };
+    $("p-bill").onclick = () => { tap(); openBill(openCovers(state.table).map(c => c.no)); };
+    $("back").onclick = () => goBack();
+    $("send").onclick = trySend;
+    $("bill-this").onclick = () => { tap(); openBill([state.coverNo]); };
+    $("b-close").onclick = () => { $("bdlg").close(); setStep($("panel").classList.contains("on") ? 2 : 3); };
+    $("b-prebill").onclick = preBill;
+    $("b-settle").onclick = settle;
+    $("wdlg-cancel").onclick = () => $("wdlg").close();
+    $("rdlg-cancel").onclick = () => $("rdlg").close();
+    $("search").addEventListener("input", e => { state.q = e.target.value; renderCats(); renderItems(); });
+    $("search").addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) { const f = visibleItems()[0]; if (f) { tap(); add(f[0], f[1], 1); e.target.select(); } }
+    });
+    $("pax-minus").onclick = () => { state.pax = Math.max(1, state.pax - 1); $("pax").textContent = state.pax; };
+    $("pax-plus").onclick = () => { state.pax += 1; $("pax").textContent = state.pax; };
+    $("jump").addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      const t = TABLES.find(x => x.no === +e.target.value.replace(/\D/g, ""));
+      if (t) { tap(0); tap(); e.target.value = ""; openTable(t); }
+    });
+    $("reset").onclick = reset;
+    $("wdlg").addEventListener("keydown", e => { const i = +e.key - 1; if (i >= 0 && i < WAITERS.length) { e.preventDefault(); pickWaiter(WAITERS[i].id); } });
+    $("rdlg").addEventListener("keydown", e => { const i = +e.key - 1; if (i >= 0 && i < REASONS.length) { e.preventDefault(); $("rdlg").close(); commit(REASONS[i]); } });
+    $("bdlg").addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if (k === "enter" && e.target.tagName !== "BUTTON") { e.preventDefault(); settle(); }
+      if (e.target.tagName === "INPUT") return;
+      if (k === "c") setMode("Cash"); if (k === "u") setMode("UPI"); if (k === "k") setMode("Card");
+    });
+    function goBack() {
+      const t = state.table;
+      if (t && openCovers(t).length) { show("tables"); openTable(t); } else { show("tables"); setStep(1); }
+    }
+    document.addEventListener("keydown", e => {
+      if (document.querySelector("dialog[open]")) return;
+      const inOrder = $("v-order").classList.contains("on");
+      if (e.key === "Escape") { if ($("panel").classList.contains("on")) { closePanel(); setStep(1); } else if (inOrder) goBack(); }
+      if (inOrder && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); trySend(); }
+      if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); (inOrder ? $("search") : $("jump")).focus(); }
+    });
+
+    reset();
+  </script>
+</body>
+</html>

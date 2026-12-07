@@ -6,15 +6,14 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/backend/backend.dart';
 import '../../../../core/utils/api_helper.dart';
-import '../../../../core/widgets/adaptive_app_bar.dart';
 import '../../../../core/widgets/network_error_view.dart';
 import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
 
-/// BOM (Bill of Materials) editor for a single item variant. Lists the recipe
-/// lines (raw material + qty per unit sold) and lets the user add / edit /
-/// remove them. Reached from the Item Variant screen via a push route.
+/// BOM (Bill of Materials) editor for a single item variant. Edits are held
+/// locally and written together by "Save recipe". Reached from the Item Variant
+/// screen via a push route.
 class RecipeEditorScreen extends ConsumerStatefulWidget {
   const RecipeEditorScreen({
     super.key,
@@ -30,80 +29,105 @@ class RecipeEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
-  String? _addMaterialId;
-  final _qtyController = TextEditingController();
-  bool _adding = false;
+  /// Unsaved lines; null until the first edit.
+  List<VariantRecipe>? _draft;
+  String _query = '';
+  bool _saving = false;
 
-  @override
-  void dispose() {
-    _qtyController.dispose();
-    super.dispose();
+  List<VariantRecipe> get _saved =>
+      ref.read(variantRecipeProvider(widget.itemVariantId)).value ?? const [];
+
+  List<VariantRecipe> get _lines => _draft ?? _saved;
+
+  bool get _dirty {
+    final draft = _draft;
+    if (draft == null) return false;
+    final before = {for (final l in _saved) l.id: l.qtyPerUnit};
+    return draft.length != before.length ||
+        draft.any((l) => before[l.id] != l.qtyPerUnit);
   }
 
-  void _snack(String msg, Color color) {
+  void _snack(String msg, {bool isError = false}) {
     if (!mounted) return;
-    AppFeedback.toast(context, msg, isError: color == AppColors.error);
+    AppFeedback.toast(context, msg, isError: isError);
   }
 
-  Future<void> _refresh() async {
-    ref.invalidate(variantRecipeProvider(widget.itemVariantId));
-    await ref.read(variantRecipeProvider(widget.itemVariantId).future);
-  }
-
-  Future<void> _addLine() async {
-    final qty = double.tryParse(_qtyController.text.trim()) ?? 0;
-    if (_addMaterialId == null) {
-      _snack('Pick a raw material', AppColors.warning);
-      return;
-    }
-    if (qty <= 0) {
-      _snack('Quantity must be greater than 0', AppColors.warning);
-      return;
-    }
-    setState(() => _adding = true);
-    try {
-      final line = VariantRecipe(
-        id: const Uuid().v4(),
+  VariantRecipe _line(String id, String materialId, double qty) =>
+      VariantRecipe(
+        id: id,
         itemVariantId: widget.itemVariantId,
-        rawMaterialId: _addMaterialId!,
+        rawMaterialId: materialId,
         qtyPerUnit: qty,
       );
-      await Backend.upsertRecipeLine(line.toJson());
-      _qtyController.clear();
-      setState(() => _addMaterialId = null);
-      await _refresh();
-      _snack('Ingredient added', AppColors.success);
+
+  void _add(RawMaterial m) {
+    // Re-adding a removed ingredient reuses its saved row.
+    final old = _saved.where((l) => l.rawMaterialId == m.id).firstOrNull;
+    setState(
+      () => _draft = [
+        ..._lines,
+        _line(old?.id ?? const Uuid().v4(), m.id, _stepFor(m.unit)),
+      ],
+    );
+  }
+
+  void _setQty(VariantRecipe line, double qty) => setState(
+    () => _draft = [
+      for (final l in _lines)
+        l.id == line.id ? _line(l.id, l.rawMaterialId, qty) : l,
+    ],
+  );
+
+  void _remove(VariantRecipe line) =>
+      setState(() => _draft = _lines.where((l) => l.id != line.id).toList());
+
+  Future<void> _save() async {
+    final draft = _lines;
+    if (draft.any((l) => l.qtyPerUnit <= 0)) {
+      _snack('Quantity must be greater than 0', isError: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final before = {for (final l in _saved) l.id: l.qtyPerUnit};
+      final kept = {for (final l in draft) l.id};
+      for (final id in before.keys.where((id) => !kept.contains(id))) {
+        await Backend.deleteRecipeLine(id);
+      }
+      for (final l in draft.where((l) => before[l.id] != l.qtyPerUnit)) {
+        await Backend.upsertRecipeLine(l.toJson());
+      }
+      ref.invalidate(variantRecipeProvider(widget.itemVariantId));
+      await ref.read(variantRecipeProvider(widget.itemVariantId).future);
+      if (mounted) setState(() => _draft = null);
+      _snack('Recipe saved');
     } catch (e) {
-      _snack('Error: $e', AppColors.error);
+      // The draft is kept, so pressing Save again retries safely.
+      _snack('Error: $e', isError: true);
     } finally {
-      if (mounted) setState(() => _adding = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _updateQty(VariantRecipe line, double qty) async {
-    try {
-      await Backend.upsertRecipeLine(
-        VariantRecipe(
-          id: line.id,
-          itemVariantId: line.itemVariantId,
-          rawMaterialId: line.rawMaterialId,
-          qtyPerUnit: qty,
-        ).toJson(),
-      );
-      await _refresh();
-      _snack('Quantity updated', AppColors.success);
-    } catch (e) {
-      _snack('Error: $e', AppColors.error);
-    }
-  }
-
-  Future<void> _deleteLine(VariantRecipe line) async {
-    try {
-      await Backend.deleteRecipeLine(line.id);
-      await _refresh();
-    } catch (e) {
-      _snack('Error: $e', AppColors.error);
-    }
+  Future<void> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('Your recipe changes are not saved.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) Navigator.pop(context);
   }
 
   @override
@@ -114,228 +138,257 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
     final recipeAsync = ref.watch(variantRecipeProvider(widget.itemVariantId));
     final materialsAsync = ref.watch(rawMaterialsProvider(user.companyId));
-    final materials = materialsAsync.value ?? const <RawMaterial>[];
-    final matById = {for (final m in materials) m.id: m};
+    final error = recipeAsync.error ?? materialsAsync.error;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
-      appBar: AdaptiveAppBar(
-        title: 'Recipe — ${widget.variantName}',
-        mobile: AppBar(
-          title: Text(
-            'Recipe — ${widget.variantName}',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-          centerTitle: true,
-          elevation: 0,
-          iconTheme: const IconThemeData(color: Colors.white),
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.primaryAmber, AppColors.primaryOrange],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: recipeAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => NetworkErrorView(
-                error: e,
-                onRetry: () =>
-                    ref.invalidate(variantRecipeProvider(widget.itemVariantId)),
-              ),
-              data: (lines) {
-                if (lines.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.menu_book_outlined,
-                          size: 56,
-                          color: AppColors.primaryAmber.withValues(alpha: 0.5),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No ingredients yet',
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Add ingredients below to build the recipe.',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: AppColors.textDarkMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                  itemCount: lines.length,
-                  itemBuilder: (context, i) {
-                    final line = lines[i];
-                    final mat = matById[line.rawMaterialId];
-                    return _RecipeLineTile(
-                      key: ValueKey(line.id),
-                      isDark: isDark,
-                      materialName: mat?.name ?? 'Unknown material',
-                      unit: mat?.unit ?? '',
-                      qty: line.qtyPerUnit,
-                      onSave: (q) => _updateQty(line, q),
-                      onDelete: () => _deleteLine(line),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          _buildAddBar(isDark, materials, matById),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAddBar(
-    bool isDark,
-    List<RawMaterial> materials,
-    Map<String, RawMaterial> matById,
-  ) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        12,
-        12,
-        12 + MediaQuery.of(context).viewPadding.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            flex: 3,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _addMaterialId,
-              hint: const Text('Raw material'),
-              items: materials
-                  .map(
-                    (m) => DropdownMenuItem(
-                      value: m.id,
-                      child: Text(
-                        '${m.name} (${m.unit})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => _addMaterialId = v),
-              decoration: _dec(isDark),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 2,
-            child: TextField(
-              controller: _qtyController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}')),
-              ],
-              style: GoogleFonts.inter(fontSize: 14),
-              decoration: _dec(
-                isDark,
-                label: 'Qty/unit',
-                suffix: _addMaterialId != null
-                    ? matById[_addMaterialId]?.unit
-                    : null,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _adding ? null : _addLine,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryOrange,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+    return PopScope(
+      canPop: !_dirty && !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_saving) _confirmDiscard();
+      },
+      child: Scaffold(
+        backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.variantName,
+                style: GoogleFonts.inter(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                overflow: TextOverflow.ellipsis,
               ),
-              child: _adding
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.add_rounded),
-            ),
+              Text(
+                'Recipe for 1 unit sold',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: AppColors.textDarkMuted,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
+        body: error != null
+            ? NetworkErrorView(
+                error: error,
+                onRetry: () {
+                  ref.invalidate(variantRecipeProvider(widget.itemVariantId));
+                  ref.invalidate(rawMaterialsProvider(user.companyId));
+                },
+              )
+            : !recipeAsync.hasValue || !materialsAsync.hasValue
+            ? const Center(child: CircularProgressIndicator())
+            : _content(isDark, materialsAsync.requireValue),
       ),
     );
   }
 
-  InputDecoration _dec(bool isDark, {String? label, String? suffix}) =>
-      InputDecoration(
-        labelText: label,
-        suffixText: suffix,
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        filled: true,
-        fillColor: isDark ? AppColors.darkElevated : AppColors.lightElevated,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      );
+  Widget _content(bool isDark, List<RawMaterial> materials) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 800;
+        final picker = _picker(isDark, materials, wide ? 420 : 220);
+        final recipe = _recipeCard(isDark, {
+          for (final m in materials) m.id: m,
+        });
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 340, child: picker),
+                        const SizedBox(width: 16),
+                        Expanded(child: recipe),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [picker, const SizedBox(height: 16), recipe],
+                    ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _card(bool isDark, String title, List<Widget> children) {
+    return Material(
+      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _picker(bool isDark, List<RawMaterial> materials, double height) {
+    final used = {for (final l in _lines) l.rawMaterialId};
+    final found = materials
+        .where((m) => m.name.toLowerCase().contains(_query))
+        .toList();
+    return _card(isDark, 'Add ingredients', [
+      TextField(
+        onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+        decoration: InputDecoration(
+          hintText: 'Search raw material',
+          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: height,
+        child: found.isEmpty
+            ? Center(
+                child: Text(
+                  materials.isEmpty
+                      ? 'Create raw materials first.'
+                      : 'No material found',
+                  style: GoogleFonts.inter(color: AppColors.textDarkMuted),
+                ),
+              )
+            : ListView.builder(
+                itemCount: found.length,
+                itemBuilder: (context, i) {
+                  final m = found[i];
+                  final added = used.contains(m.id);
+                  return ListTile(
+                    dense: true,
+                    enabled: !added && !_saving,
+                    title: Text(m.name),
+                    subtitle: Text(
+                      '₹${m.costPerUnit.toStringAsFixed(2)} per ${m.unit}',
+                    ),
+                    trailing: Icon(
+                      added ? Icons.check_rounded : Icons.add_rounded,
+                      color: AppColors.primaryOrange,
+                    ),
+                    onTap: () => _add(m),
+                  );
+                },
+              ),
+      ),
+    ]);
+  }
+
+  Widget _recipeCard(bool isDark, Map<String, RawMaterial> byId) {
+    final lines = _lines;
+    final total = lines.fold<double>(
+      0,
+      (sum, l) =>
+          sum + l.qtyPerUnit * (byId[l.rawMaterialId]?.costPerUnit ?? 0),
+    );
+    return _card(isDark, 'In this recipe · ${lines.length}', [
+      if (lines.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Text(
+            'No ingredients yet.\nTap a raw material to add it.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(color: AppColors.textDarkMuted),
+          ),
+        ),
+      for (final l in lines)
+        _RecipeLineTile(
+          key: ValueKey(l.id),
+          material: byId[l.rawMaterialId],
+          qty: l.qtyPerUnit,
+          enabled: !_saving,
+          onChanged: (q) => _setQty(l, q),
+          onDelete: () => _remove(l),
+        ),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.primaryOrange.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            const Expanded(child: Text('Material cost per unit')),
+            Text(
+              '₹${total.toStringAsFixed(2)}',
+              style: GoogleFonts.inter(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primaryOrange,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      FilledButton(
+        onPressed: _dirty && !_saving ? _save : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryOrange,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(48),
+        ),
+        child: _saving
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Save recipe'),
+      ),
+    ]);
+  }
 }
 
-/// One recipe line with an inline editable quantity. Holds its own controller;
-/// shows a save tick only while the value differs from what's saved.
+/// Quantity added per tap of − / +, and the starting quantity.
+double _stepFor(String unit) => switch (unit) {
+  'ml' || 'g' => 5,
+  'kg' || 'l' => 0.01,
+  _ => 1,
+};
+
+String _fmt(double v) =>
+    v.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+
+/// One ingredient row with a − / + stepper that also accepts typing.
 class _RecipeLineTile extends StatefulWidget {
   const _RecipeLineTile({
     super.key,
-    required this.isDark,
-    required this.materialName,
-    required this.unit,
+    required this.material,
     required this.qty,
-    required this.onSave,
+    required this.enabled,
+    required this.onChanged,
     required this.onDelete,
   });
 
-  final bool isDark;
-  final String materialName;
-  final String unit;
+  final RawMaterial? material;
   final double qty;
-  final ValueChanged<double> onSave;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
   final VoidCallback onDelete;
 
   @override
@@ -343,24 +396,15 @@ class _RecipeLineTile extends StatefulWidget {
 }
 
 class _RecipeLineTileState extends State<_RecipeLineTile> {
-  late final TextEditingController _controller;
-  bool _dirty = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: _fmt(widget.qty));
-  }
-
-  static String _fmt(double v) =>
-      v.truncateToDouble() == v ? v.toStringAsFixed(0) : v.toString();
+  late final TextEditingController _controller = TextEditingController(
+    text: _fmt(widget.qty),
+  );
 
   @override
   void didUpdateWidget(covariant _RecipeLineTile old) {
     super.didUpdateWidget(old);
-    // Sync the field when the saved value changes from outside and the user
-    // hasn't got pending edits.
-    if (!_dirty && old.qty != widget.qty) {
+    // Only rewrite the text when the value changed from outside the field.
+    if ((double.tryParse(_controller.text) ?? 0) != widget.qty) {
       _controller.text = _fmt(widget.qty);
     }
   }
@@ -371,81 +415,86 @@ class _RecipeLineTileState extends State<_RecipeLineTile> {
     super.dispose();
   }
 
-  void _save() {
-    final q = double.tryParse(_controller.text.trim()) ?? 0;
-    if (q <= 0) return;
-    setState(() => _dirty = false);
-    widget.onSave(q);
+  void _step(int direction) {
+    final step = _stepFor(widget.material?.unit ?? '');
+    final next = double.parse(
+      (widget.qty + direction * step).toStringAsFixed(3),
+    );
+    if (next > 0) widget.onChanged(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: widget.isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: widget.isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
-      ),
-      child: Row(
+    final m = widget.material;
+    final cost = widget.qty * (m?.costPerUnit ?? 0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Text(
-              widget.materialName,
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          SizedBox(
-            width: 88,
-            child: TextField(
-              controller: _controller,
-              textAlign: TextAlign.right,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}')),
-              ],
-              onChanged: (_) => setState(() => _dirty = true),
-              onSubmitted: (_) => _save(),
-              style: GoogleFonts.inter(fontSize: 14),
-              decoration: InputDecoration(
-                isDense: true,
-                suffixText: widget.unit,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  m?.name ?? 'Unknown material',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
+              Text(
+                '₹${cost.toStringAsFixed(2)}',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
+              IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: AppColors.error,
+                ),
+                onPressed: widget.enabled ? widget.onDelete : null,
+              ),
+            ],
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              _dirty ? Icons.check_circle_rounded : Icons.check_circle_outline,
-              size: 20,
-              color: _dirty ? AppColors.success : Colors.grey,
-            ),
-            onPressed: _dirty ? _save : null,
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(
-              Icons.delete_outline_rounded,
-              size: 18,
-              color: AppColors.error,
-            ),
-            onPressed: widget.onDelete,
+          Row(
+            children: [
+              IconButton.filledTonal(
+                tooltip: 'Less',
+                icon: const Icon(Icons.remove_rounded),
+                onPressed: widget.enabled ? () => _step(-1) : null,
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 130,
+                child: TextField(
+                  controller: _controller,
+                  enabled: widget.enabled,
+                  textAlign: TextAlign.right,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,3}'),
+                    ),
+                  ],
+                  onChanged: (v) => widget.onChanged(double.tryParse(v) ?? 0),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    suffixText: ' ${m?.unit ?? ''}',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'More',
+                icon: const Icon(Icons.add_rounded),
+                onPressed: widget.enabled ? () => _step(1) : null,
+              ),
+            ],
           ),
         ],
       ),

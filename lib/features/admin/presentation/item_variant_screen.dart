@@ -5,16 +5,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/adaptive_app_bar.dart';
-import '../../../core/widgets/web_kit.dart';
-import '../../../core/widgets/web_layout.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
-import '../../../core/widgets/app_data_table.dart';
-import '../../../core/widgets/window_class.dart';
+import '../../../core/widgets/saved_dialog.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import 'stock/recipe_editor_screen.dart';
+import 'widgets/admin_ui.dart';
 
 /// Manages the SELLING ITEMS (variants) that belong to one Item Group.
 ///
@@ -41,9 +38,6 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
-  // Web: filter for the item-group rail.
-  String _webGroupQuery = '';
-
   @override
   void initState() {
     super.initState();
@@ -69,16 +63,17 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
         Backend.getCompanyHsns(user.companyId),
       ]);
 
-      final groups = results[0]
-          .map((e) => Item.fromJson(e))
-          .toList()
+      final groups = results[0].map((e) => Item.fromJson(e)).toList()
         ..sort(
-          (a, b) => a.itemName.toLowerCase().compareTo(b.itemName.toLowerCase()),
+          (a, b) =>
+              a.itemName.toLowerCase().compareTo(b.itemName.toLowerCase()),
         );
 
       setState(() {
         _groups = groups;
         _hsns = results[1];
+        // Opened without a group: start on the first one in the dropdown.
+        _selectedGroupId ??= groups.isEmpty ? null : groups.first.id;
         if (_selectedGroupId != null) {
           _selectedGroup = _groups.firstWhere(
             (g) => g.id == _selectedGroupId,
@@ -114,366 +109,102 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
 
   double get _groupBaseRate => _selectedGroup?.baseRate ?? 0;
 
-  void _addOrEditVariant([ItemVariant? variant]) {
-    if (_selectedGroupId == null) {
+  Future<void> _addOrEditVariant([ItemVariant? variant]) async {
+    final group = _selectedGroup;
+    if (_selectedGroupId == null || group == null) {
       _showError('Please select an Item Group first');
       return;
     }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final formKey = GlobalKey<FormState>();
-
-    final nameController = TextEditingController(
-      text: variant?.variantName ?? '',
+    _VariantDraft? created;
+    final editor = _VariantEditor(
+      variant: variant,
+      group: group,
+      hsns: _hsns,
+      defaultByDefault: _variants.isEmpty,
+      onSave: (d) async {
+        final ok = await _saveVariant(
+          existing: variant,
+          name: d.name,
+          overrideRateRaw: d.overrideRateRaw,
+          hsnId: d.hsnId,
+          description: d.description,
+          displayOrder: d.displayOrder,
+          isAvailable: d.isAvailable,
+          isActive: d.isActive,
+          isDefault: d.isDefault,
+          foodType: d.foodType,
+          pickedImage: d.pickedImage,
+          currentImageUrl: d.currentImageUrl,
+        );
+        if (ok && variant == null) created = d;
+        return ok;
+      },
     );
-    // Show the override rate only when it actually overrides; otherwise leave
-    // blank so the user sees it is inheriting the group rate.
-    final rateController = TextEditingController(
-      text: (variant != null && variant.hasPriceOverride)
-          ? variant.baseRate.toStringAsFixed(
-              variant.baseRate.truncateToDouble() == variant.baseRate ? 0 : 2,
-            )
-          : '',
-    );
-    final descController = TextEditingController(
-      text: variant?.description ?? '',
-    );
-    final orderController = TextEditingController(
-      text: variant?.displayOrder.toString() ?? '0',
-    );
 
-    String? selectedHsnId = variant?.hsnId ?? _selectedGroup?.hsnId;
-    String foodType = variant?.foodType ?? 'veg';
-    bool isAvailable = variant?.isAvailable ?? true;
-    bool isActive = variant?.isActive ?? true;
-    bool isDefault =
-        variant?.isDefault ?? _variants.isEmpty; // first item defaults to true
-    XFile? pickedImage;
-    Uint8List? pickedImageBytes;
-    String? currentImageUrl = variant?.imageUrl;
-    bool isSaving = false;
-
-    // Bottom sheet on native; a centred dialog on web.
-    showAdaptiveEditor(
-      context: context,
-      maxWidth: 640,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom,
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      // Wide: a right-hand sheet, matching the other admin masters.
+      await showGeneralDialog(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Close',
+        barrierColor: Colors.black26,
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (context, _, _) => Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Material(
+              color: Colors.transparent,
+              child: SizedBox(width: 460, child: editor),
             ),
-            child: Container(
-              height: MediaQuery.of(context).size.height * 0.88,
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-              ),
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: formKey,
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            variant == null
-                                ? 'New Selling Item'
-                                : 'Edit Selling Item',
-                            style: GoogleFonts.inter(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'in ${_selectedGroup?.itemName ?? ''}',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    const Divider(),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          Center(
-                            child: GestureDetector(
-                              onTap: () async {
-                                final picker = ImagePicker();
-                                final img = await picker.pickImage(
-                                  source: ImageSource.gallery,
-                                  imageQuality: 50,
-                                );
-                                if (img != null) {
-                                  final bytes = await img.readAsBytes();
-                                  setModalState(() {
-                                    pickedImage = img;
-                                    pickedImageBytes = bytes;
-                                  });
-                                }
-                              },
-                              child: Container(
-                                width: 120,
-                                height: 120,
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? AppColors.darkBg
-                                      : AppColors.lightBg,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? AppColors.darkBorder
-                                        : AppColors.lightBorder,
-                                  ),
-                                  image: pickedImageBytes != null
-                                      ? DecorationImage(
-                                          image: MemoryImage(
-                                            pickedImageBytes!,
-                                          ),
-                                          fit: BoxFit.cover,
-                                        )
-                                      : (currentImageUrl != null
-                                            ? DecorationImage(
-                                                image: NetworkImage(
-                                                  currentImageUrl,
-                                                ),
-                                                fit: BoxFit.cover,
-                                              )
-                                            : null),
-                                ),
-                                child:
-                                    (pickedImage == null &&
-                                        currentImageUrl == null)
-                                    ? const Icon(
-                                        Icons.add_a_photo_rounded,
-                                        size: 32,
-                                        color: Colors.grey,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
+          ),
+        ),
+        transitionBuilder: (context, anim, _, child) => SlideTransition(
+          position: Tween(
+            begin: const Offset(0.15, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
+          child: FadeTransition(opacity: anim, child: child),
+        ),
+      );
+    } else {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.9,
+            child: editor,
+          ),
+        ),
+      );
+    }
 
-                          TextFormField(
-                            controller: nameController,
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Variant name is required'
-                                : null,
-                            decoration: _inputDecoration(
-                              'Variant Name',
-                              Icons.label_important_rounded,
-                              isDark,
-                            ),
-                            style: GoogleFonts.inter(fontSize: 14),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Food type — veg / egg / non-veg per selling item
-                          _buildFoodTypeSelector(
-                            foodType,
-                            (v) => setModalState(() => foodType = v),
-                            isDark,
-                          ),
-                          const SizedBox(height: 16),
-
-                          TextFormField(
-                            controller: rateController,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d{0,2}'),
-                              ),
-                            ],
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            validator: (v) {
-                              final raw = (v ?? '').trim();
-                              if (raw.isEmpty) return null; // inherits
-                              final parsed = double.tryParse(raw);
-                              if (parsed == null) return 'Enter a valid number';
-                              if (parsed < 0) {
-                                return 'Override rate must be ≥ 0';
-                              }
-                              return null;
-                            },
-                            decoration: _inputDecoration(
-                              'Override Base Rate',
-                              Icons.currency_rupee_rounded,
-                              isDark,
-                            ).copyWith(
-                              helperText:
-                                  'Leave empty to inherit group rate '
-                                  '(₹${_groupBaseRate.toStringAsFixed(0)})',
-                            ),
-                            style: GoogleFonts.inter(fontSize: 14),
-                          ),
-                          const SizedBox(height: 16),
-
-                          DropdownButtonFormField<String?>(
-                            initialValue: selectedHsnId,
-                            isExpanded: true,
-                            items: [
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('Inherit group HSN'),
-                              ),
-                              ..._hsns.map(
-                                (h) => DropdownMenuItem<String?>(
-                                  value: h['id'] as String,
-                                  child: Text(
-                                    '${h['hsn_code']} • ${(h['gst_rate'] ?? 0)}%',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: (v) =>
-                                setModalState(() => selectedHsnId = v),
-                            decoration: _inputDecoration(
-                              'HSN Code',
-                              Icons.receipt_long_rounded,
-                              isDark,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          TextFormField(
-                            controller: descController,
-                            maxLines: 2,
-                            decoration: _inputDecoration(
-                              'Description',
-                              Icons.description_rounded,
-                              isDark,
-                            ),
-                            style: GoogleFonts.inter(fontSize: 14),
-                          ),
-                          const SizedBox(height: 16),
-
-                          TextFormField(
-                            controller: orderController,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            autovalidateMode:
-                                AutovalidateMode.onUserInteraction,
-                            validator: (v) {
-                              final raw = (v ?? '').trim();
-                              if (raw.isEmpty) return null;
-                              final parsed = int.tryParse(raw);
-                              if (parsed == null) return 'Enter a whole number';
-                              if (parsed < 0) {
-                                return 'Display order must be ≥ 0';
-                              }
-                              return null;
-                            },
-                            decoration: _inputDecoration(
-                              'Display Order',
-                              Icons.sort_rounded,
-                              isDark,
-                            ),
-                            style: GoogleFonts.inter(fontSize: 14),
-                          ),
-                          const SizedBox(height: 16),
-
-                          _buildToggle(
-                            'Default Variant',
-                            isDefault,
-                            (v) => setModalState(() => isDefault = v),
-                            isDark,
-                          ),
-                          _buildToggle(
-                            'Available',
-                            isAvailable,
-                            (v) => setModalState(() => isAvailable = v),
-                            isDark,
-                          ),
-                          _buildToggle(
-                            'Active',
-                            isActive,
-                            (v) => setModalState(() => isActive = v),
-                            isDark,
-                          ),
-                          const SizedBox(height: 24),
-
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(56),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            onPressed: isSaving
-                                ? null
-                                : () async {
-                                    if (!formKey.currentState!.validate()) {
-                                      return;
-                                    }
-                                    setModalState(() => isSaving = true);
-                                    final ok = await _saveVariant(
-                                      existing: variant,
-                                      name: nameController.text.trim(),
-                                      overrideRateRaw:
-                                          rateController.text.trim(),
-                                      hsnId: selectedHsnId,
-                                      description: descController.text.trim(),
-                                      displayOrder:
-                                          int.tryParse(
-                                            orderController.text.trim(),
-                                          ) ??
-                                          0,
-                                      isAvailable: isAvailable,
-                                      isActive: isActive,
-                                      isDefault: isDefault,
-                                      foodType: foodType,
-                                      pickedImage: pickedImage,
-                                      currentImageUrl: currentImageUrl,
-                                    );
-                                    if (ok && context.mounted) {
-                                      Navigator.pop(context);
-                                    } else {
-                                      setModalState(() => isSaving = false);
-                                    }
-                                  },
-                            child: isSaving
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text('SAVE SELLING ITEM'),
-                          ),
-                          const SizedBox(height: 40),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+    final draft = created;
+    if (draft == null || !mounted) return;
+    final override = double.tryParse(draft.overrideRateRaw) ?? 0;
+    final hsn = _hsnLabel(draft.hsnId ?? group.hsnId);
+    await showSavedDialog(
+      context,
+      message: '${draft.name} is saved to your menu.',
+      slipTitle: 'Item slip',
+      total: (
+        draft.name,
+        '₹${(override > 0 ? override : group.baseRate).toStringAsFixed(2)}',
       ),
+      details: [
+        ('Group', group.itemName),
+        (
+          'Type',
+          '${draft.foodType[0].toUpperCase()}${draft.foodType.substring(1)}',
+        ),
+        if (hsn != null) ('HSN', hsn),
+        ('Status', draft.isAvailable ? 'Available' : 'Unavailable'),
+      ],
     );
   }
 
@@ -503,8 +234,9 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
       }
 
       // Empty override => inherit (store 0); otherwise the variant overrides.
-      final overrideRate =
-          overrideRateRaw.isEmpty ? 0.0 : (double.tryParse(overrideRateRaw) ?? 0);
+      final overrideRate = overrideRateRaw.isEmpty
+          ? 0.0
+          : (double.tryParse(overrideRateRaw) ?? 0);
 
       await Backend.upsertVariant({
         'id': id,
@@ -550,7 +282,27 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
     }
   }
 
-  void _selectGroup(String id) {
+  // ─── Build ─────────────────────────────────────────────────────────────────
+
+  static String _money(double v) =>
+      '₹${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)}';
+
+  String? _hsnLabel(String? hsnId) {
+    if (hsnId == null) return null;
+    final h = _hsns.where((h) => h['id'] == hsnId).firstOrNull;
+    return h == null ? null : '${h['hsn_code']} · ${h['gst_rate'] ?? 0}%';
+  }
+
+  List<ItemVariant> get _visibleVariants {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return _variants;
+    return _variants
+        .where((v) => v.variantName.toLowerCase().contains(q))
+        .toList();
+  }
+
+  void _selectGroup(String? id) {
+    if (id == null) return;
     setState(() {
       _selectedGroupId = id;
       _selectedGroup = _groups.firstWhere((g) => g.id == id);
@@ -561,1142 +313,530 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
     _loadVariants();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final webWide = WebLayout.enabled && context.isWideWindow;
-
-    return Scaffold(
-      backgroundColor: webWide
-          ? WebPalette.canvas(isDark)
-          : (isDark ? AppColors.darkBg : AppColors.lightBg),
-      appBar: AdaptiveAppBar(
-        title: 'Item Variant',
-        webActions: [
-          if (_selectedGroupId != null)
-            WebHeaderButton(
-              icon: Icons.add_rounded,
-              label: 'Add Item',
-              onPressed: () => _addOrEditVariant(),
-            ),
-        ],
-        mobile: AppBar(
-          title: Text(
-            'Item Variant',
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
-          ),
-          centerTitle: true,
-          elevation: 0,
-          iconTheme: const IconThemeData(color: Colors.white),
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.primaryAmber, AppColors.primaryOrange],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-        ),
-      ),
-      // Web puts "Add Item" in the page header instead.
-      floatingActionButton: _selectedGroupId != null && !WebLayout.enabled
-          ? FloatingActionButton.extended(
-              onPressed: () => _addOrEditVariant(),
-              backgroundColor: AppColors.primaryOrange,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(
-                'Add Item',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-              ),
-            )
-          : null,
-      body: webWide
-          ? _buildWebBody(isDark)
-          : Column(
-        children: [
-          // Group selector
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedGroupId,
-                  isExpanded: true,
-                  items: _groups
-                      .map(
-                        (g) => DropdownMenuItem(
-                          value: g.id,
-                          child: Text(
-                            '${g.itemName} (${g.itemCode.isEmpty ? 'N/A' : g.itemCode})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) _selectGroup(v);
-                  },
-                  decoration: _inputDecoration(
-                    'Item Group',
-                    Icons.category_rounded,
-                    isDark,
-                  ),
-                ),
-                if (_selectedGroup != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryAmber.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.primaryAmber.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 15,
-                          color: AppColors.primaryOrange,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Group base rate ₹${_groupBaseRate.toStringAsFixed(0)} • '
-                            'items without an override inherit this price',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: isDark
-                                  ? AppColors.textWhiteMuted
-                                  : AppColors.textDarkMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (_selectedGroupId != null && _variants.isNotEmpty)
-            _buildSearchBar(isDark),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _selectedGroupId == null
-                ? _buildSelectPrompt()
-                : _variants.isEmpty
-                ? _buildEmptyState()
-                : _buildVariantList(isDark),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-  // ─── Web layout: group rail + selling items ────────────────────────────────
-
-  static Color _webFoodColor(String type) => switch (type) {
-    'non-veg' => AppColors.tableOccupied,
-    'egg' => AppColors.warning,
-    _ => AppColors.tableFree,
-  };
-
-  Widget _foodMark(String type) {
-    final c = _webFoodColor(type);
-    return Container(
-      width: 14,
-      height: 14,
-      decoration: BoxDecoration(
-        border: Border.all(color: c, width: 1.5),
-        borderRadius: BorderRadius.circular(3),
-      ),
-      alignment: Alignment.center,
-      child: Container(
-        width: 6,
-        height: 6,
-        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-      ),
-    );
-  }
-
-  Widget _webThumb(String? url, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: AppColors.primaryAmber.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(size * 0.25),
-        image: url != null ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover) : null,
-      ),
-      child: url == null
-          ? Icon(Icons.fastfood_outlined, size: size * 0.5, color: AppColors.primaryAmber)
-          : null,
-    );
-  }
-
-  Widget _buildWebBody(bool isDark) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildWebGroupRail(isDark),
-        Expanded(
-          child: _isLoading && _groups.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : _selectedGroupId == null
-              ? const WebEmptyState(
-                  icon: Icons.touch_app_outlined,
-                  title: 'Pick an item group',
-                  message: 'Choose a group on the left to see and manage the items it sells.',
-                )
-              : _buildWebGroupDetail(isDark),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildWebGroupRail(bool isDark) {
-    final q = _webGroupQuery.trim().toLowerCase();
-    final groups = q.isEmpty
-        ? _groups
-        : _groups
-              .where((g) => g.itemName.toLowerCase().contains(q) || g.itemCode.toLowerCase().contains(q))
-              .toList();
-    final accent = WebPalette.accent(isDark);
-
-    return Container(
-      width: 300,
-      decoration: BoxDecoration(
-        color: WebPalette.surface(isDark),
-        border: Border(right: BorderSide(color: WebPalette.border(isDark))),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(WebSpace.lg, WebSpace.lg, WebSpace.lg, WebSpace.sm),
-            child: Row(
-              children: [
-                Text(
-                  'ITEM GROUPS',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: WebPalette.muted(isDark),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '${_groups.length}',
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: WebPalette.muted(isDark)),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(WebSpace.lg, 0, WebSpace.lg, WebSpace.md),
-            child: WebSearchField(
-              hint: 'Find a group…',
-              width: double.infinity,
-              onChanged: (v) => setState(() => _webGroupQuery = v),
-            ),
-          ),
-          Divider(height: 1, color: WebPalette.border(isDark)),
-          Expanded(
-            child: groups.isEmpty
-                ? Center(
-                    child: Text(
-                      'No groups match',
-                      style: GoogleFonts.inter(fontSize: 13, color: WebPalette.muted(isDark)),
-                    ),
-                  )
-                : Scrollbar(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(WebSpace.sm),
-                      itemCount: groups.length,
-                      itemBuilder: (context, i) {
-                        final g = groups[i];
-                        final selected = g.id == _selectedGroupId;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
-                          child: Material(
-                            color: selected ? accent.withValues(alpha: 0.08) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(WebSpace.radiusSm),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(WebSpace.radiusSm),
-                              onTap: () => _selectGroup(g.id),
-                              child: Padding(
-                                padding: const EdgeInsets.all(WebSpace.sm + 2),
-                                child: Row(
-                                  children: [
-                                    _webThumb(g.imageUrl, 36),
-                                    const SizedBox(width: WebSpace.md),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            g.itemName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.inter(
-                                              fontSize: 13.5,
-                                              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                                              color: WebPalette.text(isDark),
-                                            ),
-                                          ),
-                                          Text(
-                                            '${g.itemCode.isEmpty ? 'No code' : g.itemCode} · ₹${g.baseRate.toStringAsFixed(0)}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.inter(fontSize: 12, color: WebPalette.muted(isDark)),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? accent.withValues(alpha: 0.14)
-                                            : WebPalette.subtle(isDark),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        '${g.sellableVariants.length}',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: selected ? accent : WebPalette.muted(isDark),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWebGroupDetail(bool isDark) {
-    final g = _selectedGroup;
-    final available = _variants.where((v) => v.isActive && v.isAvailable).length;
-    final overrides = _variants.where((v) => v.hasPriceOverride).length;
-
-    return WebPageBody(
-      onRefresh: _loadVariants,
-      maxWidth: 1280,
-      children: [
-        if (g != null)
-          WebCard(
-            padding: const EdgeInsets.all(WebSpace.xl - 4),
-            child: Row(
-              children: [
-                _webThumb(g.imageUrl, 64),
-                const SizedBox(width: WebSpace.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          _foodMark(g.foodType),
-                          const SizedBox(width: WebSpace.sm),
-                          Flexible(
-                            child: Text(
-                              g.itemName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                                color: WebPalette.text(isDark),
-                              ),
-                            ),
-                          ),
-                          if (!g.isActive) ...[
-                            const SizedBox(width: WebSpace.sm),
-                            const WebStatusPill(label: 'Inactive', color: AppColors.error, icon: Icons.block_rounded),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: WebSpace.xs),
-                      Text(
-                        [
-                          if (g.itemCode.isNotEmpty) g.itemCode,
-                          if ((g.sectionLabel ?? '').isNotEmpty) g.sectionLabel!,
-                          g.gstRate > 0 ? 'GST ${g.gstRate.toStringAsFixed(g.gstRate % 1 == 0 ? 0 : 1)}%' : 'No GST',
-                        ].join('  ·  '),
-                        style: GoogleFonts.inter(fontSize: 13, color: WebPalette.muted(isDark)),
-                      ),
-                    ],
-                  ),
-                ),
-                _webMiniStat(isDark, 'Base price', '₹${_groupBaseRate.toStringAsFixed(0)}'),
-                _webMiniStat(isDark, 'Selling items', '${_variants.length}'),
-                _webMiniStat(isDark, 'Available', '$available'),
-                _webMiniStat(isDark, 'Own price', '$overrides'),
-              ],
-            ),
-          ),
-        const SizedBox(height: WebSpace.lg),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: WebSpace.lg, vertical: WebSpace.md),
-          decoration: BoxDecoration(
-            color: AppColors.info.withValues(alpha: isDark ? 0.12 : 0.06),
-            borderRadius: BorderRadius.circular(WebSpace.radiusSm),
-            border: Border.all(color: AppColors.info.withValues(alpha: 0.2)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.info),
-              const SizedBox(width: WebSpace.md),
-              Expanded(
-                child: Text(
-                  'Items without their own price inherit the group base price of ₹${_groupBaseRate.toStringAsFixed(0)}.',
-                  style: GoogleFonts.inter(fontSize: 13, color: WebPalette.text(isDark)),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: WebSpace.lg),
-        if (_isLoading)
-          const Padding(
-            padding: EdgeInsets.all(WebSpace.xxl * 2),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (_variants.isEmpty)
-          WebCard(
-            child: WebEmptyState(
-              icon: Icons.restaurant_menu_rounded,
-              title: 'No selling items yet',
-              message: 'Add the sizes or portions this group sells — each can have its own price.',
-              action: FilledButton.icon(
-                onPressed: () => _addOrEditVariant(),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add first item'),
-              ),
-            ),
-          )
-        else
-          _buildWebVariantTable(isDark),
-      ],
-    );
-  }
-
-  Widget _webMiniStat(bool isDark, String label, String value) {
-    return Container(
-      margin: const EdgeInsets.only(left: WebSpace.sm),
-      padding: const EdgeInsets.symmetric(horizontal: WebSpace.lg, vertical: WebSpace.sm + 2),
-      decoration: BoxDecoration(
-        color: WebPalette.subtle(isDark),
-        borderRadius: BorderRadius.circular(WebSpace.radiusSm),
-        border: Border.all(color: WebPalette.border(isDark)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 11.5, color: WebPalette.muted(isDark))),
-          Text(
-            value,
-            style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: WebPalette.text(isDark)),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _openRecipe(ItemVariant v) => Navigator.push(
     context,
     MaterialPageRoute(
-      settings: RouteSettings(name: 'Recipe · ${v.variantName}'),
-      builder: (_) => RecipeEditorScreen(itemVariantId: v.id, variantName: v.variantName),
+      builder: (_) =>
+          RecipeEditorScreen(itemVariantId: v.id, variantName: v.variantName),
     ),
   );
 
-  Widget _buildWebVariantTable(bool isDark) {
-    return AppDataTable<ItemVariant>(
-      title: 'Selling items',
-      rows: _variants,
-      rowsPerPage: 25,
-      searchText: (v) => '${v.variantName} ${v.description ?? ''} ${v.hsnCode ?? ''}',
-      onRowTap: _addOrEditVariant,
-      actions: [
-        AppRowAction<ItemVariant>('Edit item', Icons.edit_outlined, _addOrEditVariant),
-        AppRowAction<ItemVariant>('Recipe', Icons.menu_book_rounded, _openRecipe),
-        AppRowAction<ItemVariant>('Delete', Icons.delete_outline_rounded, _deleteVariant),
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final pad = c.maxWidth >= 600 ? 36.0 : 16.0;
+            return RefreshIndicator(
+              onRefresh: _loadVariants,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  pad,
+                  24,
+                  pad,
+                  32 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: [
+                  AdminPageHeader(
+                    title: 'Item Variant',
+                    subtitle: 'Selling items inside each group.',
+                    actions: [
+                      AdminButton(
+                        label: 'Refresh',
+                        icon: Icons.refresh_rounded,
+                        onPressed: _isLoading ? null : _initialLoad,
+                      ),
+                      AdminButton(
+                        label: 'New item',
+                        icon: Icons.add_rounded,
+                        primary: true,
+                        onPressed: _selectedGroupId == null
+                            ? null
+                            : () => _addOrEditVariant(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  _groupBar(c.maxWidth >= 720),
+                  const SizedBox(height: 16),
+                  ..._body(c.maxWidth >= 720),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _body(bool wide) {
+    final t = AdminTokens.of(context);
+    if (_isLoading) {
+      return const [
+        Padding(
+          padding: EdgeInsets.only(top: 60),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (_selectedGroupId == null) {
+      return [
+        _placeholder(
+          Icons.category_outlined,
+          'Pick an item group',
+          'Choose a group above to see and manage its selling items.',
+        ),
+      ];
+    }
+    if (_variants.isEmpty) {
+      return [
+        _placeholder(
+          Icons.layers_outlined,
+          'No selling items yet',
+          'Add the first item sold under ${_selectedGroup?.itemName ?? 'this group'}.',
+          action: AdminButton(
+            label: 'Add selling item',
+            icon: Icons.add_rounded,
+            primary: true,
+            onPressed: () => _addOrEditVariant(),
+          ),
+        ),
+      ];
+    }
+    final rows = _visibleVariants;
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${_variants.length} selling item${_variants.length == 1 ? '' : 's'}',
+              style: adminHeadingStyle(t, size: 16),
+            ),
+          ),
+          SizedBox(
+            width: 240,
+            child: TextField(
+              controller: _searchController,
+              onChanged: (v) => setState(() => _searchQuery = v),
+              style: GoogleFonts.inter(fontSize: 14, color: t.text),
+              decoration: adminInputDecoration(t, hint: 'Search selling items…')
+                  .copyWith(
+                    prefixIcon: Icon(Icons.search_rounded, color: t.muted),
+                  ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      if (rows.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Center(
+            child: Text(
+              'No matches for "$_searchQuery"',
+              style: GoogleFonts.inter(color: t.muted),
+            ),
+          ),
+        )
+      else if (wide)
+        _variantTable(rows)
+      else
+        for (final v in rows) _variantCard(v),
+    ];
+  }
+
+  Widget _groupBar(bool wide) {
+    final t = AdminTokens.of(context);
+    final g = _selectedGroup;
+    final selector = AdminField(
+      label: 'Item group',
+      child: DropdownButtonFormField<String>(
+        key: ValueKey(_selectedGroupId),
+        initialValue: _groups.any((x) => x.id == _selectedGroupId)
+            ? _selectedGroupId
+            : null,
+        isExpanded: true,
+        hint: const Text('Select a group'),
+        style: GoogleFonts.inter(fontSize: 14, color: t.text),
+        decoration: adminInputDecoration(t),
+        items: [
+          for (final x in _groups)
+            DropdownMenuItem(
+              value: x.id,
+              child: Text(
+                x.itemCode.isEmpty
+                    ? x.itemName
+                    : '${x.itemName}  ·  ${x.itemCode}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        onChanged: _selectGroup,
+      ),
+    );
+    if (g == null) return AdminCard(child: selector);
+
+    Widget stat(String label, String value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label.toUpperCase(), style: adminLabelStyle(t)),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: GoogleFonts.spaceGrotesk(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: t.text,
+          ),
+        ),
       ],
-      columns: [
-        AppColumn<ItemVariant>(
-          label: 'Selling item',
-          value: (v) => v.variantName,
-          size: ColumnSize.L,
-          cell: (v) => Row(
+    );
+    final stats = Wrap(
+      spacing: 28,
+      runSpacing: 12,
+      children: [
+        stat('Group rate', _money(_groupBaseRate)),
+        stat('Group HSN', _hsnLabel(g.hsnId) ?? 'None'),
+        stat('Section', g.sectionLabel ?? '—'),
+      ],
+    );
+    return AdminCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SizedBox(width: 340, child: selector),
+                const SizedBox(width: 28),
+                Expanded(child: stats),
+              ],
+            )
+          else ...[
+            selector,
+            const SizedBox(height: 14),
+            stats,
+          ],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: t.accentTint,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              'Items without their own rate or HSN inherit the group values.',
+              style: GoogleFonts.inter(fontSize: 12.5, color: t.accentText),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _variantTable(List<ItemVariant> rows) {
+    final t = AdminTokens.of(context);
+    final head = adminLabelStyle(t);
+    Widget headCell(String s, {int flex = 2, TextAlign? align}) => Expanded(
+      flex: flex,
+      child: Text(s.toUpperCase(), style: head, textAlign: align),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            color: t.isDark ? AppColors.darkCard : const Color(0xFFFBF9F6),
+            padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+            child: Row(
+              children: [
+                headCell('Selling item', flex: 4),
+                headCell('Rate', align: TextAlign.right),
+                const SizedBox(width: 20),
+                headCell('HSN'),
+                headCell('Status'),
+                const SizedBox(width: 40),
+              ],
+            ),
+          ),
+          for (final v in rows) _variantRow(v),
+        ],
+      ),
+    );
+  }
+
+  Widget _variantRow(ItemVariant v) {
+    final t = AdminTokens.of(context);
+    final rate = _selectedGroup?.effectiveRateFor(v) ?? v.baseRate;
+    return InkWell(
+      onTap: () => _addOrEditVariant(v),
+      child: Opacity(
+        opacity: v.isActive ? 1 : 0.6,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+          child: Row(
             children: [
-              _webThumb(v.imageUrl ?? _selectedGroup?.imageUrl, 34),
-              const SizedBox(width: WebSpace.md),
-              _foodMark(v.foodType),
-              const SizedBox(width: 6),
-              Flexible(
+              Expanded(flex: 4, child: _nameCell(v)),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      _money(rate),
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: t.text,
+                      ),
+                    ),
+                    if (!v.hasPriceOverride)
+                      Text(
+                        'inherited',
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          color: t.muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                flex: 2,
                 child: Text(
-                  v.variantName,
+                  _hsnLabel(v.hsnId) ?? 'Inherited',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  style: GoogleFonts.inter(fontSize: 13.5, color: t.muted),
                 ),
               ),
-              if (v.isDefault) ...[
-                const SizedBox(width: WebSpace.sm),
-                WebStatusPill(label: 'Default', color: WebPalette.accent(isDark), icon: Icons.star_rounded),
-              ],
+              Expanded(flex: 2, child: _statusDot(v)),
+              _rowMenu(v),
             ],
           ),
         ),
-        AppColumn<ItemVariant>(
-          label: 'Price',
-          value: (v) => _selectedGroup?.effectiveRateFor(v) ?? v.baseRate,
-          numeric: true,
-          cell: (v) => Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '₹${(_selectedGroup?.effectiveRateFor(v) ?? v.baseRate).toStringAsFixed(0)}',
-                style: GoogleFonts.inter(
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (!v.hasPriceOverride)
-                Text('inherited', style: GoogleFonts.inter(fontSize: 11, color: WebPalette.muted(isDark))),
-            ],
-          ),
-        ),
-        AppColumn<ItemVariant>(
-          label: 'GST',
-          value: (v) => v.gstRate,
-          numeric: true,
-          size: ColumnSize.S,
-          minWindow: WindowClass.large,
-          cell: (v) => Text(
-            v.gstRate > 0 ? '${v.gstRate.toStringAsFixed(v.gstRate % 1 == 0 ? 0 : 1)}%' : '—',
-            style: GoogleFonts.inter(color: WebPalette.muted(isDark)),
-          ),
-        ),
-        AppColumn<ItemVariant>(
-          label: 'Status',
-          value: (v) => !v.isActive ? 'INACTIVE' : (!v.isAvailable ? 'SOLD OUT' : 'AVAILABLE'),
-          cell: (v) => !v.isActive
-              ? const WebStatusPill(label: 'Inactive', color: AppColors.error, icon: Icons.block_rounded)
-              : !v.isAvailable
-              ? const WebStatusPill(label: 'Sold out', color: AppColors.warning, icon: Icons.remove_shopping_cart_outlined)
-              : const WebStatusPill(label: 'Available', color: AppColors.tableFree, icon: Icons.check_rounded),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildSearchBar(bool isDark) {
+  Widget _variantCard(ItemVariant v) {
+    final t = AdminTokens.of(context);
+    final rate = _selectedGroup?.effectiveRateFor(v) ?? v.baseRate;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (v) => setState(() => _searchQuery = v),
-        style: GoogleFonts.inter(fontSize: 14),
-        decoration: InputDecoration(
-          hintText: 'Search selling items…',
-          hintStyle: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
-          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                )
-              : null,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          filled: true,
-          fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(
-              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            ),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(
-              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: AppColors.primaryAmber),
-          ),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: t.border),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSelectPrompt() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.touch_app_rounded,
-            size: 64,
-            color: Colors.grey.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Select an Item Group to manage its selling items',
-            style: GoogleFonts.inter(color: Colors.grey),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.layers_clear_rounded,
-            size: 64,
-            color: Colors.grey.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No selling items in this group',
-            style: GoogleFonts.inter(fontSize: 16),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => _addOrEditVariant(),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add First Selling Item'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVariantList(bool isDark) {
-    final q = _searchQuery.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? _variants
-        : _variants
-              .where((v) => v.variantName.toLowerCase().contains(q))
-              .toList();
-
-    if (filtered.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.search_off_rounded,
-              size: 48,
-              color: Colors.grey.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'No matches for "$_searchQuery"',
-              style: GoogleFonts.inter(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (context.isWideWindow) {
-      return _buildWideVariantList(isDark, filtered);
-    }
-
-    return RefreshIndicator(
-      onRefresh: _loadVariants,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
-        itemCount: filtered.length,
-        itemBuilder: (context, index) {
-          final v = filtered[index];
-          final hsn = _hsns.firstWhere(
-            (h) => h['id'] == v.hsnId,
-            orElse: () => {},
-          );
-          final effectiveRate =
-              _selectedGroup?.effectiveRateFor(v) ?? v.baseRate;
-          final inheriting = !v.hasPriceOverride;
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: v.isDefault
-                    ? AppColors.primaryAmber.withValues(alpha: 0.5)
-                    : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                width: v.isDefault ? 1.5 : 1,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _addOrEditVariant(v),
+          child: Opacity(
+            opacity: v.isActive ? 1 : 0.6,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+              child: Row(
+                children: [
+                  Expanded(child: _nameCell(v)),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        _money(rate),
+                        style: GoogleFonts.spaceGrotesk(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: t.text,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _statusDot(v),
+                    ],
+                  ),
+                  _rowMenu(v),
+                ],
               ),
             ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => _addOrEditVariant(v),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    // Thumbnail
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _nameCell(ItemVariant v) {
+    final t = AdminTokens.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: t.accentTint,
+            borderRadius: BorderRadius.circular(10),
+            image: v.imageUrl != null
+                ? DecorationImage(
+                    image: NetworkImage(v.imageUrl!),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: v.imageUrl == null
+              ? Icon(Icons.fastfood_outlined, size: 18, color: t.accentText)
+              : null,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  FoodTypeMark(type: v.foodType),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      v.variantName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: t.text,
+                      ),
+                    ),
+                  ),
+                  if (v.isDefault) ...[
+                    const SizedBox(width: 8),
                     Container(
-                      width: 42,
-                      height: 42,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryAmber.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(9),
-                        image: v.imageUrl != null
-                            ? DecorationImage(
-                                image: NetworkImage(v.imageUrl!),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
+                        color: t.accentTint,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                      child: v.imageUrl == null
-                          ? const Icon(
-                              Icons.fastfood_rounded,
-                              size: 18,
-                              color: AppColors.primaryAmber,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    // Name + meta
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              _foodTypeDot(v.foodType),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  v.variantName,
-                                  style: GoogleFonts.inter(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13.5,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (v.isDefault) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryAmber,
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    'DEFAULT',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 8,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Text(
-                                '₹${effectiveRate.toStringAsFixed(0)}',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryOrange,
-                                ),
-                              ),
-                              if (inheriting)
-                                Text(
-                                  ' inherited',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 10,
-                                    fontStyle: FontStyle.italic,
-                                    color: isDark
-                                        ? AppColors.textWhiteMuted
-                                        : AppColors.textDarkMuted,
-                                  ),
-                                ),
-                              if (hsn.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  'HSN ${hsn['hsn_code']}',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 10,
-                                    color: isDark
-                                        ? AppColors.textWhiteMuted
-                                        : AppColors.textDarkMuted,
-                                  ),
-                                ),
-                              ],
-                              if (!v.isActive) ...[
-                                const SizedBox(width: 6),
-                                _statusPill('Inactive', AppColors.error),
-                              ] else if (!v.isAvailable) ...[
-                                const SizedBox(width: 6),
-                                _statusPill('Unavailable', AppColors.warning),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Actions
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
-                      tooltip: 'Edit Recipe',
-                      icon: const Icon(
-                        Icons.menu_book_rounded,
-                        size: 18,
-                        color: AppColors.accentTeal,
-                      ),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          settings: RouteSettings(name: 'Recipe · ${v.variantName}'),
-                          builder: (_) => RecipeEditorScreen(
-                            itemVariantId: v.id,
-                            variantName: v.variantName,
-                          ),
+                      child: Text(
+                        'Default',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: t.accentText,
                         ),
                       ),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
-                      icon: const Icon(
-                        Icons.edit_rounded,
-                        size: 18,
-                        color: AppColors.info,
-                      ),
-                      onPressed: () => _addOrEditVariant(v),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(),
-                      padding: const EdgeInsets.all(6),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      onPressed: () => _deleteVariant(v),
-                    ),
                   ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// Desktop/web layout: searchable/sortable/paginated table instead of a
-  /// phone-style scrolling card list.
-  Widget _buildWideVariantList(bool isDark, List<ItemVariant> filtered) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-      child: AppDataTable<ItemVariant>(
-        rows: filtered,
-        searchText: (v) => v.variantName,
-        onRowTap: _addOrEditVariant,
-        actions: [
-          AppRowAction<ItemVariant>(
-            'Edit Recipe',
-            Icons.menu_book_rounded,
-            (v) => Navigator.push(
-              context,
-              MaterialPageRoute(
-                settings: RouteSettings(name: 'Recipe · ${v.variantName}'),
-                builder: (_) => RecipeEditorScreen(
-                  itemVariantId: v.id,
-                  variantName: v.variantName,
-                ),
-              ),
-            ),
-          ),
-          AppRowAction<ItemVariant>('Edit', Icons.edit_rounded, _addOrEditVariant),
-          AppRowAction<ItemVariant>('Delete', Icons.delete_outline_rounded, _deleteVariant),
-        ],
-        columns: [
-          AppColumn<ItemVariant>(
-            label: 'Selling Item',
-            value: (v) => v.variantName,
-            cell: (v) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _foodTypeDot(v.foodType),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    v.variantName,
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (v.isDefault) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryAmber,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      'DEFAULT',
-                      style: GoogleFonts.inter(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
                 ],
-              ],
-            ),
+              ),
+              if ((v.description ?? '').isNotEmpty)
+                Text(
+                  v.description!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
+                ),
+            ],
           ),
-          AppColumn<ItemVariant>(
-            label: 'Rate',
-            value: (v) => _selectedGroup?.effectiveRateFor(v) ?? v.baseRate,
-            numeric: true,
-            size: ColumnSize.S,
-            cell: (v) {
-              final rate = _selectedGroup?.effectiveRateFor(v) ?? v.baseRate;
-              return Text(
-                v.hasPriceOverride ? '₹${rate.toStringAsFixed(0)}' : '₹${rate.toStringAsFixed(0)} (inherited)',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w700),
-              );
-            },
-          ),
-          AppColumn<ItemVariant>(
-            label: 'HSN',
-            value: (v) => v.hsnId ?? '',
-            minWindow: WindowClass.medium,
-            cell: (v) {
-              final hsn = _hsns.firstWhere((h) => h['id'] == v.hsnId, orElse: () => {});
-              return Text(hsn.isNotEmpty ? '${hsn['hsn_code']}' : '—');
-            },
-          ),
-          AppColumn<ItemVariant>(
-            label: 'Status',
-            value: (v) => !v.isActive ? 'INACTIVE' : (!v.isAvailable ? 'UNAVAILABLE' : 'AVAILABLE'),
-            size: ColumnSize.S,
-            cell: (v) => !v.isActive
-                ? _statusPill('Inactive', AppColors.error)
-                : (!v.isAvailable
-                    ? _statusPill('Unavailable', AppColors.warning)
-                    : const SizedBox.shrink()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusPill(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 9,
-          color: color,
-          fontWeight: FontWeight.w700,
         ),
-      ),
+      ],
     );
   }
 
-  static const List<Map<String, dynamic>> _foodTypes = [
-    {'value': 'veg', 'label': 'Veg', 'color': Colors.green},
-    {'value': 'egg', 'label': 'Egg', 'color': Colors.amber},
-    {'value': 'non-veg', 'label': 'Non-veg', 'color': Colors.red},
-  ];
-
-  Color _foodColor(String type) {
-    if (type == 'egg') return Colors.amber;
-    if (type == 'non-veg') return Colors.red;
-    return Colors.green;
-  }
-
-  Widget _foodTypeDot(String type) {
-    final color = _foodColor(type);
-    return Container(
-      width: 12,
-      height: 12,
-      decoration: BoxDecoration(
-        border: Border.all(color: color, width: 1.5),
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: Center(
-        child: Container(
-          width: 6,
-          height: 6,
+  Widget _statusDot(ItemVariant v) {
+    final t = AdminTokens.of(context);
+    final (label, color) = !v.isActive
+        ? ('Inactive', const Color(0xFF9E948A))
+        : !v.isAvailable
+        ? ('Unavailable', const Color(0xFFE08A00))
+        : ('Available', AdminTokens.success);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-      ),
+        const SizedBox(width: 7),
+        Text(label, style: GoogleFonts.inter(fontSize: 13, color: t.muted)),
+      ],
     );
   }
 
-  Widget _buildFoodTypeSelector(
-    String selected,
-    Function(String) onChanged,
-    bool isDark,
-  ) {
-    return Row(
-      children: _foodTypes.map((ft) {
-        final value = ft['value'] as String;
-        final label = ft['label'] as String;
-        final color = ft['color'] as Color;
-        final active = selected == value;
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () => onChanged(value),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: active
-                      ? color.withValues(alpha: 0.12)
-                      : (isDark ? AppColors.darkBg : AppColors.lightBg),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: active
-                        ? color
-                        : (isDark
-                              ? AppColors.darkBorder
-                              : AppColors.lightBorder),
-                    width: active ? 1.5 : 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _foodTypeDot(value),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                        color: active
-                            ? color
-                            : (isDark
-                                  ? AppColors.textWhiteMuted
-                                  : AppColors.textDarkMuted),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+  Widget _rowMenu(ItemVariant v) {
+    final t = AdminTokens.of(context);
+    return PopupMenuButton<String>(
+      tooltip: 'More',
+      icon: Icon(Icons.more_vert_rounded, color: t.muted, size: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (a) {
+        if (a == 'edit') _addOrEditVariant(v);
+        if (a == 'recipe') _openRecipe(v);
+        if (a == 'delete') _deleteVariant(v);
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'edit',
+          child: Text('Edit item', style: GoogleFonts.inter(fontSize: 13)),
+        ),
+        PopupMenuItem(
+          value: 'recipe',
+          child: Text('Edit recipe', style: GoogleFonts.inter(fontSize: 13)),
+        ),
+        PopupMenuItem(
+          value: 'delete',
+          child: Text(
+            'Delete',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AdminTokens.danger,
             ),
           ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildToggle(
-    String label,
-    bool value,
-    Function(bool) onChanged,
-    bool isDark,
-  ) {
-    return SwitchListTile(
-      title: Text(label, style: GoogleFonts.inter(fontSize: 13)),
-      value: value,
-      activeThumbColor: AppColors.primaryAmber,
-      contentPadding: EdgeInsets.zero,
-      onChanged: onChanged,
-    );
-  }
-
-  InputDecoration _inputDecoration(String label, IconData icon, bool isDark) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon, size: 20),
-      labelStyle: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
+      ],
+    );
+  }
+
+  Widget _placeholder(
+    IconData icon,
+    String title,
+    String body, {
+    Widget? action,
+  }) {
+    final t = AdminTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 40),
+      child: Column(
+        children: [
+          Icon(icon, size: 44, color: t.muted),
+          const SizedBox(height: 12),
+          Text(title, style: adminHeadingStyle(t)),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(fontSize: 13.5, color: t.muted),
+          ),
+          if (action != null) ...[const SizedBox(height: 16), action],
+        ],
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primaryAmber),
-      ),
-      filled: true,
-      fillColor: isDark ? AppColors.darkBg : AppColors.lightBg,
     );
   }
 
@@ -1715,7 +855,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
             onPressed: () => Navigator.pop(context, true),
             child: const Text(
               'Delete',
-              style: TextStyle(color: AppColors.error),
+              style: TextStyle(color: AdminTokens.danger),
             ),
           ),
         ],
@@ -1742,5 +882,462 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
         _showError('Delete failed: $e');
       }
     }
+  }
+}
+
+// ─── Selling item editor ──────────────────────────────────────────────────────
+
+/// Values collected by [_VariantEditor], handed to the screen's save logic.
+class _VariantDraft {
+  const _VariantDraft({
+    required this.name,
+    required this.overrideRateRaw,
+    required this.hsnId,
+    required this.description,
+    required this.displayOrder,
+    required this.isAvailable,
+    required this.isActive,
+    required this.isDefault,
+    required this.foodType,
+    required this.pickedImage,
+    required this.currentImageUrl,
+  });
+
+  final String name;
+  final String overrideRateRaw;
+  final String? hsnId;
+  final String description;
+  final int displayOrder;
+  final bool isAvailable;
+  final bool isActive;
+  final bool isDefault;
+  final String foodType;
+  final XFile? pickedImage;
+  final String? currentImageUrl;
+}
+
+class _VariantEditor extends StatefulWidget {
+  const _VariantEditor({
+    required this.variant,
+    required this.group,
+    required this.hsns,
+    required this.defaultByDefault,
+    required this.onSave,
+  });
+
+  final ItemVariant? variant;
+  final Item group;
+  final List<Map<String, dynamic>> hsns;
+
+  /// New items become the default when the group has none yet.
+  final bool defaultByDefault;
+  final Future<bool> Function(_VariantDraft draft) onSave;
+
+  @override
+  State<_VariantEditor> createState() => _VariantEditorState();
+}
+
+class _VariantEditorState extends State<_VariantEditor> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _rate;
+  late final TextEditingController _desc;
+  late final TextEditingController _order;
+
+  String? _hsnId;
+  late String _foodType;
+  late bool _isAvailable;
+  late bool _isActive;
+  late bool _isDefault;
+  XFile? _pickedImage;
+  Uint8List? _pickedImageBytes;
+  String? _imageUrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.variant;
+    _name = TextEditingController(text: v?.variantName ?? '');
+    // Show the override rate only when it actually overrides; otherwise leave
+    // blank so the user sees it is inheriting the group rate.
+    _rate = TextEditingController(
+      text: (v != null && v.hasPriceOverride)
+          ? v.baseRate.toStringAsFixed(
+              v.baseRate.truncateToDouble() == v.baseRate ? 0 : 2,
+            )
+          : '',
+    );
+    _desc = TextEditingController(text: v?.description ?? '');
+    _order = TextEditingController(text: v?.displayOrder.toString() ?? '0');
+    _hsnId = v?.hsnId ?? widget.group.hsnId;
+    _foodType = v?.foodType ?? 'veg';
+    _isAvailable = v?.isAvailable ?? true;
+    _isActive = v?.isActive ?? true;
+    _isDefault = v?.isDefault ?? widget.defaultByDefault;
+    _imageUrl = v?.imageUrl;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _rate.dispose();
+    _desc.dispose();
+    _order.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final img = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 50,
+    );
+    if (img == null) return;
+    final bytes = await img.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _pickedImage = img;
+      _pickedImageBytes = bytes;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final ok = await widget.onSave(
+      _VariantDraft(
+        name: _name.text.trim(),
+        overrideRateRaw: _rate.text.trim(),
+        hsnId: _hsnId,
+        description: _desc.text.trim(),
+        displayOrder: int.tryParse(_order.text.trim()) ?? 0,
+        isAvailable: _isAvailable,
+        isActive: _isActive,
+        isDefault: _isDefault,
+        foodType: _foodType,
+        pickedImage: _pickedImage,
+        currentImageUrl: _imageUrl,
+      ),
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _saving = false);
+    }
+  }
+
+  String _groupRateText() {
+    final r = widget.group.baseRate;
+    return '₹${r.toStringAsFixed(r.truncateToDouble() == r ? 0 : 2)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: t.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+              child: _header(t),
+            ),
+            Divider(height: 1, color: t.border),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: _fields(t),
+              ),
+            ),
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                12 + MediaQuery.paddingOf(context).bottom,
+              ),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: t.border)),
+              ),
+              child: Row(
+                children: [
+                  AdminButton(
+                    label: 'Cancel',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AdminButton(
+                      label: widget.variant == null
+                          ? 'Create item'
+                          : 'Save item',
+                      primary: true,
+                      loading: _saving,
+                      onPressed: _submit,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(AdminTokens t) {
+    final ImageProvider? image = _pickedImageBytes != null
+        ? MemoryImage(_pickedImageBytes!)
+        : (_imageUrl != null ? NetworkImage(_imageUrl!) : null);
+    return Row(
+      children: [
+        Tooltip(
+          message: 'Change image',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: _pickImage,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: t.accentTint,
+                borderRadius: BorderRadius.circular(14),
+                image: image != null
+                    ? DecorationImage(image: image, fit: BoxFit.cover)
+                    : null,
+              ),
+              child: image == null
+                  ? Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: t.accentText,
+                    )
+                  : null,
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'IN ${widget.group.itemName.toUpperCase()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: adminLabelStyle(t),
+              ),
+              Text(
+                widget.variant == null
+                    ? 'New selling item'
+                    : 'Edit selling item',
+                style: adminHeadingStyle(t, size: 18),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Close',
+          onPressed: () => Navigator.pop(context),
+          icon: Icon(Icons.close_rounded, color: t.muted),
+        ),
+      ],
+    );
+  }
+
+  Widget _fields(AdminTokens t) {
+    final hsnIds = widget.hsns.map((h) => h['id'] as String).toSet();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminTextField(
+          label: 'Item name',
+          controller: _name,
+          hint: 'e.g. Ghee Dosa',
+          validator: (v) => (v == null || v.trim().isEmpty)
+              ? 'Variant name is required'
+              : null,
+        ),
+        const SizedBox(height: 14),
+        Text('FOOD TYPE', style: adminLabelStyle(t)),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (final (value, label) in const [
+              ('veg', 'Veg'),
+              ('egg', 'Egg'),
+              ('non-veg', 'Non-veg'),
+            ]) ...[
+              Expanded(child: _foodOption(t, value, label)),
+              if (value != 'non-veg') const SizedBox(width: 8),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: AdminTextField(
+                label: 'Rate override (₹)',
+                controller: _rate,
+                hint: _groupRateText(),
+                helper: 'Empty = group rate',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                formatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                ],
+                validator: (v) {
+                  final raw = (v ?? '').trim();
+                  if (raw.isEmpty) return null; // inherits
+                  final parsed = double.tryParse(raw);
+                  if (parsed == null) return 'Enter a valid number';
+                  if (parsed < 0) return 'Override rate must be ≥ 0';
+                  return null;
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AdminTextField(
+                label: 'Display order',
+                controller: _order,
+                keyboardType: TextInputType.number,
+                formatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (v) {
+                  final raw = (v ?? '').trim();
+                  if (raw.isEmpty) return null;
+                  final parsed = int.tryParse(raw);
+                  if (parsed == null) return 'Enter a whole number';
+                  if (parsed < 0) return 'Display order must be ≥ 0';
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        AdminField(
+          label: 'HSN code',
+          child: DropdownButtonFormField<String?>(
+            initialValue: hsnIds.contains(_hsnId) ? _hsnId : null,
+            isExpanded: true,
+            style: GoogleFonts.inter(fontSize: 14, color: t.text),
+            decoration: adminInputDecoration(t),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('Inherit group HSN'),
+              ),
+              for (final h in widget.hsns)
+                DropdownMenuItem<String?>(
+                  value: h['id'] as String,
+                  child: Text(
+                    '${h['hsn_code']} · ${h['gst_rate'] ?? 0}% GST',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => _hsnId = v),
+          ),
+        ),
+        const SizedBox(height: 14),
+        AdminTextField(label: 'Description', controller: _desc, maxLines: 2),
+        const SizedBox(height: 16),
+        AdminSwitchTile(
+          title: 'Default item',
+          subtitle: 'Added when the group is tapped in the POS',
+          value: _isDefault,
+          onChanged: (v) => setState(() => _isDefault = v),
+        ),
+        const SizedBox(height: 8),
+        AdminSwitchTile(
+          title: 'Available',
+          subtitle: 'Turn off when sold out for the day',
+          value: _isAvailable,
+          onChanged: (v) => setState(() => _isAvailable = v),
+        ),
+        const SizedBox(height: 8),
+        AdminSwitchTile(
+          title: 'Active',
+          subtitle: 'Hidden everywhere when off',
+          value: _isActive,
+          onChanged: (v) => setState(() => _isActive = v),
+        ),
+      ],
+    );
+  }
+
+  Widget _foodOption(AdminTokens t, String value, String label) {
+    final selected = _foodType == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => setState(() => _foodType = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? t.selectedTint : t.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AdminTokens.primary : t.inputBorder,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FoodTypeMark(type: value),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: t.text,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Indian veg / egg / non-veg mark: coloured square with a dot.
+class FoodTypeMark extends StatelessWidget {
+  const FoodTypeMark({super.key, required this.type});
+
+  final String type;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (type) {
+      'non-veg' => const Color(0xFFB3261E),
+      'egg' => const Color(0xFFE08A00),
+      _ => const Color(0xFF2E7D32),
+    };
+    return Container(
+      width: 14,
+      height: 14,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        border: Border.all(color: color, width: 1.5),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
   }
 }
