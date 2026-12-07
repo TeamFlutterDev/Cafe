@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show SocketException;
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:mysql_client/exception.dart';
@@ -303,8 +304,31 @@ class LocalDb implements SqlRunner {
 
   /// Runs [action] as one transaction: everything inside is saved together,
   /// or — if anything throws — none of it is.
-  Future<T> transaction<T>(Future<T> Function(SqlRunner tx) action) =>
-      _with((c) => c.transactional((conn) => action(_TxRunner(conn))));
+  ///
+  /// When devices save at the same moment MySQL may abort one of them to
+  /// break a deadlock. That one was fully undone, so [action] is simply run
+  /// again: it must not change anything outside the database.
+  Future<T> transaction<T>(Future<T> Function(SqlRunner tx) action) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _with((c) => c.transactional((conn) => action(_TxRunner(conn))));
+      } on LocalDbException catch (e) {
+        if (attempt >= _maxAttempts || !_isLockConflict(e.cause)) rethrow;
+        // Wait a little, differently each time, so they don't collide again.
+        await Future<void>.delayed(
+          Duration(milliseconds: 20 * attempt + _jitter.nextInt(30)),
+        );
+      }
+    }
+  }
+
+  static const _maxAttempts = 8;
+  static final _jitter = Random();
+
+  /// 1213 = deadlock, 1205 = waited too long for a lock.
+  static bool _isLockConflict(Object? cause) =>
+      cause is MySQLServerException &&
+      (cause.errorCode == 1213 || cause.errorCode == 1205);
 
   Future<void> close() async {
     _closed = true;

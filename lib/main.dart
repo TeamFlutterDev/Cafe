@@ -36,6 +36,9 @@ class AppRoot extends StatefulWidget {
 class _AppRootState extends State<AppRoot> {
   late bool _ready = widget.initiallyReady;
 
+  /// Setup was re-opened from "Change server", so it can be cancelled.
+  bool _changingServer = false;
+
   @override
   void initState() {
     super.initState();
@@ -51,8 +54,16 @@ class _AppRootState extends State<AppRoot> {
 
   void _onSetupRequested() {
     if (!mounted) return;
-    setState(() => _ready = false);
+    setState(() {
+      _ready = false;
+      _changingServer = true;
+    });
   }
+
+  void _cancelServerChange() => setState(() {
+    _ready = true;
+    _changingServer = false;
+  });
 
   // Best-effort: enables registration-OTP push on owner/super-admin devices.
   // No-ops gracefully when Firebase isn't configured for the platform yet.
@@ -61,7 +72,10 @@ class _AppRootState extends State<AppRoot> {
   Future<void> _setupDone() async {
     final ready = await AppBootstrap.start();
     if (!mounted) return;
-    setState(() => _ready = ready);
+    setState(() {
+      _ready = ready;
+      _changingServer = false;
+    });
     if (ready) unawaited(_afterReady());
   }
 
@@ -74,7 +88,10 @@ class _AppRootState extends State<AppRoot> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.dark,
-      home: SetupFlow(onDone: _setupDone),
+      home: SetupFlow(
+        onDone: _setupDone,
+        onCancel: _changingServer ? _cancelServerChange : null,
+      ),
     );
   }
 }

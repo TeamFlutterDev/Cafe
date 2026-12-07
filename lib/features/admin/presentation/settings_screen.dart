@@ -289,7 +289,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final ok = await showSetupPinDialog(context);
     if (!ok || !mounted) return;
     await ref.read(authStateProvider.notifier).signOut();
-    await AppBootstrap.resetToSetup();
+    AppBootstrap.requestServerChange();
   }
 
   @override
