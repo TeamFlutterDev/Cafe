@@ -336,16 +336,16 @@ class LocalDb implements SqlRunner {
     bool upsert = false,
   }) async {
     assert(_ident.hasMatch(table), 'bad table name $table');
-    final cols = await writableColumns(table);
+    final runner = via ?? this;
+    final cols = await writableColumns(table, via: runner);
     final known = <String, dynamic>{};
     final unknown = <String>[];
     data.forEach((k, v) => cols.contains(k) ? known[k] = v : unknown.add(k));
     if (unknown.isNotEmpty) noteUnknown(table, unknown);
     if (known.isEmpty) return;
-    final runner = via ?? this;
 
     if (upsert) {
-      final pk = await primaryKey(table);
+      final pk = await primaryKey(table, via: runner);
       if (pk.isNotEmpty && pk.every(known.containsKey)) {
         final exists = await runner.one(
           'SELECT 1 AS x FROM `$table` WHERE ${pk.map((k) => '`$k` = :pk_$k').join(' AND ')} LIMIT 1',
@@ -377,10 +377,10 @@ class LocalDb implements SqlRunner {
   final Map<String, List<String>> _primaryKeys = {};
 
   /// The PRIMARY KEY columns of [table], in order.
-  Future<List<String>> primaryKey(String table) async {
+  Future<List<String>> primaryKey(String table, {SqlRunner? via}) async {
     final cached = _primaryKeys[table];
     if (cached != null) return cached;
-    final rows = await this.rows(
+    final rows = await (via ?? this).rows(
       'SELECT COLUMN_NAME AS name FROM information_schema.KEY_COLUMN_USAGE '
       "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND CONSTRAINT_NAME = 'PRIMARY' "
       'ORDER BY ORDINAL_POSITION',
@@ -399,14 +399,15 @@ class LocalDb implements SqlRunner {
     SqlRunner? via,
   }) async {
     assert(_ident.hasMatch(table), 'bad table name $table');
-    final cols = await writableColumns(table);
+    final runner = via ?? this;
+    final cols = await writableColumns(table, via: runner);
     final known = <String, dynamic>{};
     final unknown = <String>[];
     data.forEach((k, v) => cols.contains(k) ? known[k] = v : unknown.add(k));
     if (unknown.isNotEmpty) noteUnknown(table, unknown);
     if (known.isEmpty) return 0;
     final sets = known.keys.map((k) => '`$k` = :set_$k').join(', ');
-    return (via ?? this).exec(
+    return runner.exec(
       'UPDATE `$table` SET $sets WHERE $where',
       {for (final e in known.entries) 'set_${e.key}': e.value, ...whereParams},
     );
@@ -417,10 +418,10 @@ class LocalDb implements SqlRunner {
   final Map<String, Set<String>> _columns = {};
 
   /// Writable columns of [table] (generated columns excluded).
-  Future<Set<String>> writableColumns(String table) async {
+  Future<Set<String>> writableColumns(String table, {SqlRunner? via}) async {
     final cached = _columns[table];
     if (cached != null) return cached;
-    final rows = await this.rows(
+    final rows = await (via ?? this).rows(
       'SELECT COLUMN_NAME AS name, EXTRA AS extra FROM information_schema.COLUMNS '
       'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t',
       {'t': table},
