@@ -34,21 +34,32 @@ void main() {
       expect(await AppBootstrap.start(), isFalse);
     });
 
-    test('resetToSetup clears mode, session and requests setup', () async {
+    const saved = LocalDbConfig(host: 'h', database: 'd', user: 'u', password: 'p');
+
+    test('asking to change server erases nothing, so it can be cancelled', () async {
+      SharedPreferences.setMockInitialValues({'app_mode': 'local', 'user_session': '{}'});
+      await AppModeStore.saveLocalConfig(saved);
+      final before = AppBootstrap.setupRequested.value;
+      AppBootstrap.requestServerChange();
+      expect(AppBootstrap.setupRequested.value, before + 1);
+      expect(await AppModeStore.loadMode(), AppMode.local);
+      expect((await AppModeStore.loadLocalConfig())!.host, 'h');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('user_session'), isTrue);
+    });
+
+    test('finishing a change drops the old server sign-in', () async {
       SharedPreferences.setMockInitialValues({
         'app_mode': 'local',
         'user_session': '{}',
+        'session_last_login': 'x',
         'user_permissions': '{}',
       });
-      await AppModeStore.saveLocalConfig(
-        const LocalDbConfig(host: 'h', database: 'd', user: 'u', password: 'p'),
-      );
-      final before = AppBootstrap.setupRequested.value;
-      await AppBootstrap.resetToSetup();
-      expect(AppBootstrap.setupRequested.value, before + 1);
-      expect(await AppModeStore.loadMode(), isNull);
-      expect(await AppModeStore.loadLocalConfig(), isNull);
+      await AppBootstrap.chooseCloud();
+      expect(await AppModeStore.loadMode(), AppMode.cloud);
       expect(await AppModeStore.looksLikeExistingCloudInstall(), isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('session_last_login'), isFalse);
     });
 
     test('sameInstant tolerates MySQL DATETIME(3) millisecond truncation', () {

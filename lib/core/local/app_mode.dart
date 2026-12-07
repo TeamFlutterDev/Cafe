@@ -99,7 +99,8 @@ class AppModeStore {
   static Future<String?> loadDeviceId() async =>
       (await SharedPreferences.getInstance()).getString(_kDeviceId);
 
-  /// Forget the server (used by "change server", after the admin PIN).
+  /// Forget the saved server completely. Not used by "change server", which
+  /// keeps it until another setup is finished.
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     for (final k in [_kMode, _kHost, _kPort, _kDb, _kUser, _kCompany, _kDeviceId]) {

@@ -71,7 +71,10 @@ class AppBootstrap {
   }
 
   /// Remembers a finished Cloud choice.
-  static Future<void> chooseCloud() => AppModeStore.saveMode(AppMode.cloud);
+  static Future<void> chooseCloud() async {
+    await _forgetSignIn();
+    await AppModeStore.saveMode(AppMode.cloud);
+  }
 
   /// Remembers a finished Local setup, including this device's bill prefix.
   static Future<void> finishLocalSetup({
@@ -79,22 +82,23 @@ class AppBootstrap {
     required String companyId,
     required RegisteredDevice device,
   }) async {
+    await _forgetSignIn();
     await AppModeStore.saveLocalConfig(config, companyId: companyId, deviceId: device.id);
     final current = await DeviceSettingsService.load();
     await DeviceSettingsService.save(current.copyWith(deviceCode: device.code));
     await AppModeStore.saveMode(AppMode.local);
   }
 
-  /// Clears saved server/session state and asks [AppRoot] to show [SetupFlow].
-  /// Caller should verify [SetupPin] first.
-  static Future<void> resetToSetup() async {
-    await activeLocalDb?.close();
-    activeLocalDb = null;
-    await AppModeStore.clear();
+  /// Asks [AppRoot] to show [SetupFlow] again. Nothing is erased here: the
+  /// current server stays saved until another setup is finished, so the
+  /// change can be cancelled. Caller should verify [SetupPin] first.
+  static void requestServerChange() => setupRequested.value++;
+
+  /// A sign-in belongs to one server.
+  static Future<void> _forgetSignIn() async {
     final prefs = await SharedPreferences.getInstance();
     for (final k in ['user_session', 'session_last_login', 'user_permissions']) {
       await prefs.remove(k);
     }
-    setupRequested.value++;
   }
 }
