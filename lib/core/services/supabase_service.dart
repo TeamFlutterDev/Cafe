@@ -128,6 +128,62 @@ class SupabaseService {
     return res;
   }
 
+  static Future<List<Map<String, dynamic>>> getAccessRoles(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('access_role')
+        .select()
+        .eq('company_id', companyId)
+        .order('role_name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> saveAccessRole(Map<String, dynamic> role) async {
+    await client.from('access_role').upsert({
+      ...role,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'company_id,role_key');
+  }
+
+  static Future<Map<String, dynamic>?> getUserAccess(String userId) =>
+      client.from('user_access').select().eq('user_id', userId).maybeSingle();
+
+  static Future<void> saveUserAccess({
+    required String userId,
+    required String? roleKey,
+    required Map<String, String> overrides,
+  }) async {
+    await client.from('user_access').upsert({
+      'user_id': userId,
+      'role_key': roleKey,
+      'overrides': overrides,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id');
+  }
+
+  static Future<Map<String, dynamic>?> verifyPassword({
+    required String companyId,
+    required String username,
+    required String password,
+  }) async {
+    final rows = await client
+        .from('user_profiles')
+        .select()
+        .eq('company_id', companyId);
+    // Matched here, ignoring case like sign-in, so typed text never becomes
+    // part of a database filter.
+    final wanted = username.trim().toLowerCase();
+    for (final row in rows) {
+      if ((row['username'] as String?)?.toLowerCase() == wanted &&
+          (row['user_active'] as bool? ?? true) &&
+          row['password'] == password) {
+        return Map<String, dynamic>.from(row)..remove('password');
+      }
+    }
+    return null;
+  }
+
   /// Columns the app had to leave out because the database doesn't have them
   /// yet (the latest SQL hasn't been run). The shell shows a warning banner
   /// while this is not empty, so nothing is lost silently.

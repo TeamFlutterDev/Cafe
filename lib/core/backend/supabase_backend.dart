@@ -55,6 +55,40 @@ class SupabaseBackend implements PosBackend {
       SupabaseService.getUserPermissions(userId);
 
   @override
+  Future<List<Map<String, dynamic>>> getAccessRoles(String companyId) =>
+      SupabaseService.getAccessRoles(companyId);
+
+  @override
+  Future<void> saveAccessRole(Map<String, dynamic> role) =>
+      SupabaseService.saveAccessRole(role);
+
+  @override
+  Future<Map<String, dynamic>?> getUserAccess(String userId) =>
+      SupabaseService.getUserAccess(userId);
+
+  @override
+  Future<void> saveUserAccess({
+    required String userId,
+    required String? roleKey,
+    required Map<String, String> overrides,
+  }) => SupabaseService.saveUserAccess(
+    userId: userId,
+    roleKey: roleKey,
+    overrides: overrides,
+  );
+
+  @override
+  Future<Map<String, dynamic>?> verifyPassword({
+    required String companyId,
+    required String username,
+    required String password,
+  }) => SupabaseService.verifyPassword(
+    companyId: companyId,
+    username: username,
+    password: password,
+  );
+
+  @override
   Future<void> upsertUserWithPermissions({
     required Map<String, dynamic> userData,
     required Map<String, dynamic> permissionData,

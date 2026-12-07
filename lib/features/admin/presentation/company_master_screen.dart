@@ -10,6 +10,7 @@ import '../../../core/widgets/shell_menu_button.dart';
 import '../../../providers/providers.dart';
 import '../../../models/models.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
 
 // ─── Validators ─────────────────────────────────────────────────────────────
 
@@ -172,6 +173,7 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
   }
 
   Future<void> _saveChanges() async {
+    if (!await ensureAccess(context, 'com.edit') || !mounted) return;
     if (_isLoading) return;
     if (_company == null) {
       _showError('Company data not loaded. Please wait.');

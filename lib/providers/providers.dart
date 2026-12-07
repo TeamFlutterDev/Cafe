@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/access.dart';
 import '../models/models.dart';
 import '../models/company_settings.dart';
 import '../models/master_lists.dart';
@@ -27,24 +28,17 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
     return const AsyncValue.loading();
   }
 
-  /// Resolves and caches the signed-in user's module permissions. Admins get
-  /// full access without a DB round-trip; everyone else uses their stored
-  /// permission row, falling back to role defaults when none exists.
+  /// Refreshes what the signed-in user may do. If the server can't be asked,
+  /// the last known access is kept (so being offline changes nothing).
   Future<void> _syncPermissions(UserProfile profile) async {
-    UserPermission perms;
-    if (profile.isAdmin) {
-      perms = UserPermission.all(profile.id);
-    } else {
-      try {
-        final json = await Backend.getUserPermissions(profile.id);
-        perms = json != null
-            ? UserPermission.fromJson(json)
-            : UserPermission.forRole(profile.id, profile.role);
-      } catch (_) {
-        perms = UserPermission.forRole(profile.id, profile.role);
+    final notifier = ref.read(accessProvider.notifier);
+    try {
+      await notifier.set(await loadAccess(profile));
+    } catch (_) {
+      if (ref.read(accessProvider) == null) {
+        await notifier.set(resolveAccess(userRole: profile.role));
       }
     }
-    await ref.read(permissionsProvider.notifier).set(perms);
   }
 
   Future<void> _loadInitialSession() async {
@@ -79,6 +73,7 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
         profileJson['last_login']?.toString() ?? '',
       );
 
+      await ref.read(accessProvider.notifier).clear();
       await _syncPermissions(profile);
       state = AsyncValue.data(profile);
     } catch (e, st) {
@@ -104,7 +99,7 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_sessionKey);
     await prefs.remove(_lastLoginKey);
-    await ref.read(permissionsProvider.notifier).clear();
+    await ref.read(accessProvider.notifier).clear();
     try {
       await Backend.signOut();
     } catch (_) {}
@@ -155,6 +150,9 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
     if (reason != null) {
       await signOut(clearRemote: clearRemote);
       ref.read(sessionKickProvider.notifier).set(reason);
+    } else {
+      // Role or access changes made by an admin apply without a new sign-in.
+      await _syncPermissions(user);
     }
   }
 
@@ -187,20 +185,47 @@ class SessionKickNotifier extends Notifier<String?> {
   void clear() => state = null;
 }
 
-// ─── CURRENT USER PERMISSIONS ────────────────────────────
-// The signed-in user's module access, cached to SharedPreferences so screen
-// gating is instant and works offline (no per-screen network call). Populated
-// at sign-in by [AuthNotifier]; restored from cache on app start.
-final permissionsProvider =
-    NotifierProvider<PermissionsNotifier, UserPermission?>(
-      PermissionsNotifier.new,
+// ─── CURRENT USER ACCESS ─────────────────────────────────
+/// Loads [user]'s access from their role and own settings. Before the roles SQL
+/// is run, everyone gets the built-in access of their role.
+Future<Access> loadAccess(UserProfile user) async {
+  if (user.isAdmin) return Access.admin;
+  try {
+    final roles = await Backend.getAccessRoles(user.companyId);
+    final row = await Backend.getUserAccess(user.id);
+    return resolveAccess(
+      userRole: user.role,
+      roleKey: row?['role_key'] as String?,
+      overrides: levelsFrom(row?['overrides']),
+      roles: roles.map(AccessRole.fromRow),
     );
+  } catch (e) {
+    if (isMissingTableError(e) || '$e'.contains("doesn't exist")) {
+      return resolveAccess(userRole: user.role);
+    }
+    rethrow;
+  }
+}
 
-class PermissionsNotifier extends Notifier<UserPermission?> {
+// Cached to SharedPreferences so screen gating is instant and works offline.
+final accessProvider = NotifierProvider<AccessNotifier, Access?>(
+  AccessNotifier.new,
+);
+
+/// What the signed-in user may do right now.
+final currentAccessProvider = Provider<Access>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return const Access({});
+  if (user.isAdmin) return Access.admin;
+  return ref.watch(accessProvider) ?? resolveAccess(userRole: user.role);
+});
+
+class AccessNotifier extends Notifier<Access?> {
+  // The older permission cache used the same key; startup code also reads it.
   static const _key = 'user_permissions';
 
   @override
-  UserPermission? build() {
+  Access? build() {
     _load();
     return null;
   }
@@ -208,21 +233,20 @@ class PermissionsNotifier extends Notifier<UserPermission?> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final j = prefs.getString(_key);
-    if (j != null) {
-      try {
-        state = UserPermission.fromJson(
-          jsonDecode(j) as Map<String, dynamic>,
-        );
-      } catch (_) {
-        state = null;
-      }
+    if (j == null) return;
+    try {
+      final json = jsonDecode(j) as Map<String, dynamic>;
+      // An old-format cache has no `levels`; ignore it.
+      if (json['levels'] != null) state = Access.fromJson(json);
+    } catch (_) {
+      state = null;
     }
   }
 
-  Future<void> set(UserPermission perms) async {
-    state = perms;
+  Future<void> set(Access access) async {
+    state = access;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(perms.toJson()));
+    await prefs.setString(_key, jsonEncode(access.toJson()));
   }
 
   Future<void> clear() async {

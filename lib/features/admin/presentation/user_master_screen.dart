@@ -14,6 +14,9 @@ import '../../../models/models.dart';
 import '../../../models/waiter.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
+import '../../../core/access/access_store.dart';
+import '../../../models/access.dart';
 
 // ─── Role meta ───────────────────────────────────────────────────────────────
 
@@ -57,7 +60,11 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   List<UserProfile> _users = [];
   bool _isEditing = false;
   UserProfile? _selectedUser;
-  UserPermission? _selectedPermissions;
+  /// A custom role (see Roles & Access); null = the built-in role picked.
+  String? _customRoleKey;
+  String? _savedRoleKey;
+  Map<String, AccessLevel> _savedOverrides = const {};
+  List<AccessRole> _customRoles = const [];
 
   // Form
   final _formKey = GlobalKey<FormState>();
@@ -84,7 +91,6 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   XFile? _pickedImage;
   Uint8List? _pickedImageBytes;
   String? _avatarUrl;
-  int _selectedTab = 0;
 
   @override
   void initState() {
@@ -124,12 +130,29 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   // ─── Data ──────────────────────────────────────────────────────────────────
 
   // No `_isLoading` guard: _saveUser reloads while it is still true.
+  Future<void> _loadCustomRoles(String companyId) async {
+    try {
+      final saved = await ref.read(accessStoreProvider).roles(companyId);
+      if (!mounted) return;
+      final builtIn = {for (final r in kBuiltInRoles) r.key};
+      setState(() {
+        _customRoles = [
+          for (final r in saved)
+            if (!builtIn.contains(r.key)) r,
+        ];
+      });
+    } catch (e) {
+      debugPrint('Custom roles unavailable: $e');
+    }
+  }
+
   Future<void> _loadUsers() async {
     if (!await _checkNetworkAndWarn()) return;
     setState(() => _isLoading = true);
     try {
       final user = ref.read(authStateProvider).value;
       if (user == null) return;
+      unawaited(_loadCustomRoles(user.companyId));
       final data = await Backend.getUsersForCompany(
         user.companyId,
       ).timeout(const Duration(seconds: 15));
@@ -155,9 +178,10 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   void _startCreate() {
     setState(() {
       _isEditing = true;
-      _selectedTab = 0;
       _selectedUser = null;
-      _selectedPermissions = UserPermission(userId: const Uuid().v4());
+      _customRoleKey = null;
+      _savedRoleKey = null;
+      _savedOverrides = const {};
       _clearForm();
     });
   }
@@ -167,17 +191,28 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     if (!await _checkNetworkAndWarn()) return;
     setState(() => _isLoading = true);
     try {
-      final permsData = await Backend.getUserPermissions(
-        user.id,
-      ).timeout(const Duration(seconds: 15));
+      var access = (
+        roleKey: null as String?,
+        overrides: <String, AccessLevel>{},
+      );
+      try {
+        access = await ref
+            .read(accessStoreProvider)
+            .userAccess(user.id)
+            .timeout(const Duration(seconds: 15));
+      } catch (e) {
+        // Before the roles database update there is nothing to read.
+        debugPrint('User access unavailable: $e');
+      }
       if (!mounted) return;
       setState(() {
         _isEditing = true;
-        _selectedTab = 0;
         _selectedUser = user;
-        _selectedPermissions = permsData != null
-            ? UserPermission.fromJson(permsData)
-            : UserPermission(userId: user.id);
+        _savedRoleKey = access.roleKey;
+        _savedOverrides = access.overrides;
+        _customRoleKey = _customRoles.any((r) => r.key == access.roleKey)
+            ? access.roleKey
+            : null;
         _nameController.text = user.fullName;
         _codeController.text = user.employeeCode;
         _usernameController.text = user.username ?? '';
@@ -239,8 +274,25 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   }
 
   Future<void> _saveUser() async {
+    if (!await ensureAccess(context, 'usr.edit') || !mounted) return;
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
+    final actor = ref.read(currentAccessProvider);
+    final blocked = userEditBlock(
+      actor,
+      targetRole: _selectedUser?.role,
+      newRole: _selectedRole,
+    );
+    if (blocked != null) {
+      _showError(blocked);
+      return;
+    }
+    // Choosing or changing a role changes what the user can do.
+    final roleChanged =
+        _selectedUser?.role != _selectedRole || _customRoleKey != _savedRoleKey;
+    if (roleChanged && (_selectedUser != null || _customRoleKey != null)) {
+      if (!await ensureAccess(context, 'usr.access') || !mounted) return;
+    }
     if (!await _checkNetworkAndWarn()) return;
 
     setState(() => _isLoading = true);
@@ -284,14 +336,17 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         throw 'Password is required for new users';
       }
 
-      final permissions = _selectedPermissions!.toJson();
-      permissions['user_id'] = userId;
-
       await Backend.upsertUserWithPermissions(
         userData: userData,
-        permissionData: permissions,
+        permissionData: {'user_id': userId},
         isNew: _selectedUser == null,
       ).timeout(const Duration(seconds: 20));
+      if (_customRoleKey != _savedRoleKey) {
+        await ref
+            .read(accessStoreProvider)
+            .saveUserAccess(userId, _customRoleKey, _savedOverrides)
+            .timeout(const Duration(seconds: 15));
+      }
 
       if (mounted) {
         _showSuccess(
@@ -321,6 +376,15 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   // ─── Force logout ──────────────────────────────────────────────────────────
 
   Future<void> _forceLogoutUser(UserProfile user) async {
+    if (!await ensureAccess(context, 'usr.logout') || !mounted) return;
+    final blocked = userEditBlock(
+      ref.read(currentAccessProvider),
+      targetRole: user.role,
+    );
+    if (blocked != null) {
+      _showError(blocked);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1001,28 +1065,13 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
             padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
             child: _editorHeader(),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: _editorTabs(),
-          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Both tabs stay mounted so the details form validates
-                  // even while Permissions is showing.
-                  Visibility(
-                    visible: _selectedTab == 0,
-                    maintainState: true,
-                    child: _detailsTab(),
-                  ),
-                  Visibility(
-                    visible: _selectedTab == 1,
-                    maintainState: true,
-                    child: _permissionsTab(),
-                  ),
+                  _detailsTab(),
                 ],
               ),
             ),
@@ -1130,47 +1179,6 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
           icon: Icon(Icons.close_rounded, color: t.muted),
         ),
       ],
-    );
-  }
-
-  Widget _editorTabs() {
-    final t = AdminTokens.of(context);
-    Widget tab(int idx, String label) {
-      final selected = _selectedTab == idx;
-      return Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(9),
-          onTap: () => setState(() => _selectedTab = idx),
-          child: Container(
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? t.surface : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              boxShadow: selected
-                  ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 3)]
-                  : null,
-            ),
-            child: Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected ? t.text : t.muted,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: t.isDark ? AppColors.darkCard : const Color(0xFFF3ECE4),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(children: [tab(0, 'Details'), tab(1, 'Permissions')]),
     );
   }
 
@@ -1284,7 +1292,25 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         Wrap(
           spacing: 6,
           runSpacing: 6,
-          children: [for (final r in _roles) _roleOption(r)],
+          children: [
+            for (final r in _roles)
+              if (r != 'admin' || ref.watch(currentAccessProvider).isAdmin)
+                _roleOption(r),
+            for (final r in _customRoles)
+              ChoiceChip(
+                label: Text(r.name),
+                selected: _customRoleKey == r.key,
+                onSelected: (_) => setState(() {
+                  _customRoleKey = r.key;
+                  _selectedRole = r.baseRole;
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'What a role or a person can do is set in Admin → Roles & Access.',
+          style: GoogleFonts.inter(fontSize: 12, color: t.muted),
         ),
         const SizedBox(height: 16),
         AdminSwitchTile(
@@ -1391,12 +1417,14 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   Widget _roleOption(String role) {
     final t = AdminTokens.of(context);
-    final selected = _selectedRole.toLowerCase() == role;
+    final selected =
+        _customRoleKey == null && _selectedRole.toLowerCase() == role;
     final (bg, fg) = _rolePalette(role, t.isDark);
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () => setState(() {
         _selectedRole = role;
+        _customRoleKey = null;
         if (role == 'waiter') {
           _isWaiterEligible = true;
           _colorSlot ??= nextWaiterColorSlot(
@@ -1430,219 +1458,6 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _permissionsTab() {
-    final t = AdminTokens.of(context);
-    final p = _selectedPermissions;
-    if (p == null) return const SizedBox.shrink();
-    _PermItem item(String title, bool value, String key) => _PermItem(
-      title,
-      value,
-      (v) =>
-          _updatePerm((p) => UserPermission.fromJson({...p.toJson(), key: v})),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: AdminButton(
-                label: 'Grant all',
-                icon: Icons.done_all_rounded,
-                onPressed: () => _setAllPerms(true),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: AdminButton(
-                label: 'Revoke all',
-                icon: Icons.remove_done_rounded,
-                foreground: AdminTokens.danger,
-                onPressed: () => _setAllPerms(false),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        AdminButton(
-          label: "Apply ${_cap(_selectedRole)} defaults",
-          icon: Icons.auto_fix_high_rounded,
-          foreground: t.accentText,
-          onPressed: _applyRolePreset,
-        ),
-        const SizedBox(height: 16),
-        _PermGroup(
-          title: 'Billing',
-          items: [
-            item('Create bills / KOTs', p.canCreateBill, 'can_create_bill'),
-            item('Edit bill items', p.canEditBill, 'can_edit_bill'),
-            item('Void items', p.canVoidItems, 'can_void_items'),
-            item('Cancel bills', p.canCancelBill, 'can_cancel_bill'),
-            item('Apply discounts', p.canApplyDiscount, 'can_apply_discount'),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _PermGroup(
-          title: 'Counter & waiter actions',
-          items: [
-            item(
-              'Can change waiter on a table',
-              p.canChangeWaiter,
-              'can_change_waiter',
-            ),
-            item('Can give discount', p.canGiveDiscount, 'can_give_discount'),
-            item(
-              'Can cancel sent items',
-              p.canCancelItems,
-              'can_cancel_items',
-            ),
-            item('Can reprint bills', p.canReprint, 'can_reprint'),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _PermGroup(
-          title: 'Access',
-          items: [
-            item('View dashboard', p.canViewDashboard, 'can_view_dashboard'),
-            item('View reports', p.canViewReports, 'can_view_reports'),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _PermGroup(
-          title: 'Administration',
-          items: [
-            item('Manage menu items', p.canManageItems, 'can_manage_items'),
-            item('Manage tables', p.canManageTables, 'can_manage_tables'),
-            item('Manage users', p.canManageUsers, 'can_manage_users'),
-            item('System settings', p.canManageSettings, 'can_manage_settings'),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _PermGroup(
-          title: 'Inventory',
-          items: [
-            item(
-              'Manage stock / inventory',
-              p.canManageStock,
-              'can_manage_stock',
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  void _setAllPerms(bool value) {
-    setState(() {
-      _selectedPermissions = UserPermission(
-        userId: _selectedPermissions!.userId,
-        canViewDashboard: value,
-        canCreateBill: value,
-        canEditBill: value,
-        canCancelBill: value,
-        canApplyDiscount: value,
-        canManageItems: value,
-        canManageTables: value,
-        canViewReports: value,
-        canManageUsers: value,
-        canManageSettings: value,
-        canVoidItems: value,
-        canManageStock: value,
-        canChangeWaiter: value,
-        canGiveDiscount: value,
-        canCancelItems: value,
-        canReprint: value,
-      );
-    });
-  }
-
-  /// Applies the sensible default access for the currently selected role.
-  void _applyRolePreset() {
-    setState(() {
-      _selectedPermissions = UserPermission.forRole(
-        _selectedPermissions!.userId,
-        _selectedRole,
-      );
-    });
-  }
-
-  void _updatePerm(UserPermission Function(UserPermission) updater) {
-    setState(() => _selectedPermissions = updater(_selectedPermissions!));
-  }
-}
-
-// ─── Permission group ─────────────────────────────────────────────────────────
-
-class _PermItem {
-  final String title;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _PermItem(this.title, this.value, this.onChanged);
-}
-
-class _PermGroup extends StatelessWidget {
-  const _PermGroup({required this.title, required this.items});
-
-  final String title;
-  final List<_PermItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AdminTokens.of(context);
-    final on = items.where((i) => i.value).length;
-    return Container(
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(title, style: adminHeadingStyle(t, size: 15)),
-                ),
-                Text(
-                  '$on of ${items.length} on',
-                  style: GoogleFonts.inter(fontSize: 12, color: t.muted),
-                ),
-              ],
-            ),
-          ),
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              Divider(height: 1, indent: 14, endIndent: 14, color: t.border),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 6, 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      items[i].title,
-                      style: GoogleFonts.inter(fontSize: 13.5, color: t.text),
-                    ),
-                  ),
-                  Switch(
-                    value: items[i].value,
-                    onChanged: items[i].onChanged,
-                    activeThumbColor: Colors.white,
-                    activeTrackColor: AdminTokens.success,
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 6),
-        ],
       ),
     );
   }

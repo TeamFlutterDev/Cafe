@@ -834,5 +834,32 @@ create index if not exists idx_bill_master_company_bill_date
   on bill_master (company_id, bill_date);
 ```
 
+### Roles & user access
+
+Two new tables; nothing existing changes. Until this is run, everyone gets the
+built-in access of their role and role changes cannot be saved. Like the other
+new tables it follows the live pattern (no JWT RLS), so these checks are made by
+the app, not by the database.
+
+```sql
+create table if not exists access_role (
+  company_id  uuid not null references company_master(id) on delete cascade,
+  role_key    text not null,
+  role_name   text not null,
+  note        text,
+  base_role   text not null,
+  permissions jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now(),
+  primary key (company_id, role_key)
+);
+
+create table if not exists user_access (
+  user_id    uuid primary key references user_profiles(id) on delete cascade,
+  role_key   text,
+  overrides  jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+```
+
 ### Later steps
 Each later step (timings, kitchen, printing/routing/layout, reports) adds its own block here, from the tables in §2–§3, when that step is built.

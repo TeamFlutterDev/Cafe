@@ -1,0 +1,352 @@
+/// Roles and per-user access (locked preview
+/// `permissions_rbac_ubac_preview.html`).
+///
+/// Effective access = admin → everything; otherwise the user's own setting,
+/// else the role's, else no.
+library;
+
+import 'dart:convert';
+
+enum AccessLevel {
+  allow('Allow'),
+  ask('Ask manager'),
+  deny('No');
+
+  const AccessLevel(this.label);
+  final String label;
+
+  static AccessLevel? fromWire(Object? v) {
+    for (final l in AccessLevel.values) {
+      if (l.name == v) return l;
+    }
+    return null;
+  }
+}
+
+class AccessAction {
+  const AccessAction(this.key, this.label, {this.canAsk = false});
+  final String key;
+  final String label;
+
+  /// Whether "Ask manager" can be chosen for this action.
+  final bool canAsk;
+}
+
+class AccessScreen {
+  const AccessScreen(this.group, this.name, this.actions);
+  final String group;
+  final String name;
+
+  /// The first action is always "open the screen".
+  final List<AccessAction> actions;
+
+  String get viewKey => actions.first.key;
+}
+
+const List<AccessScreen> kAccessScreens = [
+  AccessScreen('BILLING', 'POS Terminal', [
+    AccessAction('pos.view', 'Open screen'),
+    AccessAction('pos.bill', 'Create & print bill'),
+    AccessAction('pos.discount', 'Give discount', canAsk: true),
+  ]),
+  AccessScreen('BILLING', 'Tables & KOT', [
+    AccessAction('tab.view', 'Open screen'),
+    AccessAction('tab.kot', 'Take order / send KOT'),
+    AccessAction('tab.cover', 'Add or remove a cover'),
+    AccessAction('tab.cancelItem', 'Reduce / cancel sent items', canAsk: true),
+    AccessAction(
+      'tab.cancelPrinted',
+      'Cancel items after bill is printed',
+      canAsk: true,
+    ),
+    AccessAction('tab.waiter', 'Change table waiter'),
+    AccessAction('tab.prebill', 'Print bill only'),
+    AccessAction('tab.settle', 'Settle (take payment)'),
+    AccessAction('tab.discount', 'Give discount'),
+    AccessAction('tab.discountMax', 'Discount above the limit', canAsk: true),
+    AccessAction('tab.reprint', 'Reprint bill', canAsk: true),
+  ]),
+  AccessScreen('BILLING', 'Kitchen Monitor', [
+    AccessAction('kit.view', 'Open screen'),
+    AccessAction('kit.status', 'Change item / ticket status'),
+  ]),
+  AccessScreen('BILLING', 'Bills & History', [
+    AccessAction('bill.view', 'Open screen'),
+    AccessAction('bill.edit', 'Edit a bill', canAsk: true),
+    AccessAction('bill.cancel', 'Cancel a bill', canAsk: true),
+    AccessAction('bill.print', 'Print / download a bill'),
+  ]),
+  AccessScreen('BILLING', 'Reports', [
+    AccessAction('rep.view', 'View reports'),
+    AccessAction('rep.export', 'Print / Excel export'),
+  ]),
+  AccessScreen('ADMIN', 'Company Master', [
+    AccessAction('com.view', 'View'),
+    AccessAction('com.edit', 'Edit company details'),
+  ]),
+  AccessScreen('ADMIN', 'Settings', [
+    AccessAction('set.view', 'View'),
+    AccessAction('set.numbers', 'Change bill & KOT numbers'),
+    AccessAction('set.tax', 'Change tax & other settings'),
+    AccessAction('set.server', 'Change server (also needs setup PIN)'),
+  ]),
+  AccessScreen('ADMIN', 'Printing', [
+    AccessAction('prn.view', 'View'),
+    AccessAction('prn.printer', 'Add / remove printers'),
+    AccessAction('prn.layout', 'Change KOT routing & layout'),
+  ]),
+  AccessScreen('ADMIN', 'User Master', [
+    AccessAction('usr.view', 'View users'),
+    AccessAction('usr.edit', 'Add / edit users'),
+    AccessAction('usr.access', 'Change roles & access'),
+    AccessAction('usr.logout', 'Force logout'),
+  ]),
+  AccessScreen('ADMIN', 'Table Master', [
+    AccessAction('tm.view', 'View'),
+    AccessAction('tm.edit', 'Add / edit tables'),
+    AccessAction('tm.alloc', 'Allocate waiters'),
+  ]),
+  AccessScreen('ADMIN', 'Categories & Sections', [
+    AccessAction('cat.view', 'View'),
+    AccessAction('cat.edit', 'Add / rename / hide / reorder'),
+  ]),
+  AccessScreen('ADMIN', 'Menu Timings', [
+    AccessAction('mt.view', 'View'),
+    AccessAction('mt.edit', 'Add / edit timings'),
+  ]),
+  AccessScreen('ADMIN', 'Item Group & Item Variant', [
+    AccessAction('itm.view', 'View'),
+    AccessAction('itm.edit', 'Add / edit items'),
+    AccessAction('itm.price', 'Change price'),
+    AccessAction('itm.delete', 'Delete items'),
+  ]),
+  AccessScreen('ADMIN', 'Stock & Inventory', [
+    AccessAction('stk.view', 'View stock'),
+    AccessAction('stk.material', 'Add / edit / delete materials'),
+    AccessAction('stk.grn', 'Stock in (GRN)'),
+    AccessAction('stk.waste', 'Log waste'),
+    AccessAction('stk.count', 'Day-end count & shift handover'),
+    AccessAction('stk.recipe', 'Edit recipes'),
+  ]),
+];
+
+final Map<String, AccessAction> _actions = {
+  for (final s in kAccessScreens)
+    for (final a in s.actions) a.key: a,
+};
+
+AccessAction? accessAction(String key) => _actions[key];
+
+/// Every key starting with one of [areas] (e.g. `pos`).
+Iterable<String> _area(List<String> areas) =>
+    _actions.keys.where((k) => areas.contains(k.split('.').first));
+
+Map<String, AccessLevel> _levels(
+  Iterable<String> allow, [
+  Iterable<String> ask = const [],
+]) => {
+  for (final k in allow) k: AccessLevel.allow,
+  for (final k in ask) k: AccessLevel.ask,
+};
+
+class AccessRole {
+  const AccessRole({
+    required this.key,
+    required this.name,
+    required this.baseRole,
+    required this.levels,
+    this.note = '',
+  });
+
+  final String key;
+  final String name;
+  final String note;
+
+  /// The built-in role stored on the user (`user_role`), which still decides
+  /// things like waiter handling.
+  final String baseRole;
+  final Map<String, AccessLevel> levels;
+
+  bool get isAdmin => key == 'admin';
+
+  AccessRole withLevel(String action, AccessLevel level) => AccessRole(
+    key: key,
+    name: name,
+    note: note,
+    baseRole: baseRole,
+    levels: {...levels, action: level},
+  );
+
+  factory AccessRole.fromRow(Map<String, dynamic> row) => AccessRole(
+    key: row['role_key'] as String,
+    name: row['role_name'] as String? ?? row['role_key'] as String,
+    note: row['note'] as String? ?? '',
+    baseRole: row['base_role'] as String? ?? 'staff',
+    levels: levelsFrom(row['permissions']),
+  );
+
+  Map<String, dynamic> toRow(String companyId) => {
+    'company_id': companyId,
+    'role_key': key,
+    'role_name': name,
+    'note': note,
+    'base_role': baseRole,
+    'permissions': levelsToJson(levels),
+  };
+}
+
+/// Reads a stored `{action: level}` value (a map, or JSON text).
+Map<String, AccessLevel> levelsFrom(Object? stored) {
+  Object? value = stored;
+  if (value is String) {
+    try {
+      value = jsonDecode(value);
+    } on FormatException {
+      return const {};
+    }
+  }
+  if (value is! Map) return const {};
+  return {
+    for (final e in value.entries)
+      if (AccessLevel.fromWire(e.value) case final level?)
+        e.key.toString(): level,
+  };
+}
+
+Map<String, String> levelsToJson(Map<String, AccessLevel> levels) => {
+  for (final e in levels.entries) e.key: e.value.name,
+};
+
+/// The roles every restaurant starts with. Saving a role of the same key
+/// replaces it.
+final List<AccessRole> kBuiltInRoles = [
+  AccessRole(
+    key: 'admin',
+    name: 'Admin',
+    note: 'Everything. Cannot be changed.',
+    baseRole: 'admin',
+    levels: _levels(_actions.keys),
+  ),
+  AccessRole(
+    key: 'manager',
+    name: 'Manager',
+    note: 'Runs the floor and the menu',
+    baseRole: 'manager',
+    levels: _levels(
+      _area(['pos', 'tab', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'itm', 'stk']),
+    ),
+  ),
+  AccessRole(
+    key: 'cashier',
+    name: 'Cashier',
+    note: 'Billing counter',
+    baseRole: 'cashier',
+    levels: _levels(
+      [
+        ..._area(['pos']),
+        'tab.view',
+        'tab.kot',
+        'tab.cover',
+        'tab.waiter',
+        'tab.prebill',
+        'tab.settle',
+        'tab.discount',
+        'tab.reprint',
+        'kit.view',
+        'bill.view',
+        'bill.print',
+        'rep.view',
+      ],
+      ['tab.cancelItem', 'tab.discountMax', 'bill.cancel'],
+    ),
+  ),
+  AccessRole(
+    key: 'waiter',
+    name: 'Waiter',
+    note: 'Takes orders',
+    baseRole: 'waiter',
+    levels: _levels(['tab.view', 'tab.kot', 'tab.cover', 'tab.prebill']),
+  ),
+  AccessRole(
+    key: 'kitchen',
+    name: 'Kitchen',
+    note: 'Kitchen display only',
+    baseRole: 'kitchen',
+    levels: _levels(_area(['kit'])),
+  ),
+];
+
+/// Built-in roles with the saved ones laid over them; custom roles follow.
+List<AccessRole> mergeRoles(Iterable<AccessRole> saved) {
+  final byKey = {for (final r in kBuiltInRoles) r.key: r};
+  for (final r in saved) {
+    if (!r.isAdmin) byKey[r.key] = r;
+  }
+  return List.unmodifiable(byKey.values);
+}
+
+/// What the signed-in user may do.
+class Access {
+  const Access(this._levels, {this.isAdmin = false});
+
+  static const Access admin = Access({}, isAdmin: true);
+
+  final bool isAdmin;
+  final Map<String, AccessLevel> _levels;
+
+  AccessLevel level(String key) =>
+      isAdmin ? AccessLevel.allow : _levels[key] ?? AccessLevel.deny;
+
+  /// The action is available (possibly after a manager approves).
+  bool can(String key) => level(key) != AccessLevel.deny;
+
+  /// The action needs nobody's approval.
+  bool allows(String key) => level(key) == AccessLevel.allow;
+
+  factory Access.fromJson(Map<String, dynamic> json) => Access(
+    levelsFrom(json['levels']),
+    isAdmin: json['admin'] == true,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'admin': isAdmin,
+    'levels': levelsToJson(_levels),
+  };
+}
+
+Access resolveAccess({
+  required String userRole,
+  String? roleKey,
+  Map<String, AccessLevel> overrides = const {},
+  Iterable<AccessRole> roles = const [],
+}) {
+  final base = userRole.toLowerCase();
+  if (base == 'admin') return Access.admin;
+  final all = {for (final r in mergeRoles(roles)) r.key: r};
+  final role = all[roleKey] ?? all[base];
+  return Access({...?role?.levels, ...overrides});
+}
+
+/// Why [actor] may not edit this user, or null. Only an admin may change an
+/// admin account or make someone an admin.
+String? userEditBlock(Access actor, {String? targetRole, String? newRole}) =>
+    !actor.isAdmin &&
+        (targetRole?.toLowerCase() == 'admin' ||
+            newRole?.toLowerCase() == 'admin')
+    ? 'Only an admin can change an admin account.'
+    : null;
+
+/// A stored key for a new role named [name], different from [taken].
+String newRoleKey(String name, Set<String> taken) {
+  var slug = name
+      .toLowerCase()
+      .replaceAll(RegExp('[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  if (slug.isEmpty) slug = 'role';
+  if (slug.length > 30) slug = slug.substring(0, 30);
+  var key = slug;
+  for (var i = 2; taken.contains(key); i++) {
+    key = '${slug}_$i';
+  }
+  return key;
+}

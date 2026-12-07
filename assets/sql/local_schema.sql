@@ -727,4 +727,28 @@ LEFT JOIN user_profiles up ON up.id = sl.staff_id
 WHERE sl.movement_type = 'consumed'
 GROUP BY sl.staff_id, up.user_name, rm.id, rm.name, rm.unit, rm.company_id;
 
+-- ─── Roles and per-user access (schema version 2) ─────────────────────────
+
+CREATE TABLE IF NOT EXISTS access_role (
+  company_id   CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  role_key     VARCHAR(40)  NOT NULL,
+  role_name    VARCHAR(60)  NOT NULL,
+  note         VARCHAR(200) NULL,
+  base_role    VARCHAR(20)  NOT NULL,
+  permissions  JSON         NOT NULL,
+  updated_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (company_id, role_key),
+  CONSTRAINT fk_access_role_company FOREIGN KEY (company_id) REFERENCES company_master (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS user_access (
+  user_id     CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  role_key    VARCHAR(40) NULL,
+  overrides   JSON        NOT NULL,
+  updated_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_user_access_user FOREIGN KEY (user_id) REFERENCES user_profiles (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 INSERT IGNORE INTO schema_version (version, note) VALUES (1, 'Step 10: first local schema');
+INSERT IGNORE INTO schema_version (version, note) VALUES (2, 'Roles and per-user access');

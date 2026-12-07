@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/access/access_guard.dart';
 import '../../core/utils/api_helper.dart';
 import '../../core/widgets/shell_menu_button.dart';
 import '../../models/models.dart';
@@ -157,7 +158,11 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
             tooltip: 'Print',
             icon: const Icon(Icons.print_rounded),
             onPressed: hasData
-                ? () => showReportPrintDialog(context, printData())
+                ? () async {
+                    if (!await ensureAccess(context, 'rep.export')) return;
+                    if (!mounted) return;
+                    await showReportPrintDialog(this.context, printData());
+                  }
                 : null,
           ),
           IconButton(
@@ -253,6 +258,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
 
   /// One sheet matching the on-screen table.
   Future<void> _exportExcel(ReportPrintData data) async {
+    if (!await ensureAccess(context, 'rep.export') || !mounted) return;
     final rows = data.tab == ReportTab.waiter
         ? groupByWaiter(data.bills)
         : groupByTable(data.bills);

@@ -8,6 +8,7 @@ import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/widgets/window_class.dart';
 import 'core/widgets/schema_warning_banner.dart';
+import 'models/access.dart';
 import 'models/models.dart';
 import 'providers/providers.dart';
 import 'features/pos/presentation/modern_pos_screen.dart';
@@ -18,6 +19,7 @@ import 'features/reports/bills_screen.dart';
 import 'features/reports/sales_reports_screen.dart';
 import 'features/admin/presentation/company_master_screen.dart';
 import 'features/admin/presentation/settings_screen.dart';
+import 'features/admin/presentation/roles_access_screen.dart';
 import 'features/admin/presentation/user_master_screen.dart';
 import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
@@ -60,8 +62,6 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   static const double _navCollapsedWidth = 88;
   static const Duration _navAnimDuration = Duration(milliseconds: 300);
 
-  bool get _isWaiter => widget.user.isWaiter;
-  bool get _isKitchen => widget.user.isKitchen;
 
   @override
   void initState() {
@@ -117,89 +117,51 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = widget.user;
 
-    // Effective module access. Admins bypass gating; otherwise use the cached
-    // permission set, falling back to role defaults for legacy sessions that
-    // were created before permissions were cached.
-    final perms =
-        ref.watch(permissionsProvider) ??
-        (user.isAdmin
-            ? UserPermission.all(user.id)
-            : UserPermission.forRole(user.id, user.role));
+    // What this user may open, from their role and own settings.
+    final access = ref.watch(currentAccessProvider);
 
     final isWide = context.isWideWindow;
 
-    // Build the navigable modules from the user's access. Waiters keep their
-    // dedicated tables-only flow.
-    final List<_NavModule> modules;
-    if (_isKitchen) {
-      // Kitchen role: dedicated KOT display.
-      modules = [
-        _NavModule(
-          Icons.restaurant_rounded,
-          'Kitchen Display',
-          KitchenScreen(companyId: user.companyId),
-          section: 'KITCHEN',
-        ),
-      ];
-    } else if (_isWaiter) {
-      modules = [
+    final Widget posScreen;
+    switch (selectedTheme) {
+      case AppConstants.uiQuickBill:
+        posScreen = const QuickBillScreen();
+      case AppConstants.uiClassic:
+        posScreen = const ClassicPosScreen();
+      default:
+        posScreen = const ModernPosScreen();
+    }
+    final modules = <_NavModule>[
+      if (access.can('pos.view'))
+        _NavModule(Icons.point_of_sale_rounded, 'POS Terminal', posScreen),
+      if (access.can('tab.view'))
         _NavModule(
           Icons.table_restaurant_rounded,
           'Tables & KOT',
           TablesScreen(companyId: user.companyId),
         ),
-      ];
-    } else {
-      Widget posScreen;
-      switch (selectedTheme) {
-        case AppConstants.uiQuickBill:
-          posScreen = const QuickBillScreen();
-          break;
-        case AppConstants.uiClassic:
-          posScreen = const ClassicPosScreen();
-          break;
-        case AppConstants.uiModern:
-        default:
-          posScreen = const ModernPosScreen();
-      }
-      modules = [
-        if (perms.canCreateBill)
-          _NavModule(Icons.point_of_sale_rounded, 'POS Terminal', posScreen),
-        if (perms.canManageTables)
-          _NavModule(
-            Icons.table_restaurant_rounded,
-            'Tables & KOT',
-            TablesScreen(companyId: user.companyId),
-          ),
-        if (perms.canViewReports)
-          _NavModule(
-            Icons.receipt_long_rounded,
-            'Bills & History',
-            BillsScreen(companyId: user.companyId),
-          ),
-        if (perms.canViewReports)
-          _NavModule(
-            Icons.insights_rounded,
-            'Reports',
-            SalesReportsScreen(companyId: user.companyId),
-          ),
-        if (perms.canManageTables)
-          _NavModule(
-            Icons.soup_kitchen_rounded,
-            'Kitchen Monitor',
-            KitchenScreen(companyId: user.companyId),
-          ),
-      ];
-      // Never leave the shell empty — fall back to POS if nothing was granted.
-      if (modules.isEmpty) {
-        modules.add(
-          _NavModule(Icons.point_of_sale_rounded, 'POS Terminal', posScreen),
-        );
-      }
-    }
+      if (access.can('bill.view'))
+        _NavModule(
+          Icons.receipt_long_rounded,
+          'Bills & History',
+          BillsScreen(companyId: user.companyId),
+        ),
+      if (access.can('rep.view'))
+        _NavModule(
+          Icons.insights_rounded,
+          'Reports',
+          SalesReportsScreen(companyId: user.companyId),
+        ),
+      if (access.can('kit.view'))
+        _NavModule(
+          Icons.soup_kitchen_rounded,
+          'Kitchen Monitor',
+          KitchenScreen(companyId: user.companyId),
+        ),
+      ..._adminModules(access),
+    ];
     // Admin masters and My Profile open inside the shell too, exactly like
     // the main modules, instead of being pushed as separate screens.
-    if (!_isKitchen) modules.addAll(_adminModules(perms));
     modules.add(
       _NavModule(
         Icons.person_outline_rounded,
@@ -274,73 +236,80 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   }
 
   /// Back-office master destinations visible for these permissions.
-  List<_NavModule> _adminModules(UserPermission p) {
+  List<_NavModule> _adminModules(Access access) {
     const section = 'ADMIN MASTERS';
     return [
-      if (p.canManageSettings)
+      if (access.can('com.view'))
         const _NavModule(
           Icons.business_rounded,
           'Company Master',
           CompanyMasterScreen(),
           section: section,
         ),
-      if (p.canManageSettings)
+      if (access.can('set.view'))
         const _NavModule(
           Icons.tune_rounded,
           'Settings',
           SettingsScreen(),
           section: section,
         ),
-      if (p.canManageTables)
+      if (access.can('tm.view'))
         const _NavModule(
           Icons.table_restaurant_rounded,
           'Table Master',
           TableMasterScreen(),
           section: section,
         ),
-      if (p.canManageItems || p.canManageTables)
+      if (access.can('cat.view'))
         const _NavModule(
           Icons.label_rounded,
           'Categories & Sections',
           CategorySectionMasterScreen(),
           section: section,
         ),
-      if (p.canManageItems)
+      if (access.can('mt.view'))
         const _NavModule(
           Icons.schedule_rounded,
           'Menu Timings',
           MenuTimingScreen(),
           section: section,
         ),
-      if (p.canManageSettings)
+      if (access.can('prn.view'))
         const _NavModule(
           Icons.print_rounded,
           'Printing',
           PrintingScreen(),
           section: section,
         ),
-      if (p.canManageUsers)
+      if (access.can('usr.view'))
         const _NavModule(
           Icons.people_alt_rounded,
           'User Master',
           UserMasterScreen(),
           section: section,
         ),
-      if (p.canManageItems)
+      if (access.can('usr.access'))
+        _NavModule(
+          Icons.admin_panel_settings_rounded,
+          'Roles & Access',
+          RolesAccessScreen(companyId: widget.user.companyId),
+          section: section,
+        ),
+      if (access.can('itm.view'))
         const _NavModule(
           Icons.category_rounded,
           'Item Group',
           ItemMasterScreen(),
           section: section,
         ),
-      if (p.canManageItems)
+      if (access.can('itm.view'))
         const _NavModule(
           Icons.inventory_2_rounded,
           'Item Variant',
           ItemVariantScreen(),
           section: section,
         ),
-      if (p.canManageStock)
+      if (access.can('stk.view'))
         const _NavModule(
           Icons.warehouse_rounded,
           'Stock & Inventory',

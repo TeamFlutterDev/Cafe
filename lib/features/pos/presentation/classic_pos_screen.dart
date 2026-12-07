@@ -10,6 +10,7 @@ import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/window_class.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Classic POS Screen — Traditional list-based UI
 /// Left: Scrollable item list with groups | Right: Cart & bill
@@ -645,6 +646,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     List<CartItem> cart,
     UserProfile user,
   ) async {
+    if (!await ensureAccess(context, 'pos.bill') || !mounted) return;
     final discount = ref.read(discountProvider);
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);

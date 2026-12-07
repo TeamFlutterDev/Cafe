@@ -16,6 +16,7 @@ import '../../setup/setup_pin_dialog.dart';
 import 'widgets/admin_ui.dart';
 import 'widgets/settings_numbering_tab.dart';
 import 'widgets/settings_other_tab.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Admin Settings screen (Step 3: Bill & KOT numbers + Tax & other settings).
 ///
@@ -167,6 +168,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _initialGstin = companyGstin;
         _initialHasGst = fallbackGst;
         _dirty = false;
+        _changedAreas.clear();
       });
     } on TimeoutException catch (e) {
       if (mounted) setState(() => _loadError = e);
@@ -205,6 +207,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final companyId = _companyId;
     if (s == null || companyId == null || _saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    for (final area in _changedAreas) {
+      if (!await ensureAccess(context, area) || !mounted) return;
+    }
 
     setState(() => _saving = true);
     try {
@@ -265,6 +270,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// Which permissions the unsaved changes need.
+  final Set<String> _changedAreas = {};
+
   void _updateSettings(CompanySettings next) {
     setState(() {
       _settings = next;
@@ -286,6 +294,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _changeServer() async {
+    if (!await ensureAccess(context, 'set.server') || !mounted) return;
     final ok = await showSetupPinDialog(context);
     if (!ok || !mounted) return;
     await ref.read(authStateProvider.notifier).signOut();
@@ -355,13 +364,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 takeawayPrefixController: _takeawayPrefixCtrl,
                                 kotPrefixController: _kotPrefixCtrl,
                                 deviceCodeController: _deviceCodeCtrl,
-                                onSettingsChanged: _updateSettings,
-                                onDeviceCodeChanged: (code) =>
-                                    _updateDeviceSettings(
-                                      _deviceSettings.copyWith(
-                                        deviceCode: code,
-                                      ),
-                                    ),
+                                onSettingsChanged: (next) {
+                                  _changedAreas.add('set.numbers');
+                                  _updateSettings(next);
+                                },
+                                onDeviceCodeChanged: (code) {
+                                  _changedAreas.add('set.numbers');
+                                  _updateDeviceSettings(
+                                    _deviceSettings.copyWith(deviceCode: code),
+                                  );
+                                },
                                 isWide: isWide,
                               )
                             else
@@ -378,10 +390,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 kotLateMinutesController: _kotLateMinCtrl,
                                 offlineLoginDaysController:
                                     _offlineLoginDaysCtrl,
-                                onSettingsChanged: _updateSettings,
+                                onSettingsChanged: (next) {
+                                  _changedAreas.add('set.tax');
+                                  _updateSettings(next);
+                                },
                                 onDeviceSettingsChanged: _updateDeviceSettings,
-                                onGstinChanged: () =>
-                                    setState(() => _dirty = true),
+                                onGstinChanged: () => setState(() {
+                                  _changedAreas.add('set.tax');
+                                  _dirty = true;
+                                }),
                                 isWide: isWide,
                                 serverSummary: _serverSummary,
                                 onChangeServer: kIsWeb ? null : _changeServer,

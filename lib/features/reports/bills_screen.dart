@@ -8,7 +8,7 @@ import '../../core/widgets/shell_menu_button.dart';
 import '../../core/utils/api_helper.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart'
-    show allItemsProvider, authStateProvider, companyProvider, permissionsProvider;
+    show allItemsProvider, companyProvider, currentAccessProvider;
 import '../../providers/report_provider.dart';
 import 'widgets/bill_receipt_inspector.dart';
 import 'widgets/bills_analytics_views.dart';
@@ -17,6 +17,7 @@ import 'widgets/bills_ledger_pane.dart';
 import 'widgets/bills_style.dart';
 import 'widgets/csv_exporter.dart';
 import 'widgets/sales_report_pdf.dart';
+import '../../core/access/access_guard.dart';
 
 /// Bills & History dashboard: searchable/sortable ledger with sticky receipt
 /// inspector, KPI overview, sales trend charts, and item/table insights.
@@ -117,12 +118,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
     final itemsAsync = ref.watch(allItemsProvider(widget.companyId));
     final company = ref.watch(companyProvider(widget.companyId)).value;
     final companyName = company?.companyName ?? 'RasaBhojan';
-    final user = ref.watch(authStateProvider).value;
-    final perms =
-        ref.watch(permissionsProvider) ??
-        (user != null && user.isAdmin ? UserPermission.all(user.id) : null);
-    final canEdit = perms?.canEditBill ?? false;
-    final canCancel = perms?.canCancelBill ?? false;
+    final access = ref.watch(currentAccessProvider);
+    final canEdit = access.can('bill.edit');
+    final canCancel = access.can('bill.cancel');
 
     final Map<String, String> itemToCategory = {
       if (itemsAsync.hasValue)
@@ -362,12 +360,17 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
               label: Text('Export CSV', style: t.body(13, weight: FontWeight.w600)),
             ),
             ElevatedButton.icon(
-              onPressed: () => exportSalesReportPdf(
-                context,
-                reportState: state,
-                companyName: companyName,
-                itemToCategory: itemToCategory,
-              ),
+              onPressed: () async {
+                if (!await ensureAccess(context, 'bill.print') || !mounted) {
+                  return;
+                }
+                await exportSalesReportPdf(
+                  this.context,
+                  reportState: state,
+                  companyName: companyName,
+                  itemToCategory: itemToCategory,
+                );
+              },
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -559,17 +562,23 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
     bool canCancel,
     bool showSplitInspector,
   ) {
-    void openEdit(Bill b) => showBillEditModal(
-      context,
-      bill: b,
-      onSaved: () => ref.read(reportProvider(widget.companyId).notifier).fetchReport(),
-    );
+    Future<void> openEdit(Bill b) async {
+      if (!await ensureAccess(context, 'bill.edit') || !context.mounted) return;
+      showBillEditModal(
+        context,
+        bill: b,
+        onSaved: () => ref.read(reportProvider(widget.companyId).notifier).fetchReport(),
+      );
+    }
 
-    void openCancel(Bill b) => confirmAndCancelBill(
-      context,
-      bill: b,
-      onSuccess: () => ref.read(reportProvider(widget.companyId).notifier).fetchReport(),
-    );
+    Future<void> openCancel(Bill b) async {
+      if (!await ensureAccess(context, 'bill.cancel') || !context.mounted) return;
+      await confirmAndCancelBill(
+        context,
+        bill: b,
+        onSuccess: () => ref.read(reportProvider(widget.companyId).notifier).fetchReport(),
+      );
+    }
 
     final ledger = BillsLedgerPane(
       bills: filteredBills,
@@ -741,6 +750,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
   }
 
   Future<void> _exportCsv(List<Bill> bills) async {
+    if (!await ensureAccess(context, 'bill.print') || !mounted) return;
     String q(String v) => '"${v.replaceAll('"', '""')}"';
     final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
     final buf = StringBuffer()

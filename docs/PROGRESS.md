@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-07 (Step 9 reports coded; not yet tried on real data)
+**Last updated:** 2026-12-07 (Roles & user access coded; not yet tried in a running app)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -9,6 +9,8 @@
 ---
 
 ## 1. Next action
+
+**Try Roles & Access** (menu → Admin → Roles & Access). Cloud: run the "Roles & user access" SQL (Supabase doc §11) on the test project first. Local: an existing database needs **Install tables** again (schema version 2). Sign in as admin, then as a waiter and a cashier, and check the menu, buttons and manager approval. **Existing users now follow the built-in role access**, so check each person's access before real use.
 
 0. **Try Local mode DB create, connect & login on Windows** (Step 10): pull `feature/local-mysql` on Windows, create an empty schema in MySQL Workbench, launch the app → Local server → PIN (`1234` in debug) → enter MySQL details → Test connection → Install tables → Create restaurant & first admin → Register device (`D1`) → Sign in → check Admin/Settings → **Server → Change server** works.
 1. **User (when ready for Supabase):** run the Step 2, Step 3, Step 4, and Step 5 SQL **in that order, on a TEST Supabase project first** (see §7a) — `docs/superpowers/specs/2026-12-05-supabase-additive-changes.md`, **section 11**.
@@ -83,6 +85,7 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | 7 | Kitchen updates (per-device chime, cancel slips) | **Code written**, analyzer + new tests pass + web build OK. **Not seen in a running app; no sound tested on a real device; needs Step 5 SQL for cancel slips** |
 | 8 | Direct printing + KOT routing + layouts | **Code written**, analyzer + 102 new tests pass (252 total) + web build OK. **No real printer tried; Bluetooth and USB paths untested; Step 8 SQL not run** |
 | 9 | New reports | **Code written**, analyzer + tests pass (322, 113 skipped) + web build OK. **Not run on real data; print and Excel not tried on a device** → Cloud release point after user OK |
+| RBAC | Roles & user access | **Code written**, analyzer + tests pass (with MySQL 9.6; one test expects MySQL 8). **Not tried in a running app or on Supabase** |
 | 10 | Local MySQL (online) | **DB setup, connectivity, Server switch & login entry flow ready** (code + widget/unit tests pass). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing click-through in Local mode, multi-device 3–5 s polling, images/avatars, and phone/client-PC run |
 | 11 | Offline + sync | Not started |
 | 12 | Windows exe + installer + backup | Not started |
@@ -130,6 +133,24 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 **Left over from Step 4:**
 - `Waiter` column/filter on the REST API (`/tables/:id/waiter`) has no server behind it.
 - Tap-table-goes-straight-to-menu (free table skips side panel) and table-number jump box moved into Step 5 (`Counter flow`) — now built.
+
+### Roles & user access (what was built)
+| File | Change |
+|---|---|
+| `lib/models/access.dart` | 52 actions, built-in roles, effective access rules |
+| `lib/core/access/{access_guard,access_store}.dart` | `ensureAccess` + manager approval dialog; load/save |
+| `lib/features/admin/presentation/roles_access_screen.dart`, `widgets/access_editor.dart` | **Admin → Roles & Access**: Roles, User access, What they see |
+| `lib/home_shell.dart` and screens | Menu and actions follow access; old `permissionsProvider` removed; User Master's switches replaced by role choice (incl. custom roles) |
+| `lib/core/backend/*`, `assets/sql/local_schema.sql` | Two new tables (`access_role`, `user_access`), `verifyPassword`; local schema version 2 |
+
+Design: `superpowers/specs/2026-12-07-roles-access-design.md`.
+
+**Left over:**
+- Checks are in the app only; the database does not enforce them.
+- Most denied actions show a message when tapped; only some buttons are hidden.
+- The Settings "manager approval" switches for reprint and cancel-after-print are still not applied; use the role's "Ask manager" instead.
+- No delete or rename for roles.
+- The REST backend has no endpoints for roles, and nobody can approve there.
 
 ### Step 9 details (what was built)
 | File | Change |
@@ -369,3 +390,4 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 2026-12-07 | Fixed `LocalDb.save`/`updateWhere` pool deadlock inside `transaction()` when `poolSize == 1` (`writableColumns` & `primaryKey` now use `via`) that caused Create Restaurant to hang after Install Tables |
 | 2026-12-07 | Fixed: orders/KOT numbering failed with "Deadlock found" when devices saved at the same moment; Change server erased the saved server before a new one was set up (now cancellable) |
 | 2026-12-07 | Step 9 (reports) coded and committed: waiter-wise sales, table-wise covers, drill-down, print A4/A5, Excel; 322 tests pass, web build OK; not yet tried on real data |
+| 2026-12-07 | Roles & user access coded (preview locked): role and per-user access, manager approval, checks on all screens; not yet tried in a running app |

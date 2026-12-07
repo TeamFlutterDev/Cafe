@@ -15,6 +15,7 @@ import '../widgets/menu_timing_chip.dart';
 import '../../../providers/providers.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/services/local_parser_service.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Modern POS Screen — Tablet-first split layout
 /// Left: Item categories + grid | Right: sticky billing panel
@@ -27,6 +28,13 @@ class ModernPosScreen extends ConsumerStatefulWidget {
 
 class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     with TickerProviderStateMixin {
+  /// Set after a manager approves a discount; cleared with the bill.
+  bool _discountApproved = false;
+
+  bool get _mayDiscount =>
+      _discountApproved ||
+      ref.read(currentAccessProvider).allows('pos.discount');
+
   String _searchQuery = '';
   final _searchController = TextEditingController();
   // Owned focus node for the search field so the cursor only appears when the
@@ -1788,7 +1796,16 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
                     ),
                     SizedBox(
                       width: 72,
-                      child: TextField(
+                      child: StatefulBuilder(
+                        builder: (fieldContext, refresh) => TextField(
+                        readOnly: !_mayDiscount,
+                        onTap: () async {
+                          if (_mayDiscount) return;
+                          if (await ensureAccess(fieldContext, 'pos.discount') &&
+                              mounted) {
+                            refresh(() => _discountApproved = true);
+                          }
+                        },
                         keyboardType: TextInputType.number,
                         style: GoogleFonts.inter(fontSize: compact ? 12 : 13),
                         decoration: InputDecoration(
@@ -1806,6 +1823,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
                           final d = double.tryParse(v) ?? 0;
                           ref.read(discountProvider.notifier).setDiscount(d);
                         },
+                      ),
                       ),
                     ),
                   ],
@@ -1962,6 +1980,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     List<CartItem> cart,
     UserProfile user,
   ) async {
+    if (!await ensureAccess(context, 'pos.bill') || !mounted) return;
     // Guard against double-tap while a bill is already saving.
     if (_processingPayment.value != null) return;
     _processingPayment.value = paymentMode;
@@ -2013,6 +2032,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
 
       ref.read(cartProvider(null).notifier).clear();
       ref.read(discountProvider.notifier).reset();
+      _discountApproved = false;
 
       if (mounted) {
         // Close the billing host (modal bottom sheet or end-drawer) so the

@@ -59,6 +59,35 @@ class Backend {
   static Future<Map<String, dynamic>?> getUserPermissions(String userId) =>
       _i.getUserPermissions(userId);
 
+  static Future<List<Map<String, dynamic>>> getAccessRoles(String companyId) =>
+      _i.getAccessRoles(companyId);
+
+  static Future<void> saveAccessRole(Map<String, dynamic> role) =>
+      _i.saveAccessRole(role);
+
+  static Future<Map<String, dynamic>?> getUserAccess(String userId) =>
+      _i.getUserAccess(userId);
+
+  static Future<void> saveUserAccess({
+    required String userId,
+    required String? roleKey,
+    required Map<String, String> overrides,
+  }) => _i.saveUserAccess(
+    userId: userId,
+    roleKey: roleKey,
+    overrides: overrides,
+  );
+
+  static Future<Map<String, dynamic>?> verifyPassword({
+    required String companyId,
+    required String username,
+    required String password,
+  }) => _i.verifyPassword(
+    companyId: companyId,
+    username: username,
+    password: password,
+  );
+
   static Future<void> upsertUserWithPermissions({
     required Map<String, dynamic> userData,
     required Map<String, dynamic> permissionData,

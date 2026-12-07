@@ -10,6 +10,8 @@ import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import 'tables_style.dart';
+import '../../../core/access/access_guard.dart';
+import '../../../models/access.dart';
 
 /// Payload returned by [CounterBillDialog] to persist settlement or pre-bill.
 class CounterBillSubmission {
@@ -254,7 +256,7 @@ class CounterBillDialog extends StatefulWidget {
     required this.openCovers,
     required this.initialSelectedCovers,
     required this.settings,
-    required this.permissions,
+    required this.access,
     required this.companyName,
     required this.onSubmit,
     this.waiterName,
@@ -265,7 +267,7 @@ class CounterBillDialog extends StatefulWidget {
   final List<CoverSummary> openCovers;
   final List<CoverSummary> initialSelectedCovers;
   final CompanySettings settings;
-  final UserPermission permissions;
+  final Access access;
   final String companyName;
   final String? waiterName;
   final Future<({String billNumber, List<String> billIds})> Function(
@@ -285,7 +287,7 @@ class CounterBillDialog extends StatefulWidget {
     required List<CoverSummary> openCovers,
     required List<CoverSummary> initialSelectedCovers,
     required CompanySettings settings,
-    required UserPermission permissions,
+    required Access access,
     required String companyName,
     required Future<({String billNumber, List<String> billIds})> Function(
       CounterBillSubmission data,
@@ -301,7 +303,7 @@ class CounterBillDialog extends StatefulWidget {
       openCovers: openCovers,
       initialSelectedCovers: initialSelectedCovers,
       settings: settings,
-      permissions: permissions,
+      access: access,
       companyName: companyName,
       onSubmit: onSubmit,
       waiterName: waiterName,
@@ -396,13 +398,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
   double get _grandTotal => _groups.fold<double>(0, (s, g) => s + g.total);
 
-  bool get _canDiscount =>
-      widget.permissions.canGiveDiscount || widget.permissions.canApplyDiscount;
-
-  bool get _canOverrideDiscountLimit =>
-      widget.permissions.canManageSettings ||
-      widget.permissions.canManageUsers ||
-      widget.permissions.canEditBill;
+  bool get _canDiscount => widget.access.can('tab.discount');
 
   double get _effectiveDiscountPercent => computeDiscountPercentEquivalent(
     subtotal: _selectedSubtotal,
@@ -410,11 +406,14 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
     discountValue: _discountValue,
   );
 
-  bool get _discountBlockedByLimit =>
+  bool get _discountOverLimit =>
       _discountValue > 0 &&
       widget.settings.managerApproval.discountOverMax &&
-      !_canOverrideDiscountLimit &&
       _effectiveDiscountPercent > widget.settings.maxDiscountPercent + 0.01;
+
+  /// Over the limit with no way to get it approved.
+  bool get _discountBlockedByLimit =>
+      _discountOverLimit && !widget.access.can('tab.discountMax');
 
   double? get _cashEntered {
     final t = _cashCtrl.text.trim();
@@ -505,6 +504,13 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
   Future<void> _submit({required bool printOnly}) async {
     if (_busy || _selectedCovers.isEmpty || _discountBlockedByLimit) return;
+    final action = printOnly ? 'tab.prebill' : 'tab.settle';
+    if (!widget.access.allows(action)) {
+      if (!await ensureAccess(context, action) || !mounted) return;
+    }
+    if (_discountOverLimit && !widget.access.allows('tab.discountMax')) {
+      if (!await ensureAccess(context, 'tab.discountMax') || !mounted) return;
+    }
     if (!printOnly &&
         _paymentMode == 'cash' &&
         _cashEntered != null &&
@@ -857,7 +863,8 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
               ],
             ),
           ],
-          if (_discountBlockedByLimit) ...[
+          if (_discountOverLimit &&
+              !widget.access.allows('tab.discountMax')) ...[
             const SizedBox(height: 8),
             Text(
               'Discount (${_effectiveDiscountPercent.toStringAsFixed(1)}%) exceeds '

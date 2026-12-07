@@ -22,6 +22,7 @@ import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/access/access_guard.dart';
 
 /// Tables management screen
 class TablesScreen extends ConsumerStatefulWidget {
@@ -376,13 +377,16 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final waiters =
         ref.read(companyWaitersProvider(widget.companyId)).value ??
         const <UserProfile>[];
+    if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
+    // Another cover on a table that already has one.
+    if (existing == null && forTable == null) {
+      if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
+    }
     final user = ref.read(authStateProvider).value;
-    final perms = ref.read(permissionsProvider);
-    final canChange = (user?.isAdmin ?? false) || (perms?.canChangeWaiter ?? true);
+    final access = ref.read(currentAccessProvider);
+    final canChange = access.can('tab.waiter');
     final canEditSent =
-        (user?.isAdmin ?? false) ||
-        (perms?.canCancelItems ?? true) ||
-        (perms?.canVoidItems ?? false);
+        access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
 
     final resolved = resolveTableWaiter(table, waiters);
     var activeWaiter = resolved.waiter;
@@ -530,6 +534,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       return;
     }
 
+    if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
     final mode = await showDialog<String>(
       context: context,
       builder: (_) => PaymentDialog(total: total, coverName: title),
@@ -610,8 +615,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     required CompanySettings settings,
   }) async {
     final user = ref.read(authStateProvider).value;
-    final perms = ref.read(permissionsProvider) ??
-        UserPermission.forRole(user?.id ?? '', user?.role ?? 'cashier');
+    final access = ref.read(currentAccessProvider);
     final companyName =
         ref.read(companyProvider(widget.companyId)).value?.companyName ??
             'Restaurant';
@@ -633,7 +637,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       openCovers: openCovers,
       initialSelectedCovers: initialSelectedCovers,
       settings: settings,
-      permissions: perms,
+      access: access,
       companyName: companyName,
       waiterName: resolved.name,
       onSubmit: (sub) async {
@@ -702,6 +706,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   }
 
   Future<void> _reprintPaidCover(CoverSummary cover) async {
+    if (!await ensureAccess(context, 'tab.reprint') || !mounted) return;
     final table = _table;
     if (table == null || _busy) return;
     final settings =
@@ -772,16 +777,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final waiters =
         ref.watch(companyWaitersProvider(widget.companyId)).value ??
         const <UserProfile>[];
-    final user = ref.watch(authStateProvider).value;
-    final perms = ref.watch(permissionsProvider);
-    final canChangeWaiter =
-        (user?.isAdmin ?? false) || (perms?.canChangeWaiter ?? true);
+    final access = ref.watch(currentAccessProvider);
+    final canChangeWaiter = access.can('tab.waiter');
     final canEditSent =
-        (user?.isAdmin ?? false) ||
-        (perms?.canCancelItems ?? true) ||
-        (perms?.canVoidItems ?? false);
-    final canReprint =
-        (user?.isAdmin ?? false) || (perms?.canReprint ?? true);
+        access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
+    final canReprint = access.can('tab.reprint');
 
     final selected = _table;
     // Prefer the freshly fetched row so seated time and status stay current.

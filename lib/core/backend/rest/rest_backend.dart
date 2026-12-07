@@ -117,6 +117,41 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getAccessRoles(String companyId) async {
+    return _list(await _api.get('/access-roles'));
+  }
+
+  @override
+  Future<void> saveAccessRole(Map<String, dynamic> role) async {
+    await _api.put('/access-roles/${role['role_key']}', body: role);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getUserAccess(String userId) async {
+    return _map(await _api.get('/users/$userId/access'));
+  }
+
+  @override
+  Future<void> saveUserAccess({
+    required String userId,
+    required String? roleKey,
+    required Map<String, String> overrides,
+  }) async {
+    await _api.put(
+      '/users/$userId/access',
+      body: {'role_key': roleKey, 'overrides': overrides},
+    );
+  }
+
+  /// No server endpoint yet, so nobody can be approved this way.
+  @override
+  Future<Map<String, dynamic>?> verifyPassword({
+    required String companyId,
+    required String username,
+    required String password,
+  }) async => null;
+
+  @override
   Future<void> upsertUserWithPermissions({
     required Map<String, dynamic> userData,
     required Map<String, dynamic> permissionData,

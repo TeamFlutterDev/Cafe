@@ -10,6 +10,7 @@ import '../../../models/master_lists.dart';
 import '../../../models/menu_timing.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
+import '../../../core/access/access_guard.dart';
 
 /// Menu Timings — "Morning", "Afternoon", "Night" menus (locked preview:
 /// local_mode_setup ③). Item groups are linked to timings on the Item Group
@@ -99,6 +100,7 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
       _links.values.where((s) => s.contains(sessionId)).length;
 
   Future<bool> _save(MenuSession s) async {
+    if (!await ensureAccess(context, 'mt.edit') || !mounted) return false;
     final companyId = _companyId;
     if (companyId == null) return false;
     try {

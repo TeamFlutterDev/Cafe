@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../../core/access/access_guard.dart';
 
 /// What the order page saved before it closed.
 typedef OrderResult = ({
@@ -155,6 +156,16 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
+
+    if (cart.isNotEmpty) {
+      if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
+    }
+    if (diff.requiresCancelReason) {
+      final key = widget.table.hasPrintedBill
+          ? 'tab.cancelPrinted'
+          : 'tab.cancelItem';
+      if (!await ensureAccess(context, key) || !mounted) return;
+    }
 
     String? cancelReason;
     if (diff.requiresCancelReason) {
@@ -571,6 +582,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   }
 
   Future<void> _changeWaiter() async {
+    if (!await ensureAccess(context, 'tab.waiter') || !mounted) return;
     final res = await WaiterPickerDialog.show(
       context,
       tableName: widget.table.tableName,
