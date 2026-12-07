@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../theme/app_colors.dart';
 import '../../models/models.dart';
+import 'app_image.dart';
 
 /// Reusable item grid tile for POS screens
 class ItemGridTile extends StatelessWidget {
@@ -341,28 +341,21 @@ class CartItemRow extends StatelessWidget {
   Widget _buildCartItemImage(bool isDark, CartItem ci) {
     // Prefer variant image, fallback to item image
     final url = ci.variant?.imageUrl ?? ci.item.imageUrl;
-    if (url != null && url.isNotEmpty) {
-      return CachedNetworkImage(
-        imageUrl: url,
-        fit: BoxFit.cover,
-        width: 36,
-        height: 36,
-        memCacheWidth: 110,
-        maxWidthDiskCache: 200,
-        fadeInDuration: const Duration(milliseconds: 200),
-        fadeOutDuration: const Duration(milliseconds: 100),
-        placeholder: (context, url) => Container(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
-        errorWidget: (_, __, ___) => const Center(
-          child: Icon(Icons.fastfood_rounded, size: 18, color: Colors.grey),
-        ),
-      );
-    }
-    return const Center(
+    const fallback = Center(
       child: Icon(Icons.fastfood_rounded, size: 18, color: Colors.grey),
+    );
+    return AppImage(
+      url: url,
+      width: 36,
+      height: 36,
+      memCacheWidth: 110,
+      maxWidthDiskCache: 200,
+      placeholder: (_) => Container(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.07)
+            : Colors.black.withValues(alpha: 0.06),
+      ),
+      fallback: fallback,
     );
   }
 }
@@ -510,33 +503,28 @@ class CategoryCard extends StatelessWidget {
                     : Colors.grey.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: imageUrl != null && imageUrl!.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: imageUrl!,
-                      height: 40,
-                      width: 40,
-                      memCacheWidth: 120,
-                      maxWidthDiskCache: 200,
-                      fadeInDuration: const Duration(milliseconds: 200),
-                      fadeOutDuration: const Duration(milliseconds: 100),
-                      placeholder: (context, url) => Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.07)
-                              : Colors.black.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      errorWidget: (_, __, ___) =>
-                          const Icon(Icons.fastfood_rounded, size: 30),
-                    )
-                  : const Icon(
-                      Icons.fastfood_rounded,
-                      size: 30,
-                      color: AppColors.primaryAmber,
-                    ),
+              child: AppImage(
+                url: imageUrl,
+                height: 40,
+                width: 40,
+                memCacheWidth: 120,
+                maxWidthDiskCache: 200,
+                placeholder: (_) => Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.07)
+                        : Colors.black.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                fallback: const Icon(
+                  Icons.fastfood_rounded,
+                  size: 30,
+                  color: AppColors.primaryAmber,
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             Text(
@@ -632,28 +620,22 @@ class ItemVariantRow extends StatelessWidget {
                       : Colors.grey.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: imageUrl != null && imageUrl!.isNotEmpty
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: CachedNetworkImage(
-                          imageUrl: imageUrl!,
-                          fit: BoxFit.cover,
-                          fadeInDuration: const Duration(milliseconds: 200),
-                          fadeOutDuration: const Duration(milliseconds: 100),
-                          placeholder: (context, url) => Container(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.07)
-                                : Colors.black.withValues(alpha: 0.06),
-                          ),
-                          errorWidget: (_, __, ___) =>
-                              const Icon(Icons.fastfood_rounded),
-                        ),
-                      )
-                    : const Icon(
-                        Icons.fastfood_rounded,
-                        color: Colors.grey,
-                        size: 24,
-                      ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: AppImage(
+                    url: imageUrl,
+                    placeholder: (_) => Container(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.07)
+                          : Colors.black.withValues(alpha: 0.06),
+                    ),
+                    fallback: const Icon(
+                      Icons.fastfood_rounded,
+                      color: Colors.grey,
+                      size: 24,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
 
@@ -871,21 +853,15 @@ class SimpleVariantTile extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (imageUrl != null && imageUrl!.isNotEmpty)
-          CachedNetworkImage(
-            imageUrl: imageUrl!,
-            fit: BoxFit.cover,
-            // Decode at ~2x the tile width so photos stay sharp on high-DPI
-            // screens while still being cheap to scroll.
-            memCacheWidth: 400,
-            maxWidthDiskCache: 600,
-            fadeInDuration: const Duration(milliseconds: 200),
-            fadeOutDuration: const Duration(milliseconds: 100),
-            placeholder: (_, __) => Container(color: placeholderColor),
-            errorWidget: (_, __, ___) => fallback,
-          )
-        else
-          fallback,
+        AppImage(
+          url: imageUrl,
+          // Decode at ~2x the tile width so photos stay sharp on high-DPI
+          // screens while still being cheap to scroll.
+          memCacheWidth: 400,
+          maxWidthDiskCache: 600,
+          placeholder: (_) => Container(color: placeholderColor),
+          fallback: fallback,
+        ),
         Positioned(top: 6, left: 6, child: _buildFoodMark()),
         if (cartCount > 0)
           Positioned(

@@ -14,6 +14,7 @@ import '../../../providers/providers.dart';
 import '../../admin/presentation/item_variant_screen.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
+import '../../../core/widgets/app_image.dart';
 
 /// Item Group management.
 ///
@@ -931,6 +932,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   Widget _thumb(String? url, String? colorTag, {double size = 40}) {
     final t = AdminTokens.of(context);
     final tag = _parseHex(colorTag);
+    final provider = appImageProvider(url);
     return Container(
       width: size,
       height: size,
@@ -938,11 +940,11 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         color: tag?.withValues(alpha: 0.15) ?? t.accentTint,
         borderRadius: BorderRadius.circular(10),
         border: tag != null ? Border.all(color: tag, width: 1.5) : null,
-        image: url != null
-            ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover)
+        image: provider != null
+            ? DecorationImage(image: provider, fit: BoxFit.cover)
             : null,
       ),
-      child: url == null
+      child: provider == null
           ? Icon(
               Icons.restaurant_menu_rounded,
               size: size * 0.45,
@@ -1050,7 +1052,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     final tag = _parseHex(_colorTagController.text);
     final ImageProvider? image = _pickedImageBytes != null
         ? MemoryImage(_pickedImageBytes!)
-        : (_imageUrl != null ? NetworkImage(_imageUrl!) : null);
+        : appImageProvider(_imageUrl);
     final name = _nameController.text.trim();
     return Row(
       children: [

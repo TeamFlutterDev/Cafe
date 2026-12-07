@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cafe/core/widgets/app_image.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
@@ -65,13 +65,10 @@ class MenuTile extends StatelessWidget {
               children: [
                 if (showImage)
                   Expanded(
-                    child: url == null || url.isEmpty
-                        ? fallback
-                        : CachedNetworkImage(
-                            imageUrl: url,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, _, _) => fallback,
-                          ),
+                    child: AppImage(
+                      url: url,
+                      fallback: fallback,
+                    ),
                   ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
