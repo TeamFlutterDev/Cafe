@@ -12,6 +12,7 @@ import '../../../models/models.dart';
 import 'tables_style.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../models/access.dart';
+import 'counter_style.dart';
 
 /// Payload returned by [CounterBillDialog] to persist settlement or pre-bill.
 class CounterBillSubmission {
@@ -1106,7 +1107,18 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                     ),
                   )
                 : const Icon(Icons.check_circle_outline, size: 18),
-            label: Text('Settle & Print · ₹${_grandTotal.toStringAsFixed(0)}'),
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Settle & Print · ₹${_grandTotal.toStringAsFixed(0)}',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const KeyCap('Enter', onColor: true),
+              ],
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF16A34A),
               foregroundColor: Colors.white,

@@ -5,6 +5,24 @@ import 'package:flutter/material.dart';
 
 enum TableFilter { all, occupied, free }
 
+/// The table the typed number means: an exact name, else the only table with
+/// that number ("t2" and "2" both open table 2). Null when unsure.
+CafeTable? matchTable(String query, List<CafeTable> tables) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return null;
+  for (final t in tables) {
+    if (t.tableNumber.trim().toLowerCase() == q) return t;
+  }
+  // Only a bare number, or one written as "t2" / "table 2".
+  final typed = RegExp(r'^(?:table|t)?\s*(\d+)$').firstMatch(q)?.group(1);
+  if (typed == null) return null;
+  final matches = [
+    for (final t in tables)
+      if (t.tableNumber.replaceAll(RegExp(r'\D'), '') == typed) t,
+  ];
+  return matches.length == 1 ? matches.first : null;
+}
+
 /// Filters, summary row and the table cards grouped by area.
 class TablesFloor extends StatelessWidget {
   const TablesFloor({
@@ -614,6 +632,8 @@ class _JumpToTableFieldState extends State<_JumpToTableField> {
         controller: _ctrl,
         focusNode: widget.focusNode,
         textInputAction: TextInputAction.go,
+        // Keeps the cursor here when nothing matched, ready to retype.
+        onEditingComplete: () {},
         style: s.text(13, weight: FontWeight.w700),
         decoration: InputDecoration(
           hintText: 'Table no. [/]',
