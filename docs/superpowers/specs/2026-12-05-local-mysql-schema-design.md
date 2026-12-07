@@ -98,15 +98,71 @@ Standard columns (§3) are not repeated below. **Bold** = new compared with the 
 |---|---|
 | **`waiter_mode`** | `own_device` (default) \| `main_system` |
 | **`business_day_cutoff`** | TIME, default `04:00` |
+| **`timezone`** | default `'Asia/Kolkata'` |
+| **`report_paper`** | `A4` (default) \| `A5` |
+| **`bill_number_mode`** | `common` (default) \| `device` |
+| **`bill_prefix`** | string, nullable (defaults to `company.code`) |
+| **`bill_digits`** | int: `4` \| `5` \| `6` (default `6`) |
+| **`bill_separator`** | `'/'` (default) \| `'-'` |
+| **`bill_include_fy`** | bool, default `true` |
+| **`takeaway_separate_series`** | bool, default `false` |
+| **`takeaway_prefix`** | default `'TA'` |
+| **`kot_number_mode`** | `common` (default) \| `device` |
+| **`kot_prefix`** | default `'K'` |
+| **`kot_digits`** | int: `3` \| `4` (default) \| `5` |
+| **`kot_separator`** | `'-'` (default) \| `'/'` \| `''` |
+| **`kot_reset`** | `daily` (default) \| `fy` \| `never` |
+| **`gst_type`** | `regular` (default) \| `composition` \| `none` |
+| **`prices_include_gst`** | bool, default `false` |
+| **`fssai_no`** | nullable 14-digit string |
+| **`upi_id`** | nullable UPI VPA for QR on bills |
+| **`round_off`** | `none` \| `nearest_1` (default) |
+| **`service_charge_percent`** | numeric, default `0` (optional only) |
+| **`packing_charge`** | numeric, default `0` (takeaway/delivery only) |
+| **`ask_pax`** | bool, default `true` |
 | **`discount_presets`** | JSON, default `[5,10,15]` |
-| **`allow_custom_discount`** | bool |
-| **`max_discount_percent`** | guardrail, nullable |
-| **`round_off`** | `none` \| `nearest_1` |
+| **`allow_custom_discount`** | bool, default `true` |
+| **`max_discount_percent`** | numeric, default `15` |
 | **`cancel_reasons`** | JSON, default the 4 reasons |
-| **`offline_login_days`** | default 7 |
+| **`paid_table_visible_minutes`** | int, default `3` |
+| **`item_timings_enabled`** | bool, default `true` |
+| **`payment_modes`** | JSON, default `["cash","upi","card"]` |
+| **`default_payment_mode`** | `cash` (default) \| `upi` \| `card` |
+| **`kot_late_minutes`** | int, default `15` |
+| **`auto_lock_minutes`** | int, default `10` (`0` = never) |
+| **`manager_approval`** | JSON `{discount_over_max, cancel_after_print, reprint}` |
+| **`offline_login_days`** | default `7` |
 | **`schema_version`** | int: app refuses to sync on mismatch |
 
-**`print_config`**: existing fields (printer type, paper, logo, GSTIN, header, footer, copies, auto-print KOT/bill) plus **`report_paper`** (`A4`/`A5`).
+**`number_series`** (**new**; atomic bill/KOT counters)
+| Column | Notes |
+|---|---|
+| `series_key` | `'bill'` \| `'bill_takeaway'` \| `'kot'` |
+| `device_id` | NULL / empty for Common; device id/code (`P1`, `D1`) for Device-wise |
+| `period_key` | FY (`2026-27`), business date (`2026-12-05`), or `'all'` |
+| `next_value` | int, starts at `1` |
+
+UNIQUE `(company_id, series_key, device_id, period_key)`.
+
+**`printer`** (**new**; direct printing setup, Step 8)
+| Column | Notes |
+|---|---|
+| `name` | e.g. `Counter`, `Kitchen`, `Juice counter` |
+| `connection_type` | `lan` \| `usb` \| `bluetooth` \| `system` |
+| `ip_address`, `port` | LAN thermal printer (default port `9100`) |
+| `usb_port`, `bluetooth_address` | Windows USB / mobile Bluetooth |
+| `paper_width` | `80` \| `58` \| `A4` \| `A5` |
+| `cut_paper`, `open_cash_drawer`, `beep`, `print_local_images` | printer behaviour flags |
+| `sort_order`, `is_active` | |
+
+**`printer_route`** (**new**; KOT routing, Step 8)
+| Column | Notes |
+|---|---|
+| `route_mode` | `one` \| `category` |
+| `category_id` | NULL = default KOT printer; else FK → `category` |
+| `printer_id` | FK → `printer` |
+
+**`print_config`**: existing fields (printer type, paper, logo, GSTIN, header, footer, copies, auto-print KOT/bill) plus **`report_paper`** (`A4`/`A5`), **`show_fssai`**, **`show_upi_qr`**, **`show_waiter`**, **`show_pax`**, **`show_hsn`**, **`show_tax_breakup`**, **`unpaid_mark`**, **`kot_big_table`**, **`kot_show_waiter`**, **`kot_notes_bold`**, **`kot_use_kitchen_name`**, **`print_cancel_slip`**, **`mark_duplicate_reprint`**.
 
 **`tax_group`** (was `company_hsn`): hsn_code, description, gst_rate, cgst_rate, sgst_rate, igst_rate. UNIQUE (company_id, hsn_code).
 
@@ -332,17 +388,17 @@ Editing a sent item updates `qty` here **and** writes a cancel KOT line (history
 
 ---
 
-## 6. Number generation (offline-safe)
+## 6. Number generation (configurable, offline-safe)
 
-**Decided: financial-year based**, in the same style the Supabase app already uses (`<company_code>/2026-27/<seq>`).
+**Decided:** configurable per restaurant via `company_settings`, always starting at `1` (never edited by hand, so duplicates cannot happen).
 
-| Number | Format | Example | Resets |
-|---|---|---|---|
-| Bill | `<device_prefix>/<FY>/<6-digit seq>` | `P1/2026-27/000124` | every 1 April, per device |
-| KOT | `<device_prefix>-K<4-digit seq>` | `P1-K0458` | every business day, per device (short for the kitchen) |
+| Number | Default format | Modes & resets |
+|---|---|---|
+| Bill | `CAFE/2026-27/000124` (Common) or `CAFE/P1/2026-27/000124` (Device-wise) | Prefix, 4/5/6 digits, `/` or `-`, optional FY (`2026-27` from 1 April), optional separate Takeaway/Delivery series (`TA/...`) |
+| KOT | `K-0042` (Common) or `P1-K0042` (Device-wise) | Prefix, 3/4/5 digits, `-` / `/` / none, Common or Device-wise, reset `daily` / `fy` / `never` |
 
-- The FY is computed from the bill's `business_date`: April–March, so `2026-27` runs from 1 Apr 2026 to 31 Mar 2027.
-- Each device keeps its counters in sqflite: `bill_seq(fy)`, `kot_seq(business_date)`.
+- The FY and daily KOT reset period are computed from `business_date` (using `business_day_cutoff`, default `04:00`): April–March, so `2026-27` runs from 1 Apr 2026 to 31 Mar 2027.
+- **Local + Common:** the number comes from the server PC's `number_series`; if a phone is offline, it bills with its device series (`CAFE/P2/...`) until it reconnects so billing never stops.
 - MySQL enforces `UNIQUE (company_id, bill_no)` and `UNIQUE (company_id, business_date, kot_no)`. A duplicate can only mean a misconfigured device, and it's reported on the sync screen.
 - `bill` also stores **`fy`** (e.g. `2026-27`) for GST-period reports.
 
@@ -421,6 +477,6 @@ The "Both" tables use `row_version` for safe edits from more than one device.
 5. **`business_date`** on transactions with a cut-off time (default 04:00).
 6. **Money in sqflite stored as integer paise**, `DECIMAL(12,2)` in MySQL.
 7. **Kitchen chime and sound saved per device** (`device.settings`).
-8. **Bill number format:** ✅ decided: financial-year based, `P1/2026-27/000124` (§6).
+8. **Bill & KOT number format:** ✅ decided (§6): configurable Common (default) or Device-wise, FY from 1 April, always starts at 1.
 9. **Item timings (menu sessions):** ✅ decided (§5.3a): hidden on grid, never blocked, out-of-time sales recorded, same price all day.
 10. **Supabase changes:** listed separately in `2026-12-05-supabase-additive-changes.md`.

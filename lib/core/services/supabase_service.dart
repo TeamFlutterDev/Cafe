@@ -1,6 +1,11 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/company_settings.dart';
+import '../../models/counter_billing.dart';
+import '../../models/master_lists.dart';
+import '../../models/menu_timing.dart';
 import '../constants/app_constants.dart';
+import 'device_settings_service.dart';
 
 /// Central service to interact with Supabase
 class SupabaseService {
@@ -123,30 +128,108 @@ class SupabaseService {
     return res;
   }
 
+  /// Columns the app had to leave out because the database doesn't have them
+  /// yet (the latest SQL hasn't been run). The shell shows a warning banner
+  /// while this is not empty, so nothing is lost silently.
+  static final ValueNotifier<Set<String>> schemaWarnings =
+      ValueNotifier<Set<String>>(const {});
+
+  static void _noteMissing(Iterable<String> columns) {
+    final merged = {...schemaWarnings.value, ...columns};
+    if (merged.length != schemaWarnings.value.length) {
+      schemaWarnings.value = Set.unmodifiable(merged);
+    }
+  }
+
+  /// True when a database function (RPC) has not been created yet.
+  static bool _isMissingFunctionError(Object error) {
+    if (error is PostgrestException) {
+      return error.code == 'PGRST202' || error.code == '42883';
+    }
+    final text = error.toString();
+    return text.contains('PGRST202') || text.contains('42883');
+  }
+
+  /// True when the latest SQL has not been run (table, column or function).
+  static bool _isMissingSchemaError(Object error) =>
+      _isMissingColumnError(error) ||
+      _isMissingFunctionError(error) ||
+      isMissingTableError(error);
+
+  static Exception _needsSql(String what) => Exception(
+    'Database update needed: run the latest SQL in Supabase '
+    '($what) — see docs/superpowers/specs/2026-12-05-supabase-additive-changes.md §11.',
+  );
+
+  static bool _isMissingColumnError(Object error) {
+    if (error is PostgrestException) {
+      return error.code == 'PGRST204' || error.code == '42703';
+    }
+    final text = error.toString();
+    return text.contains('PGRST204') || text.contains('42703');
+  }
+
+  static Future<T> _retryWithoutColumns<T>(
+    Map<String, dynamic> payload,
+    List<String> optionalKeys,
+    Future<T> Function(Map<String, dynamic> data) run,
+  ) async {
+    try {
+      return await run(payload);
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e) ||
+          !optionalKeys.any(payload.containsKey)) {
+        rethrow;
+      }
+      final clean = Map<String, dynamic>.from(payload);
+      final dropped = optionalKeys.where(payload.containsKey).toList();
+      for (final k in optionalKeys) {
+        clean.remove(k);
+      }
+      _noteMissing(dropped);
+      return await run(clean);
+    }
+  }
+
   static Future<void> upsertUserWithPermissions({
     required Map<String, dynamic> userData,
     required Map<String, dynamic> permissionData,
     required bool isNew,
   }) async {
+    const optionalUserCols = ['is_waiter', 'color_slot', 'sort_order'];
+    const optionalPermCols = [
+      'can_change_waiter',
+      'can_give_discount',
+      'can_cancel_items',
+      'can_reprint',
+    ];
+
     permissionData['user_id'] = userData['id'];
     if (isNew) {
       // 1. Insert User
-      await client.from('user_profiles').insert(userData);
+      await _retryWithoutColumns(
+        userData,
+        optionalUserCols,
+        (d) => client.from('user_profiles').insert(d),
+      );
     } else {
       // 1. Update User
-      await client
-          .from('user_profiles')
-          .update(userData)
-          .eq('id', userData['id']);
+      await _retryWithoutColumns(
+        userData,
+        optionalUserCols,
+        (d) => client.from('user_profiles').update(d).eq('id', d['id']),
+      );
     }
 
     // 2. Upsert Permissions — idempotent on user_id so it works whether the
     // row was just created, already seeded by a DB trigger, or left over from a
     // previous partial save. A plain insert here throws a duplicate-key error
     // when a permission row for this user already exists.
-    await client
-        .from('user_permission')
-        .upsert(permissionData, onConflict: 'user_id');
+    await _retryWithoutColumns(
+      permissionData,
+      optionalPermCols,
+      (d) => client.from('user_permission').upsert(d, onConflict: 'user_id'),
+    );
   }
 
   static Future<String> uploadAvatar(
@@ -216,6 +299,36 @@ class SupabaseService {
     Map<String, dynamic> data,
   ) async {
     await client.from('company_master').update(data).eq('id', companyId);
+  }
+
+  // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
+  static Future<Map<String, dynamic>?> getCompanySettings(
+    String companyId,
+  ) async {
+    return await client
+        .from('company_settings')
+        .select()
+        .eq('company_id', companyId)
+        .maybeSingle();
+  }
+
+  static Future<void> saveCompanySettings(Map<String, dynamic> data) async {
+    await client.from('company_settings').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'company_id');
+  }
+
+  static Future<List<Map<String, dynamic>>> getNumberSeries(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('number_series')
+        .select()
+        .eq('company_id', companyId)
+        .order('series_key')
+        .order('device_code');
+    return List<Map<String, dynamic>>.from(res);
   }
 
   // ─── COMPANY SELF-REGISTRATION ─────────────────────────
@@ -518,52 +631,89 @@ class SupabaseService {
         .order('table_number');
 
     // Fetch open sessions to determine occupancy and map tableId -> sessionId
-    final openSessions = await client
-        .from('table_session')
-        .select('table_id, id, opened_at')
-        .eq('company_id', companyId)
-        .eq('status', 'open');
+    List<dynamic> openSessions;
+    try {
+      openSessions = await client
+          .from('table_session')
+          .select('table_id, id, opened_at, waiter_id, waiter_name')
+          .eq('company_id', companyId)
+          .eq('status', 'open');
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+      openSessions = await client
+          .from('table_session')
+          .select('table_id, id, opened_at')
+          .eq('company_id', companyId)
+          .eq('status', 'open');
+    }
 
     final sessionMap = <String, String>{};
     final sessionOpenedMap = <String, String>{};
-    for (final s in openSessions as List) {
+    final sessionWaiterIdMap = <String, String?>{};
+    final sessionWaiterNameMap = <String, String?>{};
+    for (final s in openSessions) {
       final tid = s['table_id'] as String;
       sessionMap[tid] = s['id'] as String;
       if (s['opened_at'] != null) {
         sessionOpenedMap[tid] = s['opened_at'] as String;
       }
+      sessionWaiterIdMap[tid] = s['waiter_id'] as String?;
+      sessionWaiterNameMap[tid] = s['waiter_name'] as String?;
     }
 
     // Server clock, fetched once, so occupancy elapsed-time is anchored to the
     // database — not the (possibly wrong) device/emulator clock.
     final serverNow = sessionMap.isNotEmpty ? await getServerNow() : null;
 
-    // Fetch open bill totals + cover counts for all occupied sessions in parallel
+    // Fetch open bill totals + pre-bill state + cover counts for all occupied sessions
     final Map<String, double> sessionTotals = {};
     final Map<String, int> coverCounts = {};
+    final Map<String, int> openBillCounts = {};
+    final Map<String, int> printedBillCounts = {};
     if (sessionMap.isNotEmpty) {
       final sessionIds = sessionMap.values.toList();
+      Future<List<dynamic>> loadOpenBills() async {
+        try {
+          return await client
+              .from('bill_master')
+              .select(
+                'table_session_id, total_amount, subtotal, cgst_amount, sgst_amount, is_printed',
+              )
+              .inFilter('table_session_id', sessionIds)
+              .eq('status', 'open');
+        } on PostgrestException catch (e) {
+          if (!_isMissingColumnError(e)) rethrow;
+          return await client
+              .from('bill_master')
+              .select(
+                'table_session_id, total_amount, subtotal, cgst_amount, sgst_amount',
+              )
+              .inFilter('table_session_id', sessionIds)
+              .eq('status', 'open');
+        }
+      }
+
       final results = await Future.wait([
-        client
-            .from('bill_master')
-            .select('table_session_id, total_amount, subtotal, cgst_amount, sgst_amount')
-            .inFilter('table_session_id', sessionIds)
-            .eq('status', 'open'),
+        loadOpenBills(),
         client
             .from('table_cover')
             .select('table_session_id')
             .inFilter('table_session_id', sessionIds)
             .eq('status', 'active'),
       ]);
-      for (final bill in results[0] as List) {
+      for (final bill in results[0]) {
         final sid = bill['table_session_id'] as String;
         final total = (bill['total_amount'] as num?)?.toDouble() ??
             ((bill['subtotal'] as num?)?.toDouble() ?? 0.0) +
                 ((bill['cgst_amount'] as num?)?.toDouble() ?? 0.0) +
                 ((bill['sgst_amount'] as num?)?.toDouble() ?? 0.0);
         sessionTotals[sid] = (sessionTotals[sid] ?? 0.0) + total;
+        openBillCounts[sid] = (openBillCounts[sid] ?? 0) + 1;
+        if (bill['is_printed'] as bool? ?? false) {
+          printedBillCounts[sid] = (printedBillCounts[sid] ?? 0) + 1;
+        }
       }
-      for (final cover in results[1] as List) {
+      for (final cover in results[1]) {
         final sid = cover['table_session_id'] as String;
         coverCounts[sid] = (coverCounts[sid] ?? 0) + 1;
       }
@@ -595,6 +745,12 @@ class SupabaseService {
       }
       map['active_order_total'] = sessionId != null ? (sessionTotals[sessionId] ?? 0.0) : 0.0;
       map['active_cover_count'] = sessionId != null ? (coverCounts[sessionId] ?? 0) : 0;
+      map['active_session_waiter_id'] = sessionWaiterIdMap[tableId];
+      map['active_session_waiter_name'] = sessionWaiterNameMap[tableId];
+      final openCount = sessionId != null ? (openBillCounts[sessionId] ?? 0) : 0;
+      final printedCount =
+          sessionId != null ? (printedBillCounts[sessionId] ?? 0) : 0;
+      map['has_printed_bill'] = openCount > 0 && printedCount == openCount;
       return map;
     }).toList();
   }
@@ -606,20 +762,28 @@ class SupabaseService {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    int sortOrder = 0,
     required int seatingCapacity,
     bool isActive = true,
   }) async {
-    await client.from('table_master').insert({
-      'company_id': companyId,
-      'table_number': tableNumber,
-      'section': (section == null || section.trim().isEmpty)
-          ? 'Main'
-          : section.trim(),
-      // Only sent once the Step 2 SQL has added the column.
-      'section_id': ?sectionId,
-      'seating_capacity': seatingCapacity,
-      'is_active': isActive,
-    });
+    await _retryWithoutColumns(
+      {
+        'company_id': companyId,
+        'table_number': tableNumber,
+        'section': (section == null || section.trim().isEmpty)
+            ? 'Main'
+            : section.trim(),
+        // Only sent once the Step 2 / Step 4 SQL has added the columns.
+        'section_id': ?sectionId,
+        'allocated_waiter_id': ?allocatedWaiterId,
+        'sort_order': sortOrder,
+        'seating_capacity': seatingCapacity,
+        'is_active': isActive,
+      },
+      const ['section_id', 'allocated_waiter_id', 'sort_order'],
+      (d) => client.from('table_master').insert(d),
+    );
   }
 
   /// Updates an existing dining table's layout fields.
@@ -628,21 +792,104 @@ class SupabaseService {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    bool setAllocatedWaiter = false,
+    int? sortOrder,
     required int seatingCapacity,
     required bool isActive,
   }) async {
-    await client
-        .from('table_master')
-        .update({
-          'table_number': tableNumber,
-          'section': (section == null || section.trim().isEmpty)
-              ? 'Main'
-              : section.trim(),
-          'section_id': ?sectionId,
-          'seating_capacity': seatingCapacity,
-          'is_active': isActive,
-        })
-        .eq('id', id);
+    await _retryWithoutColumns(
+      {
+        'table_number': tableNumber,
+        'section': (section == null || section.trim().isEmpty)
+            ? 'Main'
+            : section.trim(),
+        'section_id': ?sectionId,
+        if (setAllocatedWaiter) 'allocated_waiter_id': allocatedWaiterId,
+        'sort_order': ?sortOrder,
+        'seating_capacity': seatingCapacity,
+        'is_active': isActive,
+      },
+      const ['section_id', 'allocated_waiter_id', 'sort_order'],
+      (d) => client.from('table_master').update(d).eq('id', id),
+    );
+  }
+
+  /// Permanently assigns (or clears when [waiterId] is null) a table's
+  /// allocated waiter, and moves any currently open session / KOTs / open
+  /// bills on that table to the new waiter.
+  static Future<void> assignTableWaiter({
+    required String companyId,
+    required String tableId,
+    String? waiterId,
+    String? waiterName,
+    String? sessionId,
+  }) async {
+    try {
+      await client
+          .from('table_master')
+          .update({'allocated_waiter_id': waiterId})
+          .eq('id', tableId)
+          .eq('company_id', companyId);
+    } on PostgrestException catch (e) {
+      if (_isMissingColumnError(e)) {
+        throw Exception(
+          'Run the Step 4 SQL first to save waiter allocations.',
+        );
+      }
+      rethrow;
+    }
+
+    var activeSessionId = sessionId;
+    if (activeSessionId == null) {
+      final openSessions = await client
+          .from('table_session')
+          .select('id')
+          .eq('company_id', companyId)
+          .eq('table_id', tableId)
+          .eq('status', 'open')
+          .limit(1);
+      if ((openSessions as List).isNotEmpty) {
+        activeSessionId = openSessions[0]['id'] as String;
+      }
+    }
+
+    if (activeSessionId != null) {
+      await Future.wait([
+        _retryWithoutColumns(
+          {'waiter_id': waiterId, 'waiter_name': waiterName},
+          const ['waiter_id', 'waiter_name'],
+          (d) => d.isEmpty
+              ? Future<void>.value()
+              : client
+                  .from('table_session')
+                  .update(d)
+                  .eq('id', activeSessionId!),
+        ),
+        _retryWithoutColumns(
+          {'waiter_id': waiterId, 'waiter_name': waiterName},
+          const ['waiter_id', 'waiter_name'],
+          (d) => d.isEmpty
+              ? Future<void>.value()
+              : client
+                  .from('bill_master')
+                  .update(d)
+                  .eq('table_session_id', activeSessionId!)
+                  .eq('status', 'open'),
+        ),
+        _retryWithoutColumns(
+          {'waiter_id': waiterId},
+          const ['waiter_id'],
+          (d) => d.isEmpty
+              ? Future<void>.value()
+              : client
+                  .from('kot_master')
+                  .update(d)
+                  .eq('table_session_id', activeSessionId!)
+                  .neq('status', 'cancelled'),
+        ),
+      ]);
+    }
   }
 
   // ─── CATEGORIES & SECTIONS (master lists) ──────────────
@@ -694,6 +941,227 @@ class SupabaseService {
         .from('table_master')
         .update({'section': data['name']})
         .eq('section_id', data['id'] as String);
+  }
+
+  // ─── PRINTING ──────────────────────────────────────────
+  static Future<List<Map<String, dynamic>>> getPrinters(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('printer')
+        .select()
+        .eq('company_id', companyId)
+        .order('sort_order')
+        .order('name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> savePrinter(Map<String, dynamic> data) async {
+    await client.from('printer').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// Routes and default-printer links to a deleted printer are cleared by the
+  /// database; the app also falls back to the default printer for them.
+  static Future<void> deletePrinter(String printerId) async {
+    await client.from('printer').delete().eq('id', printerId);
+  }
+
+  static Future<List<Map<String, dynamic>>> getPrinterRoutes(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('printer_route')
+        .select('category_key, printer_id')
+        .eq('company_id', companyId);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  /// Adds/updates the routes first, then removes the ones no longer set, so a
+  /// failure half-way never leaves a category with no route at all.
+  static Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  }) async {
+    if (routes.isNotEmpty) {
+      await client.from('printer_route').upsert([
+        for (final e in routes.entries)
+          {
+            'company_id': companyId,
+            'category_key': e.key,
+            'printer_id': e.value,
+          },
+      ], onConflict: 'company_id,category_key');
+    }
+    final existing = await getPrinterRoutes(companyId);
+    for (final row in existing) {
+      final key = row['category_key'] as String;
+      if (!routes.containsKey(key)) {
+        await client
+            .from('printer_route')
+            .delete()
+            .eq('company_id', companyId)
+            .eq('category_key', key);
+      }
+    }
+  }
+
+  static Future<Map<String, dynamic>?> getPrintConfig(String companyId) =>
+      getPrintSettings(companyId);
+
+  static Future<void> savePrintConfig(Map<String, dynamic> data) async {
+    await client.from('company_print_config').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'company_id');
+  }
+
+  // ─── MENU TIMINGS ──────────────────────────────────────
+  static Future<List<Map<String, dynamic>>> getMenuSessions(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('menu_session')
+        .select()
+        .eq('company_id', companyId)
+        .order('sort_order')
+        .order('name');
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> saveMenuSession(Map<String, dynamic> data) async {
+    await client.from('menu_session').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    _menuTimingCache.remove(data['company_id']);
+  }
+
+  static Future<List<Map<String, dynamic>>> getItemMenuSessions(
+    String companyId,
+  ) async {
+    final res = await client
+        .from('item_menu_session')
+        .select('item_id, menu_session_id')
+        .eq('company_id', companyId);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  /// Adds the new links first, then removes the ones no longer ticked, so a
+  /// failure half-way leaves the item in more timings, never fewer.
+  static Future<void> setItemMenuSessions({
+    required String companyId,
+    required String itemId,
+    required List<String> sessionIds,
+  }) async {
+    if (sessionIds.isNotEmpty) {
+      await client.from('item_menu_session').upsert([
+        for (final id in sessionIds)
+          {'item_id': itemId, 'menu_session_id': id, 'company_id': companyId},
+      ], onConflict: 'item_id,menu_session_id');
+    }
+    final remove = client
+        .from('item_menu_session')
+        .delete()
+        .eq('item_id', itemId);
+    if (sessionIds.isEmpty) {
+      await remove;
+    } else {
+      await remove.not('menu_session_id', 'in', '(${sessionIds.join(',')})');
+    }
+    _menuTimingCache.remove(companyId);
+  }
+
+  // Timings rarely change, so a sale looks them up at most once a minute.
+  static final Map<Object?, ({DateTime at, MenuTimingData data})>
+  _menuTimingCache = {};
+
+  static Future<MenuTimingData> _menuTimingFor(String companyId) async {
+    final cached = _menuTimingCache[companyId];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < const Duration(minutes: 1)) {
+      return cached.data;
+    }
+    MenuTimingData data;
+    try {
+      final results = await Future.wait([
+        getMenuSessions(companyId),
+        getItemMenuSessions(companyId),
+      ]);
+      final links = <String, Set<String>>{};
+      for (final r in results[1]) {
+        (links[r['item_id'] as String] ??= {}).add(
+          r['menu_session_id'] as String,
+        );
+      }
+      data = MenuTimingData(
+        sessions: results[0].map(MenuSession.fromJson),
+        itemSessions: links,
+      );
+    } on Exception catch (e) {
+      // Step 6 SQL not run yet: behave as "no timings" and don't ask again
+      // for a minute. Any other failure must not block a sale either.
+      if (!isMissingTableError(e)) rethrow;
+      data = MenuTimingData.empty;
+    }
+    _menuTimingCache[companyId] = (at: DateTime.now(), data: data);
+    return data;
+  }
+
+  /// Adds the running timing and the "sold outside its timing" flag to each
+  /// sold line. Does nothing when the restaurant has no timings, and never
+  /// blocks a sale if the lookup fails.
+  static Future<void> _stampMenuTimings(
+    String companyId,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    try {
+      final data = await _menuTimingFor(companyId);
+      if (!data.isConfigured) return;
+      final now = DateTime.now();
+      for (final row in rows) {
+        final itemId = row['item_id'] as String?;
+        if (itemId == null) continue;
+        final stamp = data.stampFor(itemId, now);
+        if (stamp.sessionId != null) row['menu_session_id'] = stamp.sessionId;
+        row['out_of_time'] = stamp.outOfTime;
+      }
+    } on Exception catch (_) {
+      // Timing is a record-keeping extra; the sale goes ahead without it.
+    }
+  }
+
+  static const _timingBillItemColumns = ['menu_session_id', 'out_of_time'];
+
+  /// Inserts sold lines; if the timing columns don't exist yet (Step 6 SQL
+  /// not run) it saves without them and raises the "database update" banner.
+  static Future<List<dynamic>> _insertBillItems(
+    List<Map<String, dynamic>> rows, {
+    String? select,
+  }) async {
+    Future<List<dynamic>> run(List<Map<String, dynamic>> data) async {
+      if (select == null) {
+        await client.from('bill_item').insert(data);
+        return const [];
+      }
+      return await client.from('bill_item').insert(data).select(select);
+    }
+
+    try {
+      return await run(rows);
+    } on PostgrestException catch (e) {
+      final stamped = rows.any(
+        (r) => r.keys.any(_timingBillItemColumns.contains),
+      );
+      if (!_isMissingColumnError(e) || !stamped) rethrow;
+      _noteMissing(_timingBillItemColumns);
+      return run([
+        for (final r in rows)
+          {...r}..removeWhere((k, _) => _timingBillItemColumns.contains(k)),
+      ]);
+    }
   }
 
   /// Whether a table currently has an open session (is occupied right now).
@@ -756,7 +1224,10 @@ class SupabaseService {
 
     final itemRows = await client
         .from('bill_item')
-        .select('item_name_snapshot, qty, rate_snapshot, bill_id')
+        .select(
+          'id, item_id, variant_id, item_name_snapshot, qty, rate_snapshot, '
+          'gst_rate_snapshot, hsn_code_snapshot, bill_id',
+        )
         .inFilter('bill_id', billIds);
 
     final coverIds =
@@ -772,20 +1243,68 @@ class SupabaseService {
       }
     }
 
-    return (itemRows as List<dynamic>).map<Map<String, dynamic>>((raw) {
+    return (itemRows as List<dynamic>)
+        .where((raw) => ((raw['qty'] as num?)?.toInt() ?? 1) > 0)
+        .map<Map<String, dynamic>>((raw) {
       final item = raw as Map<String, dynamic>;
       final billId = item['bill_id'] as String?;
       final coverId = billId != null ? coverIdByBill[billId] : null;
       final cover = coverId != null ? coverDetails[coverId] : null;
       return {
+        'bill_item_id': item['id'] as String?,
+        'bill_id': billId,
+        'item_id': item['item_id'] as String?,
+        'variant_id': item['variant_id'] as String?,
         'item_name': (item['item_name_snapshot'] as String?) ?? '—',
         'qty': (item['qty'] as num?)?.toInt() ?? 1,
         'rate': (item['rate_snapshot'] as num?)?.toDouble() ?? 0.0,
+        'gst_rate': (item['gst_rate_snapshot'] as num?)?.toDouble() ?? 0.0,
+        'hsn_code': item['hsn_code_snapshot'] as String?,
+        'is_taxable':
+            ((item['gst_rate_snapshot'] as num?)?.toDouble() ?? 0.0) > 0,
         'cover_id': coverId,
         'cover_number': cover?['cover_number'] as int?,
         'cover_label': cover?['label'] as String?,
       };
     }).toList();
+  }
+
+  /// Fetches per-cover bill metadata (`bill_master`) for an active or recently
+  /// billed table session. Gracefully drops Step 5 columns until SQL is applied.
+  static Future<List<Map<String, dynamic>>> getSessionBills(
+    String sessionId,
+  ) async {
+    try {
+      final res = await client
+          .from('bill_master')
+          .select(
+            'id, cover_id, bill_number, status, payment_mode, subtotal, '
+            'discount_type, discount_amount, discount_value, cgst_amount, '
+            'sgst_amount, round_off, total_amount, is_printed, printed_at, '
+            'print_count, settlement_no, bill_date, created_at',
+          )
+          .eq('table_session_id', sessionId);
+      return List<Map<String, dynamic>>.from(res);
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+      final res = await client
+          .from('bill_master')
+          .select(
+            'id, cover_id, bill_number, status, payment_mode, subtotal, '
+            'discount_type, discount_amount, cgst_amount, sgst_amount, '
+            'total_amount, bill_date, created_at',
+          )
+          .eq('table_session_id', sessionId);
+      return List<Map<String, dynamic>>.from(res);
+    }
+  }
+
+  static Future<void> updateCoverPax(String coverId, int pax) async {
+    final safePax = pax < 1 ? 1 : pax;
+    await client
+        .from('table_cover')
+        .update({'pax': safePax})
+        .eq('id', coverId);
   }
 
   static Future<Map<String, dynamic>> createCover({
@@ -918,8 +1437,180 @@ class SupabaseService {
     await client.from('orders').update({'status': 'CLOSED'}).eq('id', orderId);
   }
 
-  static Future<String> _generateBillNumber(String companyId) async {
+  static Future<({CompanySettings settings, DeviceSettings device})?>
+  _tryLoadNumberingContext(String companyId) async {
+    try {
+      final row = await getCompanySettings(companyId);
+      final company = await client
+          .from('company_master')
+          .select('company_code, has_gst')
+          .eq('id', companyId)
+          .maybeSingle();
+      final fallbackCode = company?['company_code'] as String?;
+      final fallbackGst = company?['has_gst'] as bool? ?? true;
+      final settings = row != null
+          ? CompanySettings.fromJson(
+              row,
+              fallbackCompanyCode: fallbackCode,
+              fallbackHasGst: fallbackGst,
+            )
+          : CompanySettings.defaultsFor(
+              companyId,
+              companyCode: fallbackCode,
+              hasGst: fallbackGst,
+            );
+      DeviceSettings device;
+      try {
+        device = await DeviceSettingsService.load();
+      } catch (_) {
+        device = const DeviceSettings();
+      }
+      return (settings: settings, device: device);
+    } catch (e) {
+      if (isMissingTableError(e)) return null;
+      return null;
+    }
+  }
+
+  static Future<String> _allocateUniqueSeriesNumber({
+    required String companyId,
+    required String seriesKey,
+    required String deviceCode,
+    required String periodKey,
+    required String tableName,
+    required String numberColumn,
+    required String Function(int seq) format,
+  }) async {
+    for (var attempt = 0; attempt < 10; attempt++) {
+      final raw = await client.rpc(
+        'next_series_number',
+        params: {
+          'p_company_id': companyId,
+          'p_series_key': seriesKey,
+          'p_device_code': deviceCode,
+          'p_period_key': periodKey,
+        },
+      );
+      final seq = (raw as num).toInt();
+      final formatted = format(seq);
+      final existing = await client
+          .from(tableName)
+          .select('id')
+          .eq('company_id', companyId)
+          .eq(numberColumn, formatted)
+          .maybeSingle();
+      if (existing == null) return formatted;
+    }
+    final raw = await client.rpc(
+      'next_series_number',
+      params: {
+        'p_company_id': companyId,
+        'p_series_key': seriesKey,
+        'p_device_code': deviceCode,
+        'p_period_key': periodKey,
+      },
+    );
+    return format((raw as num).toInt());
+  }
+
+  static const _optionalBillColumns = [
+    'fy',
+    'business_date',
+    'waiter_id',
+    'waiter_name',
+    'table_id',
+    'table_name',
+    'pax',
+    'cover_count',
+    'discount_value',
+    'net_sales',
+    'print_count',
+    'settlement_no',
+    'is_printed',
+    'printed_at',
+    'round_off',
+  ];
+
+  static const _optionalKotColumns = [
+    'waiter_id',
+    'entered_by',
+    'kind',
+    'cancel_reason',
+    'seen_at',
+  ];
+
+  static Future<Map<String, dynamic>> _insertBillMasterRow(
+    Map<String, dynamic> payload,
+  ) => _retryWithoutColumns(
+    payload,
+    _optionalBillColumns,
+    (d) => client.from('bill_master').insert(d).select().single(),
+  );
+
+  static Future<void> _updateBillMasterRow(
+    String billId,
+    Map<String, dynamic> payload,
+  ) => _retryWithoutColumns(
+    payload,
+    _optionalBillColumns,
+    (d) async {
+      if (d.isEmpty) return;
+      await client.from('bill_master').update(d).eq('id', billId);
+    },
+  );
+
+  static Future<Map<String, dynamic>> _insertKotMasterRow(
+    Map<String, dynamic> payload,
+  ) => _retryWithoutColumns(
+    payload,
+    _optionalKotColumns,
+    (d) => client.from('kot_master').insert(d).select('id').single(),
+  );
+
+  static Future<({String billNumber, String? fy, String? businessDate})>
+  _generateBillNumberMeta(
+    String companyId, {
+    String billType = 'dine_in',
+  }) async {
     final now = DateTime.now();
+    final ctx = await _tryLoadNumberingContext(companyId);
+    if (ctx != null) {
+      try {
+        final bizDate = businessDateFor(
+          now,
+          cutoffTime: ctx.settings.businessDayCutoff,
+        );
+        final fy = financialYearFor(bizDate);
+        final devCode = ctx.settings.billNumberMode == NumberingMode.device
+            ? ctx.device.deviceCode
+            : '';
+        final number = await _allocateUniqueSeriesNumber(
+          companyId: companyId,
+          seriesKey: billSeriesKey(ctx.settings, billType: billType),
+          deviceCode: devCode,
+          periodKey: billPeriodKey(ctx.settings, bizDate),
+          tableName: 'bill_master',
+          numberColumn: 'bill_number',
+          format: (seq) => formatBillNumber(
+            ctx.settings,
+            sequence: seq,
+            businessDate: bizDate,
+            deviceCode: devCode,
+            billType: billType,
+          ),
+        );
+        return (
+          billNumber: number,
+          fy: fy,
+          businessDate: formatBusinessDate(bizDate),
+        );
+      } catch (e) {
+        // Only fall back when the Step 3 SQL is missing. Any other error
+        // (network, database) must not silently switch number formats.
+        if (!_isMissingSchemaError(e)) rethrow;
+      }
+    }
+
     final fy = now.month >= 4
         ? "${now.year}-${(now.year + 1) % 100}"
         : "${now.year - 1}-${now.year % 100}";
@@ -952,10 +1643,19 @@ class SupabaseService {
         if (parts.length == 3) sequence = (int.tryParse(parts[2]) ?? 0) + 1;
       }
 
-      return '$prefix/$fy/${sequence.toString().padLeft(3, '0')}';
+      return (
+        billNumber: '$prefix/$fy/${sequence.toString().padLeft(3, '0')}',
+        fy: null,
+        businessDate: null,
+      );
     } catch (_) {
       final ts = now.millisecondsSinceEpoch.toString();
-      return 'BILL/${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}/${ts.substring(ts.length - 4)}';
+      return (
+        billNumber:
+            'BILL/${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}/${ts.substring(ts.length - 4)}',
+        fy: null,
+        businessDate: null,
+      );
     }
   }
 
@@ -964,6 +1664,8 @@ class SupabaseService {
     required String companyId,
     required String billedBy,
     String? tableSessionId,
+    String? waiterId,
+    String? waiterName,
     required double subtotal,
     double taxAmount = 0,
     double discountAmount = 0,
@@ -974,7 +1676,10 @@ class SupabaseService {
     required List<Map<String, dynamic>> billItems,
   }) async {
     // Generate GST compliant bill number
-    final billNumber = await _generateBillNumber(companyId);
+    final billMeta = await _generateBillNumberMeta(
+      companyId,
+      billType: billType,
+    );
     final now = DateTime.now();
 
     double totalCgst = 0;
@@ -1022,30 +1727,30 @@ class SupabaseService {
     }).toList();
 
     // Create bill master
-    final bill = await client
-        .from('bill_master')
-        .insert({
-          'company_id': companyId,
-          'billed_by': billedBy,
-          'table_session_id': tableSessionId,
-          'bill_number': billNumber,
-          'bill_type': billType,
-          'subtotal': subtotal,
-          'discount_amount': discountAmount,
-          'discount_type': discountType,
-          'taxable_amount': subtotal,
-          'cgst_amount': totalCgst,
-          'sgst_amount': totalSgst,
-          'igst_amount': totalIgst,
-          'total_amount': totalAmount,
-          'payment_mode': paymentMode.toLowerCase(),
-          'status': 'paid', // Defaulting to paid for POS checkout
-          // Stamp the billing date explicitly — reports filter/sort on
-          // bill_date, so a null here hides the bill from every report.
-          'bill_date': now.toIso8601String(),
-        })
-        .select()
-        .single();
+    final bill = await _insertBillMasterRow({
+      'company_id': companyId,
+      'billed_by': billedBy,
+      'table_session_id': tableSessionId,
+      'bill_number': billMeta.billNumber,
+      'bill_type': billType,
+      'subtotal': subtotal,
+      'discount_amount': discountAmount,
+      'discount_type': discountType,
+      'taxable_amount': subtotal,
+      'cgst_amount': totalCgst,
+      'sgst_amount': totalSgst,
+      'igst_amount': totalIgst,
+      'total_amount': totalAmount,
+      'payment_mode': paymentMode.toLowerCase(),
+      'status': 'paid', // Defaulting to paid for POS checkout
+      // Stamp the billing date explicitly — reports filter/sort on
+      // bill_date, so a null here hides the bill from every report.
+      'bill_date': now.toIso8601String(),
+      if (billMeta.fy != null) 'fy': billMeta.fy,
+      if (billMeta.businessDate != null) 'business_date': billMeta.businessDate,
+      if (waiterId != null) 'waiter_id': waiterId,
+      if (waiterName != null) 'waiter_name': waiterName,
+    });
 
     // Insert bill items
     final billId = bill['id'];
@@ -1053,7 +1758,8 @@ class SupabaseService {
       item['bill_id'] = billId;
     }
 
-    await client.from('bill_item').insert(itemsToInsert);
+    await _stampMenuTimings(companyId, itemsToInsert);
+    await _insertBillItems(itemsToInsert);
 
     // Close table session and free the table
     if (tableSessionId != null) {
@@ -1161,6 +1867,34 @@ class SupabaseService {
   // ─── KOT ────────────────────────────────────────────────
   static Future<String> _generateKotNumber(String companyId) async {
     final now = DateTime.now();
+    final ctx = await _tryLoadNumberingContext(companyId);
+    if (ctx != null) {
+      try {
+        final bizDate = businessDateFor(
+          now,
+          cutoffTime: ctx.settings.businessDayCutoff,
+        );
+        final devCode = ctx.settings.kotNumberMode == NumberingMode.device
+            ? ctx.device.deviceCode
+            : '';
+        return await _allocateUniqueSeriesNumber(
+          companyId: companyId,
+          seriesKey: 'kot',
+          deviceCode: devCode,
+          periodKey: kotPeriodKey(ctx.settings, bizDate),
+          tableName: 'kot_master',
+          numberColumn: 'kot_number',
+          format: (seq) => formatKotNumber(
+            ctx.settings,
+            sequence: seq,
+            deviceCode: devCode,
+          ),
+        );
+      } catch (e) {
+        if (!_isMissingSchemaError(e)) rethrow;
+      }
+    }
+
     final dateStr =
         '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
     final latest = await client
@@ -1266,12 +2000,17 @@ class SupabaseService {
   /// Creates (or reuses) table_session → cover → open bill_master + bill_items → kot_master + kot_items.
   /// If [coverId] is null the order is placed under Cover 1 (created if it doesn't exist yet).
   /// Returns the session ID and the cover ID actually used.
-  static Future<({String sessionId, String coverId})> saveOrderWithKot({
+  static Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,
     required List<dynamic> cart, // List<CartItem>
     String? coverId,
+    String? waiterId,
+    String? waiterName,
+    String? enteredBy,
+    int pax = 1,
+    String? tableName,
   }) async {
     // Kick off the KOT-number lookup immediately (only needs companyId) so it
     // resolves in the background while we build the session/cover/bill chain,
@@ -1291,16 +2030,18 @@ class SupabaseService {
     if ((existingSessions as List).isNotEmpty) {
       sessionId = existingSessions[0]['id'] as String;
     } else {
-      final session = await client
-          .from('table_session')
-          .insert({
-            'company_id': companyId,
-            'table_id': tableId,
-            'opened_by': openedBy,
-            'status': 'open',
-          })
-          .select()
-          .single();
+      final session = await _retryWithoutColumns(
+        {
+          'company_id': companyId,
+          'table_id': tableId,
+          'opened_by': openedBy,
+          'status': 'open',
+          if (waiterId != null) 'waiter_id': waiterId,
+          if (waiterName != null) 'waiter_name': waiterName,
+        },
+        const ['waiter_id', 'waiter_name'],
+        (d) => client.from('table_session').insert(d).select().single(),
+      );
       sessionId = session['id'] as String;
     }
 
@@ -1326,6 +2067,7 @@ class SupabaseService {
               'table_session_id': sessionId,
               'company_id': companyId,
               'cover_number': 1,
+              'pax': pax < 1 ? 1 : pax,
               'status': 'active',
             })
             .select()
@@ -1384,40 +2126,46 @@ class SupabaseService {
       final prevSubtotal = (existingBills[0]['subtotal'] as num).toDouble();
       final prevCgst = (existingBills[0]['cgst_amount'] as num).toDouble();
       final prevSgst = (existingBills[0]['sgst_amount'] as num).toDouble();
-      await client.from('bill_master').update({
+      await _updateBillMasterRow(billId, {
         'subtotal': prevSubtotal + subtotal,
         'taxable_amount': prevSubtotal + subtotal,
         'cgst_amount': prevCgst + totalCgst,
         'sgst_amount': prevSgst + totalSgst,
-        'total_amount': prevSubtotal + subtotal + prevCgst + totalCgst + prevSgst + totalSgst,
-      }).eq('id', billId);
+        'total_amount':
+            prevSubtotal + subtotal + prevCgst + totalCgst + prevSgst + totalSgst,
+        'is_printed': false,
+      });
     } else {
-      final billNumber = await _generateBillNumber(companyId);
-      final bill = await client
-          .from('bill_master')
-          .insert({
-            'company_id': companyId,
-            'billed_by': openedBy,
-            'table_session_id': sessionId,
-            'cover_id': effectiveCoverId,
-            'bill_number': billNumber,
-            'bill_type': 'dine_in',
-            'subtotal': subtotal,
-            'discount_amount': 0,
-            'taxable_amount': subtotal,
-            'cgst_amount': totalCgst,
-            'sgst_amount': totalSgst,
-            'igst_amount': 0,
-            'total_amount': subtotal + totalCgst + totalSgst,
-            'payment_mode': 'cash',
-            'status': 'open',
-            // Stamp at creation so the bill is never invisible to reports
-            // (which filter/sort on bill_date); refined to the payment time
-            // on checkout below.
-            'bill_date': DateTime.now().toIso8601String(),
-          })
-          .select()
-          .single();
+      final billMeta = await _generateBillNumberMeta(companyId);
+      final bill = await _insertBillMasterRow({
+        'company_id': companyId,
+        'billed_by': openedBy,
+        'table_session_id': sessionId,
+        'cover_id': effectiveCoverId,
+        'table_id': tableId,
+        if (tableName != null) 'table_name': tableName,
+        'pax': pax < 1 ? 1 : pax,
+        'bill_number': billMeta.billNumber,
+        'bill_type': 'dine_in',
+        'subtotal': subtotal,
+        'discount_amount': 0,
+        'taxable_amount': subtotal,
+        'cgst_amount': totalCgst,
+        'sgst_amount': totalSgst,
+        'igst_amount': 0,
+        'total_amount': subtotal + totalCgst + totalSgst,
+        'payment_mode': 'cash',
+        'status': 'open',
+        // Stamp at creation so the bill is never invisible to reports
+        // (which filter/sort on bill_date); refined to the payment time
+        // on checkout below.
+        'bill_date': DateTime.now().toIso8601String(),
+        if (billMeta.fy != null) 'fy': billMeta.fy,
+        if (billMeta.businessDate != null)
+          'business_date': billMeta.businessDate,
+        if (waiterId != null) 'waiter_id': waiterId,
+        if (waiterName != null) 'waiter_name': waiterName,
+      });
       billId = bill['id'] as String;
     }
 
@@ -1427,25 +2175,22 @@ class SupabaseService {
     for (final item in billItemsData) {
       item['bill_id'] = billId;
     }
+    await _stampMenuTimings(companyId, billItemsData);
     final kotNumber = await kotNumberFuture;
     final step45 = await Future.wait<dynamic>([
-      client
-          .from('bill_item')
-          .insert(billItemsData)
-          .select('id, item_id, variant_id'),
-      client
-          .from('kot_master')
-          .insert({
-            'company_id': companyId,
-            'bill_id': billId,
-            'table_session_id': sessionId,
-            'cover_id': effectiveCoverId,
-            'kot_number': kotNumber,
-            'status': 'pending',
-            'created_by': openedBy,
-          })
-          .select('id')
-          .single(),
+      _insertBillItems(billItemsData, select: 'id, item_id, variant_id'),
+      _insertKotMasterRow({
+        'company_id': companyId,
+        'bill_id': billId,
+        'table_session_id': sessionId,
+        'cover_id': effectiveCoverId,
+        'kot_number': kotNumber,
+        'status': 'pending',
+        'kind': 'order',
+        'created_by': openedBy,
+        if (waiterId != null) 'waiter_id': waiterId,
+        'entered_by': enteredBy ?? openedBy,
+      }),
     ]);
     final insertedItems = step45[0] as List;
     final kotId = (step45[1] as Map)['id'] as String;
@@ -1468,7 +2213,304 @@ class SupabaseService {
     }).toList();
     await client.from('kot_item').insert(kotItems);
 
-    return (sessionId: sessionId, coverId: effectiveCoverId);
+    return (
+      sessionId: sessionId,
+      coverId: effectiveCoverId,
+      kotNumber: kotNumber,
+    );
+  }
+
+  /// Applies "edit already-sent items" for one cover as ONE database
+  /// transaction (`apply_sent_item_edits`): bill lines, CANCEL / ORDER kitchen
+  /// slips, stock returned for cancelled items and the bill totals all
+  /// succeed or fail together.
+  static Future<({String? cancelKotNumber, String? addKotNumber})>
+  saveSentItemEdits({
+    required String companyId,
+    required String sessionId,
+    required String coverId,
+    required String editedBy,
+    required List<CoverLine> originalRawLines,
+    required Map<String, int> targetQtyByMergeKey,
+    String? cancelReason,
+    String? waiterId,
+  }) async {
+    final plan = planSentItemEdits(
+      originalRawLines: originalRawLines,
+      targetQtyByMergeKey: targetQtyByMergeKey,
+    );
+    if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
+
+    // The cover's open bill.
+    String? billId;
+    for (final l in originalRawLines) {
+      if (l.billId != null && l.billId!.isNotEmpty) {
+        billId = l.billId;
+        break;
+      }
+    }
+    if (billId == null) {
+      final openBills = await client
+          .from('bill_master')
+          .select('id')
+          .eq('cover_id', coverId)
+          .eq('status', 'open')
+          .limit(1);
+      if ((openBills as List).isEmpty) {
+        throw Exception('No open bill found for this cover.');
+      }
+      billId = openBills[0]['id'] as String;
+    }
+
+    final cancelKotNo = plan.hasCancel
+        ? await _generateKotNumber(companyId)
+        : null;
+    final addKotNo = plan.hasAdd ? await _generateKotNumber(companyId) : null;
+
+    final cleanReason = (cancelReason ?? '').trim().isEmpty
+        ? 'Cancelled'
+        : cancelReason!.trim();
+    final fullReason = plan.removedDescriptions.isEmpty
+        ? cleanReason
+        : '$cleanReason · Removed: ${plan.removedDescriptions.join(', ')}';
+
+    double r2(double v) => double.parse(v.toStringAsFixed(2));
+
+    try {
+      await client.rpc(
+        'apply_sent_item_edits',
+        params: {
+          'p_company_id': companyId,
+          'p_bill_id': billId,
+          'p_session_id': sessionId,
+          'p_cover_id': coverId,
+          'p_edited_by': editedBy,
+          'p_waiter_id': ?waiterId,
+          'p_lines': [
+            for (final u in plan.updates)
+              {
+                'id': u.id,
+                'qty': u.qty,
+                'gross_amount': r2(u.qty * u.sample.rate),
+                'cgst_amount': r2(_lineTax(u.sample, u.qty) / 2),
+                'sgst_amount': r2(_lineTax(u.sample, u.qty) / 2),
+                'net_amount': r2(
+                  u.qty * u.sample.rate + _lineTax(u.sample, u.qty),
+                ),
+              },
+          ],
+          'p_delete_ids': plan.deleteIds,
+          if (plan.hasCancel)
+            'p_cancel_kot': {
+              'kot_number': cancelKotNo,
+              'cancel_reason': fullReason,
+              'items': [
+                for (final i in plan.cancelItems)
+                  {
+                    'bill_item_id': i.billItemId,
+                    'qty': i.qty,
+                    'notes': cleanReason,
+                  },
+              ],
+            },
+          if (plan.hasAdd)
+            'p_add_kot': {
+              'kot_number': addKotNo,
+              'items': [
+                for (final i in plan.addItems)
+                  {'bill_item_id': i.billItemId, 'qty': i.qty},
+              ],
+            },
+          'p_bill': {
+            'subtotal': plan.subtotal,
+            'taxable_amount': plan.subtotal,
+            'cgst_amount': plan.cgst,
+            'sgst_amount': plan.sgst,
+            'total_amount': r2(plan.total),
+          },
+        },
+      );
+    } on PostgrestException catch (e) {
+      if (_isMissingFunctionError(e)) {
+        throw _needsSql('Step 5: apply_sent_item_edits');
+      }
+      rethrow;
+    }
+    return (cancelKotNumber: cancelKotNo, addKotNumber: addKotNo);
+  }
+
+  static double _lineTax(CoverLine l, int qty) =>
+      (l.isTaxable && l.gstRate > 0) ? qty * l.rate * (l.gstRate / 100) : 0.0;
+
+  /// Pre-bills (`printOnly = true`) or settles (`printOnly = false`) one or more
+  /// covers of a table, supporting Combined vs Separate bills, `%`/`₹` discounts,
+  /// GST rules, and round-off.
+  static Future<({String billNumber, List<String> billIds})>
+  settleOrPreBillCovers({
+    required String companyId,
+    required String sessionId,
+    required String tableId,
+    required String tableName,
+    required String billedBy,
+    required List<CoverSummary> covers,
+    required BillSplitMode splitMode,
+    required DiscountKind discountKind,
+    required double discountValue,
+    required GstType gstType,
+    required RoundOffMode roundOffMode,
+    required String paymentMode,
+    required bool printOnly,
+    double serviceChargePercent = 0,
+    String? waiterId,
+    String? waiterName,
+  }) async {
+    final groups = computeBillGroups(
+      selectedCovers: covers,
+      splitMode: splitMode,
+      discountKind: discountKind,
+      discountValue: discountValue,
+      gstType: gstType,
+      roundOffMode: roundOffMode,
+      serviceChargePercent: serviceChargePercent,
+    );
+    if (groups.isEmpty) {
+      throw Exception('Select at least one cover with items.');
+    }
+
+    final coverIds = covers.map((c) => c.cover.id).toList();
+    final openBillRows = await client
+        .from('bill_master')
+        .select('id, cover_id, bill_number')
+        .inFilter('cover_id', coverIds)
+        .eq('status', 'open');
+
+    final billByCover = <String, Map<String, dynamic>>{
+      for (final r in openBillRows)
+        if (r['cover_id'] != null)
+          r['cover_id'] as String: Map<String, dynamic>.from(r as Map),
+    };
+
+    final now = DateTime.now();
+    final nowIso = now.toIso8601String();
+    final ctx = await _tryLoadNumberingContext(companyId);
+    final bizDate = ctx != null
+        ? businessDateFor(now, cutoffTime: ctx.settings.businessDayCutoff)
+        : now;
+    final fy = financialYearFor(bizDate);
+    final businessDateStr = formatBusinessDate(bizDate);
+
+    final updates = <Map<String, dynamic>>[];
+    final billCovers = <Map<String, dynamic>>[];
+    final affectedBillIds = <String>[];
+    String? displayBillNumber;
+
+    for (final group in groups) {
+      final firstCoverId = group.covers.first.cover.id;
+      final firstRow = billByCover[firstCoverId];
+      if (firstRow == null) {
+        throw Exception(
+          'No open bill found for ${group.covers.first.displayName}',
+        );
+      }
+      final primaryBillNo = (firstRow['bill_number'] as String? ?? '').trim();
+      displayBillNumber ??= primaryBillNo;
+      final primaryBillId = firstRow['id'] as String;
+      final settlementNo = group.isCombined && primaryBillNo.isNotEmpty
+          ? primaryBillNo
+          : null;
+
+      for (final share in group.coverShares) {
+        final row = billByCover[share.cover.cover.id];
+        if (row == null) {
+          throw Exception('No open bill found for ${share.cover.displayName}');
+        }
+        final billId = row['id'] as String;
+        affectedBillIds.add(billId);
+
+        updates.add({
+          'id': billId,
+          if (!printOnly) 'status': 'paid',
+          if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
+          if (!printOnly) 'billed_by': billedBy,
+          if (!printOnly) 'bill_date': nowIso,
+          'subtotal': share.subtotal,
+          'discount_type': discountKind.wire,
+          'discount_amount': share.discountAmount,
+          'discount_value': discountValue,
+          'net_sales': share.netSales,
+          'taxable_amount': share.netSales,
+          'cgst_amount': share.cgst,
+          'sgst_amount': share.sgst,
+          'round_off': share.roundOff,
+          'total_amount': share.total,
+          'is_printed': true,
+          'printed_at': nowIso,
+          'table_id': tableId,
+          'table_name': tableName,
+          'pax': group.isCombined ? group.pax : share.cover.cover.pax,
+          'cover_count': group.isCombined ? group.covers.length : 1,
+          'settlement_no': ?settlementNo,
+          'waiter_id': ?waiterId,
+          'waiter_name': ?waiterName,
+          'fy': fy,
+          'business_date': businessDateStr,
+        });
+
+        if (!printOnly && group.isCombined) {
+          billCovers.add({
+            'bill_id': primaryBillId,
+            'cover_id': share.cover.cover.id,
+            'cover_number': share.cover.cover.coverNumber,
+            'pax': share.cover.cover.pax < 1 ? 1 : share.cover.cover.pax,
+            'cover_subtotal': share.subtotal,
+          });
+        }
+      }
+    }
+
+    // One transaction: every cover's bill, the combined-bill links, the cover
+    // status and closing the table session succeed or fail together.
+    try {
+      await client.rpc(
+        'apply_bill_settlement',
+        params: {
+          'p_session_id': sessionId,
+          'p_updates': updates,
+          'p_bill_covers': billCovers,
+          'p_cover_ids': printOnly ? <String>[] : coverIds,
+          'p_print_only': printOnly,
+        },
+      );
+    } on PostgrestException catch (e) {
+      if (_isMissingFunctionError(e)) {
+        throw _needsSql('Step 5: apply_bill_settlement');
+      }
+      rethrow;
+    }
+
+    return (billNumber: displayBillNumber ?? '', billIds: affectedBillIds);
+  }
+
+  /// Marks a bill as reprinted (increments `print_count` and stamps `printed_at`)
+  /// with safe fallback if extended columns aren't created yet.
+  static Future<void> reprintBill(String billId) async {
+    int prevPrints = 0;
+    try {
+      final row = await client
+          .from('bill_master')
+          .select('print_count')
+          .eq('id', billId)
+          .maybeSingle();
+      prevPrints = (row?['print_count'] as num?)?.toInt() ?? 0;
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+    }
+
+    await _updateBillMasterRow(billId, {
+      'is_printed': true,
+      'printed_at': DateTime.now().toIso8601String(),
+      'print_count': prevPrints + 1,
+    });
   }
 
   static Future<List<Map<String, dynamic>>> getActiveKots(
@@ -1493,6 +2535,22 @@ class SupabaseService {
 
   static Future<void> updateKotStatus(String kotId, String status) async {
     await client.from('kot_master').update({'status': status}).eq('id', kotId);
+  }
+
+  /// Stamps `seen_at` the first time a kitchen screen acknowledges a ticket.
+  /// Best effort: before the Step 5 SQL the column doesn't exist, and a
+  /// missed stamp only means another screen may keep chiming.
+  static Future<void> markKotSeen(String kotId) async {
+    try {
+      await client
+          .from('kot_master')
+          .update({'seen_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('id', kotId)
+          .isFilter('seen_at', null);
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+      _noteMissing(const ['seen_at']);
+    }
   }
 
   static Future<void> updateKotItemStatus(

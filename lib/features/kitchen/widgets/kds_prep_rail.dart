@@ -15,7 +15,10 @@ class PrepDishSummary {
 List<PrepDishSummary> aggregateActivePrep(List<KotMaster> kots) {
   final map = <String, PrepDishSummary>{};
   for (final kot in kots) {
-    if (kot.status == KotStatus.done || kot.status == KotStatus.cancelled) {
+    // Cancel slips tell the kitchen to STOP — they are not work to prepare.
+    if (kot.status == KotStatus.done ||
+        kot.status == KotStatus.cancelled ||
+        kot.isCancel) {
       continue;
     }
     for (final item in kot.items) {

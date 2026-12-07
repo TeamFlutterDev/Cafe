@@ -62,6 +62,9 @@ class UserProfile {
   final String? avatarUrl;
   final bool isActive;
   final bool isLogin;
+  final bool isWaiterEligible;
+  final int? colorSlot;
+  final int sortOrder;
   final DateTime? lastLogin;
   final DateTime? createdAt;
 
@@ -77,6 +80,9 @@ class UserProfile {
     this.avatarUrl,
     this.isActive = true,
     this.isLogin = false,
+    this.isWaiterEligible = false,
+    this.colorSlot,
+    this.sortOrder = 0,
     this.lastLogin,
     this.createdAt,
   });
@@ -89,27 +95,35 @@ class UserProfile {
   bool get isCashier => role.toLowerCase() == 'cashier';
   bool get isWaiter => role.toLowerCase() == 'waiter';
   bool get isKitchen => role.toLowerCase() == 'kitchen';
+  bool get canBeAllocatedAsWaiter => isWaiterEligible || isWaiter;
 
-  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
-    id: json['id'] as String,
-    // The app owner has no company, so this can be null in the DB.
-    companyId: json['company_id'] as String? ?? '',
-    role: json['user_role'] as String? ?? 'cashier',
-    fullName: json['user_name'] as String? ?? '',
-    employeeCode: json['employee_code'] as String? ?? '',
-    username: json['username'] as String?,
-    phone: json['mob_number'] as String?,
-    email: json['user_email'] as String?,
-    avatarUrl: json['avatar_url'] as String?,
-    isActive: json['user_active'] as bool? ?? true,
-    isLogin: json['is_login'] as bool? ?? false,
-    lastLogin: json['last_login'] != null
-        ? DateTime.parse(json['last_login'] as String)
-        : null,
-    createdAt: json['created_at'] != null
-        ? DateTime.parse(json['created_at'] as String)
-        : null,
-  );
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    final role = json['user_role'] as String? ?? 'cashier';
+    return UserProfile(
+      id: json['id'] as String,
+      // The app owner has no company, so this can be null in the DB.
+      companyId: json['company_id'] as String? ?? '',
+      role: role,
+      fullName: json['user_name'] as String? ?? '',
+      employeeCode: json['employee_code'] as String? ?? '',
+      username: json['username'] as String?,
+      phone: json['mob_number'] as String?,
+      email: json['user_email'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
+      isActive: json['user_active'] as bool? ?? true,
+      isLogin: json['is_login'] as bool? ?? false,
+      isWaiterEligible:
+          json['is_waiter'] as bool? ?? (role.toLowerCase() == 'waiter'),
+      colorSlot: (json['color_slot'] as num?)?.toInt(),
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      lastLogin: json['last_login'] != null
+          ? DateTime.parse(json['last_login'] as String)
+          : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String)
+          : null,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -123,6 +137,9 @@ class UserProfile {
     'avatar_url': avatarUrl,
     'user_active': isActive,
     'is_login': isLogin,
+    'is_waiter': isWaiterEligible,
+    if (colorSlot != null) 'color_slot': colorSlot,
+    'sort_order': sortOrder,
   };
 }
 
@@ -142,6 +159,10 @@ class UserPermission {
   final bool canManageSettings;
   final bool canVoidItems;
   final bool canManageStock; // Inventory / Stock module (future-ready)
+  final bool canChangeWaiter;
+  final bool canGiveDiscount;
+  final bool canCancelItems;
+  final bool canReprint;
 
   UserPermission({
     required this.userId,
@@ -157,6 +178,10 @@ class UserPermission {
     this.canManageSettings = false,
     this.canVoidItems = false,
     this.canManageStock = false,
+    this.canChangeWaiter = true,
+    this.canGiveDiscount = true,
+    this.canCancelItems = true,
+    this.canReprint = true,
   });
 
   factory UserPermission.fromJson(Map<String, dynamic> json) => UserPermission(
@@ -173,6 +198,10 @@ class UserPermission {
     canManageSettings: json['can_manage_settings'] as bool? ?? false,
     canVoidItems: json['can_void_items'] as bool? ?? false,
     canManageStock: json['can_manage_stock'] as bool? ?? false,
+    canChangeWaiter: json['can_change_waiter'] as bool? ?? true,
+    canGiveDiscount: json['can_give_discount'] as bool? ?? true,
+    canCancelItems: json['can_cancel_items'] as bool? ?? true,
+    canReprint: json['can_reprint'] as bool? ?? true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -189,6 +218,10 @@ class UserPermission {
     'can_manage_settings': canManageSettings,
     'can_void_items': canVoidItems,
     'can_manage_stock': canManageStock,
+    'can_change_waiter': canChangeWaiter,
+    'can_give_discount': canGiveDiscount,
+    'can_cancel_items': canCancelItems,
+    'can_reprint': canReprint,
   };
 
   /// Full access — used for admins, who bypass per-module gating.
@@ -206,6 +239,10 @@ class UserPermission {
     canManageSettings: true,
     canVoidItems: true,
     canManageStock: true,
+    canChangeWaiter: true,
+    canGiveDiscount: true,
+    canCancelItems: true,
+    canReprint: true,
   );
 
   /// Sensible default access for a role, used when no explicit permission row
@@ -227,6 +264,10 @@ class UserPermission {
           canViewReports: true,
           canVoidItems: true,
           canManageStock: true,
+          canChangeWaiter: true,
+          canGiveDiscount: true,
+          canCancelItems: true,
+          canReprint: true,
         );
       case 'cashier':
         return UserPermission(
@@ -235,21 +276,40 @@ class UserPermission {
           canApplyDiscount: true,
           canManageTables: true,
           canViewReports: true,
+          canChangeWaiter: true,
+          canGiveDiscount: true,
+          canCancelItems: false,
+          canReprint: true,
         );
       case 'waiter':
         return UserPermission(
           userId: userId,
           canCreateBill: true,
           canManageTables: true,
+          canChangeWaiter: false,
+          canGiveDiscount: false,
+          canCancelItems: false,
+          canReprint: false,
         );
       case 'kitchen':
         return UserPermission(
           userId: userId,
           canCreateBill: false,
           canManageTables: true,
+          canChangeWaiter: false,
+          canGiveDiscount: false,
+          canCancelItems: false,
+          canReprint: false,
         );
       default:
-        return UserPermission(userId: userId, canCreateBill: true);
+        return UserPermission(
+          userId: userId,
+          canCreateBill: true,
+          canChangeWaiter: false,
+          canGiveDiscount: false,
+          canCancelItems: false,
+          canReprint: false,
+        );
     }
   }
 }
@@ -877,22 +937,40 @@ class CafeTable {
   final String companyId;
   final String tableNumber;
   final String? section;
+  final String? sectionId;
+  final String? allocatedWaiterId;
+  final int sortOrder;
   final int seatingCapacity;
   final bool isActive;
   final bool isOccupied;
   final double activeOrderTotal;
+  final String? activeSessionId;
+  final int activeCoverCount;
+  final String? activeSessionWaiterId;
+  final String? activeSessionWaiterName;
+  final bool hasPrintedBill;
+
+  /// When the active session was opened (used to sort/show how long the table
+  /// has been occupied). Null when the table is free.
+  final DateTime? occupiedSince;
 
   CafeTable({
     required this.id,
     required this.companyId,
     required this.tableNumber,
     this.section,
+    this.sectionId,
+    this.allocatedWaiterId,
+    this.sortOrder = 0,
     this.seatingCapacity = 2,
     this.isActive = true,
     this.isOccupied = false,
     this.activeOrderTotal = 0.0,
     this.activeSessionId,
     this.activeCoverCount = 0,
+    this.activeSessionWaiterId,
+    this.activeSessionWaiterName,
+    this.hasPrintedBill = false,
     this.occupiedSince,
   });
 
@@ -900,27 +978,70 @@ class CafeTable {
   String get status => isOccupied ? 'OCCUPIED' : 'FREE';
   bool get isFree => !isOccupied;
 
-  final String? activeSessionId;
-  final int activeCoverCount;
-
-  /// When the active session was opened (used to sort/show how long the table
-  /// has been occupied). Null when the table is free.
-  final DateTime? occupiedSince;
-
   factory CafeTable.fromJson(Map<String, dynamic> json) => CafeTable(
     id: json['id'] as String,
     companyId: json['company_id'] as String,
     tableNumber: json['table_number'] as String,
     section: json['section'] as String?,
+    sectionId: json['section_id'] as String?,
+    allocatedWaiterId: json['allocated_waiter_id'] as String?,
+    sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
     seatingCapacity: json['seating_capacity'] as int? ?? 2,
     isActive: json['is_active'] as bool? ?? true,
     isOccupied: json['is_occupied'] as bool? ?? false,
     activeOrderTotal: (json['active_order_total'] as num?)?.toDouble() ?? 0.0,
     activeSessionId: json['active_session_id'] as String?,
     activeCoverCount: json['active_cover_count'] as int? ?? 0,
+    activeSessionWaiterId: json['active_session_waiter_id'] as String?,
+    activeSessionWaiterName: json['active_session_waiter_name'] as String?,
+    hasPrintedBill: json['has_printed_bill'] as bool? ?? false,
     occupiedSince: json['occupied_since'] != null
         ? DateTime.tryParse(json['occupied_since'] as String)
         : null,
+  );
+
+  CafeTable copyWith({
+    String? tableNumber,
+    String? section,
+    String? sectionId,
+    String? allocatedWaiterId,
+    bool clearAllocatedWaiter = false,
+    int? sortOrder,
+    int? seatingCapacity,
+    bool? isActive,
+    bool? isOccupied,
+    double? activeOrderTotal,
+    String? activeSessionId,
+    int? activeCoverCount,
+    String? activeSessionWaiterId,
+    bool clearSessionWaiter = false,
+    String? activeSessionWaiterName,
+    bool? hasPrintedBill,
+    DateTime? occupiedSince,
+  }) => CafeTable(
+    id: id,
+    companyId: companyId,
+    tableNumber: tableNumber ?? this.tableNumber,
+    section: section ?? this.section,
+    sectionId: sectionId ?? this.sectionId,
+    allocatedWaiterId: clearAllocatedWaiter
+        ? null
+        : (allocatedWaiterId ?? this.allocatedWaiterId),
+    sortOrder: sortOrder ?? this.sortOrder,
+    seatingCapacity: seatingCapacity ?? this.seatingCapacity,
+    isActive: isActive ?? this.isActive,
+    isOccupied: isOccupied ?? this.isOccupied,
+    activeOrderTotal: activeOrderTotal ?? this.activeOrderTotal,
+    activeSessionId: activeSessionId ?? this.activeSessionId,
+    activeCoverCount: activeCoverCount ?? this.activeCoverCount,
+    activeSessionWaiterId: clearSessionWaiter
+        ? null
+        : (activeSessionWaiterId ?? this.activeSessionWaiterId),
+    activeSessionWaiterName: clearSessionWaiter
+        ? null
+        : (activeSessionWaiterName ?? this.activeSessionWaiterName),
+    hasPrintedBill: hasPrintedBill ?? this.hasPrintedBill,
+    occupiedSince: occupiedSince ?? this.occupiedSince,
   );
 }
 
@@ -1162,6 +1283,15 @@ class KotMaster {
   final List<KotItem> items;
   final DateTime? createdAt;
 
+  /// `order` (normal ticket) or `cancel` (a slip telling the kitchen to stop
+  /// making items). Rows from before the Step 5 SQL are always `order`.
+  final String kind;
+  final String? cancelReason;
+
+  /// When the kitchen first acknowledged the ticket (null = not yet).
+  final DateTime? seenAt;
+  final String? waiterId;
+
   KotMaster({
     required this.id,
     required this.companyId,
@@ -1176,7 +1306,13 @@ class KotMaster {
     this.isPrinted = false,
     this.items = const [],
     this.createdAt,
+    this.kind = 'order',
+    this.cancelReason,
+    this.seenAt,
+    this.waiterId,
   });
+
+  bool get isCancel => kind == 'cancel';
 
   bool get allDone =>
       items.isNotEmpty &&
@@ -1206,6 +1342,12 @@ class KotMaster {
     createdAt: json['created_at'] != null
         ? DateTime.parse(json['created_at'] as String)
         : null,
+    kind: json['kind'] as String? ?? 'order',
+    cancelReason: json['cancel_reason'] as String?,
+    seenAt: json['seen_at'] != null
+        ? DateTime.tryParse(json['seen_at'] as String)
+        : null,
+    waiterId: json['waiter_id'] as String?,
   );
 }
 

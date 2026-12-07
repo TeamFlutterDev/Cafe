@@ -41,6 +41,9 @@ void _setViewport(WidgetTester tester, Size size) {
 Future<ProviderContainer> _pumpLoginScreen(
   WidgetTester tester, {
   _FakeAuthNotifier? authNotifier,
+  bool? isLocalMode,
+  String? localServerLabel,
+  Future<void> Function()? onSwitchServer,
 }) async {
   final notifier = authNotifier ?? _FakeAuthNotifier();
   late ProviderContainer container;
@@ -56,7 +59,11 @@ Future<ProviderContainer> _pumpLoginScreen(
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-            home: const LoginScreen(),
+            home: LoginScreen(
+              isLocalMode: isLocalMode,
+              localServerLabel: localServerLabel,
+              onSwitchServer: onSwitchServer,
+            ),
           );
         },
       ),
@@ -181,5 +188,24 @@ void main() {
 
     expect(darkBytes.lengthInBytes, greaterThan(0));
     expect(lightBytes.lengthInBytes, greaterThan(0));
+  });
+
+  testWidgets('Local mode hides company registration and shows server switch', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(1280, 800));
+    var switched = false;
+    await _pumpLoginScreen(
+      tester,
+      isLocalMode: true,
+      localServerLabel: '127.0.0.1:3306 / cafe',
+      onSwitchServer: () async => switched = true,
+    );
+
+    expect(find.text('Register your company'), findsNothing);
+    expect(find.text('127.0.0.1:3306 / cafe'), findsOneWidget);
+    await tester.tap(find.text('Change server'));
+    await tester.pump();
+    expect(switched, isTrue);
   });
 }

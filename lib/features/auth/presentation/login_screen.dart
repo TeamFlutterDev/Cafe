@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/local/app_bootstrap.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../providers/providers.dart';
+import '../../setup/setup_pin_dialog.dart';
 import 'company_registration_screen.dart';
 import 'widgets/login_visuals.dart';
 
@@ -19,7 +22,17 @@ export 'widgets/login_visuals.dart'
         ScaleButton;
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.isLocalMode,
+    this.localServerLabel,
+    this.onSwitchServer,
+  });
+
+  /// Overrides [AppBootstrap.isLocalMode] in tests.
+  final bool? isLocalMode;
+  final String? localServerLabel;
+  final Future<void> Function()? onSwitchServer;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -547,33 +560,75 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .fadeIn(delay: 400.ms, duration: 380.ms)
           .moveY(begin: 12, end: 0, curve: Curves.easeOutCubic),
       const SizedBox(height: 20),
-      Center(
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              'New here?',
-              style: GoogleFonts.outfit(fontSize: 13, color: p.inkMuted),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const CompanyRegistrationScreen(),
+      if (widget.isLocalMode ?? AppBootstrap.isLocalMode)
+        _buildLocalServerFooter(p)
+      else
+        Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'New here?',
+                style: GoogleFonts.outfit(fontSize: 13, color: p.inkMuted),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const CompanyRegistrationScreen(),
+                  ),
+                ),
+                child: Text(
+                  'Register your company',
+                  style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: p.brand,
+                  ),
                 ),
               ),
+            ],
+          ),
+        ).animate().fadeIn(delay: 460.ms, duration: 380.ms),
+    ];
+  }
+
+  Widget _buildLocalServerFooter(LoginPalette p) {
+    final cfg = activeLocalDb?.config;
+    final label = widget.localServerLabel ??
+        (cfg != null ? '${cfg.host}:${cfg.port} / ${cfg.database}' : 'Local server');
+    return Center(
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        children: [
+          Icon(Icons.storage_rounded, size: 14, color: p.inkMuted),
+          Text(
+            label,
+            style: GoogleFonts.outfit(fontSize: 12.5, color: p.inkMuted),
+          ),
+          if (!kIsWeb)
+            TextButton(
+              onPressed: () async {
+                if (widget.onSwitchServer != null) {
+                  await widget.onSwitchServer!();
+                  return;
+                }
+                final ok = await showSetupPinDialog(context);
+                if (ok) await AppBootstrap.resetToSetup();
+              },
               child: Text(
-                'Register your company',
+                'Change server',
                 style: GoogleFonts.outfit(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: p.brand,
                 ),
               ),
             ),
-          ],
-        ),
-      ).animate().fadeIn(delay: 460.ms, duration: 380.ms),
-    ];
+        ],
+      ),
+    ).animate().fadeIn(delay: 460.ms, duration: 380.ms);
   }
 }

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../local/local_db.dart';
+
 // ─── Error Types ──────────────────────────────────────────────────────────────
 
 enum ApiErrorType { network, timeout, serverError, clientError, unknown }
@@ -17,9 +19,13 @@ class ApiException implements Exception {
   String get userMessage {
     switch (type) {
       case ApiErrorType.network:
-        return 'No internet. Check your connection and retry.';
+        return message.isNotEmpty
+            ? message
+            : 'No internet. Check your connection and retry.';
       case ApiErrorType.timeout:
-        return 'Request timed out. Please try again.';
+        return message.isNotEmpty
+            ? message
+            : 'Request timed out. Please try again.';
       case ApiErrorType.serverError:
         return 'Server error (${code ?? '500'}). Try again in a moment.';
       case ApiErrorType.clientError:
@@ -54,6 +60,22 @@ class ApiException implements Exception {
 
 ApiException _classify(Object e) {
   if (e is ApiException) return e;
+  if (e is LocalDbException) {
+    final lower = e.message.toLowerCase();
+    if (lower.contains('reach') || lower.contains('connect')) {
+      return ApiException(ApiErrorType.network, e.message);
+    }
+    if (lower.contains('answer in time') || lower.contains('timed out')) {
+      return ApiException(ApiErrorType.timeout, e.message);
+    }
+    return ApiException(ApiErrorType.clientError, e.message);
+  }
+  if (e is UnsupportedError) {
+    return ApiException(
+      ApiErrorType.clientError,
+      e.message ?? 'This feature is not available in Local mode yet.',
+    );
+  }
   if (e is SocketException) {
     return ApiException(ApiErrorType.network, e.message);
   }

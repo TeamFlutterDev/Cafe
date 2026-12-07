@@ -10,6 +10,7 @@ import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/network_check.dart' as net;
 import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
+import '../../../models/waiter.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
 
@@ -28,6 +29,7 @@ class TableMasterScreen extends ConsumerStatefulWidget {
 class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
   bool _isLoading = false;
   List<CafeTable> _tables = [];
+  List<UserProfile> _waiters = [];
 
   /// Section pick-list. Empty until the Step 2 SQL is run — the editor then
   /// keeps the old typed field with preset chips.
@@ -75,17 +77,22 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
       if (!await _hasNetwork()) throw const SocketException('offline');
       final user = ref.read(authStateProvider).value;
       if (user == null) return;
-      final data = await Backend.getTables(
-        user.companyId,
-      ).timeout(const Duration(seconds: 15));
-      final sections = await _loadSections(
-        user.companyId,
-      ).timeout(const Duration(seconds: 15));
+      final results = await Future.wait<dynamic>([
+        Backend.getTables(user.companyId).timeout(const Duration(seconds: 15)),
+        _loadSections(user.companyId).timeout(const Duration(seconds: 15)),
+        Backend.getUsersForCompany(
+          user.companyId,
+        ).timeout(const Duration(seconds: 15)),
+      ]);
       if (!mounted) return;
+      final data = results[0] as List<Map<String, dynamic>>;
+      final sections = results[1] as List<TableSection>;
+      final usersRaw = results[2] as List<Map<String, dynamic>>;
       setState(() {
         _tables = data.map((e) => CafeTable.fromJson(e)).toList()
           ..sort(_compareTables);
         _sections = sections;
+        _waiters = activeWaitersFrom(usersRaw.map(UserProfile.fromJson));
       });
     } on TimeoutException {
       if (mounted) setState(() => _loadError = 'timeout');
@@ -98,12 +105,15 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     }
   }
 
-  /// Numeric-aware sort within a section so Table 2 comes before Table 10.
+  /// Sort order first (when set), then numeric-aware so Table 2 comes before Table 10.
   int _compareTables(CafeTable a, CafeTable b) {
     final secA = (a.section ?? 'Main').toLowerCase();
     final secB = (b.section ?? 'Main').toLowerCase();
     final bySection = secA.compareTo(secB);
     if (bySection != 0) return bySection;
+    final oa = a.sortOrder > 0 ? a.sortOrder : 999999;
+    final ob = b.sortOrder > 0 ? b.sortOrder : 999999;
+    if (oa != ob) return oa.compareTo(ob);
     final na = int.tryParse(a.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
     final nb = int.tryParse(b.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
     if (na != null && nb != null) return na.compareTo(nb);
@@ -137,6 +147,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     required String tableNumber,
     required String section,
     required int capacity,
+    required int sortOrder,
+    required String? allocatedWaiterId,
     required bool isActive,
   }) async {
     if (!await _checkNetworkAndWarn()) return false;
@@ -165,6 +177,9 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           tableNumber: tableNumber,
           section: section,
           sectionId: _sectionIdFor(section),
+          allocatedWaiterId: allocatedWaiterId,
+          setAllocatedWaiter: true,
+          sortOrder: sortOrder,
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -174,6 +189,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           tableNumber: tableNumber,
           section: section,
           sectionId: _sectionIdFor(section),
+          allocatedWaiterId: allocatedWaiterId,
+          sortOrder: sortOrder,
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -291,6 +308,12 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
       title: 'Table Master',
       subtitle: 'Lay out your floor. Tables here appear in Tables & KOT.',
       actions: [
+        if (_tables.isNotEmpty)
+          AdminButton(
+            label: 'Allocate waiters',
+            icon: Icons.badge_outlined,
+            onPressed: _isLoading ? null : _openBulkAllocation,
+          ),
         AdminButton(
           label: 'Refresh',
           icon: Icons.refresh_rounded,
@@ -304,6 +327,24 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _openBulkAllocation() async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _BulkAllocationDialog(
+        companyId: user.companyId,
+        tables: _tables,
+        waiters: _waiters,
+      ),
+    );
+    if (saved == true && mounted) {
+      ref.invalidate(tablesProvider(user.companyId));
+      _showSuccess('Waiter allocations saved.');
+      await _loadTables();
+    }
   }
 
   List<Widget> _content(bool wide) {
@@ -492,11 +533,46 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
                   '${table.seatingCapacity} seats · $state',
                   style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
                 ),
+                if (table.allocatedWaiterId != null) ...[
+                  const SizedBox(height: 6),
+                  _waiterChipInfo(t, table),
+                ],
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _waiterChipInfo(AdminTokens t, CafeTable table) {
+    final resolved = resolveTableWaiter(table, _waiters);
+    final name = resolved.name;
+    if (name == null) return const SizedBox.shrink();
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: resolved.color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: t.text,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -593,6 +669,7 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
                 if (s.isActive || s.name == table?.section) s.name,
             ],
       pickOnly: _sections.isNotEmpty,
+      waiters: _waiters,
       existingNumbers: _tables
           .where((x) => x.id != table?.id)
           .map((x) => x.tableNumber.toLowerCase())
@@ -603,6 +680,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
             required tableNumber,
             required section,
             required capacity,
+            required sortOrder,
+            required allocatedWaiterId,
             required isActive,
           }) async {
             final ok = await _saveTable(
@@ -610,6 +689,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
               tableNumber: tableNumber,
               section: section,
               capacity: capacity,
+              sortOrder: sortOrder,
+              allocatedWaiterId: allocatedWaiterId,
               isActive: isActive,
             );
             if (ok) onDone();
@@ -752,6 +833,7 @@ class _TableEditor extends StatefulWidget {
     required this.initialSection,
     required this.sectionPresets,
     required this.pickOnly,
+    required this.waiters,
     required this.existingNumbers,
     required this.onSave,
     required this.onCancel,
@@ -760,6 +842,7 @@ class _TableEditor extends StatefulWidget {
   final CafeTable? existing;
   final String? initialSection;
   final List<String> sectionPresets;
+  final List<UserProfile> waiters;
 
   /// True when sections come from the master list: pick a chip, no typing.
   final bool pickOnly;
@@ -768,6 +851,8 @@ class _TableEditor extends StatefulWidget {
     required String tableNumber,
     required String section,
     required int capacity,
+    required int sortOrder,
+    required String? allocatedWaiterId,
     required bool isActive,
   })
   onSave;
@@ -781,8 +866,10 @@ class _TableEditorState extends State<_TableEditor> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _numberController;
   late final TextEditingController _sectionController;
+  late final TextEditingController _orderController;
   late int _capacity;
   late bool _isActive;
+  String? _allocatedWaiterId;
   bool _saving = false;
 
   static const _quickCapacities = [2, 4, 6, 8];
@@ -800,14 +887,19 @@ class _TableEditorState extends State<_TableEditor> {
               ? widget.sectionPresets.first
               : 'Main'),
     );
+    _orderController = TextEditingController(
+      text: (e?.sortOrder ?? 0) > 0 ? '${e!.sortOrder}' : '',
+    );
     _capacity = e?.seatingCapacity ?? 4;
     _isActive = e?.isActive ?? true;
+    _allocatedWaiterId = e?.allocatedWaiterId;
   }
 
   @override
   void dispose() {
     _numberController.dispose();
     _sectionController.dispose();
+    _orderController.dispose();
     super.dispose();
   }
 
@@ -819,6 +911,8 @@ class _TableEditorState extends State<_TableEditor> {
       tableNumber: _numberController.text.trim(),
       section: _sectionController.text.trim(),
       capacity: _capacity,
+      sortOrder: int.tryParse(_orderController.text.trim()) ?? 0,
+      allocatedWaiterId: _allocatedWaiterId,
       isActive: _isActive,
     );
     // On success the parent closes/replaces this editor; on failure it stays
@@ -886,27 +980,47 @@ class _TableEditorState extends State<_TableEditor> {
             ],
           ),
           const SizedBox(height: 18),
-          AdminField(
-            label: 'Table name',
-            child: TextFormField(
-              controller: _numberController,
-              textCapitalization: TextCapitalization.characters,
-              inputFormatters: [
-                FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                LengthLimitingTextInputFormatter(10),
-              ],
-              onChanged: (_) => setState(() {}),
-              style: GoogleFonts.inter(fontSize: 14, color: t.text),
-              decoration: adminInputDecoration(t, hint: 'e.g. T4'),
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                if (s.isEmpty) return 'Required';
-                if (widget.existingNumbers.contains(s.toLowerCase())) {
-                  return 'Table "$s" already exists';
-                }
-                return null;
-              },
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: AdminField(
+                  label: 'Table name',
+                  child: TextFormField(
+                    controller: _numberController,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                      LengthLimitingTextInputFormatter(10),
+                    ],
+                    onChanged: (_) => setState(() {}),
+                    style: GoogleFonts.inter(fontSize: 14, color: t.text),
+                    decoration: adminInputDecoration(t, hint: 'e.g. T4'),
+                    validator: (v) {
+                      final s = v?.trim() ?? '';
+                      if (s.isEmpty) return 'Required';
+                      if (widget.existingNumbers.contains(s.toLowerCase())) {
+                        return 'Table "$s" already exists';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: AdminTextField(
+                  label: 'Order',
+                  controller: _orderController,
+                  hint: 'Auto',
+                  maxLength: 3,
+                  keyboardType: TextInputType.number,
+                  formatters: [FilteringTextInputFormatter.digitsOnly],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           AdminField(
@@ -974,6 +1088,40 @@ class _TableEditorState extends State<_TableEditor> {
             ],
           ),
           const SizedBox(height: 18),
+          Text('ALLOCATED WAITER', style: adminLabelStyle(t)),
+          const SizedBox(height: 4),
+          Text(
+            'Used in “One main system” mode. Stays until changed.',
+            style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _waiterChip(
+                label: 'No waiter',
+                selected: _allocatedWaiterId == null,
+                dotColor: kNoWaiterColor,
+                onTap: () => setState(() => _allocatedWaiterId = null),
+              ),
+              for (final w in widget.waiters)
+                _waiterChip(
+                  label: w.fullName,
+                  selected: _allocatedWaiterId == w.id,
+                  dotColor: effectiveWaiterColor(w, widget.waiters),
+                  onTap: () => setState(() => _allocatedWaiterId = w.id),
+                ),
+            ],
+          ),
+          if (widget.waiters.isEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Mark staff as “Is waiter” in User Master to assign tables here.',
+              style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+            ),
+          ],
+          const SizedBox(height: 18),
           AdminSwitchTile(
             title: 'Active',
             subtitle: 'Inactive tables are hidden from billing',
@@ -996,6 +1144,48 @@ class _TableEditorState extends State<_TableEditor> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _waiterChip({
+    required String label,
+    required bool selected,
+    required Color dotColor,
+    required VoidCallback onTap,
+  }) {
+    final t = AdminTokens.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? t.selectedTint : t.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AdminTokens.primary : t.inputBorder,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? t.accentText : t.text,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1045,6 +1235,197 @@ class _TableEditorState extends State<_TableEditor> {
         ),
         child: Icon(icon, size: 20, color: onTap == null ? t.muted : t.text),
       ),
+    );
+  }
+}
+
+// ─── Bulk table → waiter allocation dialog ───────────────────────────────────
+
+class _BulkAllocationDialog extends StatefulWidget {
+  const _BulkAllocationDialog({
+    required this.companyId,
+    required this.tables,
+    required this.waiters,
+  });
+
+  final String companyId;
+  final List<CafeTable> tables;
+  final List<UserProfile> waiters;
+
+  @override
+  State<_BulkAllocationDialog> createState() => _BulkAllocationDialogState();
+}
+
+class _BulkAllocationDialogState extends State<_BulkAllocationDialog> {
+  late final Map<String, String?> _selected = {
+    for (final t in widget.tables) t.id: t.allocatedWaiterId,
+  };
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final changed = [
+      for (final t in widget.tables)
+        if (_selected[t.id] != t.allocatedWaiterId) t,
+    ];
+    if (changed.isEmpty) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      for (final table in changed) {
+        final wid = _selected[table.id];
+        final waiter = wid == null
+            ? null
+            : widget.waiters.where((w) => w.id == wid).firstOrNull;
+        await Backend.assignTableWaiter(
+          companyId: widget.companyId,
+          tableId: table.id,
+          waiterId: wid,
+          waiterName: waiter?.fullName,
+          sessionId: table.activeSessionId,
+        ).timeout(const Duration(seconds: 15));
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        AppFeedback.error(context, e);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    return AlertDialog(
+      backgroundColor: t.surface,
+      title: Text('Table allocation', style: adminHeadingStyle(t)),
+      content: SizedBox(
+        width: 560,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Assign a waiter to each table (stays until changed). '
+              'Changing an occupied table moves its running order too.',
+              style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+            ),
+            const SizedBox(height: 12),
+            if (widget.waiters.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  'No waiters yet. Mark staff as “Is waiter” in User Master first.',
+                  style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.tables.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: t.border),
+                  itemBuilder: (_, i) {
+                    final table = widget.tables[i];
+                    final val = _selected[table.id];
+                    final validVal = widget.waiters.any((w) => w.id == val)
+                        ? val
+                        : null;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 90,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  table.tableNumber,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: t.text,
+                                  ),
+                                ),
+                                Text(
+                                  table.section ?? 'Main',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color: t.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String?>(
+                              key: ValueKey('alloc-${table.id}-$validVal'),
+                              initialValue: validVal,
+                              isExpanded: true,
+                              decoration: adminInputDecoration(t, compact: true),
+                              items: [
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('— No waiter —'),
+                                ),
+                                for (final w in widget.waiters)
+                                  DropdownMenuItem<String?>(
+                                    value: w.id,
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 9,
+                                          height: 9,
+                                          decoration: BoxDecoration(
+                                            color: effectiveWaiterColor(
+                                              w,
+                                              widget.waiters,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            w.fullName,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) =>
+                                  setState(() => _selected[table.id] = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        AdminButton(
+          label: 'Cancel',
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+        ),
+        AdminButton(
+          label: 'Save allocations',
+          primary: true,
+          loading: _saving,
+          onPressed: widget.waiters.isEmpty ? null : _save,
+        ),
+      ],
     );
   }
 }

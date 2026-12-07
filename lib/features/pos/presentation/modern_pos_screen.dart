@@ -11,6 +11,7 @@ import '../../../core/utils/api_helper.dart';
 import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/window_class.dart';
 import '../../../models/models.dart';
+import '../widgets/menu_timing_chip.dart';
 import '../../../providers/providers.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/services/local_parser_service.dart';
@@ -305,7 +306,13 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
         children: [
           itemGroupsAsync.when(
             data: (items) {
-              final groups = _activeGroups(items);
+              final allGroups = _activeGroups(items);
+              // Menu timings: while not searching, list only the running
+              // timing's groups plus all-day groups. Search shows everything.
+              final timing = watchMenuTiming(ref, user.companyId);
+              final groups = (timing.isConfigured && _searchQuery.isEmpty)
+                  ? allGroups.where((g) => timing.showsInGrid(g.id)).toList()
+                  : allGroups;
               if (groups.isEmpty) {
                 return _fixedTopBar(isDark, user, _buildEmptyState(isDark));
               }
@@ -317,6 +324,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
                 isDark,
                 showImages,
                 user,
+                timing,
               );
             },
             loading: () =>
@@ -423,7 +431,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     bool isDark,
     bool showImages,
     UserProfile user,
+    MenuTimingView timing,
   ) {
+    // Searching with timings on looks across every group (out-of-time items
+    // are greyed but can still be added), whichever view is active.
+    final searchAcrossAll = timing.isConfigured && _searchQuery.isNotEmpty;
     return SafeArea(
       bottom: false,
       child: Column(
@@ -439,17 +451,38 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
           ),
           // Sticky search (+ group chips) — never scrolls; takes the app bar's
           // place once it collapses.
-          if (_groupView) _buildPosGroupSelector(groups, selected, isDark),
+          if (timing.isConfigured)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: MenuTimingChip(companyId: user.companyId),
+              ),
+            ),
+          if (_groupView && !searchAcrossAll)
+            _buildPosGroupSelector(groups, selected, isDark),
           _buildSearchBar(isDark),
           // Grid — the only scrolling area; its offset drives the collapse.
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: _handleMenuScroll,
-              child: _groupView
+              child: (_groupView && !searchAcrossAll)
                   // Only the selected group's selling items.
-                  ? _buildGroupVariantGrid(selected, cart, isDark, showImages)
+                  ? _buildGroupVariantGrid(
+                      selected,
+                      cart,
+                      isDark,
+                      showImages,
+                      timing,
+                    )
                   // Every selling item across all groups.
-                  : _buildAllVariantsGrid(groups, cart, isDark, showImages),
+                  : _buildAllVariantsGrid(
+                      groups,
+                      cart,
+                      isDark,
+                      showImages,
+                      timing,
+                    ),
             ),
           ),
         ],
@@ -1038,6 +1071,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     List<CartItem> cart,
     bool isDark,
     bool showImages,
+    MenuTimingView timing,
   ) {
     // Only active + available selling items, already sorted by the model.
     final variants = group.sellableVariants.where((v) {
@@ -1063,19 +1097,22 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
 
         return _animateOnce(
           '${group.id}:${v.id}',
-          _menuTile(
-            name: v.isDefaultName ? group.itemName : v.variantName,
-            // Pricing inheritance resolved by the group (single source).
-            price: group.effectiveRateFor(v),
-            foodType: v.foodType,
-            imageUrl: v.imageUrl ?? group.imageUrl,
-            cartCount: cartItem.qty,
-            isAvailable: v.isActive && v.isAvailable,
-            onTap: () => _triggerCartAnimation(group, v),
-            onRemove: () => ref
-                .read(cartProvider(null).notifier)
-                .decrementQty(group.id, v.id),
-            showImages: showImages,
+          OutOfTimeMark(
+            outOfTime: timing.isOutOfTime(group.id),
+            child: _menuTile(
+              name: v.isDefaultName ? group.itemName : v.variantName,
+              // Pricing inheritance resolved by the group (single source).
+              price: group.effectiveRateFor(v),
+              foodType: v.foodType,
+              imageUrl: v.imageUrl ?? group.imageUrl,
+              cartCount: cartItem.qty,
+              isAvailable: v.isActive && v.isAvailable,
+              onTap: () => _triggerCartAnimation(group, v),
+              onRemove: () => ref
+                  .read(cartProvider(null).notifier)
+                  .decrementQty(group.id, v.id),
+              showImages: showImages,
+            ),
           ),
           stagger: index,
         );
@@ -1144,6 +1181,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
     List<CartItem> cart,
     bool isDark,
     bool showImages,
+    MenuTimingView timing,
   ) {
     // Flatten every sellable selling item across all groups, keeping its
     // owning group for pricing/image/food-type resolution.
@@ -1174,18 +1212,21 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen>
 
         return _animateOnce(
           '${group.id}:${v.id}',
-          _menuTile(
-            name: v.isDefaultName ? group.itemName : v.variantName,
-            price: group.effectiveRateFor(v),
-            foodType: v.foodType,
-            imageUrl: v.imageUrl ?? group.imageUrl,
-            cartCount: cartItem.qty,
-            isAvailable: v.isActive && v.isAvailable,
-            onTap: () => _triggerCartAnimation(group, v),
-            onRemove: () => ref
-                .read(cartProvider(null).notifier)
-                .decrementQty(group.id, v.id),
-            showImages: showImages,
+          OutOfTimeMark(
+            outOfTime: timing.isOutOfTime(group.id),
+            child: _menuTile(
+              name: v.isDefaultName ? group.itemName : v.variantName,
+              price: group.effectiveRateFor(v),
+              foodType: v.foodType,
+              imageUrl: v.imageUrl ?? group.imageUrl,
+              cartCount: cartItem.qty,
+              isAvailable: v.isActive && v.isAvailable,
+              onTap: () => _triggerCartAnimation(group, v),
+              onRemove: () => ref
+                  .read(cartProvider(null).notifier)
+                  .decrementQty(group.id, v.id),
+              showImages: showImages,
+            ),
           ),
           stagger: index,
         );

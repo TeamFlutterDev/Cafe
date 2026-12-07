@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/backend/backend.dart';
+import '../../core/services/device_settings_service.dart';
 import '../../core/utils/api_helper.dart';
 import '../../core/widgets/shell_menu_button.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
+import 'kitchen_alerts.dart';
 import 'widgets/kds_prep_rail.dart';
 import 'widgets/kds_style.dart';
 import 'widgets/kds_ticket_card.dart';
@@ -37,7 +39,18 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   int _tickCount = 0;
 
   bool _compact = false;
-  bool _chimeOn = true;
+
+  /// Chime / sound choices saved on THIS device (Settings → Kitchen).
+  DeviceSettings _device = const DeviceSettings();
+
+  /// Minutes after which a waiting ticket turns red (company setting).
+  int _lateMinutes = 15;
+
+  /// Tickets that arrived while this screen was open and haven't been
+  /// acknowledged yet (the chime repeats for these when that setting is on).
+  final Set<String> _ringing = {};
+  final Set<String> _seenLocally = {};
+  DateTime? _lastRepeat;
   bool _sortUrgentFirst = true;
   bool _showPrepRail = true;
   _KdsView _view = _KdsView.grid;
@@ -57,14 +70,72 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     Future.microtask(() {
       if (mounted) ref.invalidate(activeKotsProvider(widget.companyId));
     });
+    unawaited(_loadDevice());
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       _clock.value = DateTime.now();
       _tickCount++;
       if (_tickCount % 20 == 0) {
         ref.invalidate(activeKotsProvider(widget.companyId));
+        // Pick up sound changes made in Settings meanwhile.
+        unawaited(_loadDevice());
       }
+      _repeatChimeIfUnseen();
     });
+  }
+
+  Future<void> _loadDevice() async {
+    try {
+      final d = await DeviceSettingsService.load();
+      final changed =
+          d.kitchenChimeEnabled != _device.kitchenChimeEnabled ||
+          d.kitchenChimeSound != _device.kitchenChimeSound ||
+          d.kitchenCancelSound != _device.kitchenCancelSound ||
+          d.repeatChimeUntilSeen != _device.repeatChimeUntilSeen;
+      if (mounted && changed) setState(() => _device = d);
+    } catch (e) {
+      // Keep the defaults if local settings can't be read.
+      debugPrint('Kitchen device settings unavailable: $e');
+    }
+  }
+
+  void _toggleChime() {
+    final next = _device.copyWith(
+      kitchenChimeEnabled: !_device.kitchenChimeEnabled,
+    );
+    setState(() => _device = next);
+    unawaited(DeviceSettingsService.save(next));
+  }
+
+  /// The kitchen has acknowledged this ticket: stop its repeating chime here
+  /// and (best effort) on every other kitchen screen.
+  void _markSeen(KotMaster kot) {
+    _seenLocally.add(kot.id);
+    _ringing.remove(kot.id);
+    if (kot.seenAt == null) {
+      unawaited(Backend.markKotSeen(kot.id).catchError((Object _) {}));
+    }
+  }
+
+  void _repeatChimeIfUnseen() {
+    if (_ringing.isEmpty) return;
+    final active = _activeFloorKots(
+      ref.read(activeKotsProvider(widget.companyId)).value ?? const [],
+    );
+    final ringing = stillRinging(_ringing, active, seenLocally: _seenLocally);
+    _ringing
+      ..clear()
+      ..addAll(ringing);
+    final now = DateTime.now();
+    if (ringing.isEmpty ||
+        !_device.repeatChimeUntilSeen ||
+        !_device.kitchenChimeEnabled ||
+        !repeatChimeDue(_lastRepeat, now)) {
+      return;
+    }
+    _lastRepeat = now;
+    final anyCancel = active.any((k) => ringing.contains(k.id) && k.isCancel);
+    unawaited(_playSound(alertSoundAsset(_device, isCancel: anyCancel)));
   }
 
   @override
@@ -84,27 +155,49 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     if (previous == null) return;
 
     final added = kots.where((k) => !previous.contains(k.id)).toList();
-    if (added.isNotEmpty && _chimeOn && mounted) {
-      unawaited(_playChime());
-      final label = added.length == 1
-          ? 'New order ${added.first.kotNumber} fired to kitchen!'
-          : '${added.length} new orders fired to kitchen!';
-      AppFeedback.success(context, label);
+    final arrivals = classifyArrivals(added);
+    if (arrivals.isEmpty || !_device.kitchenChimeEnabled || !mounted) return;
+
+    // A CANCEL slip gets the (different) cancel alert so it isn't missed.
+    unawaited(
+      _playSound(
+        alertSoundAsset(_device, isCancel: arrivals.cancels.isNotEmpty),
+      ),
+    );
+    _lastRepeat = DateTime.now();
+    _ringing.addAll(added.map((k) => k.id));
+
+    if (arrivals.cancels.isNotEmpty) {
+      final c = arrivals.cancels.first;
+      final where = (c.tableName ?? '').isEmpty ? '' : ' · Table ${c.tableName}';
+      AppFeedback.warn(
+        context,
+        'CANCEL ${c.kotNumber}$where — stop making these items',
+      );
+    }
+    if (arrivals.orders.isNotEmpty) {
+      AppFeedback.success(
+        context,
+        arrivals.orders.length == 1
+            ? 'New order ${arrivals.orders.first.kotNumber} fired to kitchen!'
+            : '${arrivals.orders.length} new orders fired to kitchen!',
+      );
     }
   }
 
-  Future<void> _playChime() async {
+  Future<void> _playSound(String asset) async {
     try {
       final player = _chimePlayer ??= AudioPlayer();
       await player.stop();
-      await player.play(AssetSource('sounds/ding_dong.wav'));
+      await player.play(AssetSource(asset));
     } catch (e) {
       // A missing sound must not block the new-order message.
-      debugPrint('Kitchen chime failed: $e');
+      debugPrint('Kitchen sound failed: $e');
     }
   }
 
   Future<void> _advanceKot(KotMaster kot, String newStatus) async {
+    _markSeen(kot);
     try {
       final futures = <Future<void>>[
         Backend.updateKotStatus(kot.id, newStatus),
@@ -154,6 +247,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   Future<void> _cycleItem(KotMaster kot, KotItem item) async {
+    _markSeen(kot);
     final nextItemStatus = switch (item.status) {
       KotItemStatus.pending => KotItemStatus.inProgress,
       KotItemStatus.inProgress => KotItemStatus.done,
@@ -178,6 +272,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   void _bumpKot(KotMaster kot) {
+    _markSeen(kot);
     setState(() {
       _bumpedIds.add(kot.id);
       _bumpedHistory.removeWhere((k) => k.id == kot.id);
@@ -209,7 +304,9 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     final q = _searchQuery.trim().toLowerCase();
     final filtered = active.where((k) {
       if (_filter == 'urgent') {
-        if (computeSlaTier(k, now) != SlaTier.urgent) return false;
+        if (computeSlaTier(k, now, lateMinutes: _lateMinutes) != SlaTier.urgent) {
+          return false;
+        }
       } else if (_filter != 'all' && k.status != _filter) {
         return false;
       }
@@ -247,6 +344,9 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     );
 
     final t = KdsTokens.of(context);
+    _lateMinutes =
+        ref.watch(companySettingsProvider(widget.companyId)).value?.kotLateMinutes ??
+        _lateMinutes;
     final kotsAsync = ref.watch(activeKotsProvider(widget.companyId));
     final activeKots = _activeFloorKots(kotsAsync.value ?? const []);
     final prepItems = aggregateActivePrep(activeKots);
@@ -340,7 +440,9 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     final now = _clock.value;
 
     final urgentCount = activeKots
-        .where((k) => computeSlaTier(k, now) == SlaTier.urgent)
+        .where(
+          (k) => computeSlaTier(k, now, lateMinutes: _lateMinutes) == SlaTier.urgent,
+        )
         .length;
     final dated = activeKots.where((k) => k.createdAt != null).toList();
     final avgSecs = dated.isEmpty
@@ -484,11 +586,15 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                 ),
               _toolButton(
                 t,
-                icon: _chimeOn ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                label: compactHeader ? null : (_chimeOn ? 'Chime On' : 'Muted'),
-                active: _chimeOn,
+                icon: _device.kitchenChimeEnabled
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                label: compactHeader
+                    ? null
+                    : (_device.kitchenChimeEnabled ? 'Chime On' : 'Muted'),
+                active: _device.kitchenChimeEnabled,
                 tooltip: 'Play sound alert when new KOT arrives',
-                onTap: () => setState(() => _chimeOn = !_chimeOn),
+                onTap: _toggleChime,
               ),
               _toolButton(
                 t,
@@ -598,7 +704,9 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     final fire = activeKots.where((k) => k.status == KotStatus.inProgress).length;
     final done = activeKots.where((k) => k.status == KotStatus.done).length;
     final urgent = activeKots
-        .where((k) => computeSlaTier(k, now) == SlaTier.urgent)
+        .where(
+          (k) => computeSlaTier(k, now, lateMinutes: _lateMinutes) == SlaTier.urgent,
+        )
         .length;
 
     final tabs = [
@@ -606,7 +714,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       (KotStatus.pending, 'Queued', pending, t.pending, t.pendingBg),
       (KotStatus.inProgress, 'On Fire', fire, t.fire, t.fireBg),
       (KotStatus.done, 'Ready / Pass', done, t.ready, t.readyBg),
-      ('urgent', 'Urgent 10m+', urgent, t.urgent, t.urgentBg),
+      ('urgent', 'Urgent ${_lateMinutes}m+', urgent, t.urgent, t.urgentBg),
     ];
 
     final showViewSwitch = availWidth >= 780;
@@ -1042,6 +1150,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       onStepBackKot: () => _stepBackKot(kot),
       onBumpKot: () => _bumpKot(kot),
       onCycleItem: (item) => _cycleItem(kot, item),
+      lateMinutes: _lateMinutes,
+      onSeen: () => _markSeen(kot),
     );
   }
 
