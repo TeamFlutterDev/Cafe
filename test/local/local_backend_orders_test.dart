@@ -146,6 +146,33 @@ void main() {
       });
     });
 
+    group('devices saving at the same moment', () {
+      List<CartItem> coffee() => [e.cart(e.coffee, e.coffee.variants.first, 1)];
+
+      test('different tables: every order saves, with its own numbers', () async {
+        for (var i = 3; i <= 8; i++) {
+          await e.be.createTable(companyId: e.companyId, tableNumber: 'T$i', seatingCapacity: 2);
+        }
+        final ids = [for (final t in await e.be.getTables(e.companyId)) t['id'] as String];
+        for (var round = 0; round < 3; round++) {
+          await Future.wait([for (final id in ids) order(coffee(), tableId: id)]);
+        }
+        final bills = await e.be.getBills(e.companyId);
+        expect(bills, hasLength(8));
+        expect(bills.map((b) => b['bill_number']).toSet(), hasLength(8));
+        final kots = await e.db.rows('SELECT kot_number FROM kot_master');
+        expect(kots.map((k) => k['kot_number']).toSet(), hasLength(24));
+      });
+
+      test('the same free table: one sitting, one bill, nothing lost', () async {
+        final saved = await Future.wait([for (var i = 0; i < 4; i++) order(coffee())]);
+        expect(saved.map((s) => s.sessionId).toSet(), hasLength(1));
+        final bills = await e.be.getSessionBills(saved.first.sessionId);
+        expect((bills.single['total_amount'] as num).toDouble(), 120.0);
+        expect(saved.map((s) => s.kotNumber).toSet(), hasLength(4));
+      });
+    });
+
     // ─── Menu timings ────────────────────────────────────────────────────
 
     group('menu timing stamps', () {

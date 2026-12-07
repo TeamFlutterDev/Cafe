@@ -616,7 +616,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   return;
                 }
                 final ok = await showSetupPinDialog(context);
-                if (ok) await AppBootstrap.resetToSetup();
+                if (ok) AppBootstrap.requestServerChange();
               },
               child: Text(
                 'Change server',

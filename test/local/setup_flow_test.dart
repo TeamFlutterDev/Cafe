@@ -12,6 +12,29 @@ void main() {
     home: child,
   );
 
+  testWidgets('first launch has no Cancel button', (t) async {
+    await t.pumpWidget(wrap(SetupFlow(onDone: () {})));
+    expect(find.textContaining('Cancel'), findsNothing);
+  });
+
+  testWidgets('changing server can be cancelled without choosing anything', (t) async {
+    var cancelled = false;
+    var cloudChosen = false;
+    await t.pumpWidget(
+      wrap(
+        SetupFlow(
+          onDone: () {},
+          onCancel: () => cancelled = true,
+          onChooseCloud: () async => cloudChosen = true,
+        ),
+      ),
+    );
+    await t.tap(find.text('Cancel and keep the current server'));
+    await t.pumpAndSettle();
+    expect(cancelled, isTrue);
+    expect(cloudChosen, isFalse);
+  });
+
   testWidgets('Cloud choice finishes setup immediately', (t) async {
     var cloudChosen = false;
     var done = false;

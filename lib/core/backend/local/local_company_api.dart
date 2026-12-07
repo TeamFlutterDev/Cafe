@@ -58,8 +58,11 @@ mixin LocalCompanyApi on LocalBackendBase {
     Future<int> run(SqlRunner tx) async {
       final p = {'c': companyId, 'k': seriesKey, 'd': deviceCode, 'p': periodKey};
       await tx.exec(
-        'INSERT IGNORE INTO number_series (company_id, series_key, device_code, period_key, next_value) '
-        'VALUES (:c, :k, :d, :p, 1)',
+        // Creates the counter, or locks the existing one for writing at once.
+        // INSERT IGNORE would only share-lock it, and two devices upgrading
+        // that lock deadlock each other.
+        'INSERT INTO number_series (company_id, series_key, device_code, period_key, next_value) '
+        'VALUES (:c, :k, :d, :p, 1) ON DUPLICATE KEY UPDATE next_value = next_value',
         p,
       );
       final row = await tx.one(
