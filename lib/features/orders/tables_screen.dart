@@ -1,19 +1,26 @@
 import 'dart:async';
-import 'package:cafe/core/widgets/saved_dialog.dart';
 import 'dart:math' show min;
-
 import 'package:cafe/core/backend/backend.dart';
 import 'package:cafe/core/utils/api_helper.dart';
 import 'package:cafe/core/widgets/network_error_view.dart';
+import 'package:cafe/core/widgets/saved_dialog.dart';
 import 'package:cafe/core/widgets/window_class.dart';
 import 'package:cafe/features/orders/order_composer_screen.dart';
+import 'package:cafe/features/orders/widgets/counter_bill_dialog.dart';
 import 'package:cafe/features/orders/widgets/payment_dialog.dart';
 import 'package:cafe/features/orders/widgets/table_panel.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
+import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/features/printing/print_coordinator.dart';
+import 'package:cafe/features/printing/printing_providers.dart';
+import 'package:cafe/models/company_settings.dart';
+import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
+import 'package:cafe/models/waiter.dart';
 import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Tables management screen
@@ -26,10 +33,8 @@ class TablesScreen extends ConsumerStatefulWidget {
 }
 
 class _TablesScreenState extends ConsumerState<TablesScreen> {
-  /// How long a paid cover stays visible in the table panel.
-  static const _billedVisibleFor = Duration(minutes: 10);
-
   TableFilter _filter = TableFilter.all;
+  String? _waiterFilter;
   CafeTable? _table;
   String? _sessionId;
 
@@ -38,7 +43,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   List<TableCover> _covers = [];
   Map<String, double> _totals = {};
   List<Map<String, dynamic>> _items = [];
+  Map<String, Map<String, dynamic>> _sessionBills = {};
   Set<String> _recentlyPaid = {};
+
+  final _jumpCtrl = TextEditingController();
+  final _jumpFocus = FocusNode();
 
   /// Drops expired paid covers and keeps the "seated" times current.
   late final Timer _ticker;
@@ -59,16 +68,27 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   @override
   void dispose() {
     _ticker.cancel();
+    _jumpCtrl.dispose();
+    _jumpFocus.dispose();
     super.dispose();
   }
 
   void _select(CafeTable table) {
+    final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+    if (isMainSystem && table.isFree) {
+      // Counter mode: tapping a free table goes straight to the menu as Cover 1.
+      _openOrder(forTable: table);
+      return;
+    }
+
     setState(() {
       _table = table;
       _sessionId = table.isOccupied ? table.activeSessionId : null;
       _covers = [];
       _totals = {};
       _items = [];
+      _sessionBills = {};
       _recentlyPaid = {};
       _loading = false;
     });
@@ -76,10 +96,60 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (sid != null) _load(sid);
   }
 
+  void _jumpToTable(String rawQuery, List<CafeTable> tables) {
+    final q = rawQuery.trim().toLowerCase();
+    if (q.isEmpty) return;
+
+    CafeTable? match;
+    for (final t in tables) {
+      if (t.tableNumber.trim().toLowerCase() == q) {
+        match = t;
+        break;
+      }
+    }
+    if (match == null) {
+      // Allow typing "5" to match "T5" or "Table 5" when unambiguous.
+      final digitsMatches = tables.where((t) {
+        final norm = t.tableNumber.trim().toLowerCase().replaceFirst(
+          RegExp(r'^(table|t)\s*'),
+          '',
+        );
+        return norm == q;
+      }).toList();
+      if (digitsMatches.length == 1) {
+        match = digitsMatches.first;
+      }
+    }
+    if (match == null) {
+      AppFeedback.warn(context, 'No table matching "$rawQuery"');
+      return;
+    }
+    _select(match);
+  }
+
   void _close() => setState(() {
     _table = null;
     _sessionId = null;
   });
+
+  /// Prints the kitchen slips of an order (KOT, CANCEL, extra items) and
+  /// tells the cashier how it went. Never blocks or fails the order: with no
+  /// printer set up nothing happens at all.
+  Future<void> _printSlips(List<KotPrintRequest> prints) async {
+    if (prints.isEmpty) return;
+    final coordinator = ref.read(printCoordinatorProvider(widget.companyId));
+    for (final r in prints) {
+      final summary = await coordinator.printKot(r);
+      if (!mounted || summary.skipped) continue;
+      final what = '${r.isCancel ? 'CANCEL' : 'KOT'} ${r.kotNumber}';
+      final message = summary.message(what);
+      if (summary.allSent) {
+        AppFeedback.success(context, message);
+      } else {
+        AppFeedback.warn(context, message);
+      }
+    }
+  }
 
   Future<void> _load(String sessionId, {bool quiet = false}) async {
     if (!quiet) setState(() => _loading = true);
@@ -88,18 +158,35 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         Backend.getCoversForSession(sessionId),
         Backend.getCoverTotals(sessionId),
         Backend.getDetailedItemsForSession(sessionId),
+        Backend.getSessionBills(sessionId),
       ]);
       final covers = (results[0] as List<Map<String, dynamic>>)
           .map(TableCover.fromJson)
           .toList();
+      final sessionBillsRaw = results[3] as List<Map<String, dynamic>>;
+      final billByCover = <String, Map<String, dynamic>>{};
+      for (final b in sessionBillsRaw) {
+        final cid = b['cover_id'] as String?;
+        if (cid == null) continue;
+        // Prefer open bill if present, otherwise keep paid bill metadata.
+        if (!billByCover.containsKey(cid) || b['status'] == 'open') {
+          billByCover[cid] = b;
+        }
+      }
 
-      // bill_date is stamped at payment time, so "bills dated in the last ten
-      // minutes" are the covers that should still be shown as paid.
+      final settings =
+          ref.read(companySettingsProvider(widget.companyId)).value;
+      final paidMins = settings?.paidTableVisibleMinutes ?? 3;
+      final visibleWindow = Duration(minutes: paidMins < 1 ? 1 : paidMins);
+
+      // bill_date is stamped at payment time, so "bills dated within
+      // visibleWindow" are the covers that should still be shown as paid.
       var recent = <String>{};
       if (covers.any((c) => c.isBilled)) {
+        final cutoff = DateTime.now().subtract(visibleWindow);
         final bills = await Backend.getBills(
           widget.companyId,
-          startDate: DateTime.now().subtract(_billedVisibleFor),
+          startDate: cutoff,
         );
         recent = {
           for (final b in bills)
@@ -113,6 +200,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         _covers = covers;
         _totals = results[1] as Map<String, double>;
         _items = results[2] as List<Map<String, dynamic>>;
+        _sessionBills = billByCover;
         _recentlyPaid = recent;
         _loading = false;
       });
@@ -123,14 +211,29 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     }
   }
 
+  List<CoverLine> _rawLinesFor(String coverId) => [
+    for (final item in _items.where((i) => i['cover_id'] == coverId))
+      CoverLine(
+        item['item_name'] as String? ?? '—',
+        (item['qty'] as num?)?.toInt() ?? 1,
+        (item['rate'] as num?)?.toDouble() ?? 0,
+        billItemId: item['bill_item_id'] as String?,
+        billId: item['bill_id'] as String?,
+        itemId: item['item_id'] as String?,
+        variantId: item['variant_id'] as String?,
+        gstRate: (item['gst_rate'] as num?)?.toDouble() ?? 0,
+        hsnCode: item['hsn_code'] as String?,
+        isTaxable: item['is_taxable'] as bool? ?? false,
+      ),
+  ];
+
   List<CoverLine> _linesFor(String coverId) {
     final merged = <String, CoverLine>{};
-    for (final item in _items.where((i) => i['cover_id'] == coverId)) {
-      final name = item['item_name'] as String? ?? '—';
-      final qty = (item['qty'] as num?)?.toInt() ?? 1;
-      final rate = (item['rate'] as num?)?.toDouble() ?? 0;
-      final key = '$name|$rate';
-      merged[key] = CoverLine(name, (merged[key]?.qty ?? 0) + qty, rate);
+    for (final line in _rawLinesFor(coverId)) {
+      final existing = merged[line.mergeKey];
+      merged[line.mergeKey] = existing == null
+          ? line
+          : existing.copyWith(qty: existing.qty + line.qty);
     }
     return merged.values.toList();
   }
@@ -142,22 +245,59 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     for (final cover in _covers) {
       final lines = _linesFor(cover.id);
       if (lines.isEmpty) continue;
+      final rawLines = _rawLinesFor(cover.id);
+      final bill = _sessionBills[cover.id];
+      final billNo = bill?['bill_number']?.toString();
+      final settlementNo = bill?['settlement_no']?.toString();
+      final subtotal = (bill?['subtotal'] as num?)?.toDouble();
+      final tax = ((bill?['cgst_amount'] as num?)?.toDouble() ?? 0) +
+          ((bill?['sgst_amount'] as num?)?.toDouble() ?? 0);
+      final discount = (bill?['discount_amount'] as num?)?.toDouble() ?? 0;
+      final isPrinted = bill?['is_printed'] as bool? ?? false;
+      final printCount = (bill?['print_count'] as num?)?.toInt() ?? 0;
+      final payMode = bill?['payment_mode']?.toString();
+      final paidAtStr = bill?['bill_date']?.toString();
+      final paidAt = paidAtStr != null ? DateTime.tryParse(paidAtStr) : null;
+      final billId = bill?['id'] as String?;
+
       if (cover.isActive) {
         open.add(
           CoverSummary(
             cover: cover,
             lines: lines,
+            rawLines: rawLines,
             total: _totals[cover.id] ?? 0,
             paid: false,
+            subtotal: subtotal,
+            taxAmount: tax,
+            discountAmount: discount,
+            isPrinted: isPrinted,
+            billId: billId,
+            billNumber: billNo,
+            settlementNo: settlementNo,
+            printCount: printCount,
           ),
         );
       } else if (cover.isBilled && _recentlyPaid.contains(cover.id)) {
+        final billedTotal = (bill?['total_amount'] as num?)?.toDouble() ??
+            lines.fold<double>(0, (a, l) => a + l.amount);
         paid.add(
           CoverSummary(
             cover: cover,
             lines: lines,
-            total: lines.fold(0, (a, l) => a + l.amount),
+            rawLines: rawLines,
+            total: billedTotal,
             paid: true,
+            subtotal: subtotal,
+            taxAmount: tax,
+            discountAmount: discount,
+            isPrinted: isPrinted,
+            billId: billId,
+            billNumber: billNo,
+            settlementNo: settlementNo,
+            paymentMode: payMode,
+            paidAt: paidAt,
+            printCount: printCount,
           ),
         );
       }
@@ -165,59 +305,183 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     return [...open, ...paid];
   }
 
-  Future<void> _openOrder({CoverSummary? existing}) async {
-    final table = _table;
+  Future<({bool proceed, UserProfile? waiter})> _pickAndAssignWaiter(
+    CafeTable table, {
+    required List<UserProfile> waiters,
+    String? currentWaiterId,
+    String? skipLabel,
+  }) async {
+    final res = await WaiterPickerDialog.show(
+      context,
+      tableName: table.tableName,
+      waiters: waiters,
+      currentWaiterId: currentWaiterId,
+      skipLabel: skipLabel,
+    );
+    if (res == null || !res.picked || !mounted) {
+      return (proceed: false, waiter: null);
+    }
+    final picked = res.waiter;
+    if (skipLabel != null && picked == null) {
+      return (proceed: true, waiter: null);
+    }
+
+    setState(() => _busy = true);
+    try {
+      await Backend.assignTableWaiter(
+        companyId: widget.companyId,
+        tableId: table.id,
+        waiterId: picked?.id,
+        waiterName: picked?.fullName,
+        sessionId: table.isOccupied ? table.activeSessionId : null,
+      );
+      ref.invalidate(tablesProvider(widget.companyId));
+      if (!mounted) return (proceed: true, waiter: picked);
+      setState(() {
+        if (_table?.id == table.id) {
+          _table = _table!.copyWith(
+            allocatedWaiterId: picked?.id,
+            clearAllocatedWaiter: picked == null,
+            activeSessionWaiterId: table.isOccupied ? picked?.id : null,
+            activeSessionWaiterName: table.isOccupied ? picked?.fullName : null,
+            clearSessionWaiter: picked == null,
+          );
+        }
+      });
+      AppFeedback.success(
+        context,
+        picked == null
+            ? 'Table ${table.tableName} set to No waiter'
+            : 'Table ${table.tableName} assigned to ${picked.fullName}',
+      );
+      return (proceed: true, waiter: picked);
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+      return (proceed: false, waiter: null);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openOrder({
+    CafeTable? forTable,
+    CoverSummary? existing,
+    bool editSent = false,
+  }) async {
+    final table = forTable ?? _table;
     if (table == null) return;
-    final sid = _sessionId;
-    final number =
-        existing?.cover.coverNumber ??
-        _covers.fold<int>(0, (a, c) => c.coverNumber > a ? c.coverNumber : a) +
-            1;
+    final sid = forTable != null ? null : _sessionId;
+    final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+    final waiters =
+        ref.read(companyWaitersProvider(widget.companyId)).value ??
+        const <UserProfile>[];
+    final user = ref.read(authStateProvider).value;
+    final perms = ref.read(permissionsProvider);
+    final canChange = (user?.isAdmin ?? false) || (perms?.canChangeWaiter ?? true);
+    final canEditSent =
+        (user?.isAdmin ?? false) ||
+        (perms?.canCancelItems ?? true) ||
+        (perms?.canVoidItems ?? false);
+
+    final resolved = resolveTableWaiter(table, waiters);
+    var activeWaiter = resolved.waiter;
+    if (isMainSystem &&
+        resolved.id == null &&
+        canChange &&
+        waiters.isNotEmpty &&
+        existing == null &&
+        !table.isOccupied) {
+      final pick = await _pickAndAssignWaiter(
+        table,
+        waiters: waiters,
+        skipLabel: 'Continue without waiter',
+      );
+      if (!pick.proceed || !mounted) return;
+      activeWaiter = pick.waiter;
+    }
+
+    if (!mounted) return;
+    final number = existing?.cover.coverNumber ??
+        (forTable != null
+            ? 1
+            : _covers.fold<int>(
+                    0,
+                    (a, c) => c.coverNumber > a ? c.coverNumber : a,
+                  ) +
+                1);
 
     ref.read(cartProvider(table.id).notifier).clear();
     final result = await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<OrderResult>(
         builder: (_) => OrderComposerScreen(
           companyId: widget.companyId,
-          table: table,
+          table: (forTable ?? _table) ?? table,
           coverNumber: number,
           coverLabel: existing?.cover.displayName ?? 'Cover $number',
           coverId: existing?.cover.id,
           newCoverSessionId: existing == null ? sid : null,
           sessionId: sid,
           sent: existing?.lines ?? const [],
+          rawSent: existing?.editableSourceLines ?? const [],
           sentTotal: existing?.total ?? 0,
+          isMainSystem: isMainSystem,
+          initialWaiter: activeWaiter,
+          waiters: waiters,
+          canChangeWaiter: canChange,
+          initialPax: existing?.cover.pax ?? 1,
+          startInEditSent: editSent,
+          canEditSent: canEditSent,
+          askPax: settings?.askPax ?? true,
+          cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
         ),
       ),
     );
-    if (!mounted || _table?.id != table.id) return;
+    if (!mounted) return;
+    if (forTable == null && _table?.id != table.id) return;
     if (result == null) {
       if (sid != null) await _load(sid, quiet: true);
       return;
     }
 
+    // Kitchen slips print in the background; the toast says how it went.
+    unawaited(_printSlips(result.prints));
     ref.invalidate(tablesProvider(widget.companyId));
     setState(() {
       _sessionId = result.sessionId;
-      // A free table is now occupied; patch it until the provider refreshes.
-      if (!table.isOccupied) {
-        _table = CafeTable(
-          id: table.id,
-          companyId: table.companyId,
-          tableNumber: table.tableNumber,
-          section: table.section,
-          seatingCapacity: table.seatingCapacity,
-          isActive: table.isActive,
-          isOccupied: true,
-          activeSessionId: result.sessionId,
-          occupiedSince: DateTime.now(),
-        );
-      }
+      final base = _table?.id == table.id ? _table! : table;
+      _table = base.copyWith(
+        isOccupied: true,
+        activeSessionId: result.sessionId,
+        occupiedSince: base.occupiedSince ?? DateTime.now(),
+        hasPrintedBill: false,
+        activeSessionWaiterId: isMainSystem
+            ? (activeWaiter?.id ?? base.activeSessionWaiterId)
+            : (user?.id ?? base.activeSessionWaiterId),
+        activeSessionWaiterName: isMainSystem
+            ? (activeWaiter?.fullName ?? base.activeSessionWaiterName)
+            : (user?.fullName ?? base.activeSessionWaiterName),
+      );
     });
     await _load(result.sessionId);
     if (!mounted) return;
     if (!result.bill) {
       final coverName = existing?.cover.displayName ?? 'Cover $number';
+      if (isMainSystem) {
+        if (result.cancelKotNumber != null && result.sent.isEmpty) {
+          AppFeedback.success(
+            context,
+            'Cancel KOT ${result.cancelKotNumber} sent for Table ${table.tableName}',
+          );
+        } else {
+          final count = result.sent.fold<int>(0, (a, l) => a + l.$2);
+          final msg = count > 0
+              ? 'KOT sent ($count item${count == 1 ? '' : 's'}) · Table ${table.tableName} · $coverName'
+              : 'Order updated · Table ${table.tableName}';
+          AppFeedback.success(context, msg);
+        }
+        return;
+      }
       showSavedDialog(
         context,
         message: 'KOT sent to kitchen.',
@@ -251,7 +515,21 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     double total,
   ) async {
     final sessionId = _sessionId;
-    if (sessionId == null || total <= 0 || _busy) return;
+    final table = _table;
+    if (sessionId == null || table == null || total <= 0 || _busy) return;
+    final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+
+    if (isMainSystem) {
+      await _openCounterBillDialog(
+        table: table,
+        sessionId: sessionId,
+        initialSelectedCovers: covers,
+        settings: settings ?? CompanySettings(companyId: widget.companyId),
+      );
+      return;
+    }
+
     final mode = await showDialog<String>(
       context: context,
       builder: (_) => PaymentDialog(total: total, coverName: title),
@@ -325,6 +603,158 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     }
   }
 
+  Future<void> _openCounterBillDialog({
+    required CafeTable table,
+    required String sessionId,
+    required List<CoverSummary> initialSelectedCovers,
+    required CompanySettings settings,
+  }) async {
+    final user = ref.read(authStateProvider).value;
+    final perms = ref.read(permissionsProvider) ??
+        UserPermission.forRole(user?.id ?? '', user?.role ?? 'cashier');
+    final companyName =
+        ref.read(companyProvider(widget.companyId)).value?.companyName ??
+            'Restaurant';
+    final waiters =
+        ref.read(companyWaitersProvider(widget.companyId)).value ??
+            const <UserProfile>[];
+    final resolved = resolveTableWaiter(table, waiters);
+    final openCovers =
+        _summaries.where((c) => !c.paid && c.lines.isNotEmpty).toList();
+    if (openCovers.isEmpty) return;
+
+    CounterBillSubmission? submitted;
+    String savedBillNo = '';
+    bool settledAll = false;
+
+    await CounterBillDialog.show(
+      context,
+      table: table,
+      openCovers: openCovers,
+      initialSelectedCovers: initialSelectedCovers,
+      settings: settings,
+      permissions: perms,
+      companyName: companyName,
+      waiterName: resolved.name,
+      onSubmit: (sub) async {
+        submitted = sub;
+        if (!sub.printOnly) {
+          final payingIds = sub.selectedCovers.map((c) => c.cover.id).toSet();
+          settledAll = openCovers.every((c) => payingIds.contains(c.cover.id));
+          if (settledAll) {
+            for (final cover in _covers) {
+              if (cover.isActive && _linesFor(cover.id).isEmpty) {
+                await Backend.deleteCover(cover.id);
+              }
+            }
+          }
+        }
+        final res = await Backend.settleOrPreBillCovers(
+          companyId: widget.companyId,
+          sessionId: sessionId,
+          tableId: table.id,
+          tableName: table.tableNumber,
+          billedBy: user?.id ?? '',
+          covers: sub.selectedCovers,
+          splitMode: sub.splitMode,
+          discountKind: sub.discountKind,
+          discountValue: sub.discountValue,
+          gstType: settings.gstType,
+          roundOffMode: settings.roundOff,
+          paymentMode: sub.paymentMode,
+          printOnly: sub.printOnly,
+          serviceChargePercent: settings.serviceChargePercent,
+          waiterId: resolved.id,
+          waiterName: resolved.name,
+        );
+        savedBillNo = res.billNumber;
+        return res;
+      },
+    );
+
+    if (!mounted || submitted == null) return;
+    ref.invalidate(tablesProvider(widget.companyId));
+    if (submitted!.printOnly) {
+      await _load(sessionId, quiet: true);
+      if (!mounted) return;
+      setState(() {
+        if (_table?.id == table.id) {
+          _table = _table!.copyWith(hasPrintedBill: true);
+        }
+      });
+      AppFeedback.success(
+        context,
+        'Bill printed for Table ${table.tableNumber}',
+      );
+    } else {
+      if (settledAll) {
+        _close();
+      } else {
+        await _load(sessionId, quiet: true);
+      }
+      if (!mounted) return;
+      final label = savedBillNo.isEmpty ? '' : '#$savedBillNo ';
+      AppFeedback.success(
+        context,
+        'Bill ${label}settled via ${submitted!.paymentMode.toUpperCase()}',
+      );
+    }
+  }
+
+  Future<void> _reprintPaidCover(CoverSummary cover) async {
+    final table = _table;
+    if (table == null || _busy) return;
+    final settings =
+        ref.read(companySettingsProvider(widget.companyId)).value ??
+            CompanySettings(companyId: widget.companyId);
+    final companyName =
+        ref.read(companyProvider(widget.companyId)).value?.companyName ??
+            'Restaurant';
+    final waiters =
+        ref.read(companyWaitersProvider(widget.companyId)).value ??
+            const <UserProfile>[];
+    final resolved = resolveTableWaiter(table, waiters);
+
+    setState(() => _busy = true);
+    try {
+      if (cover.billId != null) {
+        await Backend.reprintBill(cover.billId!);
+      }
+      if (!mounted) return;
+      final group = computeBillGroups(
+        selectedCovers: [cover],
+        splitMode: BillSplitMode.combined,
+        discountKind: DiscountKind.flat,
+        discountValue: cover.discountAmount,
+        gstType: settings.gstType,
+        roundOffMode: settings.roundOff,
+        serviceChargePercent: settings.serviceChargePercent,
+      );
+      await printCounterBillsPdf(
+        context,
+        companyName: companyName,
+        tableName: table.tableNumber,
+        groups: group,
+        billNumber: cover.settlementNo ?? cover.billNumber ?? '',
+        settings: settings,
+        printOnly: false,
+        paymentMode: cover.paymentMode ?? 'cash',
+        waiterName: resolved.name,
+        isReprint: true,
+      );
+      if (!mounted) return;
+      final sid = _sessionId;
+      if (sid != null) await _load(sid, quiet: true);
+      if (mounted) {
+        AppFeedback.success(context, 'Reprinted ${cover.displayName}');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Compares table numbers so "T2" sorts before "T10" (numeric-aware).
   int _naturalTableCompare(String a, String b) {
     final na = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), ''));
@@ -337,6 +767,22 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final tablesAsync = ref.watch(tablesProvider(widget.companyId));
+    final settings = ref.watch(companySettingsProvider(widget.companyId)).value;
+    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+    final waiters =
+        ref.watch(companyWaitersProvider(widget.companyId)).value ??
+        const <UserProfile>[];
+    final user = ref.watch(authStateProvider).value;
+    final perms = ref.watch(permissionsProvider);
+    final canChangeWaiter =
+        (user?.isAdmin ?? false) || (perms?.canChangeWaiter ?? true);
+    final canEditSent =
+        (user?.isAdmin ?? false) ||
+        (perms?.canCancelItems ?? true) ||
+        (perms?.canVoidItems ?? false);
+    final canReprint =
+        (user?.isAdmin ?? false) || (perms?.canReprint ?? true);
+
     final selected = _table;
     // Prefer the freshly fetched row so seated time and status stay current.
     final table = selected == null
@@ -346,7 +792,17 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   .firstOrNull ??
               selected;
 
-    return Scaffold(
+    return CallbackShortcuts(
+      bindings: {
+        if (isMainSystem)
+          const SingleActivator(LogicalKeyboardKey.slash):
+              _jumpFocus.requestFocus,
+        if (table != null)
+          const SingleActivator(LogicalKeyboardKey.escape): _close,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -424,6 +880,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                           onFilter: (f) => setState(() => _filter = f),
                           selectedId: _table?.id,
                           onTap: _select,
+                          showWaiterControls: isMainSystem,
+                          waiters: waiters,
+                          waiterFilter: _waiterFilter,
+                          onWaiterFilter: (w) =>
+                              setState(() => _waiterFilter = w),
+                          isMainSystem: isMainSystem,
+                          onJumpToTable: (q) => _jumpToTable(q, sorted),
+                          jumpController: _jumpCtrl,
+                          jumpFocusNode: _jumpFocus,
                         );
                       },
                       loading: () =>
@@ -435,20 +900,38 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                       ),
                     ),
                   ),
-                  if (table != null) ..._panel(table),
+                  if (table != null)
+                    ..._panel(
+                      table,
+                      isMainSystem: isMainSystem,
+                      waiters: waiters,
+                      canChangeWaiter: canChangeWaiter,
+                      canEditSent: canEditSent,
+                      canReprint: canReprint,
+                    ),
                 ],
               ),
             ),
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 
-  List<Widget> _panel(CafeTable table) {
+  List<Widget> _panel(
+    CafeTable table, {
+    required bool isMainSystem,
+    required List<UserProfile> waiters,
+    required bool canChangeWaiter,
+    required bool canEditSent,
+    required bool canReprint,
+  }) {
     final covers = _summaries;
     final open = covers.where((c) => !c.paid && c.total > 0).toList();
     final total = open.fold<double>(0, (a, c) => a + c.total);
+    final resolved = resolveTableWaiter(table, waiters);
     return [
       Positioned.fill(
         child: GestureDetector(
@@ -470,9 +953,22 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           busy: _busy,
           onClose: _close,
           onAddItems: (c) => _openOrder(existing: c),
+          onEditSent: (c) => _openOrder(existing: c, editSent: true),
+          onReprintCover: _reprintPaidCover,
+          canEditSent: canEditSent,
+          canReprint: canReprint,
           onBillCover: _billCover,
           onNewCover: _openOrder,
           onBillTable: () => _billTable(open, total),
+          showWaiterControls: isMainSystem,
+          waiterName: resolved.name,
+          waiterColor: resolved.color,
+          canChangeWaiter: canChangeWaiter,
+          onChangeWaiter: () => _pickAndAssignWaiter(
+            table,
+            waiters: waiters,
+            currentWaiterId: resolved.id,
+          ),
         ),
       ),
     ];

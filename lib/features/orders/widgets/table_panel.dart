@@ -1,35 +1,12 @@
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
+import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
+import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
 
-/// One dish on a cover (repeat orders merged).
-class CoverLine {
-  const CoverLine(this.name, this.qty, this.rate);
-
-  final String name;
-  final int qty;
-  final double rate;
-
-  double get amount => qty * rate;
-}
-
-/// A cover that has something ordered, ready to display.
-class CoverSummary {
-  const CoverSummary({
-    required this.cover,
-    required this.lines,
-    required this.total,
-    required this.paid,
-  });
-
-  final TableCover cover;
-  final List<CoverLine> lines;
-  final double total;
-  final bool paid;
-
-  int get itemCount => lines.fold(0, (a, l) => a + l.qty);
-}
+export 'package:cafe/models/counter_billing.dart' show CoverLine, CoverSummary;
 
 /// Side panel for one table: totals, a card per cover and table actions.
 class TablePanel extends StatefulWidget {
@@ -45,6 +22,15 @@ class TablePanel extends StatefulWidget {
     required this.onBillCover,
     required this.onNewCover,
     required this.onBillTable,
+    this.onEditSent,
+    this.onReprintCover,
+    this.canEditSent = true,
+    this.canReprint = true,
+    this.showWaiterControls = false,
+    this.waiterName,
+    this.waiterColor = kNoWaiterColor,
+    this.canChangeWaiter = true,
+    this.onChangeWaiter,
   });
 
   final CafeTable table;
@@ -59,6 +45,15 @@ class TablePanel extends StatefulWidget {
   final ValueChanged<CoverSummary> onBillCover;
   final VoidCallback onNewCover;
   final VoidCallback onBillTable;
+  final ValueChanged<CoverSummary>? onEditSent;
+  final ValueChanged<CoverSummary>? onReprintCover;
+  final bool canEditSent;
+  final bool canReprint;
+  final bool showWaiterControls;
+  final String? waiterName;
+  final Color waiterColor;
+  final bool canChangeWaiter;
+  final VoidCallback? onChangeWaiter;
 
   @override
   State<TablePanel> createState() => _TablePanelState();
@@ -116,6 +111,15 @@ class _TablePanelState extends State<TablePanel> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                if (widget.showWaiterControls) ...[
+                  WaiterBannerRow(
+                    waiterName: widget.waiterName,
+                    waiterColor: widget.waiterColor,
+                    canChange: widget.canChangeWaiter && !widget.busy,
+                    onChange: widget.onChangeWaiter,
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Row(
@@ -231,22 +235,34 @@ class _TablePanelState extends State<TablePanel> {
         .map((l) => '${l.qty}× ${l.name}')
         .join(' · ');
 
+    final subtitleParts = <String>[
+      '${c.itemCount} item${c.itemCount == 1 ? '' : 's'}',
+      rupees(c.total),
+      if (!c.paid && c.cover.pax > 1) '${c.cover.pax} pax',
+      if (c.paid)
+        'Paid${c.paymentMode != null && c.paymentMode!.isNotEmpty ? ' · ${c.paymentMode!.toUpperCase()}' : ''}',
+    ];
+
     return Container(
       key: ValueKey(c.cover.id),
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
       decoration: BoxDecoration(
-        color: s.tint(color),
+        color: c.paid ? s.soft : s.tint(color),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
+        border: Border.all(
+          color: c.paid ? s.line : color.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: color,
+                backgroundColor: c.paid ? color.withValues(alpha: 0.78) : color,
                 child: c.paid
                     ? const Icon(Icons.check_rounded, color: Colors.white)
                     : Text(
@@ -263,15 +279,48 @@ class _TablePanelState extends State<TablePanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      c.cover.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.text(15, weight: FontWeight.w700),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            c.cover.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.text(
+                              15,
+                              weight: FontWeight.w700,
+                              color: c.paid ? s.mute : s.ink,
+                            ),
+                          ),
+                        ),
+                        if (!c.paid && c.isPrinted) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(
+                                color: const Color(0xFFD97706),
+                              ),
+                            ),
+                            child: Text(
+                              'Bill printed',
+                              style: s.text(
+                                10.5,
+                                weight: FontWeight.w700,
+                                color: const Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     Text(
-                      '${c.itemCount} item${c.itemCount == 1 ? '' : 's'}'
-                      ' · ${rupees(c.total)}${c.paid ? ' · Paid' : ''}',
+                      subtitleParts.join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: s.text(12, color: s.mute),
@@ -279,7 +328,25 @@ class _TablePanelState extends State<TablePanel> {
                   ],
                 ),
               ),
-              if (!c.paid) ...[
+              if (c.paid && widget.onReprintCover != null && widget.canReprint)
+                TablesButton(
+                  label: 'Reprint',
+                  height: 34,
+                  onPressed: widget.busy
+                      ? null
+                      : () => widget.onReprintCover!(c),
+                  background: s.panel,
+                  foreground: s.ink,
+                  border: s.line,
+                ),
+            ],
+          ),
+          if (!c.paid) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
                 TablesButton(
                   label: '+ Add',
                   height: 36,
@@ -287,7 +354,17 @@ class _TablePanelState extends State<TablePanel> {
                   background: color,
                   foreground: Colors.white,
                 ),
-                const SizedBox(width: 6),
+                if (widget.onEditSent != null && c.lines.isNotEmpty)
+                  TablesButton(
+                    label: '✎ Edit',
+                    height: 36,
+                    onPressed: widget.busy || !widget.canEditSent
+                        ? null
+                        : () => widget.onEditSent!(c),
+                    background: s.panel,
+                    foreground: s.ink,
+                    border: s.line,
+                  ),
                 TablesButton(
                   label: 'Bill',
                   height: 36,
@@ -299,8 +376,8 @@ class _TablePanelState extends State<TablePanel> {
                   border: color.withValues(alpha: 0.35),
                 ),
               ],
-            ],
-          ),
+            ),
+          ],
           const SizedBox(height: 8),
           InkWell(
             onTap: () => setState(() => _expandedId = open ? null : c.cover.id),

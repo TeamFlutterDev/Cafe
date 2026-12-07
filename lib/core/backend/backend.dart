@@ -1,3 +1,5 @@
+import '../../models/company_settings.dart';
+import '../../models/counter_billing.dart';
 import 'app_config.dart';
 import 'pos_backend.dart';
 import 'rest/rest_backend.dart';
@@ -7,12 +9,17 @@ import 'supabase_backend.dart';
 /// names, same signatures, same return shapes — just `Backend.` instead of
 /// `SupabaseService.`. Which implementation actually runs is decided once, at
 /// compile time, by [AppConfig.useSupabase]; screens never see the switch.
+/// Local mode (the restaurant's own MySQL) replaces it once at startup with
+/// [use], before any screen is shown.
 class Backend {
   Backend._();
 
-  static final PosBackend _i = AppConfig.useSupabase
+  static PosBackend _i = AppConfig.useSupabase
       ? SupabaseBackend()
       : RestBackend();
+
+  /// Switches to another backend. Called only during startup.
+  static void use(PosBackend backend) => _i = backend;
 
   // ─── AUTH ──────────────────────────────────────────────
   static Future<void> init() => _i.init();
@@ -102,6 +109,16 @@ class Backend {
   static Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       _i.getCompanyHsns(companyId);
 
+  // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
+  static Future<Map<String, dynamic>?> getCompanySettings(String companyId) =>
+      _i.getCompanySettings(companyId);
+
+  static Future<void> saveCompanySettings(Map<String, dynamic> data) =>
+      _i.saveCompanySettings(data);
+
+  static Future<List<Map<String, dynamic>>> getNumberSeries(String companyId) =>
+      _i.getNumberSeries(companyId);
+
   // ─── COMPANY SELF-REGISTRATION ─────────────────────────
   static Future<Map<String, dynamic>> requestCompanyRegistration({
     required Map<String, dynamic> company,
@@ -165,6 +182,8 @@ class Backend {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    int sortOrder = 0,
     required int seatingCapacity,
     bool isActive = true,
   }) => _i.createTable(
@@ -172,6 +191,8 @@ class Backend {
     tableNumber: tableNumber,
     section: section,
     sectionId: sectionId,
+    allocatedWaiterId: allocatedWaiterId,
+    sortOrder: sortOrder,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
   );
@@ -181,6 +202,9 @@ class Backend {
     required String tableNumber,
     String? section,
     String? sectionId,
+    String? allocatedWaiterId,
+    bool setAllocatedWaiter = false,
+    int? sortOrder,
     required int seatingCapacity,
     required bool isActive,
   }) => _i.updateTable(
@@ -188,8 +212,69 @@ class Backend {
     tableNumber: tableNumber,
     section: section,
     sectionId: sectionId,
+    allocatedWaiterId: allocatedWaiterId,
+    setAllocatedWaiter: setAllocatedWaiter,
+    sortOrder: sortOrder,
     seatingCapacity: seatingCapacity,
     isActive: isActive,
+  );
+
+  static Future<void> assignTableWaiter({
+    required String companyId,
+    required String tableId,
+    String? waiterId,
+    String? waiterName,
+    String? sessionId,
+  }) => _i.assignTableWaiter(
+    companyId: companyId,
+    tableId: tableId,
+    waiterId: waiterId,
+    waiterName: waiterName,
+    sessionId: sessionId,
+  );
+
+  static Future<List<Map<String, dynamic>>> getPrinters(String companyId) =>
+      _i.getPrinters(companyId);
+
+  static Future<void> savePrinter(Map<String, dynamic> data) =>
+      _i.savePrinter(data);
+
+  static Future<void> deletePrinter(String printerId) =>
+      _i.deletePrinter(printerId);
+
+  static Future<List<Map<String, dynamic>>> getPrinterRoutes(
+    String companyId,
+  ) => _i.getPrinterRoutes(companyId);
+
+  static Future<void> replacePrinterRoutes({
+    required String companyId,
+    required Map<String, String> routes,
+  }) => _i.replacePrinterRoutes(companyId: companyId, routes: routes);
+
+  static Future<Map<String, dynamic>?> getPrintConfig(String companyId) =>
+      _i.getPrintConfig(companyId);
+
+  static Future<void> savePrintConfig(Map<String, dynamic> data) =>
+      _i.savePrintConfig(data);
+
+  static Future<List<Map<String, dynamic>>> getMenuSessions(String companyId) =>
+      _i.getMenuSessions(companyId);
+
+  static Future<void> saveMenuSession(Map<String, dynamic> data) =>
+      _i.saveMenuSession(data);
+
+  static Future<List<Map<String, dynamic>>> getItemMenuSessions(
+    String companyId,
+  ) => _i.getItemMenuSessions(companyId);
+
+  static Future<void> setItemMenuSessions({
+    required String companyId,
+    required String itemId,
+    required List<String> sessionIds,
+  }) => _i.setItemMenuSessions(
+    companyId: companyId,
+    itemId: itemId,
+    sessionIds: sessionIds,
   );
 
   static Future<bool> isTableOccupied(String tableId) => _i.isTableOccupied(tableId);
@@ -217,6 +302,72 @@ class Backend {
 
   static Future<List<Map<String, dynamic>>> getDetailedItemsForSession(String sessionId) =>
       _i.getDetailedItemsForSession(sessionId);
+
+  static Future<List<Map<String, dynamic>>> getSessionBills(String sessionId) =>
+      _i.getSessionBills(sessionId);
+
+  static Future<void> updateCoverPax(String coverId, int pax) =>
+      _i.updateCoverPax(coverId, pax);
+
+  static Future<({String? cancelKotNumber, String? addKotNumber})>
+  saveSentItemEdits({
+    required String companyId,
+    required String sessionId,
+    required String coverId,
+    required String editedBy,
+    required List<CoverLine> originalRawLines,
+    required Map<String, int> targetQtyByMergeKey,
+    String? cancelReason,
+    String? waiterId,
+  }) => _i.saveSentItemEdits(
+    companyId: companyId,
+    sessionId: sessionId,
+    coverId: coverId,
+    editedBy: editedBy,
+    originalRawLines: originalRawLines,
+    targetQtyByMergeKey: targetQtyByMergeKey,
+    cancelReason: cancelReason,
+    waiterId: waiterId,
+  );
+
+  static Future<({String billNumber, List<String> billIds})>
+  settleOrPreBillCovers({
+    required String companyId,
+    required String sessionId,
+    required String tableId,
+    required String tableName,
+    required String billedBy,
+    required List<CoverSummary> covers,
+    required BillSplitMode splitMode,
+    required DiscountKind discountKind,
+    required double discountValue,
+    required GstType gstType,
+    required RoundOffMode roundOffMode,
+    required String paymentMode,
+    required bool printOnly,
+    double serviceChargePercent = 0,
+    String? waiterId,
+    String? waiterName,
+  }) => _i.settleOrPreBillCovers(
+    companyId: companyId,
+    sessionId: sessionId,
+    tableId: tableId,
+    tableName: tableName,
+    billedBy: billedBy,
+    covers: covers,
+    splitMode: splitMode,
+    discountKind: discountKind,
+    discountValue: discountValue,
+    gstType: gstType,
+    roundOffMode: roundOffMode,
+    paymentMode: paymentMode,
+    printOnly: printOnly,
+    serviceChargePercent: serviceChargePercent,
+    waiterId: waiterId,
+    waiterName: waiterName,
+  );
+
+  static Future<void> reprintBill(String billId) => _i.reprintBill(billId);
 
   static Future<Map<String, dynamic>> createCover({
     required String sessionId,
@@ -264,6 +415,8 @@ class Backend {
     required String companyId,
     required String billedBy,
     String? tableSessionId,
+    String? waiterId,
+    String? waiterName,
     required double subtotal,
     double taxAmount = 0,
     double discountAmount = 0,
@@ -276,6 +429,8 @@ class Backend {
     companyId: companyId,
     billedBy: billedBy,
     tableSessionId: tableSessionId,
+    waiterId: waiterId,
+    waiterName: waiterName,
     subtotal: subtotal,
     taxAmount: taxAmount,
     discountAmount: discountAmount,
@@ -321,18 +476,28 @@ class Backend {
     discountPercent: discountPercent,
   );
 
-  static Future<({String sessionId, String coverId})> saveOrderWithKot({
+  static Future<({String sessionId, String coverId, String? kotNumber})> saveOrderWithKot({
     required String companyId,
     required String tableId,
     required String openedBy,
     required List<dynamic> cart,
     String? coverId,
+    String? waiterId,
+    String? waiterName,
+    String? enteredBy,
+    int pax = 1,
+    String? tableName,
   }) => _i.saveOrderWithKot(
     companyId: companyId,
     tableId: tableId,
     openedBy: openedBy,
     cart: cart,
     coverId: coverId,
+    waiterId: waiterId,
+    waiterName: waiterName,
+    enteredBy: enteredBy,
+    pax: pax,
+    tableName: tableName,
   );
 
   static Future<List<Map<String, dynamic>>> getActiveKots(String companyId) =>
@@ -343,6 +508,8 @@ class Backend {
 
   static Future<void> updateKotItemStatus(String kotItemId, String status) =>
       _i.updateKotItemStatus(kotItemId, status);
+
+  static Future<void> markKotSeen(String kotId) => _i.markKotSeen(kotId);
 
   // ─── INVENTORY: RAW MATERIAL ───────────────────────────
   static Future<List<Map<String, dynamic>>> getRawMaterials(String companyId) =>

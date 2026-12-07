@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/app_theme.dart';
-import 'core/backend/backend.dart';
+import 'core/local/app_bootstrap.dart';
 import 'core/routing/app_router.dart';
 import 'core/services/push_service.dart';
 import 'core/widgets/idle_timeout_guard.dart';
 import 'core/widgets/web_layout.dart';
+import 'features/setup/setup_flow.dart';
 import 'providers/providers.dart';
 
 void main() async {
@@ -15,11 +18,65 @@ void main() async {
   // Edge-to-edge: app draws behind transparent status & nav bars (like Swiggy/Blinkit)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-  await Backend.init();
+  final ready = await AppBootstrap.start();
+  runApp(ProviderScope(child: AppRoot(initiallyReady: ready)));
+}
+
+/// Shows the first-launch setup until this device knows its server, then the
+/// normal app.
+class AppRoot extends StatefulWidget {
+  const AppRoot({super.key, required this.initiallyReady});
+
+  final bool initiallyReady;
+
+  @override
+  State<AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends State<AppRoot> {
+  late bool _ready = widget.initiallyReady;
+
+  @override
+  void initState() {
+    super.initState();
+    AppBootstrap.setupRequested.addListener(_onSetupRequested);
+    if (_ready) _afterReady();
+  }
+
+  @override
+  void dispose() {
+    AppBootstrap.setupRequested.removeListener(_onSetupRequested);
+    super.dispose();
+  }
+
+  void _onSetupRequested() {
+    if (!mounted) return;
+    setState(() => _ready = false);
+  }
+
   // Best-effort: enables registration-OTP push on owner/super-admin devices.
   // No-ops gracefully when Firebase isn't configured for the platform yet.
-  await PushService.init();
-  runApp(const ProviderScope(child: CafePosApp()));
+  Future<void> _afterReady() => PushService.init();
+
+  Future<void> _setupDone() async {
+    final ready = await AppBootstrap.start();
+    if (!mounted) return;
+    setState(() => _ready = ready);
+    if (ready) unawaited(_afterReady());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready) return const CafePosApp();
+    return MaterialApp(
+      title: 'RasaBhojan',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.dark,
+      home: SetupFlow(onDone: _setupDone),
+    );
+  }
 }
 
 class CafePosApp extends ConsumerWidget {
