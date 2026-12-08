@@ -144,6 +144,7 @@ mixin LocalCatalogApi on LocalBackendBase {
     final openBills = <String, int>{};
     final printed = <String, int>{};
     final covers = <String, int>{};
+    final paxTotals = <String, int>{};
     DateTime? now;
     if (ids.isNotEmpty) {
       now = await serverNow();
@@ -161,11 +162,15 @@ mixin LocalCatalogApi on LocalBackendBase {
         printed[sid] = (b['printed'] as num?)?.toInt() ?? 0;
       }
       for (final c in await rowsIn(
-        'SELECT table_session_id AS sid, COUNT(*) AS n FROM table_cover '
+        'SELECT table_session_id AS sid, COUNT(*) AS n, '
+        'COALESCE(SUM(CASE WHEN pax IS NULL OR pax < 1 THEN 1 ELSE pax END), 0) AS pax '
+        'FROM table_cover '
         "WHERE status = 'active' AND table_session_id IN ({in}) GROUP BY table_session_id",
         ids,
       )) {
-        covers[c['sid'] as String] = (c['n'] as num).toInt();
+        final sid = c['sid'] as String;
+        covers[sid] = (c['n'] as num).toInt();
+        paxTotals[sid] = (c['pax'] as num?)?.toInt() ?? 0;
       }
     }
 
@@ -197,6 +202,7 @@ mixin LocalCatalogApi on LocalBackendBase {
             'occupied_since': since,
             'active_order_total': sid == null ? 0.0 : (totals[sid] ?? 0.0),
             'active_cover_count': sid == null ? 0 : (covers[sid] ?? 0),
+            'active_pax': sid == null ? 0 : (paxTotals[sid] ?? 0),
             'active_session_waiter_id': s?['waiter_id'],
             'active_session_waiter_name': s?['waiter_name'],
             'has_printed_bill': open > 0 && (printed[sid] ?? 0) == open,

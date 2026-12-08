@@ -757,6 +757,7 @@ class SupabaseService {
     // Fetch open bill totals + pre-bill state + cover counts for all occupied sessions
     final Map<String, double> sessionTotals = {};
     final Map<String, int> coverCounts = {};
+    final Map<String, int> paxCounts = {};
     final Map<String, int> openBillCounts = {};
     final Map<String, int> printedBillCounts = {};
     if (sessionMap.isNotEmpty) {
@@ -786,7 +787,7 @@ class SupabaseService {
         loadOpenBills(),
         client
             .from('table_cover')
-            .select('table_session_id')
+            .select('table_session_id, pax')
             .inFilter('table_session_id', sessionIds)
             .eq('status', 'active'),
       ]);
@@ -805,6 +806,8 @@ class SupabaseService {
       for (final cover in results[1]) {
         final sid = cover['table_session_id'] as String;
         coverCounts[sid] = (coverCounts[sid] ?? 0) + 1;
+        final p = (cover['pax'] as num?)?.toInt() ?? 1;
+        paxCounts[sid] = (paxCounts[sid] ?? 0) + (p < 1 ? 1 : p);
       }
     }
 
@@ -834,6 +837,7 @@ class SupabaseService {
       }
       map['active_order_total'] = sessionId != null ? (sessionTotals[sessionId] ?? 0.0) : 0.0;
       map['active_cover_count'] = sessionId != null ? (coverCounts[sessionId] ?? 0) : 0;
+      map['active_pax'] = sessionId != null ? (paxCounts[sessionId] ?? 0) : 0;
       map['active_session_waiter_id'] = sessionWaiterIdMap[tableId];
       map['active_session_waiter_name'] = sessionWaiterNameMap[tableId];
       final openCount = sessionId != null ? (openBillCounts[sessionId] ?? 0) : 0;

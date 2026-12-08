@@ -95,7 +95,7 @@ class _TablePanelState extends State<TablePanel> {
                               if (table.section?.isNotEmpty ?? false)
                                 table.section!,
                               tableSizeLabel(table),
-                              '${table.seatingCapacity} seats',
+                              '🪑 ${table.seatingCapacity} seats',
                             ].join(' · '),
                             style: s.text(13, color: s.mute),
                           ),
