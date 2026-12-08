@@ -393,6 +393,12 @@ void main() {
       await tester.pump();
 
       expect(find.text('No matching items'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.size == const Size(74, 52),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Show all items'), findsOneWidget);
 
       await tester.tap(find.text('Show all items'));
@@ -522,6 +528,28 @@ void main() {
 
       expect(find.byType(PosOrderDrawer), findsOneWidget);
       expect(find.text('Payable Total'), findsOneWidget);
+    });
+
+    testWidgets('aligns search + diet pills left when groups hidden and insets drawer left border', (
+      tester,
+    ) async {
+      await _pumpPos(tester, size: const Size(1400, 900));
+
+      // Toggle Groups off -> search bar & All + diet dots sit on the left side.
+      await tester.tap(find.text('Groups'));
+      await tester.pump();
+      final searchLeft = tester.getTopLeft(find.byType(TextField).first).dx;
+      final allChipLeft = tester.getTopLeft(find.text('All').last).dx;
+      expect(searchLeft, lessThan(120));
+      expect(allChipLeft, lessThan(360));
+
+      // Add an item so the desktop right drawer opens; drawer content must be
+      // inset by 1px so its left border line is not covered.
+      await tester.tap(gridItem('Filter Coffee'));
+      await tester.pumpAndSettle();
+
+      final drawerX = tester.getTopLeft(find.byType(PosOrderDrawer)).dx;
+      expect(drawerX, closeTo(1400 - 404 + 1, 0.5));
     });
   });
 }

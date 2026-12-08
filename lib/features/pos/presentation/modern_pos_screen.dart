@@ -892,7 +892,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 }
               },
               child: RepaintBoundary(
-                child: DecoratedBox(
+                child: Container(
                   decoration: BoxDecoration(
                     color: isDark
                         ? AppColors.darkSurface
@@ -904,22 +904,36 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                             : AppColors.lightBorder,
                       ),
                     ),
+                    boxShadow: visible
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(
+                                alpha: isDark ? 0.35 : 0.10,
+                              ),
+                              blurRadius: 30,
+                              spreadRadius: -10,
+                              offset: const Offset(-10, 0),
+                            ),
+                          ]
+                        : null,
                   ),
-                  child: _buildOrderDrawer(
-                    cart: cart,
-                    totals: totals,
-                    settings: settings,
-                    timing: timing,
-                    tables: tables,
-                    resolvedTable: resolvedTable,
-                    tokenNumber: tokenNumber,
-                    canDiscount: canDiscount,
-                    user: user,
-                    companyName: companyName,
-                    onCollapse: () => setState(() {
-                      _cartPanelCollapsed = true;
-                      _pinDrawer = false;
-                    }),
+                  child: ClipRect(
+                    child: _buildOrderDrawer(
+                      cart: cart,
+                      totals: totals,
+                      settings: settings,
+                      timing: timing,
+                      tables: tables,
+                      resolvedTable: resolvedTable,
+                      tokenNumber: tokenNumber,
+                      canDiscount: canDiscount,
+                      user: user,
+                      companyName: companyName,
+                      onCollapse: () => setState(() {
+                        _cartPanelCollapsed = true;
+                        _pinDrawer = false;
+                      }),
+                    ),
                   ),
                 ),
               ),
@@ -1889,11 +1903,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.restaurant_menu_rounded,
-              size: 46,
-              color: muted.withValues(alpha: 0.65),
-            ),
+            _PlateCutleryGraphic(isDark: isDark, muted: muted),
             const SizedBox(height: 12),
             Text(
               'No matching items',
@@ -2088,3 +2098,106 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
 
 /// Fixed height of the search pill, kept exported for any layout callers.
 const double kPosSearchPillHeight = 46;
+
+/// Plate with fork and knife illustration matching the preview empty state.
+class _PlateCutleryGraphic extends StatelessWidget {
+  const _PlateCutleryGraphic({required this.isDark, required this.muted});
+
+  final bool isDark;
+  final Color muted;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(74, 52),
+      painter: _PlateCutleryPainter(
+        plateFill: isDark ? AppColors.darkSurface : Colors.white,
+        plateBorder: isDark
+            ? AppColors.darkBorder
+            : const Color(0xFFD4C8B8),
+        utensilColor: muted.withValues(alpha: 0.72),
+      ),
+    );
+  }
+}
+
+class _PlateCutleryPainter extends CustomPainter {
+  const _PlateCutleryPainter({
+    required this.plateFill,
+    required this.plateBorder,
+    required this.utensilColor,
+  });
+
+  final Color plateFill;
+  final Color plateBorder;
+  final Color utensilColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final center = Offset(cx, cy);
+
+    // Plate fill + outer rim + inner well
+    canvas.drawCircle(
+      center,
+      20,
+      Paint()..color = plateFill,
+    );
+    canvas.drawCircle(
+      center,
+      20,
+      Paint()
+        ..color = plateBorder
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+    canvas.drawCircle(
+      center,
+      13.5,
+      Paint()
+        ..color = plateBorder.withValues(alpha: 0.75)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    final stroke = Paint()
+      ..color = utensilColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Fork on the left
+    const fx = 9.0;
+    canvas.drawLine(Offset(fx, cy - 2), Offset(fx, cy + 18), stroke);
+    for (final dx in const [-3.2, 0.0, 3.2]) {
+      canvas.drawLine(Offset(fx + dx, cy - 17), Offset(fx + dx, cy - 7), stroke);
+    }
+    final forkBridge = Path()
+      ..moveTo(fx - 3.2, cy - 7)
+      ..quadraticBezierTo(fx - 3.2, cy - 2.5, fx, cy - 2)
+      ..quadraticBezierTo(fx + 3.2, cy - 2.5, fx + 3.2, cy - 7);
+    canvas.drawPath(forkBridge, stroke);
+
+    // Knife on the right
+    const kx = 65.0;
+    canvas.drawLine(Offset(kx, cy + 1), Offset(kx, cy + 18), stroke);
+    final blade = Path()
+      ..moveTo(kx, cy + 1)
+      ..lineTo(kx, cy - 17)
+      ..quadraticBezierTo(kx - 4.5, cy - 12, kx - 3.5, cy + 1)
+      ..close();
+    canvas.drawPath(
+      blade,
+      Paint()..color = utensilColor.withValues(alpha: 0.25),
+    );
+    canvas.drawPath(blade, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlateCutleryPainter oldDelegate) =>
+      oldDelegate.plateFill != plateFill ||
+      oldDelegate.plateBorder != plateBorder ||
+      oldDelegate.utensilColor != utensilColor;
+}
