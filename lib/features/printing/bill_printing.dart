@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/device_settings_service.dart';
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/models.dart';
 import 'print_coordinator.dart';
 import 'printing_providers.dart';
 import 'receipt_layouts.dart';
@@ -94,6 +95,7 @@ List<BillPrintData> billDataFromGroups({
           received: shown ? cashReceived : null,
           change: shown ? (cashReceived - g.total).clamp(0, double.infinity) : null,
           upiId: company.upiId,
+          logoUrl: company.logoUrl,
           isPaid: !printOnly,
           isDuplicate: isDuplicate,
         );
@@ -170,6 +172,93 @@ Future<PrintSummary> printCounterBillsThermal(
     );
   } on Object {
     // Never stop a sale because of printing: use the PDF instead.
+    return const PrintSummary(skipped: true);
+  }
+}
+
+/// Prints a single POS cart bill (used by Modern POS, Classic POS, and Quick
+/// Bill) on this device's bill printer via [PrintCoordinator].
+Future<PrintSummary> printCartBillThermal(
+  BuildContext context, {
+  required String companyId,
+  required String billNumber,
+  required List<CartItem> cart,
+  required double subtotal,
+  required double total,
+  required String paymentMode,
+  required CompanySettings settings,
+  double discountAmount = 0,
+  String? discountLabel,
+  double cgst = 0,
+  double sgst = 0,
+  double serviceCharge = 0,
+  double roundOff = 0,
+  String? tableLabel,
+  String? waiterName,
+  double? cashReceived,
+}) async {
+  try {
+    final device = await DeviceSettingsService.load();
+    if (device.billPrinterId == null || cart.isEmpty) {
+      return const PrintSummary(skipped: true);
+    }
+    if (!context.mounted) return const PrintSummary(skipped: true);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final identity = await container.read(
+      printIdentityProvider(companyId).future,
+    );
+    final coordinator = container.read(printCoordinatorProvider(companyId));
+    final rates = {
+      for (final ci in cart)
+        if (ci.item.isTaxable && (ci.variant?.gstRate ?? ci.item.gstRate) > 0)
+          (ci.variant?.gstRate ?? ci.item.gstRate),
+    };
+    final billNo = billNumber.trim().isNotEmpty ? billNumber.trim() : 'BILL';
+    final isCash = paymentMode.toLowerCase() == 'cash';
+    final data = BillPrintData(
+      companyName: identity.company.name,
+      address: identity.company.address,
+      phone: identity.company.phone,
+      gstin: identity.company.gstin,
+      fssai: identity.company.fssai,
+      gstType: settings.gstType,
+      billNo: billNo,
+      dateTime: DateTime.now(),
+      tableLabel: tableLabel,
+      waiterName: waiterName,
+      lines: [
+        for (final ci in cart)
+          BillPrintLine(
+            name: ci.itemName,
+            qty: ci.qty,
+            rate: ci.rate,
+            hsn: ci.variant?.hsnCode ?? ci.item.hsnCode,
+          ),
+      ],
+      subtotal: subtotal,
+      discountLabel: discountAmount > 0 ? (discountLabel ?? 'Discount') : null,
+      discountAmount: discountAmount,
+      gstRate: rates.length == 1 ? rates.first : null,
+      cgst: cgst,
+      sgst: sgst,
+      serviceCharge: serviceCharge,
+      roundOff: roundOff,
+      total: total,
+      paymentMode: _payLabel(paymentMode),
+      received: isCash ? cashReceived : null,
+      change: isCash && cashReceived != null
+          ? (cashReceived - total).clamp(0, double.infinity)
+          : null,
+      upiId: identity.company.upiId,
+      logoUrl: identity.company.logoUrl,
+      isPaid: true,
+    );
+    return coordinator.printBill(
+      data,
+      billPrinterId: device.billPrinterId,
+      isCashBill: isCash,
+    );
+  } on Object {
     return const PrintSummary(skipped: true);
   }
 }

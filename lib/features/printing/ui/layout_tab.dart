@@ -7,6 +7,7 @@ import '../../../core/utils/api_helper.dart';
 import '../../../models/company_settings.dart';
 import '../../admin/presentation/widgets/admin_ui.dart';
 import '../print_models.dart';
+import '../print_prefs.dart';
 import '../printing_providers.dart';
 import '../receipt_doc.dart';
 import '../receipt_layouts.dart';
@@ -57,6 +58,7 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
         'company_id': widget.companyId,
         ..._f.toJson(),
       });
+      await PrintPrefs.setShowLogo(widget.companyId, _f.showLogo);
       ref.invalidate(printSetupProvider(widget.companyId));
       if (mounted) {
         setState(() => _dirty = false);
@@ -158,6 +160,8 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
                 style: GoogleFonts.inter(fontSize: 13, color: t.muted),
               ),
               const SizedBox(height: 12),
+              sw('Logo', f.showLogo, (v) => _set(f.copyWith(showLogo: v)),
+                  sub: 'Prints the restaurant mark at the top of bills'),
               sw('GSTIN', f.showGstin, (v) => _set(f.copyWith(showGstin: v)),
                   sub: 'Hidden automatically when the GST type is “No GST”'),
               sw('FSSAI licence no.', f.showFssai, (v) => _set(f.copyWith(showFssai: v)),

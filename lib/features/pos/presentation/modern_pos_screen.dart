@@ -9,7 +9,6 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/access/access_guard.dart';
 import '../../../core/backend/backend.dart';
-import '../../../core/services/device_settings_service.dart';
 import '../../../core/services/local_parser_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/api_helper.dart';
@@ -20,9 +19,11 @@ import '../../../core/widgets/window_class.dart';
 import '../../../models/access.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/master_lists.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
+import '../../printing/bill_printing.dart';
 import '../../printing/kot_routing.dart';
 import '../../printing/print_coordinator.dart';
 import '../../printing/printing_providers.dart';
@@ -221,15 +222,58 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     }
   }
 
-  List<Item> _activeGroups(List<Item> items) {
+  List<Item> _activeGroups(
+    List<Item> items, {
+    List<ItemCategory> categories = const [],
+  }) {
+    final activeCats = sortedCategories(categories.where((c) => c.isActive));
+    final orderById = <String, int>{
+      for (var i = 0; i < activeCats.length; i++) activeCats[i].id: i,
+    };
+    final orderByKey = <String, int>{
+      for (var i = 0; i < activeCats.length; i++)
+        activeCats[i].name.trim().toLowerCase(): i,
+    };
+    int catOrder(Item g) {
+      if (g.categoryId != null && orderById.containsKey(g.categoryId)) {
+        return orderById[g.categoryId]!;
+      }
+      final key = g.sectionLabel?.trim().toLowerCase();
+      if (key != null && orderByKey.containsKey(key)) return orderByKey[key]!;
+      return 1 << 20;
+    }
+
     final groups = items.where((i) => i.isActive).toList()
       ..sort((a, b) {
+        final byCat = catOrder(a).compareTo(catOrder(b));
+        if (byCat != 0) return byCat;
         final byOrder = a.displayOrder.compareTo(b.displayOrder);
         return byOrder != 0
             ? byOrder
             : a.itemName.toLowerCase().compareTo(b.itemName.toLowerCase());
       });
     return groups;
+  }
+
+  Map<String, Color> _groupCategoryColors(
+    List<Item> groups,
+    List<ItemCategory> categories,
+  ) {
+    final byId = {for (final c in categories) c.id: c};
+    final byKey = {
+      for (final c in categories) c.name.trim().toLowerCase(): c,
+    };
+    final out = <String, Color>{};
+    for (final g in groups) {
+      final cat =
+          (g.categoryId != null ? byId[g.categoryId!] : null) ??
+          (g.sectionLabel != null
+              ? byKey[g.sectionLabel!.trim().toLowerCase()]
+              : null);
+      final argb = parseMasterHexColor(cat?.color);
+      if (argb != null) out[g.id] = Color(argb);
+    }
+    return out;
   }
 
   bool _matchesDiet(String foodType) => switch (_dietFilter) {
@@ -417,12 +461,22 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final desktopCart = constraints.maxWidth >= 980;
+            final masterCategories =
+                ref.watch(itemCategoriesProvider(user.companyId)).value ??
+                const <ItemCategory>[];
             final allGroups = itemGroupsAsync.value == null
                 ? const <Item>[]
-                : _activeGroups(itemGroupsAsync.value!);
+                : _activeGroups(
+                    itemGroupsAsync.value!,
+                    categories: masterCategories,
+                  );
             final timingGroups = (timing.isConfigured && _searchQuery.isEmpty)
                 ? allGroups.where((g) => timing.showsInGrid(g.id)).toList()
                 : allGroups;
+            final groupColors = _groupCategoryColors(
+              timingGroups,
+              masterCategories,
+            );
             final visibleEntries = _visibleEntries(
               timingGroups,
               allGroups,
@@ -467,6 +521,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   itemGroupsAsync: itemGroupsAsync,
                   allGroups: allGroups,
                   timingGroups: timingGroups,
+                  groupColors: groupColors,
                   visibleEntries: visibleEntries,
                   timing: timing,
                   cart: cart,
@@ -518,6 +573,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required AsyncValue<List<Item>> itemGroupsAsync,
     required List<Item> allGroups,
     required List<Item> timingGroups,
+    required Map<String, Color> groupColors,
     required List<PosSellableEntry> visibleEntries,
     required MenuTimingView timing,
     required List<CartItem> cart,
@@ -602,6 +658,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   groups: timingGroups,
                   selectedGroupId: _selectedGroupId,
                   groupItemCounts: groupCounts,
+                  groupColors: groupColors,
                   totalItemCount: totalDietCount,
                   timing: timing,
                   searchController: _searchController,
@@ -1614,66 +1671,31 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required int tokenNumber,
     required String waiterName,
   }) async {
-    try {
-      final device = await DeviceSettingsService.load();
-      if (device.billPrinterId == null || !mounted) return false;
-      final identity = await ref.read(printIdentityProvider(companyId).future);
-      final coordinator = ref.read(printCoordinatorProvider(companyId));
-      final rates = {
-        for (final ci in cart)
-          if (ci.item.isTaxable && (ci.variant?.gstRate ?? ci.item.gstRate) > 0)
-            (ci.variant?.gstRate ?? ci.item.gstRate),
-      };
-      final data = BillPrintData(
-        companyName: identity.company.name,
-        address: identity.company.address,
-        phone: identity.company.phone,
-        gstin: identity.company.gstin,
-        fssai: identity.company.fssai,
-        gstType: settings.gstType,
-        billNo: billNumber,
-        dateTime: DateTime.now(),
-        tableLabel: _orderType == PosOrderType.dinein && table != null
-            ? table.tableNumber
-            : (_orderType == PosOrderType.takeaway
-                  ? 'Takeaway #Q-$tokenNumber'
-                  : 'Quick #Q-$tokenNumber'),
-        waiterName: _customerName.trim().isNotEmpty ? _customerName.trim() : waiterName,
-        lines: [
-          for (final ci in cart)
-            BillPrintLine(
-              name: ci.itemName,
-              qty: ci.qty,
-              rate: ci.rate,
-              hsn: ci.variant?.hsnCode ?? ci.item.hsnCode,
-            ),
-        ],
-        subtotal: totals.subtotal,
-        discountLabel: totals.discountAmount > 0 ? 'Discount' : null,
-        discountAmount: totals.discountAmount,
-        gstRate: rates.length == 1 ? rates.first : null,
-        cgst: totals.cgst,
-        sgst: totals.sgst,
-        serviceCharge: totals.serviceCharge,
-        roundOff: totals.roundOff,
-        total: totals.total,
-        paymentMode: paymentMode,
-        received: paymentMode == 'CASH' ? cashTendered : null,
-        change: paymentMode == 'CASH' && cashTendered != null
-            ? (cashTendered - totals.total).clamp(0, double.infinity)
-            : null,
-        upiId: identity.company.upiId,
-        isPaid: true,
-      );
-      final summary = await coordinator.printBill(
-        data,
-        billPrinterId: device.billPrinterId,
-        isCashBill: paymentMode == 'CASH',
-      );
-      return !summary.skipped && summary.allSent;
-    } catch (_) {
-      return false;
-    }
+    final summary = await printCartBillThermal(
+      context,
+      companyId: companyId,
+      billNumber: billNumber,
+      cart: cart,
+      subtotal: totals.subtotal,
+      discountAmount: totals.discountAmount,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      serviceCharge: totals.serviceCharge,
+      roundOff: totals.roundOff,
+      total: totals.total,
+      paymentMode: paymentMode,
+      settings: settings,
+      tableLabel: _orderType == PosOrderType.dinein && table != null
+          ? table.tableNumber
+          : (_orderType == PosOrderType.takeaway
+                ? 'Takeaway #Q-$tokenNumber'
+                : 'Quick #Q-$tokenNumber'),
+      waiterName: _customerName.trim().isNotEmpty
+          ? _customerName.trim()
+          : waiterName,
+      cashReceived: cashTendered,
+    );
+    return !summary.skipped && summary.allSent;
   }
 
   Future<void> _openSlipDialog({

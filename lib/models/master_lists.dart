@@ -150,3 +150,75 @@ bool isMissingTableError(Object error) {
       text.contains('does not exist') ||
       text.contains('Could not find the table');
 }
+
+/// Parses `#RRGGBB` into an opaque ARGB int, or returns null when invalid.
+int? parseMasterHexColor(String? hex) {
+  if (hex == null) return null;
+  final clean = hex.trim().replaceFirst('#', '');
+  if (clean.length != 6) return null;
+  final v = int.tryParse(clean, radix: 16);
+  return v == null ? null : 0xFF000000 | v;
+}
+
+/// Builds an ordered list of display category names from [masterCategories]
+/// (active ones in admin-defined [ItemCategory.sortOrder]) followed by any
+/// extra legacy `section_label` values alphabetically. Also returns the map
+/// from category name → hex colour (from `ItemCategory.color`).
+({List<String> names, Map<String, String> colors}) orderMenuCategories({
+  required Iterable<ItemCategory> masterCategories,
+  required Iterable<({String? categoryId, String? sectionLabel})> items,
+}) {
+  final orderedActive = sortedCategories(
+    masterCategories.where((c) => c.isActive),
+  );
+  final byId = {for (final c in masterCategories) c.id: c};
+  final byKey = {
+    for (final c in masterCategories) c.name.trim().toLowerCase(): c,
+  };
+
+  final resolvedCounts = <String>{};
+  for (final item in items) {
+    final master =
+        (item.categoryId != null ? byId[item.categoryId!] : null) ??
+        (item.sectionLabel != null
+            ? byKey[item.sectionLabel!.trim().toLowerCase()]
+            : null);
+    if (master != null) {
+      resolvedCounts.add(master.name);
+    } else if (item.sectionLabel != null &&
+        item.sectionLabel!.trim().isNotEmpty) {
+      resolvedCounts.add(item.sectionLabel!.trim());
+    }
+  }
+
+  final names = <String>[];
+  final colors = <String, String>{};
+  final seenKeys = <String>{};
+
+  for (final c in orderedActive) {
+    final key = c.name.trim().toLowerCase();
+    if (!seenKeys.add(key)) continue;
+    // Keep only categories represented in items when items were scanned; if an
+    // active category has at least one item, show it in admin sort order.
+    if (resolvedCounts.any((n) => n.trim().toLowerCase() == key)) {
+      names.add(c.name);
+      if (c.color != null && c.color!.trim().isNotEmpty) {
+        colors[c.name] = c.color!.trim();
+      }
+    }
+  }
+
+  final extras = <String>[];
+  for (final raw in resolvedCounts) {
+    final key = raw.trim().toLowerCase();
+    if (!seenKeys.add(key)) continue;
+    extras.add(raw);
+    final match = byKey[key];
+    if (match?.color != null && match!.color!.trim().isNotEmpty) {
+      colors[raw] = match.color!.trim();
+    }
+  }
+  extras.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  names.addAll(extras);
+  return (names: names, colors: colors);
+}

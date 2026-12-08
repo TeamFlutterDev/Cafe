@@ -9,6 +9,7 @@ import '../../../core/utils/api_helper.dart';
 import '../../../models/models.dart';
 import 'bills_style.dart';
 import '../../../core/access/access_guard.dart';
+import '../../printing/receipt_rasterizer.dart';
 
 /// Right-hand sticky receipt inspector (or modal sheet on narrow screens).
 class BillReceiptInspector extends StatelessWidget {
@@ -504,15 +505,15 @@ Future<void> showBillInspectorModal(
 
 /// Builds 80mm thermal PDF bytes for a single [bill].
 Future<Uint8List> _buildSingleBillPdf(Bill bill, String companyName) async {
-  pw.ThemeData? theme;
-  try {
-    theme = pw.ThemeData.withFont(
-      base: await PdfGoogleFonts.notoSansRegular(),
-      bold: await PdfGoogleFonts.notoSansBold(),
-    );
-  } catch (_) {
-    theme = null;
-  }
+  final theme = await PdfTextHelper.tryLoadUnicodeTheme();
+  final itemLabels = [
+    for (final item in bill.items)
+      '${item.qty.toStringAsFixed(item.qty % 1 == 0 ? 0 : 1)}x ${item.itemName ?? 'Item'}',
+  ];
+  final cache = await PdfTextHelper.cacheNonLatin([
+    (companyName.toUpperCase(), true, PdfColors.black.toInt()),
+    for (final label in itemLabels) (label, false, PdfColors.black.toInt()),
+  ]);
 
   String money(num v) =>
       theme == null ? 'Rs ${v.toStringAsFixed(2)}' : '₹${v.toStringAsFixed(2)}';
@@ -524,7 +525,9 @@ Future<Uint8List> _buildSingleBillPdf(Bill bill, String companyName) async {
   pw.Widget row(String a, String b, {pw.TextStyle? style}) => pw.Row(
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
     children: [
-      pw.Expanded(child: pw.Text(a, style: style)),
+      pw.Expanded(
+        child: PdfTextHelper.cachedWidget(a, cache, style: style),
+      ),
       pw.SizedBox(width: 8),
       pw.Text(b, style: style),
     ],
@@ -539,8 +542,9 @@ Future<Uint8List> _buildSingleBillPdf(Bill bill, String companyName) async {
         mainAxisSize: pw.MainAxisSize.min,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Text(
+          PdfTextHelper.cachedWidget(
             companyName.toUpperCase(),
+            cache,
             textAlign: pw.TextAlign.center,
             style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
           ),

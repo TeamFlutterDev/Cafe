@@ -70,6 +70,13 @@ class _CategorySectionMasterScreenState
   List<Map<String, dynamic>> _items = const [];
   List<Map<String, dynamic>> _tables = const [];
 
+  bool _catFormOpen = false;
+  ItemCategory? _editingCategory;
+  bool _secFormOpen = false;
+  TableSection? _editingSection;
+  bool _savingCategory = false;
+  bool _savingSection = false;
+
   @override
   void initState() {
     super.initState();
@@ -177,22 +184,19 @@ class _CategorySectionMasterScreenState
     }
   }
 
-  Future<void> _editCategory(ItemCategory? existing) async {
+  Future<void> _openCategoryForm(ItemCategory? existing) async {
+    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+    setState(() {
+      _catFormOpen = true;
+      _editingCategory = existing;
+    });
+  }
+
+  Future<void> _saveCategory(_EditResult result) async {
     if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
     final companyId = _companyId;
     if (companyId == null) return;
-    final result = await showDialog<_EditResult>(
-      context: context,
-      builder: (_) => _EditDialog(
-        title: existing == null ? 'New category' : 'Edit category',
-        initialName: existing?.name ?? '',
-        initialActive: existing?.isActive ?? true,
-        initialColor: existing?.color ?? _categoryColors.first,
-        colors: _categoryColors,
-        existingNames: _categories.map((c) => c.name),
-      ),
-    );
-    if (result == null) return;
+    final existing = _editingCategory;
     final saved =
         existing?.copyWith(
           name: result.name,
@@ -207,27 +211,36 @@ class _CategorySectionMasterScreenState
           isActive: result.isActive,
           sortOrder: _categories.length + 1,
         );
+    setState(() => _savingCategory = true);
     final ok = await _run(
       () => Backend.saveItemCategory(saved.toJson()),
       'Category “${saved.name}” saved',
     );
-    if (ok) await _load();
+    if (!mounted) return;
+    setState(() => _savingCategory = false);
+    if (ok) {
+      setState(() {
+        _catFormOpen = false;
+        _editingCategory = null;
+      });
+      ref.invalidate(itemCategoriesProvider(companyId));
+      await _load();
+    }
   }
 
-  Future<void> _editSection(TableSection? existing) async {
+  Future<void> _openSectionForm(TableSection? existing) async {
+    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+    setState(() {
+      _secFormOpen = true;
+      _editingSection = existing;
+    });
+  }
+
+  Future<void> _saveSection(_EditResult result) async {
     if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
     final companyId = _companyId;
     if (companyId == null) return;
-    final result = await showDialog<_EditResult>(
-      context: context,
-      builder: (_) => _EditDialog(
-        title: existing == null ? 'New section' : 'Edit section',
-        initialName: existing?.name ?? '',
-        initialActive: existing?.isActive ?? true,
-        existingNames: _sections.map((s) => s.name),
-      ),
-    );
-    if (result == null) return;
+    final existing = _editingSection;
     final saved =
         existing?.copyWith(name: result.name, isActive: result.isActive) ??
         TableSection(
@@ -237,11 +250,20 @@ class _CategorySectionMasterScreenState
           isActive: result.isActive,
           sortOrder: _sections.length + 1,
         );
+    setState(() => _savingSection = true);
     final ok = await _run(
       () => Backend.saveTableSection(saved.toJson()),
       'Section “${saved.name}” saved',
     );
-    if (ok) await _load();
+    if (!mounted) return;
+    setState(() => _savingSection = false);
+    if (ok) {
+      setState(() {
+        _secFormOpen = false;
+        _editingSection = null;
+      });
+      await _load();
+    }
   }
 
   /// Moves a row ([to] is already adjusted for the removed row) and saves the
@@ -312,10 +334,32 @@ class _CategorySectionMasterScreenState
                   'on each item group.',
               unit: 'items',
               rows: _categoryRows,
-              onAdd: () => _editCategory(null),
+              editingId: _catFormOpen ? _editingCategory?.id : null,
+              onAdd: () => _openCategoryForm(null),
               onEdit: (id) =>
-                  _editCategory(_categories.firstWhere((x) => x.id == id)),
+                  _openCategoryForm(_categories.firstWhere((x) => x.id == id)),
               onReorder: _reorderCategories,
+              inlineForm: _catFormOpen
+                  ? _InlineMasterForm(
+                      key: ValueKey('cat-${_editingCategory?.id ?? 'new'}'),
+                      title: _editingCategory == null
+                          ? 'New category'
+                          : 'Edit category',
+                      nameLabel: 'Category name',
+                      initialName: _editingCategory?.name ?? '',
+                      initialActive: _editingCategory?.isActive ?? true,
+                      initialColor:
+                          _editingCategory?.color ?? _categoryColors.first,
+                      colors: _categoryColors,
+                      existingNames: _categories.map((c) => c.name),
+                      saving: _savingCategory,
+                      onCancel: () => setState(() {
+                        _catFormOpen = false;
+                        _editingCategory = null;
+                      }),
+                      onSave: _saveCategory,
+                    )
+                  : null,
             );
             final sections = _MasterListCard(
               title: 'Sections',
@@ -324,10 +368,29 @@ class _CategorySectionMasterScreenState
                   'floor view and reports.',
               unit: 'tables',
               rows: _sectionRows,
-              onAdd: () => _editSection(null),
+              editingId: _secFormOpen ? _editingSection?.id : null,
+              onAdd: () => _openSectionForm(null),
               onEdit: (id) =>
-                  _editSection(_sections.firstWhere((x) => x.id == id)),
+                  _openSectionForm(_sections.firstWhere((x) => x.id == id)),
               onReorder: _reorderSections,
+              inlineForm: _secFormOpen
+                  ? _InlineMasterForm(
+                      key: ValueKey('sec-${_editingSection?.id ?? 'new'}'),
+                      title: _editingSection == null
+                          ? 'New section'
+                          : 'Edit section',
+                      nameLabel: 'Section name',
+                      initialName: _editingSection?.name ?? '',
+                      initialActive: _editingSection?.isActive ?? true,
+                      existingNames: _sections.map((s) => s.name),
+                      saving: _savingSection,
+                      onCancel: () => setState(() {
+                        _secFormOpen = false;
+                        _editingSection = null;
+                      }),
+                      onSave: _saveSection,
+                    )
+                  : null,
             );
             final cards = [
               if (showCategories) categories,
@@ -400,6 +463,8 @@ class _MasterListCard extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onReorder,
+    this.editingId,
+    this.inlineForm,
   });
 
   final String title;
@@ -409,6 +474,8 @@ class _MasterListCard extends StatelessWidget {
   final VoidCallback onAdd;
   final ValueChanged<String> onEdit;
   final void Function(int from, int to) onReorder;
+  final String? editingId;
+  final Widget? inlineForm;
 
   @override
   Widget build(BuildContext context) {
@@ -455,6 +522,10 @@ class _MasterListCard extends StatelessWidget {
                   _rowTile(context, t, rows[i], i),
               ],
             ),
+          if (inlineForm != null) ...[
+            const SizedBox(height: 14),
+            inlineForm!,
+          ],
         ],
       ),
     );
@@ -462,14 +533,17 @@ class _MasterListCard extends StatelessWidget {
 
   Widget _rowTile(BuildContext context, AdminTokens t, _Row r, int index) {
     final swatch = _hex(r.color);
+    final selected = editingId == r.id;
     return Padding(
       key: ValueKey(r.id),
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: r.isActive ? t.surface : t.subtle,
+        color: selected
+            ? t.accentTint
+            : (r.isActive ? t.surface : t.subtle),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: t.border),
+          side: BorderSide(color: selected ? t.accentText : t.border),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -558,28 +632,37 @@ class _EditResult {
   final String? color;
 }
 
-class _EditDialog extends StatefulWidget {
-  const _EditDialog({
+class _InlineMasterForm extends StatefulWidget {
+  const _InlineMasterForm({
+    super.key,
     required this.title,
+    required this.nameLabel,
     required this.initialName,
     required this.initialActive,
     required this.existingNames,
+    required this.saving,
+    required this.onCancel,
+    required this.onSave,
     this.initialColor,
     this.colors,
   });
 
   final String title;
+  final String nameLabel;
   final String initialName;
   final bool initialActive;
   final Iterable<String> existingNames;
+  final bool saving;
+  final VoidCallback onCancel;
+  final ValueChanged<_EditResult> onSave;
   final String? initialColor;
   final List<String>? colors;
 
   @override
-  State<_EditDialog> createState() => _EditDialogState();
+  State<_InlineMasterForm> createState() => _InlineMasterFormState();
 }
 
-class _EditDialogState extends State<_EditDialog> {
+class _InlineMasterFormState extends State<_InlineMasterForm> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initialName);
   late bool _active = widget.initialActive;
@@ -592,92 +675,105 @@ class _EditDialogState extends State<_EditDialog> {
   }
 
   void _submit() {
+    if (widget.saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    Navigator.of(context).pop(_EditResult(_name.text.trim(), _active, _color));
+    widget.onSave(_EditResult(_name.text.trim(), _active, _color));
   }
 
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
     final colors = widget.colors;
-    return AlertDialog(
-      backgroundColor: t.surface,
-      title: Text(widget.title, style: adminHeadingStyle(t)),
-      content: SizedBox(
-        width: 380,
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AdminTextField(
-                label: 'Name',
-                controller: _name,
-                maxLength: kMasterNameMaxLength,
-                validator: (v) => validateMasterName(
-                  v ?? '',
-                  widget.existingNames,
-                  currentName: widget.initialName.isEmpty
-                      ? null
-                      : widget.initialName,
-                ),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.subtle,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.border),
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.title, style: adminHeadingStyle(t)),
+            const SizedBox(height: 12),
+            AdminTextField(
+              label: widget.nameLabel,
+              controller: _name,
+              maxLength: kMasterNameMaxLength,
+              validator: (v) => validateMasterName(
+                v ?? '',
+                widget.existingNames,
+                currentName: widget.initialName.isEmpty
+                    ? null
+                    : widget.initialName,
               ),
-              if (colors != null) ...[
-                const SizedBox(height: 8),
-                Text('COLOUR', style: adminLabelStyle(t)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final hex in colors)
-                      Semantics(
-                        label: 'Colour $hex',
-                        selected: _color == hex,
-                        button: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => setState(() => _color = hex),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: _hex(hex),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: _color == hex
-                                    ? t.text
-                                    : Colors.transparent,
-                                width: 2.5,
-                              ),
+            ),
+            if (colors != null) ...[
+              const SizedBox(height: 8),
+              Text('COLOUR', style: adminLabelStyle(t)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final hex in colors)
+                    Semantics(
+                      label: 'Colour $hex',
+                      selected: _color == hex,
+                      button: true,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setState(() => _color = hex),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: _hex(hex),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: _color == hex
+                                  ? t.text
+                                  : Colors.transparent,
+                              width: 2.5,
                             ),
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
-              AdminSwitchTile(
-                title: 'Active',
-                subtitle:
-                    'Hidden entries stay on old records but can’t be '
-                    'picked for new ones',
-                value: _active,
-                onChanged: (v) => setState(() => _active = v),
+                    ),
+                ],
               ),
             ],
-          ),
+            const SizedBox(height: 14),
+            AdminSwitchTile(
+              title: 'Active',
+              subtitle:
+                  'Hidden entries stay on old records but can’t be '
+                  'picked for new ones',
+              value: _active,
+              onChanged: (v) => setState(() => _active = v),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                AdminButton(
+                  label: 'Cancel',
+                  onPressed: widget.saving ? null : widget.onCancel,
+                ),
+                const SizedBox(width: 8),
+                AdminButton(
+                  label: 'Save',
+                  primary: true,
+                  loading: widget.saving,
+                  onPressed: widget.saving ? null : _submit,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        AdminButton(
-          label: 'Cancel',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        AdminButton(label: 'Save', primary: true, onPressed: _submit),
-      ],
     );
   }
 }

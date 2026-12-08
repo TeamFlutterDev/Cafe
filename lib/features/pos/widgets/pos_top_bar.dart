@@ -398,6 +398,7 @@ class PosMenuToolbar extends StatelessWidget {
     required this.onClearSearch,
     required this.onToggleMic,
     required this.onSelectDiet,
+    this.groupColors = const {},
   });
 
   final bool isDark;
@@ -419,6 +420,7 @@ class PosMenuToolbar extends StatelessWidget {
   final VoidCallback onClearSearch;
   final VoidCallback onToggleMic;
   final ValueChanged<PosDietFilter> onSelectDiet;
+  final Map<String, Color> groupColors;
 
   @override
   Widget build(BuildContext context) {
@@ -450,6 +452,7 @@ class PosMenuToolbar extends StatelessWidget {
                         isDark: isDark,
                         label: g.itemName,
                         count: groupItemCounts[g.id] ?? 0,
+                        swatchColor: groupColors[g.id],
                         isAllDay: timing.isConfigured &&
                             timing.timing.isAllDay(g.id),
                         isSelected: selectedGroupId == g.id,
@@ -531,6 +534,7 @@ class _GroupPill extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.isAllDay = false,
+    this.swatchColor,
   });
 
   final bool isDark;
@@ -538,6 +542,7 @@ class _GroupPill extends StatelessWidget {
   final int count;
   final bool isSelected;
   final bool isAllDay;
+  final Color? swatchColor;
   final VoidCallback onTap;
 
   @override
@@ -569,6 +574,17 @@ class _GroupPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (swatchColor != null) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: isSelected ? Colors.white : swatchColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
               if (isAllDay) ...[
                 Icon(
                   Icons.wb_sunny_outlined,

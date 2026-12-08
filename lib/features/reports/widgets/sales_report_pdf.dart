@@ -5,6 +5,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../providers/report_provider.dart';
+import '../../printing/receipt_rasterizer.dart';
+import '../report_data.dart';
 
 /// Exports the full A4 sales & audit report PDF for the active [reportState].
 Future<void> exportSalesReportPdf(
@@ -12,6 +14,7 @@ Future<void> exportSalesReportPdf(
   required ReportState reportState,
   required String companyName,
   required Map<String, String> itemToCategory,
+  String? logoUrl,
 }) async {
   const slate = PdfColor.fromInt(0xFF0F172A);
   const orange = PdfColor.fromInt(0xFFEA580C);
@@ -60,6 +63,7 @@ Future<void> exportSalesReportPdf(
   }
   final topItems = itemQty.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
+  final outOfTimingItems = outOfTimingItemsFromBills(validBills);
 
   final dateRangeStr =
       reportState.filter == ReportDateFilter.custom &&
@@ -154,14 +158,45 @@ Future<void> exportSalesReportPdf(
     ),
   );
 
+  final theme = await PdfTextHelper.tryLoadUnicodeTheme();
+  pw.MemoryImage? logoImg;
+  final rawLogoBytes = (logoUrl != null && logoUrl.trim().isNotEmpty)
+      ? await loadLogoBytes(logoUrl)
+      : null;
+  if (rawLogoBytes != null) {
+    logoImg = pw.MemoryImage(rawLogoBytes);
+  }
+
+  final cache = await PdfTextHelper.cacheNonLatin([
+    (companyName, true, PdfColors.white.toInt()),
+    for (final e in sortedCategories) (e.key, false, dark.toInt()),
+    for (final e in topItems.take(10)) (e.key, false, dark.toInt()),
+    for (final e in outOfTimingItems) (e.name, false, dark.toInt()),
+  ]);
+
+  dynamic cellVal(String s) {
+    final key = 'false|${dark.toInt()}|$s';
+    final img = cache[key];
+    if (img != null) {
+      return pw.Image(img, height: 11, fit: pw.BoxFit.contain);
+    }
+    return s;
+  }
+
   pw.Widget styledTable({
     required List<String> headers,
     required List<List<String>> data,
     Map<int, pw.Alignment>? alignments,
   }) {
+    final rows = data.isEmpty
+        ? [List<dynamic>.filled(headers.length, '-')]
+        : [
+            for (final r in data)
+              [for (final c in r) cellVal(c)],
+          ];
     return pw.TableHelper.fromTextArray(
       headers: headers,
-      data: data.isEmpty ? [List.filled(headers.length, '-')] : data,
+      data: rows,
       headerStyle: pw.TextStyle(
         fontWeight: pw.FontWeight.bold,
         color: PdfColors.white,
@@ -181,16 +216,6 @@ Future<void> exportSalesReportPdf(
       ),
       headerAlignment: pw.Alignment.centerLeft,
     );
-  }
-
-  pw.ThemeData? theme;
-  try {
-    theme = pw.ThemeData.withFont(
-      base: await PdfGoogleFonts.notoSansRegular(),
-      bold: await PdfGoogleFonts.notoSansBold(),
-    );
-  } catch (_) {
-    theme = null;
   }
 
   final pdf = pw.Document();
@@ -236,29 +261,42 @@ Future<void> exportSalesReportPdf(
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
-                  pw.Container(
-                    width: 36,
-                    height: 36,
-                    alignment: pw.Alignment.center,
-                    decoration: pw.BoxDecoration(
-                      color: orange,
-                      borderRadius: pw.BorderRadius.circular(9),
-                    ),
-                    child: pw.Text(
-                      companyName.isNotEmpty ? companyName[0].toUpperCase() : 'R',
-                      style: pw.TextStyle(
-                        fontSize: 18,
-                        fontWeight: pw.FontWeight.bold,
+                  if (logoImg != null)
+                    pw.Container(
+                      width: 36,
+                      height: 36,
+                      padding: const pw.EdgeInsets.all(3),
+                      decoration: pw.BoxDecoration(
                         color: PdfColors.white,
+                        borderRadius: pw.BorderRadius.circular(9),
+                      ),
+                      child: pw.Image(logoImg, fit: pw.BoxFit.contain),
+                    )
+                  else
+                    pw.Container(
+                      width: 36,
+                      height: 36,
+                      alignment: pw.Alignment.center,
+                      decoration: pw.BoxDecoration(
+                        color: orange,
+                        borderRadius: pw.BorderRadius.circular(9),
+                      ),
+                      child: pw.Text(
+                        companyName.isNotEmpty ? companyName[0].toUpperCase() : 'R',
+                        style: pw.TextStyle(
+                          fontSize: 18,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.white,
+                        ),
                       ),
                     ),
-                  ),
                   pw.SizedBox(width: 12),
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text(
+                      PdfTextHelper.cachedWidget(
                         companyName,
+                        cache,
                         style: pw.TextStyle(
                           fontSize: 20,
                           fontWeight: pw.FontWeight.bold,
@@ -398,6 +436,29 @@ Future<void> exportSalesReportPdf(
               .toList(),
           alignments: {3: pw.Alignment.centerRight, 4: pw.Alignment.center},
         ),
+        if (outOfTimingItems.isNotEmpty) ...[
+          pw.SizedBox(height: 24),
+          sectionTitle('Items Sold Outside Timing'),
+          styledTable(
+            headers: ['Item Name', 'Qty', 'Bills', 'Revenue'],
+            data: [
+              for (final e in outOfTimingItems)
+                [
+                  e.name,
+                  e.qty == e.qty.roundToDouble()
+                      ? '${e.qty.toInt()}'
+                      : e.qty.toStringAsFixed(1),
+                  '${e.billCount}',
+                  money(e.revenue),
+                ],
+            ],
+            alignments: {
+              1: pw.Alignment.centerRight,
+              2: pw.Alignment.centerRight,
+              3: pw.Alignment.centerRight,
+            },
+          ),
+        ],
       ],
     ),
   );

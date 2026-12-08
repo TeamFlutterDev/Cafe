@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-08 (6 review/Local bugs fixed: Print/Settle bill numbering + combined bills, pre-bill discount reset on add/edit, deleted CANCEL item snapshots, own_device audit + Back fix, setup device reuse, local media table + pos_app MySQL user; analyzer + 408 offline tests pass)
+**Last updated:** 2026-12-08 (Completed 3 feature groups: Tamil/non-Latin ESC/POS `GS v 0` + logo printing & Report PDFs; Step 2 `item_category` POS order/colours + inline master form + Step 6 `"out of time"` cart badge & "Items Sold Outside Timing" report; Classic POS / Quick Bill / `PaymentDialog` wired to `PrintCoordinator`; analyzer 0 errors/warnings + 420 offline tests pass)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -102,8 +102,6 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | `test/master_lists_test.dart` | 13 tests |
 
 **Left over from Step 2:**
-- POS screens still read the old section text; they don't use category order or colour yet.
-- Add/edit is a popup (preview showed an inline form).
 - The REST endpoints (`/item-categories`, `/table-sections`) have no server behind them.
 
 ### Step 3 details (what was built)
@@ -166,7 +164,6 @@ Design: `superpowers/specs/2026-12-07-roles-access-design.md`.
 
 **Left over from Step 9:**
 - The offline "this device only" banner comes with Step 11.
-- Tamil and other non-Latin names do not print in the PDF (same limit as the old report PDF).
 - Excel sharing on Android uses the PDF share call; untested on a phone.
 
 ### Step 11 details (what was built)
@@ -237,9 +234,6 @@ All new code is in `lib/features/printing/`.
 
 **Left over from Step 8:**
 - **Nothing has been tried on a real printer.** Bluetooth (esp. Android 12+ runtime permission — the app only checks it, doesn't ask) and installed-USB printing are completely untested.
-- Local-language (Tamil) names and the logo are not printed (need image mode); the switch is shown disabled.
-- Reports still use the old PDF / system dialog; Quick Bill and Classic POS still print through the old PDF path.
-- Bills are printed only from the counter bill dialog and the reprint; the older payment dialog is unchanged.
 - No automatic KOT printing for the older POS screens (they don't create KOTs).
 - `auto_print_bill` is stored but not used (the bill button itself prints).
 - REST endpoints (`/printers`, `/printer-routes`, `/print-config`) have no server behind them.
@@ -347,7 +341,7 @@ All new code is in `lib/features/printing/`.
 | Schema docs are behind the settings decisions | **Done for Steps 3 & 8 tables:** `number_series`, `printer`, `printer_route`, `print_config`, and `company_settings` columns added to both schema docs |
 | Older numbering text | **Done:** Schema doc §6 and Supabase doc §5 updated to match Section 6 above |
 | Table names | Supabase uses `item_category` / `table_section`; local schema doc says `category` / `section` |
-| Report for items sold outside timing | Asked, not answered; data is recorded anyway |
+| Report for items sold outside timing | **Done:** "Items Sold Outside Timing" card in Bills & History → Insights + exported Sales Report PDF (reads `bill_item.out_of_time`) |
 | Waiter colours | Counter preview uses an older set than the reports preview (`#257de0 #f47230 #00b894 #f2a600 #ee7fac`, no waiter grey) |
 | Supabase doc §10 | `bill_master.table_id` and how old bills show in reports: not confirmed |
 | Requirements doc §6 | Builder's own choices not explicitly confirmed |
@@ -416,3 +410,4 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 2026-12-08 | Step 11 (Offline + Sync) coded from locked Tab ② of `local_mode_setup_preview.html`: SQLite mirror (`sqflite`/`sqflite_common_ffi`), outbox queue + push/pull `SyncEngine`, `SyncedLocalBackend`, offline bcrypt login (7 days), Common→device numbering fallback, `SyncStatusPill`, `SyncScreen`, `Settings → Devices` tab, offline banners, and 4 s `TablesScreen` polling (`flutter test`: 402 passed, 117 skipped; `flutter analyze`: 0 errors/warnings) |
 | 2026-12-08 | Fixed the 4 Counter UI bugs from the 2026-12-07 browser run: removed free-table waiter prompt (`tables_screen.dart`), restored `＋ New cover` focus when returning via Esc (`counter_table_panel.dart` + `tables_screen.dart`), fixed single-waiter hint to `"Key 1 picks a waiter"` (`waiter_picker_dialog.dart`), and restyled `CounterBillDialog` + paper receipt preview (`counter_bill_dialog.dart` + `counter_style.dart`) to match `counter_order_flow_preview.html` (`flutter test`: 403 passed, 117 skipped; `flutter analyze`: only the 3 old style notes) |
 | 2026-12-08 | Fixed the 6 open §7a & Local mode items: (1) bill numbers now generated at Print/Settle time with one number per combined bill (`OPEN-...`/`CMB-...` drafts + `apply_bill_settlement` + `checkoutCover`/`checkoutTable`); (2) `saveOrderWithKot` & `saveSentItemEdits` recompute from `bill_item`s and clear stale pre-bill discounts, plus cancelling all lines closes the empty cover/sitting; (3) `kot_item.item_name_snapshot` + nullable `bill_item_id` (`ON DELETE SET NULL`, schema v3) keeps removed items on CANCEL slips; (4) `own_device` UI audited & tested (`test/own_device_flow_test.dart`, fixed `CartPane` live edit total & wide-screen Back from `✎ Edit`); (5) `SetupFlow` reuses saved device ID/code on re-setup (`LocalSetup.reuseDevice`); (6) Local `media` table (`LocalMediaStore` + `LocalMediaImageProvider`) + restricted `pos_app` MySQL user (`LocalSetup.provisionAppUser`). Verified: `flutter test` 408 passed, 117 skipped; `flutter analyze` 0 errors/warnings (3 old style notes) |
+| 2026-12-08 | Completed all 3 feature groups: (1) Tamil / non-Latin ESC/POS `GS v 0` bitmap mode & logo printing + Layout/Printer switches (`PrintPrefs`, `receipt_rasterizer.dart`) and shaped Tamil + logo rendering across Report/Receipt PDFs (`report_pdf.dart`, `sales_report_pdf.dart`, `bill_receipt_inspector.dart`, `receipt_pdf.dart`); (2) Step 2/6 UI polish — `itemCategoriesProvider` + `orderMenuCategories` sortOrder & colour swatches in Counter/Modern/Classic POS + `BillsScreen`, inline Category/Section add/edit form (`CategorySectionMasterScreen`), `"out of time"` badge on `CartItemRow`/`CartPane`/`CounterTicket` (`OutOfTimeBadge`), and `"Items Sold Outside Timing"` report in `BillsInsightsTab` & `exportSalesReportPdf` (`outOfTimingItemsFromBills`); (3) Wired Classic POS, Quick Bill, and `TablesScreen` (`own_device` `PaymentDialog`) to `PrintCoordinator` (`printCartBillThermal` / `printCounterBillsThermal`). Verified: `flutter test` 420 passed, 117 skipped; `flutter analyze` 0 errors/warnings (2 old style notes) |

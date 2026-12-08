@@ -14,6 +14,7 @@ import 'package:cafe/features/orders/widgets/table_panel.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/features/printing/bill_printing.dart';
 import 'package:cafe/features/printing/print_coordinator.dart';
 import 'package:cafe/features/printing/printing_providers.dart';
 import 'package:cafe/models/company_settings.dart';
@@ -574,6 +575,46 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           paymentMode: mode,
         );
       }
+      var billNo =
+          covers
+              .map((c) => c.billNumber ?? _sessionBills[c.cover.id]?['bill_number'] as String?)
+              .whereType<String>()
+              .firstOrNull ??
+          '';
+      if (billNo.isEmpty) {
+        final latestBills = await Backend.getSessionBills(sessionId);
+        for (final b in latestBills) {
+          if (paying.contains(b['cover_id']) && b['bill_number'] != null) {
+            billNo = b['bill_number'] as String;
+            break;
+          }
+        }
+      }
+      final effectiveSettings =
+          settings ?? CompanySettings(companyId: widget.companyId);
+      final groups = computeBillGroups(
+        selectedCovers: covers,
+        splitMode: BillSplitMode.combined,
+        discountKind: DiscountKind.flat,
+        discountValue: 0,
+        gstType: effectiveSettings.gstType,
+        roundOffMode: effectiveSettings.roundOff,
+        serviceChargePercent: effectiveSettings.serviceChargePercent,
+      );
+      if (!mounted) return;
+      final thermal = await printCounterBillsThermal(
+        context,
+        companyId: widget.companyId,
+        groups: groups,
+        billNumber: billNo,
+        settings: effectiveSettings,
+        printOnly: false,
+        paymentMode: mode,
+        tableName: table.tableName,
+        discountKind: DiscountKind.flat,
+        discountValue: 0,
+        waiterName: table.activeSessionWaiterName,
+      );
       if (!mounted) return;
       final slipTable = [
         ['Item', 'Qty', 'Rate', 'Amt'],
@@ -597,18 +638,33 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         await _load(sessionId, quiet: true);
       }
       if (!mounted) return;
-      showSavedDialog(
-        context,
-        message: '$title paid.',
-        slipTitle: 'Bill',
-        table: slipTable,
-        summary: [
-          ('Subtotal', rupees(subtotal)),
-          if (tax >= 0.01) ('Tax', rupees(tax)),
-        ],
-        total: ('TOTAL', rupees(total)),
-        details: [('For', title), ('Payment', mode)],
-      );
+      if (!thermal.skipped) {
+        final msg = thermal.message(
+          billNo.isNotEmpty ? 'Bill $billNo' : title,
+        );
+        if (thermal.allSent) {
+          AppFeedback.success(context, msg);
+        } else {
+          AppFeedback.warn(context, msg);
+        }
+      } else {
+        showSavedDialog(
+          context,
+          message: '$title paid.',
+          slipTitle: 'Bill',
+          table: slipTable,
+          summary: [
+            ('Subtotal', rupees(subtotal)),
+            if (tax >= 0.01) ('Tax', rupees(tax)),
+          ],
+          total: ('TOTAL', rupees(total)),
+          details: [
+            if (billNo.isNotEmpty) ('Bill #', billNo),
+            ('For', title),
+            ('Payment', mode),
+          ],
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       AppFeedback.error(context, e);

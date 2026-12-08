@@ -12,6 +12,7 @@ import 'print_queue.dart';
 import 'printer_transports.dart';
 import 'receipt_doc.dart';
 import 'receipt_pdf.dart';
+import 'receipt_rasterizer.dart';
 
 class PrintResult {
   const PrintResult.sent() : sent = true, queued = false, error = null;
@@ -31,16 +32,21 @@ class PrintService {
     Map<PrinterConnection, PrinterTransport>? transports,
     PrintQueue? queue,
     Future<Uint8List> Function(ReceiptDoc doc, String paper)? renderPdf,
+    Future<ReceiptDoc> Function(PrinterConfig printer, ReceiptDoc doc)?
+        prepareDoc,
     DateTime Function()? clock,
   }) : _transports = transports ?? defaultTransports(),
        _queue = queue ?? PrintQueue(),
        _renderPdf =
            renderPdf ?? ((doc, paper) => renderReceiptPdf(doc, paper: paper)),
+       _prepareDoc = prepareDoc ?? prepareReceiptDoc,
        _clock = clock ?? DateTime.now;
 
   final Map<PrinterConnection, PrinterTransport> _transports;
   final PrintQueue _queue;
   final Future<Uint8List> Function(ReceiptDoc doc, String paper) _renderPdf;
+  final Future<ReceiptDoc> Function(PrinterConfig printer, ReceiptDoc doc)
+      _prepareDoc;
   final DateTime Function() _clock;
 
   /// Jobs waiting for a printer. The shell shows a banner while not empty.
@@ -64,6 +70,22 @@ class PrintService {
     pending.dispose();
   }
 
+  static bool _needsPrepare(PrinterConfig printer, ReceiptDoc doc) {
+    final checkLocal = printer.connection.isRaw && printer.printLocalLanguage;
+    for (final line in doc.lines) {
+      if (line is LogoLine) return true;
+      if (checkLocal) {
+        if (line is TextLine && containsNonLatinScript(line.text)) return true;
+        if (line is PairLine &&
+            (containsNonLatinScript(line.left) ||
+                containsNonLatinScript(line.right))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// Prints [doc] on [printer] ([copies] times). A cash drawer only opens when
   /// [isCashBill] and the printer has that option on. If the printer can't be
   /// reached the job is kept for retry (not for the print dialog, where the
@@ -75,13 +97,16 @@ class PrintService {
     int copies = 1,
     bool isCashBill = false,
   }) async {
+    final prepared = _needsPrepare(printer, doc)
+        ? await _prepareDoc(printer, doc)
+        : doc;
     final kind = printer.connection.isRaw
         ? PrintPayloadKind.raw
         : PrintPayloadKind.pdf;
     final Uint8List payload;
     if (kind == PrintPayloadKind.raw) {
       final one = encodeEscPos(
-        doc,
+        prepared,
         paperMm: printer.paperMm,
         cut: printer.cutPaper,
         openDrawer: printer.openDrawer && isCashBill,
@@ -91,7 +116,7 @@ class PrintService {
           ? one
           : Uint8List.fromList([for (var i = 0; i < copies; i++) ...one]);
     } else {
-      payload = await _renderPdf(doc, printer.paper);
+      payload = await _renderPdf(prepared, printer.paper);
     }
 
     final job = PrintJob(
