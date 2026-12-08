@@ -8,6 +8,7 @@ import '../../../core/utils/api_helper.dart';
 import '../../../core/widgets/network_error_view.dart';
 import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/window_class.dart';
+import '../../../models/company_settings.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
@@ -41,7 +42,13 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     if (user == null) return const SizedBox.shrink();
 
     final itemGroupsAsync = ref.watch(itemGroupsProvider(user.companyId));
-    final discount = ref.watch(discountProvider);
+    final settings =
+        ref.watch(companySettingsProvider(user.companyId)).value ??
+        CompanySettings(companyId: user.companyId);
+    final canDiscount =
+        ref.watch(currentAccessProvider).can('pos.discount') &&
+        (settings.allowCustomDiscount || settings.discountPresets.isNotEmpty);
+    final discount = canDiscount ? ref.watch(discountProvider) : 0.0;
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);
     final total = subtotal - discountAmount;
@@ -647,7 +654,13 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     UserProfile user,
   ) async {
     if (!await ensureAccess(context, 'pos.bill') || !mounted) return;
-    final discount = ref.read(discountProvider);
+    final settings =
+        ref.read(companySettingsProvider(user.companyId)).value ??
+        CompanySettings(companyId: user.companyId);
+    final canDiscount =
+        ref.read(currentAccessProvider).can('pos.discount') &&
+        (settings.allowCustomDiscount || settings.discountPresets.isNotEmpty);
+    final discount = canDiscount ? ref.read(discountProvider) : 0.0;
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);
     try {

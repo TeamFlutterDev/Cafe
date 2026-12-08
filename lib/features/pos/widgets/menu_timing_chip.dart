@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/hex_color.dart';
 import '../../../models/menu_timing.dart';
 import '../../../providers/providers.dart';
+
+/// Sentinel pick value when the user chooses "All" timings on the POS bar.
+const String kAllMenuSessionsPick = '__ALL__';
 
 /// Everything the POS needs to decide what to show for the current time:
 /// the timings, the clock and any manual menu switch.
@@ -22,9 +27,12 @@ class MenuTimingView {
   /// as before (no chip, no filtering).
   bool get isConfigured => timing.isConfigured;
 
+  bool get isShowingAll => pickedSessionId == kAllMenuSessionsPick;
+
   /// Listed on the grid while not searching.
   bool showsInGrid(String itemId) =>
       !isConfigured ||
+      isShowingAll ||
       timing.visibleInGrid(itemId, now, pickedSessionId: pickedSessionId);
 
   /// Sold outside its own timing right now (always by the real clock).
@@ -135,6 +143,254 @@ class MenuTimingChip extends ConsumerWidget {
               color: Colors.white,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact segmented pill bar for choosing Auto / Morning / Afternoon / Dinner / All
+/// right in the Main POS Terminal top bar.
+class MenuTimingSegmentedBar extends ConsumerWidget {
+  const MenuTimingSegmentedBar({
+    super.key,
+    required this.companyId,
+    this.compact = false,
+  });
+
+  final String companyId;
+  final bool compact;
+
+  IconData _iconForSession(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('morn') || lower.contains('break')) {
+      return Icons.wb_twilight_rounded;
+    }
+    if (lower.contains('after') || lower.contains('lunch')) {
+      return Icons.wb_sunny_rounded;
+    }
+    if (lower.contains('din') || lower.contains('night') || lower.contains('eve')) {
+      return Icons.nights_stay_rounded;
+    }
+    return Icons.schedule_rounded;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = watchMenuTiming(ref, companyId);
+    if (!view.isConfigured) return const SizedBox.shrink();
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeIds = view.timing.activeAt(view.now).map((s) => s.id).toSet();
+    final sessions = view.timing.sessions.where((s) => s.isActive).toList();
+    final picked = view.pickedSessionId;
+    final isSwitched = picked != null;
+
+    final barBg = isDark ? AppColors.darkElevated : const Color(0xFFF2EEE8);
+    final borderCol = isDark ? AppColors.darkBorder : const Color(0xFFE5DDD2);
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: barBg,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: borderCol),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _TimingPill(
+                    label: 'Auto',
+                    isSelected: picked == null,
+                    isLive: true,
+                    selectedBg: isDark ? AppColors.darkSurface : Colors.white,
+                    selectedFg: isDark ? Colors.white : AppColors.textDark,
+                    borderColor: picked == null ? borderCol : null,
+                    compact: compact,
+                    tooltip: activeIds.isEmpty
+                        ? 'Auto · Off-peak (All-Day items)'
+                        : 'Auto · Follows live clock',
+                    onTap: () => ref.read(menuTimingPickProvider.notifier).pick(null),
+                  ),
+                  for (final s in sessions) ...[
+                    const SizedBox(width: 2),
+                    _TimingPill(
+                      label: s.name,
+                      icon: _iconForSession(s.name),
+                      isSelected: picked == s.id,
+                      isLive: activeIds.contains(s.id),
+                      selectedBg: hexColor(s.color) ?? accent,
+                      selectedFg: Colors.white,
+                      ringColor: (picked == null && activeIds.contains(s.id))
+                          ? (hexColor(s.color) ?? accent)
+                          : null,
+                      compact: compact,
+                      tooltip:
+                          '${s.name} (${formatTimeOfDay12h(s.startMinute)}–${formatTimeOfDay12h(s.endMinute)})',
+                      onTap: () =>
+                          ref.read(menuTimingPickProvider.notifier).pick(s.id),
+                    ),
+                  ],
+                  const SizedBox(width: 2),
+                  _TimingPill(
+                    label: 'All',
+                    icon: Icons.auto_awesome_rounded,
+                    isSelected: picked == kAllMenuSessionsPick,
+                    selectedBg: isDark ? Colors.white : AppColors.textDark,
+                    selectedFg: isDark ? AppColors.textDark : Colors.white,
+                    compact: compact,
+                    tooltip: 'Show all items regardless of timing',
+                    onTap: () => ref
+                        .read(menuTimingPickProvider.notifier)
+                        .pick(kAllMenuSessionsPick),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (isSwitched) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: 'Return to automatic clock schedule',
+            child: InkWell(
+              onTap: () => ref.read(menuTimingPickProvider.notifier).pick(null),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: accent.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.restart_alt_rounded, size: 13, color: accent),
+                    const SizedBox(width: 3),
+                    Text(
+                      'Auto',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TimingPill extends StatelessWidget {
+  const _TimingPill({
+    required this.label,
+    required this.isSelected,
+    required this.selectedBg,
+    required this.selectedFg,
+    required this.onTap,
+    required this.tooltip,
+    this.icon,
+    this.isLive = false,
+    this.ringColor,
+    this.borderColor,
+    this.compact = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final bool isSelected;
+  final bool isLive;
+  final Color selectedBg;
+  final Color selectedFg;
+  final Color? ringColor;
+  final Color? borderColor;
+  final bool compact;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted;
+    final fg = isSelected ? selectedFg : (ringColor ?? muted);
+    final bg = isSelected
+        ? selectedBg
+        : (ringColor != null
+              ? (isDark ? AppColors.darkSurface : Colors.white)
+              : Colors.transparent);
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 8 : 10,
+              vertical: compact ? 4 : 5,
+            ),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(999),
+              border: (ringColor != null || borderColor != null)
+                  ? Border.all(color: ringColor ?? borderColor!)
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: compact ? 13 : 14, color: fg),
+                  const SizedBox(width: 4),
+                ] else if (isLive) ...[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.success : muted,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: compact ? 11 : 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
+                ),
+                if (icon != null && isLive) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.white : AppColors.success,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

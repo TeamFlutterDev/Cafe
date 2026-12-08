@@ -399,7 +399,10 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
   double get _grandTotal => _groups.fold<double>(0, (s, g) => s + g.total);
 
-  bool get _canDiscount => widget.access.can('tab.discount');
+  bool get _canDiscount =>
+      widget.access.can('tab.discount') &&
+      (widget.settings.allowCustomDiscount ||
+          widget.settings.discountPresets.isNotEmpty);
 
   double get _effectiveDiscountPercent => computeDiscountPercentEquivalent(
     subtotal: _selectedSubtotal,
