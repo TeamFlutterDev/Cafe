@@ -174,6 +174,22 @@ class SyncedLocalBackend implements PosBackend {
 
   // ─── USERS & ROLES ─────────────────────────────────────────────────────────
 
+  // Legacy role-master stubs (used when merged with branches that expose them
+  // on `PosBackend`; intentionally omit `@override` so both branches compile).
+  Future<List<Map<String, dynamic>>> getRoles(String companyId) async =>
+      const [];
+
+  Future<Map<String, dynamic>?> getRoleByName(
+    String companyId,
+    String roleName,
+  ) async => null;
+
+  Future<void> upsertRole(Map<String, dynamic> data) =>
+      Future.error(UnsupportedError('Role management is not available in Local mode yet.'));
+
+  Future<void> deleteRole(String roleId) =>
+      Future.error(UnsupportedError('Role management is not available in Local mode yet.'));
+
   @override
   Future<List<Map<String, dynamic>>> getUsersForCompany(String companyId) =>
       _masterRead(
