@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/widgets/app_image.dart';
+import 'core/widgets/shell_notifications.dart';
 import 'core/widgets/window_class.dart';
 import 'core/widgets/schema_warning_banner.dart';
 import 'models/access.dart';
@@ -58,6 +59,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   // Wide-window nav: expanded (full panel) or collapsed (icon rail). The
   // choice is remembered across reloads.
   bool _navCollapsed = false;
+  bool _navChangedLocally = false;
   static const _navCollapsedKey = 'nav_collapsed';
   static const double _navExpandedWidth = 300;
   static const double _navCollapsedWidth = 88;
@@ -82,19 +84,32 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   Future<void> _loadNavCollapsed() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getBool(_navCollapsedKey) ?? false;
-    if (mounted && saved != _navCollapsed) {
+    if (mounted && !_navChangedLocally && saved != _navCollapsed) {
       setState(() => _navCollapsed = saved);
     }
   }
 
-  void _toggleNav() {
-    final next = !_navCollapsed;
-    setState(() => _navCollapsed = next);
+  void _setNavCollapsed(bool collapsed) {
+    _navChangedLocally = true;
+    setState(() => _navCollapsed = collapsed);
     unawaited(
       SharedPreferences.getInstance().then(
-        (prefs) => prefs.setBool(_navCollapsedKey, next),
+        (prefs) => prefs.setBool(_navCollapsedKey, collapsed),
       ),
     );
+  }
+
+  void _toggleNav() => _setNavCollapsed(!_navCollapsed);
+
+  /// Collapses the wide-window nav rail and closes any open left drawer so the
+  /// main workspace has room when a right-side POS drawer opens.
+  void collapseLeftNav() {
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      _scaffoldKey.currentState?.closeDrawer();
+    }
+    if (!_navCollapsed) {
+      _setNavCollapsed(true);
+    }
   }
 
   @override
@@ -174,24 +189,30 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
 
     final safeIndex = _selectedNavIndex.clamp(0, modules.length - 1);
 
-    return Scaffold(
-      key: _scaffoldKey,
-      drawer: isWide
-          ? null
-          : _buildNavPanel(
-              context,
-              isDark,
-              safeIndex,
-              modules,
-              isPermanent: false,
-            ),
-      body: isWide
-          ? _buildWideBody(context, isDark, safeIndex, modules)
-          : PrintQueueBanner(
-              child: PrintQueueBanner(
-            child: SchemaWarningBanner(child: modules[safeIndex].screen),
-          ),
-            ),
+    return NotificationListener<CollapseLeftNavNotification>(
+      onNotification: (_) {
+        collapseLeftNav();
+        return true;
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        drawer: isWide
+            ? null
+            : _buildNavPanel(
+                context,
+                isDark,
+                safeIndex,
+                modules,
+                isPermanent: false,
+              ),
+        body: isWide
+            ? _buildWideBody(context, isDark, safeIndex, modules)
+            : PrintQueueBanner(
+                child: PrintQueueBanner(
+                  child: SchemaWarningBanner(child: modules[safeIndex].screen),
+                ),
+              ),
+      ),
     );
   }
 
@@ -738,16 +759,23 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             children: [
               _buildLogoMark(),
               const SizedBox(width: 12),
-              Text(
-                'Rasabhojan',
-                style: GoogleFonts.outfit(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : AppColors.textDark,
-                  letterSpacing: -0.5,
+              Expanded(
+                child: Text(
+                  'Rasabhojan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : AppColors.textDark,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
-              if (showToggle) ...[const Spacer(), _buildNavToggle(isDark)],
+              if (showToggle) ...[
+                const SizedBox(width: 8),
+                _buildNavToggle(isDark),
+              ],
             ],
           ),
           const SizedBox(height: 24),

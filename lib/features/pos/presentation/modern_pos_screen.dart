@@ -15,6 +15,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/saved_dialog.dart';
+import '../../../core/widgets/shell_notifications.dart';
 import '../../../core/widgets/window_class.dart';
 import '../../../models/access.dart';
 import '../../../models/company_settings.dart';
@@ -206,6 +207,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     }
     if (mounted) {
       setState(() => _cartPanelCollapsed = false);
+      _collapseLeftNav();
       AppFeedback.success(context, 'AI added ${orders.length} items to order');
     }
   }
@@ -296,12 +298,18 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     return out;
   }
 
+  void _collapseLeftNav() {
+    if (!mounted) return;
+    const CollapseLeftNavNotification().dispatch(context);
+  }
+
   void _addEntry(PosSellableEntry entry) {
     if (!entry.isAvailable) return;
     ref.read(cartProvider(null).notifier).addItem(entry.item, entry.variant);
     if (_cartPanelCollapsed) {
       setState(() => _cartPanelCollapsed = false);
     }
+    _collapseLeftNav();
   }
 
   void _addFirstSearchMatch(List<PosSellableEntry> visible) {
@@ -358,6 +366,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     ref.listen<List<CartItem>>(cartProvider(null), (prev, next) {
       if (next.isEmpty && _cartPanelCollapsed && !_pinDrawer) {
         setState(() => _cartPanelCollapsed = false);
+      }
+      if ((prev == null || prev.isEmpty) &&
+          next.isNotEmpty &&
+          !_cartPanelCollapsed) {
+        _collapseLeftNav();
       }
     });
 
@@ -565,6 +578,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       setState(() => _showFilters = !_showFilters),
                   onToggleDrawer: () {
                     if (desktopCart) {
+                      final opening = cart.isEmpty
+                          ? !_pinDrawer
+                          : _cartPanelCollapsed;
                       setState(() {
                         if (cart.isEmpty) {
                           _pinDrawer = !_pinDrawer;
@@ -573,7 +589,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                           _cartPanelCollapsed = !_cartPanelCollapsed;
                         }
                       });
+                      if (opening) _collapseLeftNav();
                     } else {
+                      _collapseLeftNav();
                       _scaffoldKey.currentState?.openEndDrawer();
                     }
                   },
@@ -688,10 +706,13 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 companyAllowsImages: companyImages,
                 onToggleVoiceAi: (v) => setState(() => _isVoiceAIEnabled = v),
                 onSelectDensity: (d) => setState(() => _gridDensity = d),
-                onTogglePinDrawer: (v) => setState(() {
-                  _pinDrawer = v;
-                  if (v) _cartPanelCollapsed = false;
-                }),
+                onTogglePinDrawer: (v) {
+                  setState(() {
+                    _pinDrawer = v;
+                    if (v) _cartPanelCollapsed = false;
+                  });
+                  if (v) _collapseLeftNav();
+                },
                 onToggleDark: () =>
                     ref.read(isDarkModeProvider.notifier).toggle(),
                 onClose: () => setState(() => _showFilters = false),
@@ -971,7 +992,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               borderRadius: radius,
               child: InkWell(
                 borderRadius: radius,
-                onTap: () => setState(() => _cartPanelCollapsed = false),
+                onTap: () {
+                  setState(() => _cartPanelCollapsed = false);
+                  _collapseLeftNav();
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
@@ -1320,6 +1344,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                                           .firstOrNull;
                                     }
                                   });
+                                  _collapseLeftNav();
                                   Navigator.pop(ctx);
                                 },
                                 child: const Text('Resume'),
