@@ -22,6 +22,7 @@ import 'features/pos/presentation/classic_pos_screen.dart';
 import 'features/orders/tables_screen.dart';
 import 'features/reports/bills_screen.dart';
 import 'features/reports/sales_reports_screen.dart';
+import 'features/register/cash_register_screen.dart';
 import 'features/admin/presentation/company_master_screen.dart';
 import 'features/admin/presentation/settings_screen.dart';
 import 'features/admin/presentation/roles_access_screen.dart';
@@ -170,6 +171,14 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           Icons.insights_rounded,
           'Reports',
           SalesReportsScreen(companyId: user.companyId),
+        ),
+      if (access.can('pos.view') ||
+          access.can('bill.view') ||
+          access.can('rep.view'))
+        _NavModule(
+          Icons.account_balance_wallet_rounded,
+          'Cash Register',
+          CashRegisterScreen(companyId: user.companyId),
         ),
       if (access.can('kit.view'))
         _NavModule(

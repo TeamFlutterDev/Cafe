@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Opening, Closing &amp; Balance Reports UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F1EDE8;
+      --surface-tint: #FFF8F0;
+      --border: #E8E2DA;
+      --border-strong: #D9CFC2;
+      --ink: #1C1917;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+      --brand: #EA580C;
+      --brand-hover: #C44500;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --coffee: #3E2723;
+      --amber: #FF8F00;
+      --teal: #00897B;
+      --teal-bg: #E0F2F1;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
+      --shadow-md: 0 8px 24px -6px rgba(28, 25, 23, 0.09);
+      --shadow-lg: 0 20px 44px -12px rgba(28, 25, 23, 0.18);
+      --receipt-paper: #FFFCF7;
+      --receipt-edge: #E8E0D4;
+      --sidebar-bg: rgba(255, 255, 255, 0.94);
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-soft: #222233;
+      --surface-tint: #28211C;
+      --border: #2E2E42;
+      --border-strong: #3E3E58;
+      --ink: #F5F5F5;
+      --ink-muted: #A6A6BA;
+      --ink-subtle: #74748C;
+      --brand: #FF8F00;
+      --brand-hover: #FFA726;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-ink: #FFB74D;
+      --teal: #2DD4BF;
+      --teal-bg: rgba(45, 212, 191, 0.14);
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.15);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+      --receipt-paper: #20202D;
+      --receipt-edge: #35354A;
+      --sidebar-bg: rgba(24, 24, 34, 0.94);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .hfont { font-family: 'Plus Jakarta Sans', 'Space Grotesk', sans-serif; }
+    button, input, select, textarea { font-family: inherit; }
+
+    /* ── Top Preview Bar ── */
+    .preview-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: #141210;
+      color: #F5F5F4;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #292524;
+      flex-wrap: wrap;
+    }
+    .preview-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .preview-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .preview-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pv-group {
+      display: inline-flex;
+      background: #221F1D;
+      border: 1px solid #38332E;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .pv-btn {
+      border: none;
+      background: transparent;
+      color: #A8A29E;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #EA580C; color: #FFF; }
+
+    /* ── Stage & App Frame ── */
+    .stage {
+      min-height: calc(100vh - 44px);
+      display: flex;
+      justify-content: center;
+    }
+    .stage.framed {
+      padding: 18px 16px 40px;
+      background: repeating-linear-gradient(
+        -45deg, transparent, transparent 12px,
+        rgba(120, 113, 108, 0.04) 12px, rgba(120, 113, 108, 0.04) 24px
+      );
+    }
+    .app-frame {
+      width: 100%;
+      background: var(--bg);
+      display: flex;
+      min-height: calc(100vh - 44px);
+      transition: max-width 0.25s ease;
+    }
+    .stage.framed .app-frame {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-lg);
+      min-height: 820px;
+    }
+    .app-frame.vp-tablet { max-width: 900px; }
+    .app-frame.vp-mobile { max-width: 410px; }
+
+    /* ── Left App Navigation Rail (matches AuthenticatedShell) ── */
+    .side-nav {
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      gap: 6px;
+    }
+    .vp-mobile .side-nav, .vp-tablet .side-nav { display: none; }
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #3E2723, #EA580C);
+      color: #fff; font-weight: 800; font-size: 15px;
+      display: grid; place-items: center;
+      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.28);
+    }
+    .brand-meta .name { font-weight: 800; font-size: 14px; }
+    .brand-meta .sub { font-size: 11px; color: var(--ink-muted); }
+    .nav-sec {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--ink-subtle); padding: 10px 10px 4px; text-transform: uppercase;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 11px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; color: var(--ink-muted);
+      cursor: pointer; border: none; background: transparent; width: 100%; text-align: left;
+      transition: all 0.15s ease;
+    }
+    .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-item.active {
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      font-weight: 700;
+    }
+    .nav-pill {
+      margin-left: auto;
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success);
+    }
+    .nav-pill.warn { background: var(--warning-bg); color: var(--warning); }
+    .nav-footer {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+
+    /* ── Main Content Area ── */
+    .workspace {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Live Register Status Strip (always visible in shell, non-blocking) */
+    .register-strip {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .vp-mobile .register-strip { padding: 10px 14px; }
+    .reg-status-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .status-chip.open { background: var(--success-bg); color: var(--success); }
+    .status-chip.unopened { background: var(--warning-bg); color: var(--warning); }
+    .status-chip.closed { background: var(--surface-soft); color: var(--ink-muted); border-color: var(--border); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .strip-metrics { display: flex; align-items: center; gap: 16px; font-size: 12.5px; color: var(--ink-muted); flex-wrap: wrap; }
+    .strip-metrics strong { color: var(--ink); font-family: 'JetBrains Mono', monospace; }
+    .strip-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Page Tabs */
+    .top-header {
+      padding: 20px 24px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .vp-mobile .top-header { padding: 16px 14px 0; }
+    .top-header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .top-header p { font-size: 13px; color: var(--ink-muted); margin-top: 4px; }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 14px 24px 0;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .vp-mobile .tabs { padding: 12px 14px 0; }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active { color: var(--brand); border-bottom-color: var(--brand); }
+    .tab-badge {
+      font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
+      background: var(--surface-soft); color: var(--ink-muted);
+    }
+    .tab-btn.active .tab-badge { background: var(--brand-soft); color: var(--brand-ink); }
+
+    .view-body { padding: 20px 24px 48px; flex: 1; }
+    .vp-mobile .view-body { padding: 14px 14px 40px; }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Common Components ── */
+    .btn {
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--ink-subtle); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+    .btn-teal {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+    }
+    .btn-soft {
+      background: var(--brand-soft);
+      border-color: transparent;
+      color: var(--brand-ink);
+    }
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      border-color: transparent;
+      color: var(--danger);
+    }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-sub { font-size: 12.5px; color: var(--ink-muted); margin-top: 3px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 16px; align-items: start; }
+    .grid-2-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .vp-tablet .grid-2, .vp-tablet .grid-2-eq, .vp-tablet .grid-3,
+    .vp-mobile .grid-2, .vp-mobile .grid-2-eq, .vp-mobile .grid-3 {
+      grid-template-columns: 1fr;
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-ok { background: var(--success-bg); color: var(--success); }
+    .b-warn { background: var(--warning-bg); color: var(--warning); }
+    .b-bad { background: var(--danger-bg); color: var(--danger); }
+    .b-info { background: var(--info-bg); color: var(--info); }
+    .b-muted { background: var(--surface-soft); color: var(--ink-muted); }
+
+    .banner {
+      border-radius: 14px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      border: 1px solid var(--border);
+      background: var(--surface-tint);
+      margin-bottom: 16px;
+    }
+    .banner.info { background: var(--info-bg); border-color: transparent; color: var(--ink); }
+    .banner.warn { background: var(--warning-bg); border-color: transparent; color: var(--ink); }
+    .banner.ok { background: var(--success-bg); border-color: transparent; color: var(--ink); }
+    .banner-ico { font-size: 18px; line-height: 1.2; flex-shrink: 0; }
+
+    /* ── Tab 1: Architecture & Flow ── */
+    .flow-steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .vp-tablet .flow-steps { grid-template-columns: repeat(2, 1fr); }
+    .vp-mobile .flow-steps { grid-template-columns: 1fr; }
+    .flow-node {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      position: relative;
+    }
+    .flow-node.highlight { border-color: var(--brand); background: var(--surface-tint); }
+    .flow-step-num {
+      width: 24px; height: 24px; border-radius: 8px;
+      background: var(--brand); color: #fff; font-size: 12px; font-weight: 800;
+      display: inline-grid; place-items: center; margin-bottom: 8px;
+    }
+    .flow-node h4 { font-size: 13.5px; font-weight: 800; margin-bottom: 5px; }
+    .flow-node p { font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+    .flow-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .mini-tag {
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: var(--surface-soft); color: var(--ink-muted);
+    }
+
+    .decision-tree { display: grid; gap: 10px; margin-top: 12px; }
+    .dt-row {
+      display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-items: center;
+      padding: 12px 14px; border-radius: 12px; background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .vp-mobile .dt-row { grid-template-columns: 1fr; }
+    .dt-case { font-weight: 800; font-size: 12.5px; }
+    .dt-desc { font-size: 12.5px; color: var(--ink-muted); line-height: 1.45; }
+
+    .impact-list { display: grid; gap: 8px; margin-top: 12px; }
+    .impact-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12.5px;
+    }
+
+    /* ── Tab 2 & 3: Denomination Counter & Forms ── */
+    .scenario-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 12px 14px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .scenario-label { font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-right: 4px; }
+    .seg-pill {
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seg-pill.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+    .denom-grid { display: grid; gap: 8px; margin-top: 12px; }
+    .denom-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 90px;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .denom-val { font-weight: 800; font-size: 13.5px; }
+    .stepper {
+      display: inline-flex; align-items: center; gap: 4px; justify-self: center;
+    }
+    .step-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--ink); font-weight: 800; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .step-btn:hover { border-color: var(--brand); color: var(--brand); }
+    .step-input {
+      width: 56px; text-align: center; padding: 5px 4px;
+      border-radius: 8px; border: 1.5px solid var(--border-strong);
+      background: var(--surface); color: var(--ink); font-weight: 700; font-size: 13px;
+    }
+    .denom-sub { text-align: right; font-weight: 700; font-size: 13px; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 14px; }
+    .field { display: grid; gap: 5px; margin-bottom: 12px; }
+    .field label { font-size: 11.5px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .input {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      font-size: 13.5px; font-weight: 600;
+    }
+    .input:focus { outline: none; border-color: var(--brand); }
+
+    .summary-box {
+      border-radius: 14px; padding: 14px 16px;
+      background: var(--surface-tint); border: 1px solid var(--border);
+      display: grid; gap: 8px;
+    }
+    .sum-line { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .sum-line.total {
+      border-top: 1.5px dashed var(--border-strong);
+      padding-top: 10px; margin-top: 4px;
+      font-weight: 800; font-size: 16px;
+    }
+
+    /* Petty Cash Movement List */
+    .mv-list { display: grid; gap: 8px; margin-top: 12px; max-height: 290px; overflow: auto; }
+    .mv-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface-soft); font-size: 12.5px;
+    }
+    .mv-amt.in { color: var(--success); font-weight: 800; }
+    .mv-amt.out { color: var(--danger); font-weight: 800; }
+
+    /* Thermal Z-Report Receipt Paper */
+    .receipt-paper {
+      background: var(--receipt-paper);
+      border: 1px solid var(--receipt-edge);
+      border-radius: 12px;
+      padding: 18px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      line-height: 1.6;
+      box-shadow: var(--shadow-md);
+      max-width: 340px;
+      margin: 0 auto;
+    }
+    .receipt-center { text-align: center; }
+    .receipt-dash { border-top: 1px dashed var(--border-strong); margin: 8px 0; }
+    .receipt-row { display: flex; justify-content: space-between; gap: 8px; }
+
+    /* ── Tab 4: Reports Dashboard ── */
+    .filter-row {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: 1.25fr repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .vp-tablet .kpis { grid-template-columns: repeat(2, 1fr); }
+    .vp-mobile .kpis { grid-template-columns: 1fr; }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px 17px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi.hero { background: #1C1917; color: #FFFFFF; border-color: #1C1917; }
+    body.dark .kpi.hero { background: linear-gradient(135deg, #2B1F1A, #1A1A24); border-color: var(--brand); }
+    .kpi .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+    .kpi.hero .k { color: #D6D3D1; }
+    .kpi .v { font-size: 24px; font-weight: 800; margin-top: 6px; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .kpi.hero .v { font-size: 28px; }
+    .kpi .s { font-size: 11.5px; color: var(--ink-muted); margin-top: 4px; }
+    .kpi.hero .s { color: #A8A29E; }
+
+    /* Waterfall Bridge */
+    .bridge { display: grid; gap: 9px; margin-top: 12px; }
+    .bridge-row {
+      display: grid; grid-template-columns: 155px 1fr 95px; align-items: center; gap: 10px;
+      font-size: 12.5px;
+    }
+    .vp-mobile .bridge-row { grid-template-columns: 120px 1fr 80px; font-size: 11.5px; }
+    .bridge-track {
+      height: 22px; background: var(--surface-soft); border-radius: 7px; overflow: hidden;
+      display: flex; align-items: center; padding: 2px;
+    }
+    .bridge-fill { height: 100%; border-radius: 5px; transition: width 0.35s ease; }
+
+    /* Table */
+    .tbl-wrap { overflow-x: auto; margin-top: 12px; }
+    table.ledger { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 860px; }
+    table.ledger th {
+      text-align: right; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--ink-muted);
+      padding: 10px 10px; border-bottom: 1.5px solid var(--border-strong); white-space: nowrap;
+    }
+    table.ledger th.left, table.ledger td.left { text-align: left; }
+    table.ledger td {
+      text-align: right; padding: 11px 10px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.ledger tbody tr { cursor: pointer; transition: background 0.12s ease; }
+    table.ledger tbody tr:hover { background: var(--surface-tint); }
+    table.ledger tbody tr.selected { background: var(--brand-soft); }
+
+    /* Slide-over Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 15, 20, 0.45);
+      z-index: 120; display: none; justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: 440px; max-width: 100%; height: 100%;
+      background: var(--surface); border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-lg); display: flex; flex-direction: column;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .drawer-head {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .drawer-body { padding: 18px 20px; overflow-y: auto; flex: 1; display: grid; gap: 14px; align-content: start; }
+    .drawer-foot {
+      padding: 14px 20px; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; justify-content: flex-end; background: var(--surface-soft);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 200;
+      background: #1C1917; color: #fff; padding: 11px 16px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; box-shadow: var(--shadow-lg);
+      display: none; align-items: center; gap: 8px;
+    }
+    .toast.show { display: flex; animation: fadeIn 0.18s ease; }
+
+    /* Modal for Cash In / Out */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,15,20,0.5);
+      z-index: 130; display: none; place-items: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: 420px; max-width: 100%; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 20px; box-shadow: var(--shadow-lg);
+    }
+  </style>
+</head>
+<body>
+  <!-- Preview Toolbar -->
+  <div class="preview-bar">
+    <div class="preview-badge">
+      <span class="preview-dot"></span>
+      <span>RasaBhojan POS • Opening, Closing &amp; Balance Reports (Interactive UI Preview)</span>
+    </div>
+    <div class="preview-controls">
+      <div class="pv-group" role="group" aria-label="Viewport">
+        <button class="pv-btn active" onclick="setViewport('desktop', this)">Desktop</button>
+        <button class="pv-btn" onclick="setViewport('tablet', this)">Tablet</button>
+        <button class="pv-btn" onclick="setViewport('mobile', this)">Mobile</button>
+      </div>
+      <div class="pv-group" role="group" aria-label="Theme">
+        <button class="pv-btn active" onclick="setTheme('light', this)">Light</button>
+        <button class="pv-btn" onclick="setTheme('dark', this)">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="app-frame" id="appFrame">
+      <!-- Simulated AuthenticatedShell Left Navigation -->
+      <aside class="side-nav">
+        <div class="brand-box">
+          <div class="brand-logo">RB</div>
+          <div class="brand-meta">
+            <div class="name">RasaBhojan Cafe</div>
+            <div class="sub">Main Counter • Local + Sync</div>
+          </div>
+        </div>
+
+        <div class="nav-sec">Billing</div>
+        <button class="nav-item" onclick="toast('POS Terminal keeps working seamlessly with or without Opening!')">
+          <span>🧾</span> POS Terminal
+        </button>
+        <button class="nav-item" onclick="toast('Tables & KOT flow stays 100% untouched.')">
+          <span>🪑</span> Tables &amp; KOT
+        </button>
+        <button class="nav-item" onclick="toast('Bills & History links bills automatically by register window.')">
+          <span>📄</span> Bills &amp; History
+        </button>
+        <button class="nav-item active" id="nav-register" onclick="switchTab('opening')">
+          <span>🔐</span> Cash Register
+          <span class="nav-pill warn" id="navRegPill">Unopened</span>
+        </button>
+        <button class="nav-item" id="nav-reports" onclick="switchTab('reports')">
+          <span>📊</span> Reports
+          <span class="nav-pill" style="background:var(--brand-soft);color:var(--brand-ink)">New Tab</span>
+        </button>
+
+        <div class="nav-sec">Admin</div>
+        <button class="nav-item" onclick="switchTab('flow')">
+          <span>⚙️</span> Rollout &amp; Settings
+        </button>
+        <button class="nav-item" onclick="toast('Raw Material Stock Opening/Closing already exists in Stock Dashboard.')">
+          <span>📦</span> Stock &amp; Inventory
+        </button>
+
+        <div class="nav-footer">
+          <strong>Zero-Disruption Mode</strong><br />
+          <span style="color:var(--ink-muted)">
+            Register mode: <strong id="modeLabel">Soft (Non-blocking)</strong>.<br />
+            Existing POS, KOT &amp; Bills work normally even before opening.
+          </span>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="workspace">
+        <!-- Non-blocking Live Register Status Bar -->
+        <div class="register-strip">
+          <div class="reg-status-left">
+            <span class="status-chip unopened" id="headerStatusChip">
+              <span class="status-dot"></span>
+              <span id="headerStatusText">Register Not Opened (Dec 08)</span>
+            </span>
+            <div class="strip-metrics">
+              <span>Opening: <strong class="num" id="hdrOpening">₹0</strong></span>
+              <span>Cash Sales: <strong class="num" id="hdrCashSales">₹6,420</strong></span>
+              <span>Expected Drawer: <strong class="num" id="hdrExpected">₹6,420</strong></span>
+            </div>
+          </div>
+          <div class="strip-actions">
+            <button class="btn btn-sm" onclick="openCashModal('in')">+ Cash In</button>
+            <button class="btn btn-sm" onclick="openCashModal('out')">− Petty Expense</button>
+            <button class="btn btn-sm btn-primary" id="hdrPrimaryBtn" onclick="switchTab('opening')">Open Register</button>
+          </div>
+        </div>
+
+        <!-- Screen Title + 4 Interactive Tabs -->
+        <div class="top-header">
+          <div>
+            <h1 class="hfont">Register Opening, Closing &amp; Balance Reports</h1>
+            <p>Additive cash-register &amp; shift workflow designed around RasaBhojan without changing POS, KOT, or Stock flows.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="toggleStrictMode()" id="strictToggleBtn">Mode: Soft (Non-blocking)</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="flow" onclick="switchTab('flow')">
+            1. Flow &amp; Initial Setup <span class="tab-badge">Safe Rollout</span>
+          </button>
+          <button class="tab-btn" data-tab="opening" onclick="switchTab('opening')">
+            2. Opening &amp; Mid-Shift <span class="tab-badge" id="tabOpenBadge">Start</span>
+          </button>
+          <button class="tab-btn" data-tab="closing" onclick="switchTab('closing')">
+            3. Closing &amp; Handover <span class="tab-badge">Z-Report</span>
+          </button>
+          <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">
+            4. Opening / Closing Reports <span class="tab-badge">Ledger &amp; Bal</span>
+          </button>
+        </div>
+
+        <div class="view-body">
+          <!-- ════════════════════════════════════════════════════════════════
+               TAB 1: PROJECT FLOW & HOW TO GET INITIAL OPENING SAFELY
+               ════════════════════════════════════════════════════════════════ -->
+          <section class="view-panel active" id="panel-flow">
+            <div class="banner info">
+              <div class="banner-ico">💡</div>
+              <div>
+                <strong>Core Principle — Additive Wrapper, Zero Flow Breakage:</strong>
+                Existing <code>bill_master</code>, <code>kot_master</code>, and <code>Tables &amp; KOT</code> stay untouched.
+                A new <code>register_session</code> + <code>cash_movement</code> layer attaches to the <em>time window</em> (<code>opened_at → closed_at</code>) and optional <code>register_session_id</code>, so bills created offline, via Quick Bill, or before a register is opened are <strong>never blocked or lost</strong>.
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>End-to-End Daily Cafe Flow</span>
+                <span class="badge b-ok">Non-Blocking by Default</span>
+              </div>
+              <div class="card-sub">From morning float setup to mid-day petty cash to night handover &amp; next-day carry-forward.</div>
+
+              <div class="flow-steps">
+                <div class="flow-node highlight">
+                  <div class="flow-step-num">1</div>
+                  <h4>Morning Opening</h4>
+                  <p>Auto-fills <strong>Yesterday's Retained Cash</strong> (or Day-1 setup). Cashier confirms in 1 tap or counts notes.</p>
+                  <div class="flow-tags">
+                    <span class="mini-tag">Carry-forward</span>
+                    <span class="mini-tag">Denomination</span>
+                  </div>
+                </div>
+                <div class="flow-node">
+                  <div class="flow-step-num">2</div>
+                  <h4>Normal POS &amp; Tables</h4>
+                  <p>POS Terminal, Quick Bill, and Tables &amp; KOT run 100% identically. Cash, UPI, and Card bills auto-sum into the live shift.</p>
+                  <div class="flow-tags">
+                    <span class="mini-tag">Zero UI clutter</span>
+                    <span class="mini-tag">Auto-linked</span>
+                  </div>
+                </div>
+                <div class="flow-node">
+                  <div class="flow-step-num">3</div>
+                  <h4>Mid-Shift Cash In / Out</h4>
+                  <p>Record petty expenses (milk, ice, gas), change top-ups, or safe drops without touching billing or inventory tables.</p>
+                  <div class="flow-tags">
+                    <span class="mini-tag">Petty cash</span>
+                    <span class="mini-tag">Safe drop</span>
+                  </div>
+                </div>
+                <div class="flow-node">
+                  <div class="flow-step-num">4</div>
+                  <h4>Closing &amp; Next-Day Bal</h4>
+                  <p>Count drawer cash, view variance (<code>Actual − Expected</code>), split <strong>Retained vs. Handover</strong>, print 80mm Z-Report.</p>
+                  <div class="flow-tags">
+                    <span class="mini-tag">Variance audit</span>
+                    <span class="mini-tag">Sets tomorrow</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top:16px">
+              <div class="card">
+                <div class="card-title">
+                  <span>How to Get the Initial Opening Balance (3 Smart Paths)</span>
+                  <span class="badge b-info">Auto-Resolved</span>
+                </div>
+                <div class="card-sub">System checks prior sessions automatically so staff never guess what to enter.</div>
+
+                <div class="decision-tree">
+                  <div class="dt-row">
+                    <div class="dt-case">🆕 Case A: Very First Day<br /><span class="badge b-info" style="margin-top:4px">No prior session</span></div>
+                    <div class="dt-desc">
+                      Shows <strong>"Initial Register Setup"</strong> once: pick quick preset (<code>₹0</code> / <code>₹1,000</code> / <code>₹2,500</code>), enter custom float, or count notes. Also lets you <strong>skip with ₹0</strong> if cafe is already mid-day!
+                    </div>
+                  </div>
+                  <div class="dt-row">
+                    <div class="dt-case">🔁 Case B: Normal Day<br /><span class="badge b-ok" style="margin-top:4px">Prior closed session</span></div>
+                    <div class="dt-desc">
+                      Automatically pre-fills <strong>Yesterday's Retained Drawer Balance</strong> (<code>Closing Counted − Safe Drop/Handover</code>). Cashier confirms with <strong>1 tap</strong> or adjusts with a reason note.
+                    </div>
+                  </div>
+                  <div class="dt-row">
+                    <div class="dt-case">⚠️ Case C: Forgot to Close<br /><span class="badge b-warn" style="margin-top:4px">Prior still open</span></div>
+                    <div class="dt-desc">
+                      Prompts cleanly: <strong>"Dec 07 register is still open — Close Dec 07 first (using Dec 07 bills) or Continue?"</strong> Prevents mixing two days' sales while never blocking urgent morning orders.
+                    </div>
+                  </div>
+                  <div class="dt-row">
+                    <div class="dt-case">🌅 Case D: Mid-Day Rollout<br /><span class="badge b-muted" style="margin-top:4px">Bills already exist today</span></div>
+                    <div class="dt-desc">
+                      If bills were already made today before opening (e.g. ₹6,420 cash), opening retroactively links today's bills from <code>00:00</code> so <strong>Expected Closing = Opening + Today's Cash Sales</strong> stays accurate!
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">
+                  <span>Why Other Flows Stay 100% Safe</span>
+                  <span class="badge b-ok">Zero Breaking Changes</span>
+                </div>
+                <div class="card-sub">Rollout protection across every existing module in RasaBhojan.</div>
+
+                <div class="impact-list">
+                  <div class="impact-item">
+                    <div><strong>POS Terminal / Quick Bill</strong><br /><span style="color:var(--ink-muted)">Soft mode never blocks billing; bills work offline &amp; online</span></div>
+                    <span class="badge b-ok">Untouched</span>
+                  </div>
+                  <div class="impact-item">
+                    <div><strong>Tables &amp; KOT / Kitchen</strong><br /><span style="color:var(--ink-muted)">Active tables warn softly at Day Close (never force-killed)</span></div>
+                    <span class="badge b-ok">Untouched</span>
+                  </div>
+                  <div class="impact-item">
+                    <div><strong>Bills &amp; History</strong><br /><span style="color:var(--ink-muted)">Cancelled / edited cash bills auto-adjust Expected Cash</span></div>
+                    <span class="badge b-info">Auto-Synced</span>
+                  </div>
+                  <div class="impact-item">
+                    <div><strong>Roles &amp; Access (RBAC/UBAC)</strong><br /><span style="color:var(--ink-muted)">Adds 3 optional keys: <code>reg.open</code>, <code>reg.cash</code>, <code>reg.close</code> (<code>canAsk</code>)</span></div>
+                    <span class="badge b-info">Additive</span>
+                  </div>
+                  <div class="impact-item">
+                    <div><strong>Stock Opening &amp; Shift Handover</strong><br /><span style="color:var(--ink-muted)">Raw material stock stays separate; cash register only tracks ₹</span></div>
+                    <span class="badge b-muted">Independent</span>
+                  </div>
+                </div>
+
+                <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn btn-primary" onclick="switchTab('opening')">Try Opening Flow →</button>
+                  <button class="btn" onclick="switchTab('reports')">Jump to Balance Reports →</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ════════════════════════════════════════════════════════════════
+               TAB 2: OPENING & MID-SHIFT REGISTER
+               ════════════════════════════════════════════════════════════════ -->
+          <section class="view-panel" id="panel-opening">
+            <!-- Scenario Switcher to preview all initial opening cases -->
+            <div class="scenario-bar">
+              <span class="scenario-label">Preview Initial Opening Scenario:</span>
+              <button class="seg-pill active" onclick="setOpenScenario('day1', this)">🆕 Day 1 (First Time Ever)</button>
+              <button class="seg-pill" onclick="setOpenScenario('carry', this)">🔁 Returning Day (Carried ₹2,500)</button>
+              <button class="seg-pill" onclick="setOpenScenario('forgot', this)">⚠️ Forgot Yesterday's Close</button>
+            </div>
+
+            <div id="scenarioBanner" class="banner info">
+              <div class="banner-ico">🆕</div>
+              <div id="scenarioText">
+                <strong>First-Time Setup (Day 1):</strong> No previous closed register found. Set your starting drawer float using quick presets or count physical notes. Today's existing cash bills (<strong>₹6,420</strong>) will automatically stay included in today's cash summary.
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <!-- Left: Opening Float Setup -->
+              <div class="card">
+                <div class="card-title">
+                  <span>1. Opening Cash Float</span>
+                  <span class="badge b-warn" id="openCardState">Ready to Open</span>
+                </div>
+                <div class="card-sub" id="openCardSub">Choose quick preset, type amount, or count cash denominations below.</div>
+
+                <div class="preset-row">
+                  <button class="btn btn-sm" onclick="setPresetOpening(0)">Start ₹0 (Skip)</button>
+                  <button class="btn btn-sm" onclick="setPresetOpening(1000)">₹1,000</button>
+                  <button class="btn btn-sm btn-soft" onclick="setPresetOpening(2500)">₹2,500 (Recommended)</button>
+                  <button class="btn btn-sm" onclick="setPresetOpening(5000)">₹5,000</button>
+                </div>
+
+                <div class="grid-2-eq">
+                  <div class="field">
+                    <label>Opening Float (₹)</label>
+                    <input type="number" class="input mono" id="openingAmountInput" value="2500" min="0" oninput="onManualOpeningInput()" />
+                  </div>
+                  <div class="field">
+                    <label>Shift / Counter</label>
+                    <select class="input" id="shiftSelect">
+                      <option>Full Day • Main Counter</option>
+                      <option>Morning Shift • Main Counter</option>
+                      <option>Evening Shift • Main Counter</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+                  <span style="font-size:12px;font-weight:700;color:var(--ink-muted)">OPTIONAL DENOMINATION COUNTER</span>
+                  <button class="btn btn-sm" onclick="clearDenoms('open')">Reset Counts</button>
+                </div>
+
+                <div class="denom-grid" id="openDenomGrid"></div>
+
+                <div class="field" style="margin-top:12px">
+                  <label>Opening Note (Optional)</label>
+                  <input type="text" class="input" id="openNoteInput" placeholder="e.g. Standard float with ₹100 change" />
+                </div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+                  <button class="btn btn-primary" style="flex:1" onclick="confirmOpenRegister()">✓ Confirm Opening &amp; Start Shift</button>
+                  <button class="btn" onclick="switchTab('closing')">Go to Closing →</button>
+                </div>
+              </div>
+
+              <!-- Right: Live Drawer State & Mid-Shift Movements -->
+              <div style="display:grid;gap:16px">
+                <div class="card">
+                  <div class="card-title">
+                    <span>2. Live Register Balance (Real-Time)</span>
+                    <span class="badge b-ok">Auto-Calculated</span>
+                  </div>
+                  <div class="card-sub">Combines your opening float, today's POS/Table cash bills, and petty cash logs.</div>
+
+                  <div class="summary-box" style="margin-top:12px">
+                    <div class="sum-line">
+                      <span>Opening Float</span>
+                      <strong class="mono" id="liveOpenVal">₹2,500</strong>
+                    </div>
+                    <div class="sum-line">
+                      <span>+ Cash Sales (14 bills, net of change)</span>
+                      <strong class="mono" style="color:var(--success)" id="liveCashSales">+₹6,420</strong>
+                    </div>
+                    <div class="sum-line">
+                      <span>+ Cash In (Float Top-ups)</span>
+                      <strong class="mono" style="color:var(--success)" id="liveCashIn">+₹1,000</strong>
+                    </div>
+                    <div class="sum-line">
+                      <span>− Petty Cash Expenses</span>
+                      <strong class="mono" style="color:var(--danger)" id="liveCashOut">−₹480</strong>
+                    </div>
+                    <div class="sum-line">
+                      <span>− Safe Drops</span>
+                      <strong class="mono" style="color:var(--danger)" id="liveSafeDrop">−₹2,000</strong>
+                    </div>
+                    <div class="sum-line total">
+                      <span>Expected Cash in Drawer</span>
+                      <span class="mono" style="color:var(--brand)" id="liveExpectedCash">₹7,440</span>
+                    </div>
+                  </div>
+
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+                    <div style="padding:10px 12px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border)">
+                      <div style="font-size:11px;color:var(--ink-muted);font-weight:700">UPI SALES (NON-DRAWER)</div>
+                      <div class="mono" style="font-size:16px;font-weight:800;margin-top:2px">₹9,850</div>
+                    </div>
+                    <div style="padding:10px 12px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border)">
+                      <div style="font-size:11px;color:var(--ink-muted);font-weight:700">CARD SALES (NON-DRAWER)</div>
+                      <div class="mono" style="font-size:16px;font-weight:800;margin-top:2px">₹4,320</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-title">
+                    <span>3. Mid-Shift Cash Movements</span>
+                    <div style="display:flex;gap:6px">
+                      <button class="btn btn-sm" onclick="openCashModal('in')">+ In</button>
+                      <button class="btn btn-sm btn-danger-soft" onclick="openCashModal('out')">− Out</button>
+                    </div>
+                  </div>
+                  <div class="card-sub">Track milk/supplies petty cash, change top-ups, or safe drops with staff audit.</div>
+
+                  <div class="mv-list" id="movementList"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ════════════════════════════════════════════════════════════════
+               TAB 3: DAY CLOSING & HANDOVER
+               ════════════════════════════════════════════════════════════════ -->
+          <section class="view-panel" id="panel-closing">
+            <div class="banner warn">
+              <div class="banner-ico">🪑</div>
+              <div>
+                <strong>Soft Pre-Close Check:</strong> <strong>1 table (Table T4 • ₹640)</strong> is currently active.
+                You can settle it first, or close the register now and carry Table T4 into the next shift.
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <!-- Left: Count Actual Cash + Variance + Next-Day Retain -->
+              <div class="card">
+                <div class="card-title">
+                  <span>1. Count Physical Cash Drawer</span>
+                  <button class="btn btn-sm" onclick="fillExactClosing()">Match Expected</button>
+                </div>
+                <div class="card-sub">Count notes &amp; coins in the drawer. System computes variance &amp; tomorrow's opening balance automatically.</div>
+
+                <div class="denom-grid" id="closeDenomGrid"></div>
+
+                <div class="summary-box" style="margin-top:14px">
+                  <div class="sum-line">
+                    <span>Expected Drawer Cash</span>
+                    <strong class="mono" id="closeExpected">₹7,440</strong>
+                  </div>
+                  <div class="sum-line">
+                    <span>Actual Counted Cash</span>
+                    <strong class="mono" id="closeActual">₹7,440</strong>
+                  </div>
+                  <div class="sum-line total">
+                    <span>Variance (Actual − Expected)</span>
+                    <span id="closeVarianceBadge" class="badge b-ok mono">₹0 • Exact Match</span>
+                  </div>
+                </div>
+
+                <div class="grid-2-eq" style="margin-top:14px">
+                  <div class="field">
+                    <label>Retain for Tomorrow's Opening (₹)</label>
+                    <input type="number" class="input mono" id="retainInput" value="2500" min="0" oninput="updateClosingMath()" />
+                  </div>
+                  <div class="field">
+                    <label>Handover / Bank Deposit (₹)</label>
+                    <input type="text" class="input mono" id="handoverOutput" value="₹4,940" readonly style="background:var(--surface-soft)" />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>Closing / Variance Remark</label>
+                  <input type="text" class="input" id="closeNoteInput" placeholder="Optional note (required if variance ≠ 0)" />
+                </div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <button class="btn btn-primary" style="flex:1" onclick="completeDayClose()">🔒 Lock &amp; Close Register</button>
+                  <button class="btn" onclick="toast('80mm Thermal Z-Report queued for print!')">🖨️ Print Z-Report</button>
+                </div>
+              </div>
+
+              <!-- Right: Live 80mm Z-Report Thermal Slip Preview -->
+              <div class="card">
+                <div class="card-title">
+                  <span>2. Z-Report / Day-End Slip Preview (80mm)</span>
+                  <span class="badge b-muted">Thermal Print Ready</span>
+                </div>
+                <div class="card-sub" style="margin-bottom:14px">Exactly what prints on close and saves to Opening/Closing Reports.</div>
+
+                <div class="receipt-paper" id="zReportPaper">
+                  <div class="receipt-center">
+                    <div style="font-weight:800;font-size:13px">RASABHOJAN CAFE</div>
+                    <div>DAY CLOSE / Z-REPORT #REG-042</div>
+                    <div>08 Dec 2026 • Main Counter</div>
+                  </div>
+                  <div class="receipt-dash"></div>
+                  <div class="receipt-row"><span>Opened By</span><span>Ramesh (08:30 AM)</span></div>
+                  <div class="receipt-row"><span>Closed By</span><span>Ramesh (Live)</span></div>
+                  <div class="receipt-dash"></div>
+                  <div style="font-weight:700;margin-bottom:2px">SALES SUMMARY (41 BILLS)</div>
+                  <div class="receipt-row"><span>Cash Sales</span><span id="zrCash">₹6,420.00</span></div>
+                  <div class="receipt-row"><span>UPI Sales</span><span>₹9,850.00</span></div>
+                  <div class="receipt-row"><span>Card Sales</span><span>₹4,320.00</span></div>
+                  <div class="receipt-row" style="font-weight:700"><span>TOTAL SALES</span><span>₹20,590.00</span></div>
+                  <div class="receipt-dash"></div>
+                  <div style="font-weight:700;margin-bottom:2px">CASH DRAWER RECONCILIATION</div>
+                  <div class="receipt-row"><span>Opening Float</span><span id="zrOpen">₹2,500.00</span></div>
+                  <div class="receipt-row"><span>+ Cash Sales</span><span id="zrCash2">₹6,420.00</span></div>
+                  <div class="receipt-row"><span>+ Cash In</span><span id="zrIn">₹1,000.00</span></div>
+                  <div class="receipt-row"><span>− Petty Out</span><span id="zrOut">₹480.00</span></div>
+                  <div class="receipt-row"><span>− Safe Drops</span><span id="zrDrop">₹2,000.00</span></div>
+                  <div class="receipt-row" style="font-weight:700"><span>Expected Cash</span><span id="zrExp">₹7,440.00</span></div>
+                  <div class="receipt-row" style="font-weight:700"><span>Actual Counted</span><span id="zrAct">₹7,440.00</span></div>
+                  <div class="receipt-row" style="font-weight:700"><span>Variance</span><span id="zrVar">₹0.00</span></div>
+                  <div class="receipt-dash"></div>
+                  <div class="receipt-row"><span>Retained (Next Open)</span><span id="zrRetain">₹2,500.00</span></div>
+                  <div class="receipt-row" style="font-weight:700"><span>Handover / Deposit</span><span id="zrHand">₹4,940.00</span></div>
+                  <div class="receipt-dash"></div>
+                  <div class="receipt-center" style="font-size:10.5px;color:var(--ink-muted)">
+                    Manager Sign: ________________
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ════════════════════════════════════════════════════════════════
+               TAB 4: OPENING, CLOSING & BALANCE REPORTS
+               ════════════════════════════════════════════════════════════════ -->
+          <section class="view-panel" id="panel-reports">
+            <div class="filter-row">
+              <button class="seg-pill active" onclick="filterReportRange('7d', this)">Last 7 Days</button>
+              <button class="seg-pill" onclick="filterReportRange('month', this)">This Month</button>
+              <button class="seg-pill" onclick="filterReportRange('today', this)">Today</button>
+              <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+                <select class="input" style="width:auto;padding:6px 10px;font-size:12px" id="statusFilterSelect" onchange="renderReportTable()">
+                  <option value="all">Status: All</option>
+                  <option value="matched">Matched (₹0)</option>
+                  <option value="variance">Has Variance</option>
+                  <option value="open">Currently Open</option>
+                </select>
+                <button class="btn btn-sm" onclick="toast('Exported Opening_Closing_Balance_Dec2026.xlsx')">📥 Excel</button>
+                <button class="btn btn-sm" onclick="toast('Generated Opening_Closing_Report.pdf')">📄 PDF</button>
+              </div>
+            </div>
+
+            <!-- KPI Strip -->
+            <div class="kpis">
+              <div class="kpi hero">
+                <div class="k">Total Period Sales</div>
+                <div class="v num" id="kpiTotalSales">₹1,48,920</div>
+                <div class="s">Cash ₹51,420 • UPI ₹68,300 • Card ₹29,200</div>
+              </div>
+              <div class="kpi">
+                <div class="k">Opening Float Avg</div>
+                <div class="v num">₹2,500</div>
+                <div class="s">Carried forward automatically</div>
+              </div>
+              <div class="kpi">
+                <div class="k">Net Petty Cash Out</div>
+                <div class="v num" style="color:var(--danger)">−₹3,840</div>
+                <div class="s">14 petty expenses • ₹2,000 top-ups</div>
+              </div>
+              <div class="kpi">
+                <div class="k">Total Cash Handover</div>
+                <div class="v num" style="color:var(--teal)">₹47,580</div>
+                <div class="s">Safe drops + end-of-day deposits</div>
+              </div>
+              <div class="kpi">
+                <div class="k">Net Drawer Variance</div>
+                <div class="v num" style="color:var(--warning)">−₹110</div>
+                <div class="s">5 matched • 2 minor variance</div>
+              </div>
+            </div>
+
+            <!-- Balance Bridge + Payment Split -->
+            <div class="grid-2-eq" style="margin-bottom:16px">
+              <div class="card">
+                <div class="card-title">
+                  <span>Opening → Closing Cash Balance Bridge</span>
+                  <span class="badge b-info">Selected Period</span>
+                </div>
+                <div class="card-sub">Visual reconciliation of physical drawer cash from opening float to closing balance.</div>
+                <div class="bridge">
+                  <div class="bridge-row">
+                    <span>Opening Float</span>
+                    <div class="bridge-track"><div class="bridge-fill" style="width:28%;background:#6366F1"></div></div>
+                    <strong class="mono" style="text-align:right">₹17,500</strong>
+                  </div>
+                  <div class="bridge-row">
+                    <span>+ Cash Sales</span>
+                    <div class="bridge-track"><div class="bridge-fill" style="width:82%;background:var(--success)"></div></div>
+                    <strong class="mono" style="text-align:right;color:var(--success)">+₹51,420</strong>
+                  </div>
+                  <div class="bridge-row">
+                    <span>+ Cash Top-ups</span>
+                    <div class="bridge-track"><div class="bridge-fill" style="width:8%;background:var(--teal)"></div></div>
+                    <strong class="mono" style="text-align:right;color:var(--teal)">+₹2,000</strong>
+                  </div>
+                  <div class="bridge-row">
+                    <span>− Petty Cash Out</span>
+                    <div class="bridge-track"><div class="bridge-fill" style="width:12%;background:var(--danger)"></div></div>
+                    <strong class="mono" style="text-align:right;color:var(--danger)">−₹3,840</strong>
+                  </div>
+                  <div class="bridge-row">
+                    <span>− Safe Drops</span>
+                    <div class="bridge-track"><div class="bridge-fill" style="width:32%;background:var(--warning)"></div></div>
+                    <strong class="mono" style="text-align:right;color:var(--warning)">−₹16,000</strong>
+                  </div>
+                  <div class="bridge-row" style="padding-top:6px;border-top:1px dashed var(--border-strong);font-weight:800">
+                    <span>Actual Closing Bal</span>
+                    <div class="bridge-track"><div class="bridge-fill" style="width:76%;background:var(--brand)"></div></div>
+                    <strong class="mono" style="text-align:right;color:var(--brand)">₹50,970</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">
+                  <span>Collection Mode &amp; Retained Balance</span>
+                  <span class="badge b-ok">Drawer vs. Bank</span>
+                </div>
+                <div class="card-sub">Separates non-cash digital receipts (UPI/Card) from physical drawer cash.</div>
+
+                <div style="display:grid;gap:10px;margin-top:14px">
+                  <div class="impact-item">
+                    <div><strong>UPI / QR Settlements</strong><br /><span style="color:var(--ink-muted)">Direct to Bank • Not in Cash Drawer</span></div>
+                    <strong class="mono" style="font-size:15px">₹68,300 (45.9%)</strong>
+                  </div>
+                  <div class="impact-item">
+                    <div><strong>Card POS Terminal</strong><br /><span style="color:var(--ink-muted)">Direct to Merchant Acct</span></div>
+                    <strong class="mono" style="font-size:15px">₹29,200 (19.6%)</strong>
+                  </div>
+                  <div class="impact-item">
+                    <div><strong>Physical Cash Sales</strong><br /><span style="color:var(--ink-muted)">Tracked in Opening → Closing Ledger</span></div>
+                    <strong class="mono" style="font-size:15px;color:var(--success)">₹51,420 (34.5%)</strong>
+                  </div>
+                  <div class="impact-item" style="background:var(--surface-tint)">
+                    <div><strong>Latest Closing Retained Balance</strong><br /><span style="color:var(--ink-muted)">Auto-carries into next day's Opening Float</span></div>
+                    <strong class="mono" style="font-size:15px;color:var(--brand)">₹2,500</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Opening & Closing Ledger Table -->
+            <div class="card">
+              <div class="card-title">
+                <span>Opening, Closing &amp; Balance Ledger</span>
+                <span class="card-sub" style="margin:0">Click any row to inspect Z-Report, denominations &amp; petty cash logs</span>
+              </div>
+
+              <div class="tbl-wrap">
+                <table class="ledger">
+                  <thead>
+                    <tr>
+                      <th class="left">Date / Register</th>
+                      <th class="left">Staff (Open → Close)</th>
+                      <th>Opening Bal</th>
+                      <th>Cash Sales</th>
+                      <th>UPI + Card</th>
+                      <th>Cash In / Out</th>
+                      <th>Expected Bal</th>
+                      <th>Actual Closing</th>
+                      <th>Variance</th>
+                      <th>Retained Next</th>
+                      <th class="left">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-over Inspector Drawer for Report Row -->
+  <div class="drawer-backdrop" id="inspectorBackdrop" onclick="if(event.target===this) closeInspector()">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div>
+          <h3 class="hfont" id="insTitle" style="font-size:16px">Register #REG-041</h3>
+          <div id="insSub" style="font-size:12px;color:var(--ink-muted)">07 Dec 2026 • Main Counter</div>
+        </div>
+        <button class="btn btn-sm" onclick="closeInspector()">✕</button>
+      </div>
+      <div class="drawer-body" id="insBody"></div>
+      <div class="drawer-foot">
+        <button class="btn btn-sm" onclick="toast('Downloaded Z-Report PDF')">📄 Download PDF</button>
+        <button class="btn btn-sm btn-primary" onclick="toast('Sent to 80mm Thermal Printer')">🖨️ Reprint Z-Report</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cash In / Petty Cash Modal -->
+  <div class="modal-backdrop" id="cashModalBackdrop" onclick="if(event.target===this) closeCashModal()">
+    <div class="modal">
+      <h3 class="hfont" id="cashModalTitle" style="font-size:17px">Add Petty Cash Expense</h3>
+      <p style="font-size:12.5px;color:var(--ink-muted);margin:4px 0 14px" id="cashModalSub">Deducts from Expected Cash in Drawer without affecting Sales/GST reports.</p>
+      <div class="field">
+        <label>Movement Type</label>
+        <select class="input" id="mvTypeSelect">
+          <option value="petty_out">Petty Cash Expense (Cash Out)</option>
+          <option value="safe_drop">Safe Drop / Bank Deposit (Cash Out)</option>
+          <option value="cash_in">Float Top-Up / Change Added (Cash In)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Amount (₹)</label>
+        <input type="number" class="input mono" id="mvAmountInput" placeholder="e.g. 250" min="1" />
+      </div>
+      <div class="field">
+        <label>Reason / Voucher Note</label>
+        <input type="text" class="input" id="mvReasonInput" placeholder="e.g. Milk &amp; ice cubes purchase" />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+        <button class="btn" onclick="closeCashModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveCashMovement()">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl">✓ <span id="toastMsg">Saved</span></div>
+
+  <script>
+    const DENOMS = [500, 200, 100, 50, 20, 10, 1];
+    const state = {
+      registerOpen: false,
+      strictMode: false,
+      openingFloat: 2500,
+      cashSales: 6420,
+      upiSales: 9850,
+      cardSales: 4320,
+      openDenoms: { 500: 2, 200: 4, 100: 5, 50: 4, 20: 0, 10: 0, 1: 0 },
+      closeDenoms: { 500: 8, 200: 9, 100: 11, 50: 8, 20: 5, 10: 4, 1: 0 },
+      movements: [
+        { id: 1, type: 'cash_in', label: 'Change Top-up', amount: 1000, note: 'Owner added ₹100 notes', time: '10:15 AM', by: 'Admin' },
+        { id: 2, type: 'petty_out', label: 'Petty Expense', amount: 320, note: 'Fresh milk & mint leaves', time: '11:40 AM', by: 'Ramesh' },
+        { id: 3, type: 'petty_out', label: 'Petty Expense', amount: 160, note: 'Ice cubes bag', time: '02:10 PM', by: 'Ramesh' },
+        { id: 4, type: 'safe_drop', label: 'Safe Drop', amount: 2000, note: 'Mid-day drop to office safe', time: '03:45 PM', by: 'Suresh' }
+      ],
+      reports: [
+        { id: 'REG-042', date: '08 Dec 2026', shift: 'Full Day', openBy: 'Ramesh (08:30 AM)', closeBy: '— (Live)', open: 2500, cash: 6420, upi: 9850, card: 4320, netMv: -1480, exp: 7440, act: null, retain: null, status: 'open', note: 'Active shift in progress' },
+        { id: 'REG-041', date: '07 Dec 2026', shift: 'Full Day', openBy: 'Ramesh (08:25 AM)', closeBy: 'Suresh (10:45 PM)', open: 2500, cash: 9120, upi: 12400, card: 5210, netMv: -2650, exp: 8970, act: 8970, retain: 2500, status: 'matched', note: 'Clean tally' },
+        { id: 'REG-040', date: '06 Dec 2026', shift: 'Full Day', openBy: 'Ramesh (08:35 AM)', closeBy: 'Ramesh (10:50 PM)', open: 2000, cash: 10450, upi: 13800, card: 6150, netMv: -3400, exp: 9050, act: 8980, retain: 2500, status: 'variance', note: 'Short ₹70 — missed coin change' },
+        { id: 'REG-039', date: '05 Dec 2026', shift: 'Full Day', openBy: 'Priya (08:20 AM)', closeBy: 'Suresh (10:40 PM)', open: 2000, cash: 7890, upi: 9600, card: 4100, netMv: -1200, exp: 8690, act: 8690, retain: 2000, status: 'matched', note: 'Clean tally' },
+        { id: 'REG-038', date: '04 Dec 2026', shift: 'Full Day', openBy: 'Ramesh (08:30 AM)', closeBy: 'Ramesh (10:35 PM)', open: 2500, cash: 6200, upi: 8150, card: 3200, netMv: -2500, exp: 6200, act: 6200, retain: 2000, status: 'matched', note: 'Clean tally' },
+        { id: 'REG-037', date: '03 Dec 2026', shift: 'Full Day', openBy: 'Priya (08:40 AM)', closeBy: 'Suresh (10:55 PM)', open: 2500, cash: 5840, upi: 7900, card: 3120, netMv: -1950, exp: 6390, act: 6350, retain: 2500, status: 'variance', note: 'Short ₹40 — auto bill roundoff' },
+        { id: 'REG-036', date: '02 Dec 2026', shift: 'Full Day', openBy: 'Ramesh (08:30 AM)', closeBy: 'Ramesh (10:30 PM)', open: 2500, cash: 5500, upi: 6600, card: 3100, netMv: -2660, exp: 5340, act: 5340, retain: 2500, status: 'matched', note: 'Clean tally' }
+      ],
+      selectedReportId: null
+    };
+
+    const fmt = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const fmt2 = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function setViewport(mode, btn) {
+      document.querySelectorAll('[aria-label="Viewport"] .pv-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const frame = document.getElementById('appFrame');
+      const stage = document.getElementById('stage');
+      frame.classList.remove('vp-tablet', 'vp-mobile');
+      stage.classList.remove('framed');
+      if (mode === 'tablet') { frame.classList.add('vp-tablet'); stage.classList.add('framed'); }
+      if (mode === 'mobile') { frame.classList.add('vp-mobile'); stage.classList.add('framed'); }
+    }
+
+    function setTheme(theme, btn) {
+      document.querySelectorAll('[aria-label="Theme"] .pv-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.body.classList.toggle('dark', theme === 'dark');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+      document.getElementById('nav-register').classList.toggle('active', tab === 'opening' || tab === 'closing');
+      document.getElementById('nav-reports').classList.toggle('active', tab === 'reports');
+    }
+
+    function toggleStrictMode() {
+      state.strictMode = !state.strictMode;
+      const txt = state.strictMode ? 'Strict (Require Open)' : 'Soft (Non-blocking)';
+      document.getElementById('strictToggleBtn').textContent = 'Mode: ' + txt;
+      document.getElementById('modeLabel').textContent = txt;
+      toast(state.strictMode
+        ? 'Strict Mode enabled: POS asks cashier to open register first.'
+        : 'Soft Mode enabled: Billing never blocked even if unopened.');
+    }
+
+    function setOpenScenario(sc, btn) {
+      document.querySelectorAll('.scenario-bar .seg-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const banner = document.getElementById('scenarioBanner');
+      const txt = document.getElementById('scenarioText');
+      banner.className = 'banner ' + (sc === 'day1' ? 'info' : sc === 'carry' ? 'ok' : 'warn');
+      if (sc === 'day1') {
+        banner.querySelector('.banner-ico').textContent = '🆕';
+        txt.innerHTML = '<strong>First-Time Setup (Day 1):</strong> No previous closed register found. Set your starting drawer float using quick presets or count physical notes. Today\'s existing cash bills (<strong>₹6,420</strong>) automatically stay included.';
+        setPresetOpening(2500);
+      } else if (sc === 'carry') {
+        banner.querySelector('.banner-ico').textContent = '🔁';
+        txt.innerHTML = '<strong>Auto Carry-Forward Active:</strong> Pre-filled <strong>₹2,500</strong> from yesterday\'s close (<code>#REG-041</code> • Suresh kept ₹2,500 in drawer). Tap Confirm in 1 click or edit with a note.';
+        setPresetOpening(2500);
+      } else {
+        banner.querySelector('.banner-ico').textContent = '⚠️';
+        txt.innerHTML = '<strong>Unclosed Previous Shift Detected:</strong> Yesterday\'s register (<code>#REG-041</code>) is still open. <a href="#" onclick="toast(\'Closed Dec 07 cleanly with Dec 07 bills!\');return false;" style="color:var(--brand);font-weight:700">Close Dec 07 cleanly first</a> so yesterday &amp; today\'s cash never mix.';
+      }
+    }
+
+    function buildDenomGrid(targetId, map, kind) {
+      const container = document.getElementById(targetId);
+      container.innerHTML = DENOMS.map(d => {
+        const count = map[d] || 0;
+        const label = d === 1 ? 'Coins' : '₹' + d;
+        return `
+          <div class="denom-row">
+            <div class="denom-val mono">${label}</div>
+            <div class="stepper">
+              <button class="step-btn" onclick="stepDenom('${kind}', ${d}, -1)">−</button>
+              <input class="step-input mono" type="number" min="0" value="${count}" oninput="setDenom('${kind}', ${d}, this.value)" />
+              <button class="step-btn" onclick="stepDenom('${kind}', ${d}, 1)">+</button>
+            </div>
+            <div class="denom-sub mono">${fmt(d * count)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function denomTotal(map) {
+      return DENOMS.reduce((s, d) => s + d * (map[d] || 0), 0);
+    }
+
+    function stepDenom(kind, d, delta) {
+      const map = kind === 'open' ? state.openDenoms : state.closeDenoms;
+      map[d] = Math.max(0, (map[d] || 0) + delta);
+      if (kind === 'open') {
+        state.openingFloat = denomTotal(map);
+        document.getElementById('openingAmountInput').value = state.openingFloat;
+        buildDenomGrid('openDenomGrid', map, 'open');
+      } else {
+        buildDenomGrid('closeDenomGrid', map, 'close');
+      }
+      syncAll();
+    }
+
+    function setDenom(kind, d, val) {
+      const map = kind === 'open' ? state.openDenoms : state.closeDenoms;
+      map[d] = Math.max(0, parseInt(val || '0', 10));
+      if (kind === 'open') {
+        state.openingFloat = denomTotal(map);
+        document.getElementById('openingAmountInput').value = state.openingFloat;
+        buildDenomGrid('openDenomGrid', map, 'open');
+      } else {
+        buildDenomGrid('closeDenomGrid', map, 'close');
+      }
+      syncAll();
+    }
+
+    function clearDenoms(kind) {
+      const map = kind === 'open' ? state.openDenoms : state.closeDenoms;
+      DENOMS.forEach(d => map[d] = 0);
+      if (kind === 'open') {
+        state.openingFloat = 0;
+        document.getElementById('openingAmountInput').value = 0;
+        buildDenomGrid('openDenomGrid', map, 'open');
+      } else {
+        buildDenomGrid('closeDenomGrid', map, 'close');
+      }
+      syncAll();
+    }
+
+    function setPresetOpening(val) {
+      state.openingFloat = val;
+      document.getElementById('openingAmountInput').value = val;
+      syncAll();
+    }
+
+    function onManualOpeningInput() {
+      state.openingFloat = Math.max(0, parseFloat(document.getElementById('openingAmountInput').value || '0'));
+      syncAll();
+    }
+
+    function calcMovements() {
+      let cashIn = 0, pettyOut = 0, safeDrop = 0;
+      state.movements.forEach(m => {
+        if (m.type === 'cash_in') cashIn += m.amount;
+        else if (m.type === 'petty_out') pettyOut += m.amount;
+        else if (m.type === 'safe_drop') safeDrop += m.amount;
+      });
+      return { cashIn, pettyOut, safeDrop };
+    }
+
+    function confirmOpenRegister() {
+      state.registerOpen = true;
+      document.getElementById('openCardState').textContent = 'Open & Active';
+      document.getElementById('openCardState').className = 'badge b-ok';
+      document.getElementById('navRegPill').textContent = 'Open';
+      document.getElementById('navRegPill').className = 'nav-pill';
+      document.getElementById('tabOpenBadge').textContent = 'Open';
+      syncAll();
+      toast('Register opened with ' + fmt(state.openingFloat) + ' float!');
+    }
+
+    function fillExactClosing() {
+      const { cashIn, pettyOut, safeDrop } = calcMovements();
+      let rem = state.openingFloat + state.cashSales + cashIn - pettyOut - safeDrop;
+      DENOMS.forEach(d => {
+        const c = Math.floor(rem / d);
+        state.closeDenoms[d] = c;
+        rem -= c * d;
+      });
+      buildDenomGrid('closeDenomGrid', state.closeDenoms, 'close');
+      syncAll();
+      toast('Closing denominations matched to expected cash.');
+    }
+
+    function completeDayClose() {
+      const { cashIn, pettyOut, safeDrop } = calcMovements();
+      const exp = state.openingFloat + state.cashSales + cashIn - pettyOut - safeDrop;
+      const act = denomTotal(state.closeDenoms);
+      const retain = Math.max(0, parseFloat(document.getElementById('retainInput').value || '0'));
+      const r0 = state.reports[0];
+      r0.open = state.openingFloat;
+      r0.exp = exp;
+      r0.act = act;
+      r0.retain = retain;
+      r0.closeBy = 'Ramesh (Just now)';
+      r0.status = act === exp ? 'matched' : 'variance';
+      r0.note = document.getElementById('closeNoteInput').value || (act === exp ? 'Clean tally' : `Variance ${fmt(act - exp)}`);
+      state.registerOpen = false;
+      renderReportTable();
+      switchTab('reports');
+      toast('Register #REG-042 closed! Tomorrow opens with ' + fmt(retain));
+    }
+
+    function openCashModal(kind) {
+      const bd = document.getElementById('cashModalBackdrop');
+      const sel = document.getElementById('mvTypeSelect');
+      sel.value = kind === 'in' ? 'cash_in' : 'petty_out';
+      document.getElementById('cashModalTitle').textContent = kind === 'in' ? 'Add Cash In (Float Top-Up)' : 'Add Petty Expense / Safe Drop';
+      document.getElementById('mvAmountInput').value = '';
+      document.getElementById('mvReasonInput').value = '';
+      bd.classList.add('open');
+    }
+    function closeCashModal() { document.getElementById('cashModalBackdrop').classList.remove('open'); }
+    function saveCashMovement() {
+      const type = document.getElementById('mvTypeSelect').value;
+      const amt = parseFloat(document.getElementById('mvAmountInput').value || '0');
+      const note = document.getElementById('mvReasonInput').value.trim() || 'Manual cash entry';
+      if (!amt || amt <= 0) { toast('Enter a valid amount'); return; }
+      const label = type === 'cash_in' ? 'Change Top-up' : type === 'safe_drop' ? 'Safe Drop' : 'Petty Expense';
+      state.movements.unshift({ id: Date.now(), type, label, amount: amt, note, time: 'Just now', by: 'Ramesh' });
+      closeCashModal();
+      syncAll();
+      toast(label + ' of ' + fmt(amt) + ' logged!');
+    }
+
+    function renderMovements() {
+      const el = document.getElementById('movementList');
+      el.innerHTML = state.movements.map(m => {
+        const isIn = m.type === 'cash_in';
+        return `
+          <div class="mv-row">
+            <div>
+              <strong>${m.label}</strong> • <span>${m.note}</span>
+              <div style="font-size:11px;color:var(--ink-muted)">${m.time} • ${m.by}</div>
+            </div>
+            <div class="mv-amt mono ${isIn ? 'in' : 'out'}">${isIn ? '+' : '−'}${fmt(m.amount)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function updateClosingMath() {
+      const { cashIn, pettyOut, safeDrop } = calcMovements();
+      const exp = state.openingFloat + state.cashSales + cashIn - pettyOut - safeDrop;
+      const act = denomTotal(state.closeDenoms);
+      const diff = act - exp;
+      const retain = Math.max(0, parseFloat(document.getElementById('retainInput').value || '0'));
+      const handover = Math.max(0, act - retain);
+
+      document.getElementById('closeExpected').textContent = fmt(exp);
+      document.getElementById('closeActual').textContent = fmt(act);
+      document.getElementById('handoverOutput').value = fmt(handover);
+
+      const badge = document.getElementById('closeVarianceBadge');
+      if (diff === 0) {
+        badge.className = 'badge b-ok mono';
+        badge.textContent = '₹0 • Exact Match';
+      } else if (diff < 0) {
+        badge.className = 'badge b-bad mono';
+        badge.textContent = `${fmt(diff)} • Short`;
+      } else {
+        badge.className = 'badge b-warn mono';
+        badge.textContent = `+${fmt(diff)} • Excess`;
+      }
+
+      // Sync Z-Report preview
+      document.getElementById('zrOpen').textContent = fmt2(state.openingFloat);
+      document.getElementById('zrCash').textContent = fmt2(state.cashSales);
+      document.getElementById('zrCash2').textContent = fmt2(state.cashSales);
+      document.getElementById('zrIn').textContent = fmt2(cashIn);
+      document.getElementById('zrOut').textContent = fmt2(pettyOut);
+      document.getElementById('zrDrop').textContent = fmt2(safeDrop);
+      document.getElementById('zrExp').textContent = fmt2(exp);
+      document.getElementById('zrAct').textContent = fmt2(act);
+      document.getElementById('zrVar').textContent = (diff > 0 ? '+' : '') + fmt2(diff);
+      document.getElementById('zrRetain').textContent = fmt2(retain);
+      document.getElementById('zrHand').textContent = fmt2(handover);
+    }
+
+    function renderReportTable() {
+      const filter = document.getElementById('statusFilterSelect').value;
+      const rows = state.reports.filter(r => filter === 'all' || r.status === filter);
+      const body = document.getElementById('reportTableBody');
+      body.innerHTML = rows.map(r => {
+        const diff = r.act === null ? null : r.act - r.exp;
+        const varHtml = diff === null
+          ? '<span style="color:var(--ink-muted)">—</span>'
+          : diff === 0
+            ? '<span class="badge b-ok mono">₹0</span>'
+            : diff < 0
+              ? `<span class="badge b-bad mono">${fmt(diff)}</span>`
+              : `<span class="badge b-warn mono">+${fmt(diff)}</span>`;
+        const stBadge = r.status === 'open'
+          ? '<span class="badge b-info">Open Now</span>'
+          : r.status === 'matched'
+            ? '<span class="badge b-ok">Matched</span>'
+            : '<span class="badge b-warn">Variance</span>';
+        return `
+          <tr class="${state.selectedReportId === r.id ? 'selected' : ''}" onclick="openInspector('${r.id}')">
+            <td class="left"><strong>${r.date}</strong><div style="font-size:11px;color:var(--ink-muted)">${r.id} • ${r.shift}</div></td>
+            <td class="left"><div>${r.openBy}</div><div style="font-size:11px;color:var(--ink-muted)">→ ${r.closeBy}</div></td>
+            <td class="mono">${fmt(r.open)}</td>
+            <td class="mono" style="color:var(--success)">+${fmt(r.cash)}</td>
+            <td class="mono">${fmt(r.upi + r.card)}</td>
+            <td class="mono" style="color:${r.netMv < 0 ? 'var(--danger)' : 'var(--teal)'}">${r.netMv < 0 ? '−' : '+'}${fmt(Math.abs(r.netMv))}</td>
+            <td class="mono">${fmt(r.exp)}</td>
+            <td class="mono"><strong>${r.act === null ? 'Live' : fmt(r.act)}</strong></td>
+            <td>${varHtml}</td>
+            <td class="mono">${r.retain === null ? '—' : fmt(r.retain)}</td>
+            <td class="left">${stBadge}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function filterReportRange(rng, btn) {
+      document.querySelectorAll('#panel-reports .seg-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('kpiTotalSales').textContent = rng === 'today' ? '₹20,590' : rng === 'month' ? '₹4,92,640' : '₹1,48,920';
+      toast('Report filtered to: ' + btn.textContent);
+    }
+
+    function openInspector(id) {
+      const r = state.reports.find(x => x.id === id);
+      if (!r) return;
+      state.selectedReportId = id;
+      renderReportTable();
+      document.getElementById('insTitle').textContent = `${r.id} • ${r.date}`;
+      document.getElementById('insSub').textContent = `${r.shift} • ${r.openBy} → ${r.closeBy}`;
+      const diff = r.act === null ? 0 : r.act - r.exp;
+      document.getElementById('insBody').innerHTML = `
+        <div class="summary-box">
+          <div class="sum-line"><span>Opening Float</span><strong class="mono">${fmt(r.open)}</strong></div>
+          <div class="sum-line"><span>+ Cash Sales</span><strong class="mono" style="color:var(--success)">+${fmt(r.cash)}</strong></div>
+          <div class="sum-line"><span>Net Cash Movements</span><strong class="mono">${r.netMv < 0 ? '−' : '+'}${fmt(Math.abs(r.netMv))}</strong></div>
+          <div class="sum-line"><span>Expected Drawer Closing</span><strong class="mono">${fmt(r.exp)}</strong></div>
+          <div class="sum-line"><span>Actual Counted Closing</span><strong class="mono">${r.act === null ? 'In Progress' : fmt(r.act)}</strong></div>
+          <div class="sum-line total"><span>Variance</span><span class="mono" style="color:${diff < 0 ? 'var(--danger)' : 'var(--success)'}">${r.act === null ? 'Live' : (diff > 0 ? '+' : '') + fmt(diff)}</span></div>
+        </div>
+        <div class="card" style="padding:14px">
+          <div style="font-size:12px;font-weight:800;margin-bottom:8px">NON-CASH &amp; NEXT-DAY CARRY</div>
+          <div class="sum-line"><span>UPI Sales</span><strong class="mono">${fmt(r.upi)}</strong></div>
+          <div class="sum-line" style="margin-top:6px"><span>Card Sales</span><strong class="mono">${fmt(r.card)}</strong></div>
+          <div class="sum-line" style="margin-top:6px"><span>Retained for Next Opening</span><strong class="mono" style="color:var(--brand)">${r.retain === null ? 'Pending' : fmt(r.retain)}</strong></div>
+        </div>
+        <div class="card" style="padding:14px">
+          <div style="font-size:12px;font-weight:800;margin-bottom:4px">AUDIT NOTE</div>
+          <div style="font-size:12.5px;color:var(--ink-muted)">${r.note}</div>
+        </div>`;
+      document.getElementById('inspectorBackdrop').classList.add('open');
+    }
+    function closeInspector() { document.getElementById('inspectorBackdrop').classList.remove('open'); }
+
+    function syncAll() {
+      const { cashIn, pettyOut, safeDrop } = calcMovements();
+      const exp = state.openingFloat + state.cashSales + cashIn - pettyOut - safeDrop;
+
+      // Update Header Strip
+      const chip = document.getElementById('headerStatusChip');
+      const txt = document.getElementById('headerStatusText');
+      const btn = document.getElementById('hdrPrimaryBtn');
+      if (state.registerOpen) {
+        chip.className = 'status-chip open';
+        txt.textContent = 'Register Open • #REG-042';
+        btn.textContent = 'Close Shift';
+        btn.onclick = () => switchTab('closing');
+      } else {
+        chip.className = 'status-chip unopened';
+        txt.textContent = 'Register Not Opened (Dec 08)';
+        btn.textContent = 'Open Register';
+        btn.onclick = () => switchTab('opening');
+      }
+      document.getElementById('hdrOpening').textContent = fmt(state.openingFloat);
+      document.getElementById('hdrCashSales').textContent = fmt(state.cashSales);
+      document.getElementById('hdrExpected').textContent = fmt(exp);
+
+      // Update Live Register Box
+      document.getElementById('liveOpenVal').textContent = fmt(state.openingFloat);
+      document.getElementById('liveCashSales').textContent = '+' + fmt(state.cashSales);
+      document.getElementById('liveCashIn').textContent = '+' + fmt(cashIn);
+      document.getElementById('liveCashOut').textContent = '−' + fmt(pettyOut);
+      document.getElementById('liveSafeDrop').textContent = '−' + fmt(safeDrop);
+      document.getElementById('liveExpectedCash').textContent = fmt(exp);
+
+      // Update Today's row in Report
+      state.reports[0].open = state.openingFloat;
+      state.reports[0].netMv = cashIn - pettyOut - safeDrop;
+      state.reports[0].exp = exp;
+
+      renderMovements();
+      updateClosingMath();
+      renderReportTable();
+    }
+
+    let toastTimer;
+    function toast(msg) {
+      const el = document.getElementById('toastEl');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    // Boot
+    buildDenomGrid('openDenomGrid', state.openDenoms, 'open');
+    buildDenomGrid('closeDenomGrid', state.closeDenoms, 'close');
+    syncAll();
+  </script>
+</body>
+</html>
