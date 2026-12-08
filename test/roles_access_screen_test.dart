@@ -12,17 +12,16 @@ UserProfile _user(String id, String name, String role) => UserProfile(
   companyId: 'c1',
   role: role,
   fullName: name,
-  employeeCode: id,
+  employeeCode: id.toUpperCase(),
 );
 
 class _Store implements AccessStore {
-  AccessRole? savedRole;
+  final List<AccessRole> savedRoles = [];
+  AccessRole? get savedRole => savedRoles.isEmpty ? null : savedRoles.last;
   ({String userId, String? roleKey, Map<String, AccessLevel> overrides})? saved;
 
   @override
-  Future<List<AccessRole>> roles(String companyId) async => [
-    if (savedRole != null) savedRole!,
-  ];
+  Future<List<AccessRole>> roles(String companyId) async => [...savedRoles];
 
   @override
   Future<({String? roleKey, Map<String, AccessLevel> overrides})> userAccess(
@@ -30,8 +29,10 @@ class _Store implements AccessStore {
   ) async => (roleKey: null, overrides: <String, AccessLevel>{});
 
   @override
-  Future<void> saveRole(String companyId, AccessRole role) async =>
-      savedRole = role;
+  Future<void> saveRole(String companyId, AccessRole role) async {
+    savedRoles.removeWhere((r) => r.key == role.key);
+    savedRoles.add(role);
+  }
 
   @override
   Future<void> saveUserAccess(
@@ -48,7 +49,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    Size size = const Size(1300, 900),
+    Size size = const Size(1366, 768),
     Access access = Access.admin,
   }) async {
     tester.view.physicalSize = size;
@@ -79,8 +80,7 @@ void main() {
   );
 
   Future<void> openScreen(WidgetTester tester, String name) async {
-    await tester.ensureVisible(find.text(name));
-    await tester.tap(find.text(name));
+    await tester.tap(find.text(name).first);
     await tester.pumpAndSettle();
   }
 
@@ -89,10 +89,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('role-cashier')));
     await tester.pumpAndSettle();
     await openScreen(tester, 'Reports');
-    await tester.ensureVisible(choice('rep.view', 'No'));
     await tester.tap(choice('rep.view', 'No'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.savedRole!.key, 'cashier');
@@ -103,7 +101,7 @@ void main() {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('role-waiter')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New role'));
+    await tester.tap(find.text('+ New role'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('role-name')), 'Captain');
     await tester.tap(find.text('Create'));
@@ -120,10 +118,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('user-u1')));
     await tester.pumpAndSettle();
     await openScreen(tester, 'Reports');
-    await tester.ensureVisible(choice('rep.view', 'No'));
     await tester.tap(choice('rep.view', 'No'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(store.saved!.userId, 'u1');
@@ -137,24 +133,97 @@ void main() {
     expect(find.text('Save'), findsNothing);
   });
 
-  testWidgets('"What they see" lists only the screens the user can open', (
+  testWidgets(
+    'Windows 3-pane user access live-updates "What they see" without switching tabs',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('User access'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('user-u1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('menu-POS Terminal')), findsOneWidget);
+      expect(find.byKey(const ValueKey('menu-Table Master')), findsNothing);
+
+      await openScreen(tester, 'Table Master');
+      await tester.tap(choice('tm.view', 'Allow'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('menu-Table Master')), findsOneWidget);
+    },
+  );
+
+  testWidgets('quick presets, search filter, and overrides-only work', (
     tester,
   ) async {
     await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('role-waiter')));
+    await tester.pumpAndSettle();
+
+    // Quick preset: Allow all on Tables & KOT.
+    await tester.tap(find.text('Allow all'));
+    await tester.pumpAndSettle();
+    expect(find.text('11/11'), findsWidgets);
+
+    // Search filters actions across all 14 screens.
+    await tester.enterText(find.byType(TextField).first, 'Excel');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row-rep.export')), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+
+    // User overrides-only filter shows customized actions across screens.
+    await tester.tap(find.text('User access'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('user-u1')));
+    await tester.pumpAndSettle();
+    await openScreen(tester, 'Reports');
+    await tester.tap(choice('rep.view', 'No'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Overrides only (1)'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('row-rep.view')), findsOneWidget);
+    expect(find.byKey(const ValueKey('row-rep.export')), findsNothing);
+  });
+
+  testWidgets('compare matrix shows screens and jumps to edit', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Compare matrix'));
+    await tester.pumpAndSettle();
+    expect(find.text('14 Screens (Zero Scroll)'), findsOneWidget);
+    expect(find.text('All 52 Actions (Audit)'), findsOneWidget);
+
+    await tester.tap(find.text('All 52 Actions (Audit)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open screen'), findsWidgets);
+
+    await tester.tap(find.text('14 Screens (Zero Scroll)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('8/11 · 2 PIN').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Cashier — Tables & KOT'), findsOneWidget);
+    expect(find.text('Quick set:'), findsOneWidget);
+  });
+
+  testWidgets('fits narrow tablet and phone without overflow', (tester) async {
+    await pump(tester, size: const Size(900, 800));
+    for (final tab in ['User access', 'What they see', 'Compare matrix']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await pump(tester, size: const Size(390, 844));
+    for (final tab in ['User access', 'What they see', 'Compare matrix']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
     await tester.tap(find.text('What they see'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('user-u1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('menu-POS Terminal')), findsOneWidget);
     expect(find.byKey(const ValueKey('menu-Table Master')), findsNothing);
-  });
-
-  testWidgets('fits a phone', (tester) async {
-    await pump(tester, size: const Size(390, 844));
-    for (final tab in ['User access', 'What they see']) {
-      await tester.tap(find.text(tab));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    }
   });
 }
