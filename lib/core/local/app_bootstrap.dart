@@ -7,15 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../backend/app_config.dart';
 import '../backend/backend.dart';
 import '../backend/local/local_mysql_backend.dart';
+import '../backend/local/synced_local_backend.dart';
 import '../backend/rest/rest_backend.dart';
 import '../backend/supabase_backend.dart';
 import '../services/device_settings_service.dart';
 import 'app_mode.dart';
 import 'local_db.dart';
 import 'local_setup.dart';
+import 'offline_db.dart';
+import 'offline_store.dart';
+import 'sync_engine.dart';
 
 /// The running Local database (null in Cloud mode).
 LocalDb? activeLocalDb;
+
+/// The running offline SQLite mirror (null in Cloud mode).
+OfflineDb? activeOfflineDb;
+
+/// The active push/pull sync engine (null in Cloud mode).
+SyncEngine? activeSyncEngine;
 
 class AppBootstrap {
   AppBootstrap._();
@@ -26,7 +36,21 @@ class AppBootstrap {
   /// the setup wizard immediately.
   static final ValueNotifier<int> setupRequested = ValueNotifier<int>(0);
 
+  /// Emits the active [SyncEngine] in Local mode (null in Cloud mode).
+  static final ValueNotifier<SyncEngine?> syncEngineNotifier =
+      ValueNotifier<SyncEngine?>(null);
+
   static bool get isLocalMode => activeLocalDb != null;
+
+  static Future<void> _closeLocalResources() async {
+    activeSyncEngine?.dispose();
+    activeSyncEngine = null;
+    syncEngineNotifier.value = null;
+    await activeOfflineDb?.close();
+    activeOfflineDb = null;
+    await activeLocalDb?.close();
+    activeLocalDb = null;
+  }
 
   /// Returns true when the app can open its normal screens, false when this
   /// device still needs the first-launch setup.
@@ -41,8 +65,7 @@ class AppBootstrap {
       case null:
         return false;
       case AppMode.cloud:
-        await activeLocalDb?.close();
-        activeLocalDb = null;
+        await _closeLocalResources();
         Backend.use(AppConfig.useSupabase ? SupabaseBackend() : RestBackend());
         if (!AppConfig.useSupabase || !_supabaseInitialized) {
           await Backend.init();
@@ -52,14 +75,42 @@ class AppBootstrap {
       case AppMode.local:
         final config = await AppModeStore.loadLocalConfig();
         if (config == null) return false;
-        await activeLocalDb?.close();
+        await _closeLocalResources();
+
         final db = LocalDb(config);
         activeLocalDb = db;
-        Backend.use(LocalMySqlBackend(db));
+        final offlineDb = await OfflineDb.open();
+        activeOfflineDb = offlineDb;
+
+        final companyId = (await AppModeStore.loadCompanyId()) ?? '';
+        final deviceId = (await AppModeStore.loadDeviceId()) ?? '';
+        final devSettings = await DeviceSettingsService.load();
+
+        final store = OfflineStore(
+          offlineDb,
+          companyId: companyId,
+          deviceId: deviceId,
+          deviceCode: devSettings.deviceCode,
+        );
+        final engine = SyncEngine(
+          store: store,
+          remote: MysqlSyncRemote(db),
+        );
+        activeSyncEngine = engine;
+        syncEngineNotifier.value = engine;
+
+        Backend.use(
+          SyncedLocalBackend(
+            remote: LocalMySqlBackend(db),
+            store: store,
+            sync: engine,
+          ),
+        );
         await Backend.init();
-        final deviceId = await AppModeStore.loadDeviceId();
-        if (deviceId != null) {
-          // Best effort: a server that is down is explained at sign-in.
+        engine.startPeriodic();
+
+        if (deviceId.isNotEmpty) {
+          // Best effort: a server that is down is handled offline gracefully.
           try {
             await LocalSetup.touchDevice(db, deviceId);
           } on Object catch (e) {
@@ -83,7 +134,11 @@ class AppBootstrap {
     required RegisteredDevice device,
   }) async {
     await _forgetSignIn();
-    await AppModeStore.saveLocalConfig(config, companyId: companyId, deviceId: device.id);
+    await AppModeStore.saveLocalConfig(
+      config,
+      companyId: companyId,
+      deviceId: device.id,
+    );
     final current = await DeviceSettingsService.load();
     await DeviceSettingsService.save(current.copyWith(deviceCode: device.code));
     await AppModeStore.saveMode(AppMode.local);

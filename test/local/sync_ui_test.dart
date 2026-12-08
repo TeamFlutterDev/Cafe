@@ -1,0 +1,207 @@
+import 'package:cafe/core/local/offline_db.dart';
+import 'package:cafe/core/local/offline_store.dart';
+import 'package:cafe/core/local/offline_sync_models.dart';
+import 'package:cafe/core/local/sync_engine.dart';
+import 'package:cafe/features/sync/sync_screen.dart';
+import 'package:cafe/features/sync/sync_widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'offline_sync_test.dart';
+
+void main() {
+  group('Sync UI (Step 11)', () {
+    testWidgets('SyncStatusPill renders Synced, N waiting, Offline and Update app', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                const SyncStatusPill(
+                  snapshot: SyncSnapshot(state: SyncConnectionState.synced),
+                ),
+                SyncStatusPill(
+                  snapshot: SyncSnapshot(
+                    state: SyncConnectionState.waiting,
+                    pendingItems: [
+                      SyncOutboxItem(
+                        id: '1',
+                        companyId: 'c1',
+                        entityType: 'Bill',
+                        displayNumber: 'P1/2026-27/000001',
+                        details: 'T1 · ₹200',
+                        operations: const [],
+                        status: 'pending',
+                        attempts: 0,
+                        createdAt: DateTime.now().toUtc(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SyncStatusPill(
+                  snapshot: SyncSnapshot(state: SyncConnectionState.offline),
+                ),
+                const SyncStatusPill(
+                  snapshot: SyncSnapshot(
+                    state: SyncConnectionState.synced,
+                    schemaMismatch: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Synced'), findsOneWidget);
+      expect(find.text('1 waiting'), findsOneWidget);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(find.text('Update app'), findsOneWidget);
+    });
+
+    testWidgets('SyncScreen displays waiting items, failed items + Retry, devices, and Sync now', (tester) async {
+      late OfflineDb db;
+      late SyncEngine engine;
+      await tester.runAsync(() async {
+        db = await OfflineDb.openInMemory();
+        await db.save('devices', {
+          'id': 'dev-p1',
+          'company_id': 'comp-1',
+          'name': 'Waiter Phone 1',
+          'platform': 'android',
+          'device_code': 'P1',
+          'app_version': '1.0.0',
+          'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+        });
+
+        final store = OfflineStore(
+          db,
+          companyId: 'comp-1',
+          deviceId: 'dev-p1',
+          deviceCode: 'P1',
+        );
+        await store.submitStockAdjustmentOffline(
+          cid: 'comp-1',
+          rawMaterialId: 'rm-1',
+          qty: 5,
+        );
+        await db.save('sync_outbox', {
+          'id': 'ob-fail',
+          'company_id': 'comp-1',
+          'entity_type': 'Bill',
+          'display_number': 'P2/2026-27/000011',
+          'details': 'T2 · ₹420',
+          'payload_json': '[]',
+          'status': 'failed',
+          'attempts': 3,
+          'last_error': 'Bill number already used',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+
+        final remote = FakeSyncRemote();
+        engine = SyncEngine(store: store, remote: remote);
+        await engine.refreshSnapshot();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: SyncScreen(engine: engine)),
+      );
+      await tester.pump();
+
+      expect(find.text('Waiting to send'), findsOneWidget);
+      expect(find.text('Failed'), findsWidgets);
+      expect(find.text('P2/2026-27/000011'), findsOneWidget);
+      expect(find.text('Bill number already used'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Waiter Phone 1 (this)'), findsOneWidget);
+      expect(find.text('Sync now'), findsOneWidget);
+
+      await tester.runAsync(() => engine.syncNow());
+      await tester.pump();
+
+      expect(engine.status.value.waitingCount, 0);
+      expect(find.text('Nothing waiting — everything is on the server.'), findsOneWidget);
+
+      engine.dispose();
+      await tester.runAsync(() => db.close());
+    });
+
+    testWidgets('SyncScreen renders cleanly on 390x844 phone viewport without overflow', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      late OfflineDb db;
+      late SyncEngine engine;
+      await tester.runAsync(() async {
+        db = await OfflineDb.openInMemory();
+        final store = OfflineStore(
+          db,
+          companyId: 'comp-1',
+          deviceId: 'dev-p1',
+          deviceCode: 'P1',
+        );
+        final remote = FakeSyncRemote();
+        engine = SyncEngine(store: store, remote: remote);
+        engine.markOffline();
+        await engine.refreshSnapshot();
+      });
+
+      await tester.pumpWidget(MaterialApp(home: SyncScreen(engine: engine)));
+      await tester.pump();
+
+      expect(find.textContaining('Offline — orders and bills still work'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      engine.dispose();
+      await tester.runAsync(() => db.close());
+    });
+
+    testWidgets('LocalSyncShellBar shows pill and Update app banner when schema mismatches', (tester) async {
+      late OfflineDb db;
+      late SyncEngine engine;
+      await tester.runAsync(() async {
+        db = await OfflineDb.openInMemory();
+        final store = OfflineStore(
+          db,
+          companyId: 'comp-1',
+          deviceId: 'dev-p1',
+          deviceCode: 'P1',
+        );
+        final remote = FakeSyncRemote(schemaVersion: 99);
+        engine = SyncEngine(store: store, remote: remote);
+        await engine.syncNow();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LocalSyncShellBar(
+              engineOverride: engine,
+              child: Column(
+                children: [
+                  LocalOfflineBanner(
+                    kind: OfflineBannerKind.error,
+                    message: 'Offline banner test',
+                    engineOverride: engine,
+                  ),
+                  const Text('Body content'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Local · P1'), findsOneWidget);
+      expect(find.text('Update app'), findsOneWidget);
+      expect(find.textContaining('Update app — the restaurant database'), findsOneWidget);
+      expect(find.text('Body content'), findsOneWidget);
+
+      engine.dispose();
+      await tester.runAsync(() => db.close());
+    });
+  });
+}

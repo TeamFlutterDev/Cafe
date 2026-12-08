@@ -1,0 +1,1147 @@
+part of 'offline_store.dart';
+
+double _r2(double v) => double.parse(v.toStringAsFixed(2));
+
+mixin OfflineStoreWrites on OfflineStoreBase {
+  Future<({String sessionId, String coverId, String? kotNumber})>
+  saveOrderWithKotOffline({
+    required String cid,
+    required String tableId,
+    required String openedBy,
+    required List<dynamic> cart,
+    String? coverId,
+    String? waiterId,
+    String? waiterName,
+    String? enteredBy,
+    int pax = 1,
+    String? tableName,
+    OnlineSeriesAllocator? onlineCommon,
+  }) => db.transaction((tx) async {
+    final mutations = <SyncMutation>[];
+    final now = DateTime.now().toUtc().toIso8601String();
+
+    var sessionRow = await tx.one(
+      "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
+      {'c': cid, 't': tableId},
+    );
+    String sessionId;
+    if (sessionRow == null) {
+      sessionId = newId();
+      final sData = {
+        'id': sessionId,
+        'company_id': cid,
+        'table_id': tableId,
+        'opened_by': openedBy,
+        'status': 'open',
+        'waiter_id': waiterId,
+        'waiter_name': waiterName,
+        'opened_at': now,
+        'total_pax': pax < 1 ? 1 : pax,
+      };
+      await db.save('table_session', sData, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'table_session', data: sData));
+    } else {
+      sessionId = sessionRow['id'] as String;
+    }
+
+    String effectiveCoverId;
+    if (coverId != null) {
+      effectiveCoverId = coverId;
+    } else {
+      final existing = await tx.one(
+        "SELECT id FROM table_cover WHERE table_session_id = :s AND cover_number = 1 AND status = 'active' LIMIT 1",
+        {'s': sessionId},
+      );
+      if (existing != null) {
+        effectiveCoverId = existing['id'] as String;
+      } else {
+        effectiveCoverId = newId();
+        final cData = {
+          'id': effectiveCoverId,
+          'table_session_id': sessionId,
+          'company_id': cid,
+          'cover_number': 1,
+          'pax': pax < 1 ? 1 : pax,
+          'status': 'active',
+          'created_at': now,
+        };
+        await db.save('table_cover', cData, via: tx);
+        mutations.add(SyncMutation.upsert(table: 'table_cover', data: cData));
+      }
+    }
+
+    var subtotal = 0.0, totalCgst = 0.0, totalSgst = 0.0;
+    final lines = <Map<String, dynamic>>[];
+    for (final raw in cart) {
+      final ci = raw as CartItem;
+      final qty = ci.qty.toDouble();
+      final rate = ci.rate;
+      final gstRate = ci.variant?.gstRate ?? ci.item.gstRate;
+      var cgst = 0.0, sgst = 0.0;
+      if (ci.item.isTaxable && gstRate > 0) {
+        final tax = qty * rate * (gstRate / 100);
+        cgst = tax / 2;
+        sgst = tax / 2;
+        totalCgst += cgst;
+        totalSgst += sgst;
+      }
+      subtotal += qty * rate;
+      lines.add({
+        'id': newId(),
+        'item_id': ci.item.id,
+        'variant_id': ci.variant?.id,
+        'item_name_snapshot': ci.itemName,
+        'rate_snapshot': rate,
+        'qty': qty,
+        'gross_amount': qty * rate,
+        'discount_amount': 0.0,
+        'hsn_code_snapshot': ci.variant?.hsnCode ?? ci.item.hsnCode,
+        'gst_rate_snapshot': gstRate,
+        'cgst_amount': cgst,
+        'sgst_amount': sgst,
+        'igst_amount': 0.0,
+        'net_amount': qty * rate + cgst + sgst,
+        'notes': ci.notes,
+        '_cart_qty': qty,
+      });
+    }
+
+    final existingBill = await tx.one(
+      'SELECT * FROM bill_master '
+      "WHERE table_session_id = :s AND cover_id = :c AND status = 'open' LIMIT 1",
+      {'s': sessionId, 'c': effectiveCoverId},
+    );
+    String billId;
+    if (existingBill != null) {
+      billId = existingBill['id'] as String;
+      final sub = (existingBill['subtotal'] as num).toDouble() + subtotal;
+      final cgst = (existingBill['cgst_amount'] as num).toDouble() + totalCgst;
+      final sgst = (existingBill['sgst_amount'] as num).toDouble() + totalSgst;
+      final updatedBill = {
+        ...existingBill,
+        'subtotal': sub,
+        'taxable_amount': sub,
+        'cgst_amount': cgst,
+        'sgst_amount': sgst,
+        'total_amount': sub + cgst + sgst,
+        'is_printed': false,
+      };
+      await db.save('bill_master', updatedBill, via: tx, upsert: true);
+      mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
+    } else {
+      final billNo = await allocateBillNumber(
+        tx,
+        cid,
+        onlineCommon: onlineCommon,
+      );
+      billId = newId();
+      final newBill = {
+        'id': billId,
+        'company_id': cid,
+        'billed_by': openedBy,
+        'table_session_id': sessionId,
+        'cover_id': effectiveCoverId,
+        'table_id': tableId,
+        'table_name': tableName,
+        'pax': pax < 1 ? 1 : pax,
+        'bill_number': billNo.number,
+        'bill_type': 'dine_in',
+        'subtotal': subtotal,
+        'discount_amount': 0.0,
+        'taxable_amount': subtotal,
+        'cgst_amount': totalCgst,
+        'sgst_amount': totalSgst,
+        'igst_amount': 0.0,
+        'round_off': 0.0,
+        'total_amount': subtotal + totalCgst + totalSgst,
+        'payment_mode': 'cash',
+        'status': 'open',
+        'is_printed': false,
+        'print_count': 0,
+        'bill_date': now,
+        'created_at': now,
+        'fy': billNo.fy,
+        'business_date': billNo.businessDate,
+        'waiter_id': waiterId,
+        'waiter_name': waiterName,
+      };
+      await db.save('bill_master', newBill, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'bill_master', data: newBill));
+    }
+
+    await stampMenuTimings(tx, cid, lines);
+    for (final line in lines) {
+      line['bill_id'] = billId;
+      final cleanLine = Map<String, dynamic>.of(line)..remove('_cart_qty');
+      await db.save('bill_item', cleanLine, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'bill_item', data: cleanLine));
+    }
+
+    final kotNumber = await allocateKotNumber(
+      tx,
+      cid,
+      onlineCommon: onlineCommon,
+    );
+    final kotId = newId();
+    final kotRow = {
+      'id': kotId,
+      'company_id': cid,
+      'bill_id': billId,
+      'table_session_id': sessionId,
+      'cover_id': effectiveCoverId,
+      'kot_number': kotNumber,
+      'status': 'pending',
+      'kind': 'order',
+      'is_printed': false,
+      'created_by': openedBy,
+      'waiter_id': waiterId,
+      'entered_by': enteredBy ?? openedBy,
+      'created_at': now,
+    };
+    await db.save('kot_master', kotRow, via: tx);
+    mutations.add(SyncMutation.upsert(table: 'kot_master', data: kotRow));
+
+    for (final line in lines) {
+      final kotItemId = newId();
+      final kiRow = {
+        'id': kotItemId,
+        'kot_id': kotId,
+        'bill_item_id': line['id'],
+        'qty': line['_cart_qty'],
+        'notes': line['notes'],
+        'status': 'pending',
+      };
+      await db.save('kot_item', kiRow, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'kot_item', data: kiRow));
+      await recordStockMovements(
+        tx,
+        mutations,
+        cid: cid,
+        kotItemId: kotItemId,
+        variantId: line['variant_id'] as String?,
+        qty: line['_cart_qty'] as double,
+        movementType: 'consumed',
+        note: 'auto KOT deduction',
+        staffId: openedBy,
+      );
+    }
+
+    final tableLabel = (tableName ?? '').trim().isEmpty ? 'Table' : tableName!.trim();
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'KOT',
+      displayNumber: kotNumber,
+      details: '$tableLabel · ${lines.length} item${lines.length == 1 ? '' : 's'}',
+      operations: mutations,
+    );
+    return (sessionId: sessionId, coverId: effectiveCoverId, kotNumber: kotNumber);
+  });
+
+  Future<Map<String, dynamic>> createBillOffline({
+    required String cid,
+    required String billedBy,
+    String? tableSessionId,
+    String? waiterId,
+    String? waiterName,
+    required double subtotal,
+    double taxAmount = 0,
+    double discountAmount = 0,
+    String? discountType,
+    required double totalAmount,
+    String paymentMode = 'cash',
+    String billType = 'dine_in',
+    required List<Map<String, dynamic>> billItems,
+    OnlineSeriesAllocator? onlineCommon,
+  }) => db.transaction((tx) async {
+    final mutations = <SyncMutation>[];
+    final billNo = await allocateBillNumber(
+      tx,
+      cid,
+      billType: billType,
+      onlineCommon: onlineCommon,
+    );
+    final now = DateTime.now().toUtc().toIso8601String();
+    var cgstTotal = 0.0, sgstTotal = 0.0;
+    final lines = <Map<String, dynamic>>[];
+    for (final bi in billItems) {
+      final qty = (bi['qty'] as num).toDouble();
+      final rate = (bi['rate'] as num).toDouble();
+      final gstRate = (bi['gst_rate'] as num?)?.toDouble() ?? 0;
+      final taxable = bi['is_taxable'] as bool? ?? true;
+      var cgst = 0.0, sgst = 0.0;
+      if (taxable && gstRate > 0) {
+        final tax = qty * rate * (gstRate / 100);
+        cgst = tax / 2;
+        sgst = tax / 2;
+        cgstTotal += cgst;
+        sgstTotal += sgst;
+      }
+      lines.add({
+        'id': newId(),
+        'item_id': bi['item_id'],
+        'variant_id': bi['variant_id'],
+        'item_name_snapshot': bi['item_name'] ?? '',
+        'rate_snapshot': rate,
+        'qty': qty,
+        'gross_amount': qty * rate,
+        'discount_amount': bi['discount_item'] ?? 0.0,
+        'hsn_code_snapshot': bi['hsn_code'],
+        'gst_rate_snapshot': gstRate,
+        'cgst_amount': cgst,
+        'sgst_amount': sgst,
+        'igst_amount': 0.0,
+        'net_amount': qty * rate + cgst + sgst,
+        'notes': bi['notes'],
+      });
+    }
+    final billId = newId();
+    final billRow = {
+      'id': billId,
+      'company_id': cid,
+      'billed_by': billedBy,
+      'table_session_id': tableSessionId,
+      'bill_number': billNo.number,
+      'bill_type': billType,
+      'subtotal': subtotal,
+      'discount_amount': discountAmount,
+      'discount_type': discountType,
+      'taxable_amount': subtotal,
+      'cgst_amount': cgstTotal,
+      'sgst_amount': sgstTotal,
+      'igst_amount': 0.0,
+      'round_off': 0.0,
+      'total_amount': totalAmount,
+      'payment_mode': paymentMode.toLowerCase(),
+      'status': 'paid',
+      'bill_date': now,
+      'created_at': now,
+      'fy': billNo.fy,
+      'business_date': billNo.businessDate,
+      'waiter_id': waiterId,
+      'waiter_name': waiterName,
+    };
+    await db.save('bill_master', billRow, via: tx);
+    mutations.add(SyncMutation.upsert(table: 'bill_master', data: billRow));
+
+    await stampMenuTimings(tx, cid, lines);
+    for (final l in lines) {
+      final row = {...l, 'bill_id': billId};
+      await db.save('bill_item', row, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'bill_item', data: row));
+    }
+
+    if (tableSessionId != null) {
+      final session = await tx.one(
+        'SELECT * FROM table_session WHERE id = :s',
+        {'s': tableSessionId},
+      );
+      if (session != null) {
+        final updated = {...session, 'status': 'billed', 'closed_at': now};
+        await db.save('table_session', updated, via: tx, upsert: true);
+        mutations.add(SyncMutation.upsert(table: 'table_session', data: updated));
+      }
+    }
+
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'Bill',
+      displayNumber: billNo.number,
+      details: '$billType · ₹${totalAmount.toStringAsFixed(0)}',
+      operations: mutations,
+    );
+    return (await tx.one('SELECT * FROM bill_master WHERE id = :id', {'id': billId}))!;
+  });
+
+  Future<({String billNumber, List<String> billIds})> settleOrPreBillCoversOffline({
+    required String cid,
+    required String sessionId,
+    required String tableId,
+    required String tableName,
+    required String billedBy,
+    required List<CoverSummary> covers,
+    required BillSplitMode splitMode,
+    required DiscountKind discountKind,
+    required double discountValue,
+    required GstType gstType,
+    required RoundOffMode roundOffMode,
+    required String paymentMode,
+    required bool printOnly,
+    double serviceChargePercent = 0,
+    String? waiterId,
+    String? waiterName,
+  }) async {
+    final groups = computeBillGroups(
+      selectedCovers: covers,
+      splitMode: splitMode,
+      discountKind: discountKind,
+      discountValue: discountValue,
+      gstType: gstType,
+      roundOffMode: roundOffMode,
+      serviceChargePercent: serviceChargePercent,
+    );
+    if (groups.isEmpty) throw Exception('Select at least one cover with items.');
+
+    return db.transaction((tx) async {
+      final mutations = <SyncMutation>[];
+      final coverIds = covers.map((c) => c.cover.id).toList();
+      final open = await rowsIn(
+        "SELECT * FROM bill_master WHERE status = 'open' AND cover_id IN ({in})",
+        coverIds,
+        via: tx,
+      );
+      final billByCover = {for (final r in open) r['cover_id'] as String: r};
+
+      final now = DateTime.now().toUtc().toIso8601String();
+      final settings = await loadSettings(tx, cid);
+      final bizDate = businessDateFor(
+        DateTime.now(),
+        cutoffTime: settings.businessDayCutoff,
+      );
+      final fy = financialYearFor(bizDate);
+      final bizStr = formatBusinessDate(bizDate);
+
+      final billIds = <String>[];
+      String? display;
+      var grandTotal = 0.0;
+      for (final group in groups) {
+        final first = billByCover[group.covers.first.cover.id];
+        if (first == null) {
+          throw Exception(
+            'Bill already settled or not found for ${group.covers.first.displayName}',
+          );
+        }
+        final primaryNo = (first['bill_number'] as String? ?? '').trim();
+        display ??= primaryNo;
+        final primaryId = first['id'] as String;
+        final settlementNo =
+            group.isCombined && primaryNo.isNotEmpty ? primaryNo : null;
+        grandTotal += group.total;
+
+        for (final share in group.coverShares) {
+          final row = billByCover[share.cover.cover.id];
+          if (row == null) {
+            throw Exception(
+              'Bill already settled or not found for ${share.cover.displayName}',
+            );
+          }
+          final billId = row['id'] as String;
+          billIds.add(billId);
+          final updated = {
+            ...row,
+            if (!printOnly) 'status': 'paid',
+            if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
+            if (!printOnly) 'billed_by': billedBy,
+            if (!printOnly) 'bill_date': now,
+            'subtotal': share.subtotal,
+            'discount_type': discountKind.wire,
+            'discount_amount': share.discountAmount,
+            'discount_value': discountValue,
+            'net_sales': share.netSales,
+            'taxable_amount': share.netSales,
+            'cgst_amount': share.cgst,
+            'sgst_amount': share.sgst,
+            'round_off': share.roundOff,
+            'total_amount': share.total,
+            'is_printed': true,
+            'printed_at': now,
+            'print_count': ((row['print_count'] as num?)?.toInt() ?? 0) + 1,
+            'table_id': tableId,
+            'table_name': tableName,
+            'pax': group.isCombined ? group.pax : share.cover.cover.pax,
+            'cover_count': group.isCombined ? group.covers.length : 1,
+            if (settlementNo != null) 'settlement_no': settlementNo,
+            if (waiterId != null) 'waiter_id': waiterId,
+            if (waiterName != null) 'waiter_name': waiterName,
+            'fy': fy,
+            'business_date': bizStr,
+          };
+          await db.save('bill_master', updated, via: tx, upsert: true);
+          mutations.add(SyncMutation.upsert(table: 'bill_master', data: updated));
+
+          if (!printOnly && group.isCombined) {
+            final existingBc = await tx.one(
+              'SELECT id FROM bill_cover WHERE bill_id = :b AND cover_id = :c',
+              {'b': primaryId, 'c': share.cover.cover.id},
+            );
+            final bcRow = {
+              'id': (existingBc?['id'] as String?) ?? newId(),
+              'bill_id': primaryId,
+              'cover_id': share.cover.cover.id,
+              'cover_number': share.cover.cover.coverNumber,
+              'pax': share.cover.cover.pax < 1 ? 1 : share.cover.cover.pax,
+              'cover_subtotal': share.subtotal,
+              'created_at': now,
+            };
+            await db.save('bill_cover', bcRow, via: tx, upsert: true);
+            mutations.add(SyncMutation.upsert(table: 'bill_cover', data: bcRow));
+          }
+        }
+      }
+
+      if (!printOnly) {
+        for (final id in coverIds) {
+          final cov = await tx.one('SELECT * FROM table_cover WHERE id = :id', {'id': id});
+          if (cov != null) {
+            final updatedCov = {...cov, 'status': 'billed'};
+            await db.save('table_cover', updatedCov, via: tx, upsert: true);
+            mutations.add(SyncMutation.upsert(table: 'table_cover', data: updatedCov));
+          }
+        }
+        final activeLeft = await tx.one(
+          "SELECT 1 AS x FROM table_cover WHERE table_session_id = :s AND status = 'active' LIMIT 1",
+          {'s': sessionId},
+        );
+        if (activeLeft == null) {
+          final sess = await tx.one(
+            'SELECT * FROM table_session WHERE id = :s',
+            {'s': sessionId},
+          );
+          if (sess != null) {
+            final updatedSess = {...sess, 'status': 'billed', 'closed_at': now};
+            await db.save('table_session', updatedSess, via: tx, upsert: true);
+            mutations.add(SyncMutation.upsert(table: 'table_session', data: updatedSess));
+          }
+        }
+      }
+
+      await enqueue(
+        tx,
+        cid: cid,
+        entityType: printOnly ? 'Pre-bill' : 'Bill',
+        displayNumber: display ?? '',
+        details: '$tableName · ₹${grandTotal.toStringAsFixed(0)}',
+        operations: mutations,
+      );
+      return (billNumber: display ?? '', billIds: billIds);
+    });
+  }
+
+  Future<({String? cancelKotNumber, String? addKotNumber})>
+  saveSentItemEditsOffline({
+    required String cid,
+    required String sessionId,
+    required String coverId,
+    required String editedBy,
+    required List<CoverLine> originalRawLines,
+    required Map<String, int> targetQtyByMergeKey,
+    String? cancelReason,
+    String? waiterId,
+    OnlineSeriesAllocator? onlineCommon,
+  }) async {
+    final plan = planSentItemEdits(
+      originalRawLines: originalRawLines,
+      targetQtyByMergeKey: targetQtyByMergeKey,
+    );
+    if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
+
+    return db.transaction((tx) async {
+      final mutations = <SyncMutation>[];
+      final now = DateTime.now().toUtc().toIso8601String();
+      String? billId;
+      for (final l in originalRawLines) {
+        if (l.billId != null && l.billId!.isNotEmpty) {
+          billId = l.billId;
+          break;
+        }
+      }
+      final bill = billId != null
+          ? await tx.one(
+              'SELECT * FROM bill_master WHERE id = :id AND company_id = :c',
+              {'id': billId, 'c': cid},
+            )
+          : await tx.one(
+              "SELECT * FROM bill_master WHERE cover_id = :c AND status = 'open' LIMIT 1",
+              {'c': coverId},
+            );
+      if (bill == null) throw Exception('No open bill found for this cover.');
+      if (bill['status'] != 'open') {
+        throw Exception('This bill is already settled and cannot be edited.');
+      }
+      billId = bill['id'] as String;
+
+      final cancelNo = plan.hasCancel
+          ? await allocateKotNumber(tx, cid, onlineCommon: onlineCommon)
+          : null;
+      final addNo = plan.hasAdd
+          ? await allocateKotNumber(tx, cid, onlineCommon: onlineCommon)
+          : null;
+      final clean = (cancelReason ?? '').trim().isEmpty
+          ? 'Cancelled'
+          : cancelReason!.trim();
+      final fullReason = plan.removedDescriptions.isEmpty
+          ? clean
+          : '$clean · Removed: ${plan.removedDescriptions.join(', ')}';
+
+      final affected = <String, int>{
+        for (final u in plan.updates) u.id: u.qty,
+        for (final id in plan.deleteIds) id: 0,
+      };
+      for (final entry in affected.entries) {
+        final row = await tx.one(
+          'SELECT variant_id, qty FROM bill_item WHERE id = :id AND bill_id = :b',
+          {'id': entry.key, 'b': billId},
+        );
+        if (row == null) continue;
+        final removed = (row['qty'] as num).toDouble() - entry.value;
+        await recordStockMovements(
+          tx,
+          mutations,
+          cid: cid,
+          variantId: row['variant_id'] as String?,
+          qty: removed,
+          movementType: 'void_reversal',
+          note: 'Counter edit: items cancelled',
+          staffId: editedBy,
+        );
+      }
+
+      for (final u in plan.updates) {
+        final existing = await tx.one(
+          'SELECT * FROM bill_item WHERE id = :id AND bill_id = :b',
+          {'id': u.id, 'b': billId},
+        );
+        if (existing == null) continue;
+        final gross = _r2(u.qty * u.sample.rate);
+        final tax = (u.sample.isTaxable && u.sample.gstRate > 0)
+            ? u.qty * u.sample.rate * (u.sample.gstRate / 100)
+            : 0.0;
+        final updatedItem = {
+          ...existing,
+          'qty': u.qty,
+          'gross_amount': gross,
+          'cgst_amount': _r2(tax / 2),
+          'sgst_amount': _r2(tax / 2),
+          'net_amount': _r2(gross + tax),
+        };
+        await db.save('bill_item', updatedItem, via: tx, upsert: true);
+        mutations.add(SyncMutation.upsert(table: 'bill_item', data: updatedItem));
+      }
+
+      if (cancelNo != null) {
+        final kotId = newId();
+        final kotRow = {
+          'id': kotId,
+          'company_id': cid,
+          'bill_id': billId,
+          'table_session_id': sessionId,
+          'cover_id': coverId,
+          'kot_number': cancelNo,
+          'status': 'pending',
+          'kind': 'cancel',
+          'cancel_reason': fullReason,
+          'is_printed': false,
+          'created_by': editedBy,
+          'waiter_id': waiterId,
+          'entered_by': editedBy,
+          'created_at': now,
+        };
+        await db.save('kot_master', kotRow, via: tx);
+        mutations.add(SyncMutation.upsert(table: 'kot_master', data: kotRow));
+        for (final i in plan.cancelItems) {
+          final kiRow = {
+            'id': newId(),
+            'kot_id': kotId,
+            'bill_item_id': i.billItemId,
+            'qty': i.qty,
+            'notes': clean,
+            'status': 'pending',
+          };
+          await db.save('kot_item', kiRow, via: tx);
+          mutations.add(SyncMutation.upsert(table: 'kot_item', data: kiRow));
+        }
+      }
+
+      if (addNo != null) {
+        final kotId = newId();
+        final kotRow = {
+          'id': kotId,
+          'company_id': cid,
+          'bill_id': billId,
+          'table_session_id': sessionId,
+          'cover_id': coverId,
+          'kot_number': addNo,
+          'status': 'pending',
+          'kind': 'order',
+          'is_printed': false,
+          'created_by': editedBy,
+          'waiter_id': waiterId,
+          'entered_by': editedBy,
+          'created_at': now,
+        };
+        await db.save('kot_master', kotRow, via: tx);
+        mutations.add(SyncMutation.upsert(table: 'kot_master', data: kotRow));
+        for (final i in plan.addItems) {
+          final kotItemId = newId();
+          final kiRow = {
+            'id': kotItemId,
+            'kot_id': kotId,
+            'bill_item_id': i.billItemId,
+            'qty': i.qty,
+            'status': 'pending',
+          };
+          await db.save('kot_item', kiRow, via: tx);
+          mutations.add(SyncMutation.upsert(table: 'kot_item', data: kiRow));
+          final variant = (await tx.one(
+            'SELECT variant_id FROM bill_item WHERE id = :id',
+            {'id': i.billItemId},
+          ))?['variant_id'] as String?;
+          await recordStockMovements(
+            tx,
+            mutations,
+            cid: cid,
+            kotItemId: kotItemId,
+            variantId: variant,
+            qty: i.qty.toDouble(),
+            movementType: 'consumed',
+            note: 'auto KOT deduction',
+            staffId: editedBy,
+          );
+        }
+      }
+
+      for (final id in plan.deleteIds) {
+        await tx.exec(
+          'DELETE FROM bill_item WHERE id = :id AND bill_id = :b',
+          {'id': id, 'b': billId},
+        );
+        mutations.add(SyncMutation.deleteById(table: 'bill_item', id: id));
+      }
+
+      final updatedBill = {
+        ...bill,
+        'subtotal': plan.subtotal,
+        'taxable_amount': plan.subtotal,
+        'cgst_amount': plan.cgst,
+        'sgst_amount': plan.sgst,
+        'total_amount': _r2(plan.total),
+        'is_printed': false,
+      };
+      await db.save('bill_master', updatedBill, via: tx, upsert: true);
+      mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
+
+      await enqueue(
+        tx,
+        cid: cid,
+        entityType: cancelNo != null ? 'Cancel KOT' : 'KOT',
+        displayNumber: cancelNo ?? addNo ?? (bill['bill_number'] as String? ?? ''),
+        details: 'Edit sent items',
+        operations: mutations,
+      );
+      return (cancelKotNumber: cancelNo, addKotNumber: addNo);
+    });
+  }
+
+  // ─── Simple Transaction Mutations ──────────────────────────────────────────
+
+  Future<void> reprintBillOffline(String billId) => db.transaction((tx) async {
+    final row = await tx.one('SELECT * FROM bill_master WHERE id = :id', {'id': billId});
+    if (row == null) return;
+    final updated = {
+      ...row,
+      'is_printed': true,
+      'printed_at': DateTime.now().toUtc().toIso8601String(),
+      'print_count': ((row['print_count'] as num?)?.toInt() ?? 0) + 1,
+    };
+    await db.save('bill_master', updated, via: tx, upsert: true);
+    await enqueue(
+      tx,
+      cid: (row['company_id'] as String?) ?? companyId,
+      entityType: 'Reprint',
+      displayNumber: (row['bill_number'] as String?) ?? '',
+      details: 'Bill reprinted',
+      operations: [SyncMutation.upsert(table: 'bill_master', data: updated)],
+    );
+  });
+
+  Future<void> cancelBillOffline({
+    required String billId,
+    String? reason,
+  }) => db.transaction((tx) async {
+    final row = await tx.one('SELECT * FROM bill_master WHERE id = :id', {'id': billId});
+    if (row == null) return;
+    final updated = {
+      ...row,
+      'status': 'cancelled',
+      if (reason != null && reason.isNotEmpty) 'notes': 'Cancelled: $reason',
+    };
+    await db.save('bill_master', updated, via: tx, upsert: true);
+    await enqueue(
+      tx,
+      cid: (row['company_id'] as String?) ?? companyId,
+      entityType: 'Cancel bill',
+      displayNumber: (row['bill_number'] as String?) ?? '',
+      details: reason?.trim().isNotEmpty == true ? reason!.trim() : 'Cancelled',
+      operations: [SyncMutation.upsert(table: 'bill_master', data: updated)],
+    );
+  });
+
+  Future<void> updateBillOffline({
+    required String billId,
+    required List<Map<String, dynamic>> items,
+    List<String> removedItemIds = const [],
+    double discountAmount = 0,
+  }) => db.transaction((tx) async {
+    final mutations = <SyncMutation>[];
+    final bill = await tx.one('SELECT * FROM bill_master WHERE id = :id', {'id': billId});
+    if (bill == null) return;
+
+    for (final id in removedItemIds) {
+      await tx.exec('DELETE FROM bill_item WHERE id = :id', {'id': id});
+      mutations.add(SyncMutation.deleteById(table: 'bill_item', id: id));
+    }
+    var subtotal = 0.0, cgst = 0.0, sgst = 0.0;
+    for (final it in items) {
+      final qty = (it['qty'] as num).toDouble();
+      final rate = (it['rate'] as num).toDouble();
+      final gst = (it['gst_rate'] as num?)?.toDouble() ?? 0;
+      final line = qty * rate;
+      final tax = line * (gst / 100);
+      subtotal += line;
+      cgst += tax / 2;
+      sgst += tax / 2;
+      final existing = await tx.one('SELECT * FROM bill_item WHERE id = :id', {'id': it['id']});
+      if (existing != null) {
+        final updated = {
+          ...existing,
+          'qty': qty,
+          'gross_amount': line,
+          'cgst_amount': tax / 2,
+          'sgst_amount': tax / 2,
+          'net_amount': line + tax,
+        };
+        await db.save('bill_item', updated, via: tx, upsert: true);
+        mutations.add(SyncMutation.upsert(table: 'bill_item', data: updated));
+      }
+    }
+    final total = subtotal + cgst + sgst - discountAmount;
+    final updatedBill = {
+      ...bill,
+      'subtotal': subtotal,
+      'taxable_amount': subtotal,
+      'cgst_amount': cgst,
+      'sgst_amount': sgst,
+      'discount_amount': discountAmount,
+      'total_amount': total < 0 ? 0.0 : total,
+    };
+    await db.save('bill_master', updatedBill, via: tx, upsert: true);
+    mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
+
+    await enqueue(
+      tx,
+      cid: (bill['company_id'] as String?) ?? companyId,
+      entityType: 'Bill edit',
+      displayNumber: (bill['bill_number'] as String?) ?? '',
+      details: '₹${(updatedBill['total_amount'] as num).toStringAsFixed(0)}',
+      operations: mutations,
+    );
+  });
+
+  Future<void> checkoutTableOffline({
+    required String tableId,
+    required String paymentMode,
+    double discountPercent = 0,
+  }) => db.transaction((tx) async {
+    final session = await tx.one(
+      "SELECT * FROM table_session WHERE table_id = :t AND status = 'open' LIMIT 1",
+      {'t': tableId},
+    );
+    if (session == null) throw Exception('No open order found for this table');
+    final bill = await tx.one(
+      "SELECT * FROM bill_master WHERE table_session_id = :s AND status = 'open' LIMIT 1",
+      {'s': session['id']},
+    );
+    if (bill == null) throw Exception('No open bill found for this table');
+    final raw = (bill['total_amount'] as num?)?.toDouble() ?? 0.0;
+    final discount = raw * (discountPercent / 100);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final updatedBill = {
+      ...bill,
+      'status': 'paid',
+      'payment_mode': paymentMode.toLowerCase(),
+      'discount_amount': discount,
+      'total_amount': raw - discount,
+      'bill_date': now,
+    };
+    final updatedSession = {...session, 'status': 'billed', 'closed_at': now};
+    await db.save('bill_master', updatedBill, via: tx, upsert: true);
+    await db.save('table_session', updatedSession, via: tx, upsert: true);
+    await enqueue(
+      tx,
+      cid: (bill['company_id'] as String?) ?? companyId,
+      entityType: 'Bill',
+      displayNumber: (bill['bill_number'] as String?) ?? '',
+      details: 'Table checkout · ₹${(raw - discount).toStringAsFixed(0)}',
+      operations: [
+        SyncMutation.upsert(table: 'bill_master', data: updatedBill),
+        SyncMutation.upsert(table: 'table_session', data: updatedSession),
+      ],
+    );
+  });
+
+  Future<void> checkoutCoverOffline({
+    required String coverId,
+    required String sessionId,
+    String paymentMode = 'cash',
+    double discountPercent = 0,
+  }) => db.transaction((tx) async {
+    final bill = await tx.one(
+      "SELECT * FROM bill_master WHERE cover_id = :c AND status = 'open' LIMIT 1",
+      {'c': coverId},
+    );
+    if (bill == null) throw Exception('No open bill for this cover');
+    final raw = (bill['total_amount'] as num?)?.toDouble() ?? 0.0;
+    final discount = raw * (discountPercent / 100);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final mutations = <SyncMutation>[];
+    final updatedBill = {
+      ...bill,
+      'status': 'paid',
+      'payment_mode': paymentMode.toLowerCase(),
+      'discount_amount': discount,
+      'total_amount': raw - discount,
+      'bill_date': now,
+    };
+    await db.save('bill_master', updatedBill, via: tx, upsert: true);
+    mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
+
+    final cov = await tx.one('SELECT * FROM table_cover WHERE id = :c', {'c': coverId});
+    if (cov != null) {
+      final updatedCov = {...cov, 'status': 'billed'};
+      await db.save('table_cover', updatedCov, via: tx, upsert: true);
+      mutations.add(SyncMutation.upsert(table: 'table_cover', data: updatedCov));
+    }
+
+    final activeLeft = await tx.one(
+      "SELECT 1 AS x FROM table_cover WHERE table_session_id = :s AND status = 'active' LIMIT 1",
+      {'s': sessionId},
+    );
+    if (activeLeft == null) {
+      final sess = await tx.one('SELECT * FROM table_session WHERE id = :s', {'s': sessionId});
+      if (sess != null) {
+        final updatedSess = {...sess, 'status': 'billed', 'closed_at': now};
+        await db.save('table_session', updatedSess, via: tx, upsert: true);
+        mutations.add(SyncMutation.upsert(table: 'table_session', data: updatedSess));
+      }
+    }
+
+    await enqueue(
+      tx,
+      cid: (bill['company_id'] as String?) ?? companyId,
+      entityType: 'Bill',
+      displayNumber: (bill['bill_number'] as String?) ?? '',
+      details: 'Cover checkout · ₹${(raw - discount).toStringAsFixed(0)}',
+      operations: mutations,
+    );
+  });
+
+  Future<Map<String, dynamic>> createCoverOffline({
+    required String sessionId,
+    required String cid,
+    required int coverNumber,
+    String? label,
+    int pax = 1,
+  }) => db.transaction((tx) async {
+    final row = {
+      'id': newId(),
+      'table_session_id': sessionId,
+      'company_id': cid,
+      'cover_number': coverNumber,
+      'label': label,
+      'pax': pax < 1 ? 1 : pax,
+      'status': 'active',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    await db.save('table_cover', row, via: tx);
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'Cover',
+      displayNumber: 'Cover $coverNumber',
+      details: 'Opened cover',
+      operations: [SyncMutation.upsert(table: 'table_cover', data: row)],
+    );
+    return (await tx.one('SELECT * FROM table_cover WHERE id = :id', {'id': row['id']}))!;
+  });
+
+  Future<void> deleteCoverOffline(String coverId) => db.transaction((tx) async {
+    final cov = await tx.one('SELECT * FROM table_cover WHERE id = :id', {'id': coverId});
+    await tx.exec('DELETE FROM table_cover WHERE id = :id', {'id': coverId});
+    if (cov != null) {
+      await enqueue(
+        tx,
+        cid: (cov['company_id'] as String?) ?? companyId,
+        entityType: 'Cover',
+        displayNumber: 'Cover ${cov['cover_number']}',
+        details: 'Removed empty cover',
+        operations: [SyncMutation.deleteById(table: 'table_cover', id: coverId)],
+      );
+    }
+  });
+
+  Future<void> updateCoverStatusOffline(String coverId, String status) =>
+      db.transaction((tx) async {
+        final cov = await tx.one('SELECT * FROM table_cover WHERE id = :id', {'id': coverId});
+        if (cov == null) return;
+        final updated = {...cov, 'status': status};
+        await db.save('table_cover', updated, via: tx, upsert: true);
+        await enqueue(
+          tx,
+          cid: (cov['company_id'] as String?) ?? companyId,
+          entityType: 'Cover',
+          displayNumber: 'Cover ${cov['cover_number']}',
+          details: 'Status → $status',
+          operations: [SyncMutation.upsert(table: 'table_cover', data: updated)],
+        );
+      });
+
+  Future<void> updateCoverPaxOffline(String coverId, int pax) =>
+      db.transaction((tx) async {
+        final cov = await tx.one('SELECT * FROM table_cover WHERE id = :id', {'id': coverId});
+        if (cov == null) return;
+        final updated = {...cov, 'pax': pax < 1 ? 1 : pax};
+        await db.save('table_cover', updated, via: tx, upsert: true);
+        await enqueue(
+          tx,
+          cid: (cov['company_id'] as String?) ?? companyId,
+          entityType: 'Cover',
+          displayNumber: 'Cover ${cov['cover_number']}',
+          details: 'Guests → ${updated['pax']}',
+          operations: [SyncMutation.upsert(table: 'table_cover', data: updated)],
+        );
+      });
+
+  Future<Map<String, dynamic>> createOrderOffline({
+    required String cid,
+    String? tableId,
+    String? openedBy,
+  }) async {
+    if (tableId == null || openedBy == null) {
+      throw Exception('A table and a user are needed to open an order.');
+    }
+    return db.transaction((tx) async {
+      final row = {
+        'id': newId(),
+        'company_id': cid,
+        'table_id': tableId,
+        'opened_by': openedBy,
+        'status': 'open',
+        'opened_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      await db.save('table_session', row, via: tx);
+      await enqueue(
+        tx,
+        cid: cid,
+        entityType: 'Order',
+        displayNumber: 'Table session',
+        details: 'Opened table',
+        operations: [SyncMutation.upsert(table: 'table_session', data: row)],
+      );
+      return (await tx.one('SELECT * FROM table_session WHERE id = :id', {'id': row['id']}))!;
+    });
+  }
+
+  Future<void> updateKotStatusOffline(String kotId, String status) =>
+      db.transaction((tx) async {
+        final kot = await tx.one('SELECT * FROM kot_master WHERE id = :id', {'id': kotId});
+        if (kot == null) return;
+        final updated = {...kot, 'status': status};
+        await db.save('kot_master', updated, via: tx, upsert: true);
+        await enqueue(
+          tx,
+          cid: (kot['company_id'] as String?) ?? companyId,
+          entityType: 'KOT',
+          displayNumber: (kot['kot_number'] as String?) ?? '',
+          details: 'Kitchen status → $status',
+          operations: [SyncMutation.upsert(table: 'kot_master', data: updated)],
+        );
+      });
+
+  Future<void> updateKotItemStatusOffline(String kotItemId, String status) =>
+      db.transaction((tx) async {
+        final ki = await tx.one('SELECT * FROM kot_item WHERE id = :id', {'id': kotItemId});
+        if (ki == null) return;
+        final mutations = <SyncMutation>[];
+        final updated = {...ki, 'status': status};
+        await db.save('kot_item', updated, via: tx, upsert: true);
+        mutations.add(SyncMutation.upsert(table: 'kot_item', data: updated));
+
+        final kot = await tx.one(
+          'SELECT kot_number, company_id, created_by FROM kot_master WHERE id = :id',
+          {'id': ki['kot_id']},
+        );
+        if (status == 'cancelled' && ki['status'] != 'cancelled') {
+          final bi = await tx.one(
+            'SELECT variant_id FROM bill_item WHERE id = :id',
+            {'id': ki['bill_item_id']},
+          );
+          await recordStockMovements(
+            tx,
+            mutations,
+            cid: (kot?['company_id'] as String?) ?? companyId,
+            variantId: bi?['variant_id'] as String?,
+            qty: (ki['qty'] as num).toDouble(),
+            movementType: 'void_reversal',
+            note: 'KOT void reversal',
+            staffId: kot?['created_by'] as String?,
+          );
+        }
+        await enqueue(
+          tx,
+          cid: (kot?['company_id'] as String?) ?? companyId,
+          entityType: 'KOT',
+          displayNumber: (kot?['kot_number'] as String?) ?? '',
+          details: 'Kitchen item → $status',
+          operations: mutations,
+        );
+      });
+
+  Future<void> markKotSeenOffline(String kotId) => db.transaction((tx) async {
+    final kot = await tx.one('SELECT * FROM kot_master WHERE id = :id', {'id': kotId});
+    if (kot == null || kot['seen_at'] != null) return;
+    final updated = {...kot, 'seen_at': DateTime.now().toUtc().toIso8601String()};
+    await db.save('kot_master', updated, via: tx, upsert: true);
+    await enqueue(
+      tx,
+      cid: (kot['company_id'] as String?) ?? companyId,
+      entityType: 'KOT',
+      displayNumber: (kot['kot_number'] as String?) ?? '',
+      details: 'Kitchen acknowledged',
+      operations: [SyncMutation.upsert(table: 'kot_master', data: updated)],
+    );
+  });
+
+  Future<void> submitStockAdjustmentOffline({
+    required String cid,
+    required String rawMaterialId,
+    required double qty,
+    String movementType = 'adjustment',
+    double? unitCost,
+    String? note,
+    String? shiftLabel,
+    String? staffId,
+  }) => db.transaction((tx) async {
+    final row = {
+      'id': newId(),
+      'company_id': cid,
+      'raw_material_id': rawMaterialId,
+      'movement_type': movementType,
+      'qty': qty,
+      'unit_cost': unitCost,
+      'note': note,
+      'shift_label': shiftLabel,
+      'staff_id': staffId,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    await db.save('stock_ledger', row, via: tx);
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'Stock',
+      displayNumber: movementType,
+      details: 'Qty ${qty >= 0 ? '+$qty' : '$qty'}',
+      operations: [SyncMutation.upsert(table: 'stock_ledger', data: row)],
+    );
+  });
+}

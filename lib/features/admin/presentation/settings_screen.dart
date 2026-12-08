@@ -7,12 +7,15 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/local/app_bootstrap.dart';
+import '../../../core/local/offline_sync_models.dart';
 import '../../../core/services/device_settings_service.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/master_lists.dart';
 import '../../../providers/providers.dart';
 import '../../setup/setup_pin_dialog.dart';
+import '../../sync/sync_screen.dart';
+import '../../sync/sync_widgets.dart';
 import 'widgets/admin_ui.dart';
 import 'widgets/settings_numbering_tab.dart';
 import 'widgets/settings_other_tab.dart';
@@ -355,7 +358,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               const _SqlMissingBanner(),
                               const SizedBox(height: 16),
                             ],
-                            if (_tabIndex == 0)
+                            if (_tabIndex == 2)
+                              _buildDevicesTab(t)
+                            else if (_tabIndex == 0)
                               SettingsNumberingTab(
                                 settings: s,
                                 deviceCode: _deviceSettings.deviceCode,
@@ -411,7 +416,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 },
               ),
             ),
-            if (s != null)
+            if (s != null && _tabIndex != 2)
               AdminSaveBar(
                 dirty: _dirty,
                 saving: _saving,
@@ -424,10 +429,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Widget _buildDevicesTab(AdminTokens t) {
+    final engine = activeSyncEngine;
+    if (engine == null) {
+      return const AdminCard(
+        padding: EdgeInsets.all(20),
+        child: Text('Devices list is available in Local server mode.'),
+      );
+    }
+    return ValueListenableBuilder<SyncSnapshot>(
+      valueListenable: engine.status,
+      builder: (context, snap, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DevicesTableCard(devices: snap.devices, subtitle: null),
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AdminButton(
+              label: 'Open Sync & Offline',
+              icon: Icons.sync_rounded,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => SyncScreen(engine: engine)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTabBar(AdminTokens t) {
-    const tabs = [
+    final hasDevicesTab =
+        AppBootstrap.isLocalMode || AppBootstrap.syncEngineNotifier.value != null;
+    final tabs = [
       (idx: 0, label: 'Bill & KOT numbers'),
       (idx: 1, label: 'Tax & other settings'),
+      if (hasDevicesTab) (idx: 2, label: 'Devices'),
     ];
     return Container(
       decoration: BoxDecoration(

@@ -750,5 +750,19 @@ CREATE TABLE IF NOT EXISTS user_access (
   CONSTRAINT fk_user_access_user FOREIGN KEY (user_id) REFERENCES user_profiles (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS device_sync_status (
+  device_id     CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  company_id    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  waiting_count INT          NOT NULL DEFAULT 0,
+  failed_count  INT          NOT NULL DEFAULT 0,
+  last_push_at  DATETIME(3)  NULL,
+  last_pull_at  DATETIME(3)  NULL,
+  updated_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (device_id),
+  KEY ix_dss_company (company_id),
+  CONSTRAINT fk_dss_device  FOREIGN KEY (device_id)  REFERENCES devices (id) ON DELETE CASCADE,
+  CONSTRAINT fk_dss_company FOREIGN KEY (company_id) REFERENCES company_master (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 INSERT IGNORE INTO schema_version (version, note) VALUES (1, 'Step 10: first local schema');
 INSERT IGNORE INTO schema_version (version, note) VALUES (2, 'Roles and per-user access');
