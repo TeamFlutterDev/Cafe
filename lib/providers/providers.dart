@@ -6,6 +6,7 @@ import '../models/company_settings.dart';
 import '../models/master_lists.dart';
 import '../models/menu_timing.dart';
 import '../models/waiter.dart';
+import '../features/pos/models/pos_terminal_state.dart';
 import '../core/backend/backend.dart';
 import '../core/constants/app_constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -508,7 +509,67 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [];
   }
 
+  void updateNotes(String itemId, String? notes, [String? variantId]) {
+    final trimmed = notes?.trim();
+    state = [
+      for (final ci in state)
+        if (ci.item.id == itemId && ci.variant?.id == variantId)
+          CartItem(
+            item: ci.item,
+            variant: ci.variant,
+            qty: ci.qty,
+            notes: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+          )
+        else
+          ci,
+    ];
+  }
+
+  void replaceAll(List<CartItem> items) {
+    state = [
+      for (final ci in items)
+        CartItem(
+          item: ci.item,
+          variant: ci.variant,
+          qty: ci.qty,
+          notes: ci.notes,
+        ),
+    ];
+  }
+
   double get subtotal => state.fold(0, (sum, ci) => sum + ci.total);
+}
+
+// ─── HELD QUICK ORDERS & TOKEN COUNTER ───────────────────
+final heldOrdersProvider =
+    NotifierProvider<HeldOrdersNotifier, List<HeldPosOrder>>(
+      HeldOrdersNotifier.new,
+    );
+
+class HeldOrdersNotifier extends Notifier<List<HeldPosOrder>> {
+  @override
+  List<HeldPosOrder> build() => const [];
+
+  void add(HeldPosOrder order) => state = [order, ...state];
+
+  void remove(String id) =>
+      state = state.where((o) => o.id != id).toList();
+}
+
+final quickOrderTokenProvider =
+    NotifierProvider<QuickOrderTokenNotifier, int>(
+      QuickOrderTokenNotifier.new,
+    );
+
+class QuickOrderTokenNotifier extends Notifier<int> {
+  @override
+  int build() => 101;
+
+  int consumeNext() {
+    final current = state;
+    state = current + 1;
+    return current;
+  }
 }
 
 // ─── SELECTED UI THEME ───────────────────────────────────

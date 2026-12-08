@@ -28,10 +28,9 @@ class QuickBillScreen extends ConsumerWidget {
     if (user == null) return const SizedBox.shrink();
 
     final itemGroupsAsync = ref.watch(itemGroupsProvider(user.companyId));
-    final discount = ref.watch(discountProvider);
+    // Quick Bill never exposes or applies discounts, regardless of stale provider state.
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-    final discountAmount = subtotal * (discount / 100);
-    final total = subtotal - discountAmount;
+    final total = subtotal;
 
     return Scaffold(
       body: SafeArea(
@@ -320,9 +319,8 @@ class QuickBillScreen extends ConsumerWidget {
     UserProfile user,
   ) async {
     if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
-    final discount = ref.read(discountProvider);
+    const discountAmount = 0.0;
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-    final discountAmount = subtotal * (discount / 100);
     try {
       await Backend.createBill(
         companyId: user.companyId,
