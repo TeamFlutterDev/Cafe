@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Roles &amp; Access (Windows Minimal-Scroll UX Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F3EE;
+      --surface: #FFFFFF;
+      --surface-soft: #EFEAE2;
+      --surface-tint: #FFF8F0;
+      --surface-elevated: #FAF8F5;
+      --border: #E6DFD5;
+      --border-strong: #D4C9BA;
+      --ink: #1C1917;
+      --ink-muted: #6C655E;
+      --ink-subtle: #9E968D;
+
+      --brand: #EA580C;
+      --brand-2: #FF8F00;
+      --brand-hover: #C44500;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+
+      --allow: #15803D;
+      --allow-bg: #DCFCE7;
+      --allow-border: #86EFAC;
+
+      --ask: #B45309;
+      --ask-bg: #FEF3C7;
+      --ask-border: #FCD34D;
+
+      --deny: #DC2626;
+      --deny-bg: #FEE2E2;
+      --deny-border: #FCA5A5;
+
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+
+      --sidebar-bg: rgba(255, 255, 255, 0.94);
+      --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04);
+      --shadow-md: 0 10px 26px -8px rgba(28, 25, 23, 0.10);
+      --shadow-lg: 0 24px 48px -12px rgba(28, 25, 23, 0.22);
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 16px;
+      --r-xl: 22px;
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-soft: #222233;
+      --surface-tint: #282018;
+      --surface-elevated: #20202E;
+      --border: #2D2D42;
+      --border-strong: #3E3E5A;
+      --ink: #F5F5F5;
+      --ink-muted: #A6A6BA;
+      --ink-subtle: #70708A;
+
+      --brand: #FF8F00;
+      --brand-2: #F97316;
+      --brand-hover: #FFA726;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-ink: #FFB74D;
+
+      --allow: #4ADE80;
+      --allow-bg: rgba(74, 222, 128, 0.14);
+      --allow-border: rgba(74, 222, 128, 0.35);
+
+      --ask: #FBBF24;
+      --ask-bg: rgba(251, 191, 36, 0.15);
+      --ask-border: rgba(251, 191, 36, 0.38);
+
+      --deny: #F87171;
+      --deny-bg: rgba(248, 113, 113, 0.14);
+      --deny-border: rgba(248, 113, 113, 0.35);
+
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+
+      --sidebar-bg: rgba(24, 24, 34, 0.94);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.50);
+      --shadow-lg: 0 28px 56px -12px rgba(0, 0, 0, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    .heading { font-family: 'Space Grotesk', 'Segoe UI', sans-serif; letter-spacing: -0.02em; }
+    .mono { font-family: 'JetBrains Mono', Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Custom thin scrollbars ONLY when a sub-pane genuinely overflows */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--ink-subtle); }
+
+    /* ── Top Preview Strip (Simulator Controls) ── */
+    .preview-strip {
+      height: 40px;
+      background: #141210;
+      color: #F5F5F4;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #2A2521;
+      flex-shrink: 0;
+    }
+    .pv-left { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .pv-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .pv-badge {
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255, 143, 0, 0.16); color: #FDBA74;
+      border: 1px solid rgba(255, 143, 0, 0.30);
+    }
+    .pv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto; }
+    .pv-group {
+      display: inline-flex; background: #1F1C19; border: 1px solid #35302B;
+      border-radius: 7px; padding: 2px; gap: 2px;
+    }
+    .pv-btn {
+      border: 0; background: transparent; color: #A8A29E;
+      font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 5px;
+      cursor: pointer; white-space: nowrap; transition: all 0.12s ease;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #EA580C; color: #FFF; }
+
+    /* ── Stage & Windows Frame Simulator ── */
+    .stage {
+      height: calc(100vh - 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .stage.framed {
+      padding: 12px;
+      background: repeating-linear-gradient(
+        -45deg, rgba(120,113,108,0.04) 0 12px, transparent 12px 24px
+      ), var(--bg);
+    }
+    .app-window {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      background: var(--bg);
+      overflow: hidden;
+      transition: width 0.22s ease, height 0.22s ease, border-radius 0.22s ease;
+    }
+    .stage.win-1366 .app-window {
+      width: min(1366px, 100%);
+      height: min(728px, 100%);
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-lg);
+    }
+    .stage.win-1440 .app-window {
+      width: min(1440px, 100%);
+      height: min(860px, 100%);
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* ── RasaBhojan Windows Shell Sidebar ── */
+    .sidebar {
+      width: 222px;
+      flex-shrink: 0;
+      padding: 10px 6px 10px 10px;
+      transition: width 0.2s ease;
+      display: flex;
+    }
+    .sidebar.collapsed { width: 72px; }
+    .sidebar-card {
+      flex: 1;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 8px;
+      overflow: hidden;
+    }
+    .brand-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 2px 4px 10px; border-bottom: 1px solid var(--border); margin-bottom: 8px;
+    }
+    .brand-logo { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #FFF; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+    }
+    .brand-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+    .brand-sub { font-size: 10.5px; color: var(--ink-muted); white-space: nowrap; }
+    .icon-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink-muted); cursor: pointer;
+      display: grid; place-items: center; flex-shrink: 0; transition: all 0.12s ease;
+    }
+    .icon-btn:hover { color: var(--ink); border-color: var(--border-strong); background: var(--surface-soft); }
+    .sidebar.collapsed .brand-meta,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .nav-sec { display: none; }
+    .sidebar.collapsed .brand-row { flex-direction: column; padding-bottom: 8px; }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 8px; }
+
+    .nav-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .nav-sec {
+      font-size: 9.5px; font-weight: 700; letter-spacing: 0.8px; color: var(--ink-subtle);
+      text-transform: uppercase; padding: 8px 8px 3px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 10px;
+      font-size: 12px; font-weight: 600; color: var(--ink-muted);
+      border: 0; background: transparent; width: 100%; text-align: left; cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-item.active {
+      background: linear-gradient(135deg, var(--brand), #F97316);
+      color: #FFF; box-shadow: 0 4px 12px -4px rgba(234, 88, 12, 0.45);
+    }
+    body.dark .nav-item.active { color: #141210; }
+    .nav-ic { width: 15px; height: 15px; flex-shrink: 0; }
+
+    /* ── Main Workspace (Zero Outer Scroll) ── */
+    .workspace {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 14px 12px 8px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    /* ── Top Command Header ── */
+    .top-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .title-block { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .title-eyebrow {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: var(--ink-subtle);
+      text-transform: uppercase; line-height: 1;
+    }
+    .title-main { font-size: 18px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--surface-soft); color: var(--ink-muted); white-space: nowrap;
+    }
+
+    .mode-tabs {
+      display: inline-flex; background: var(--surface-soft);
+      border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px;
+    }
+    .mode-tab {
+      border: 0; background: transparent; padding: 6px 13px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 700; color: var(--ink-muted); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .mode-tab:hover { color: var(--ink); }
+    .mode-tab[aria-selected="true"] {
+      background: var(--surface); color: var(--brand); box-shadow: var(--shadow-sm);
+    }
+    .mode-tab .kbd {
+      font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 5px;
+      background: var(--surface-soft); color: var(--ink-subtle);
+    }
+
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .search-box {
+      position: relative; display: flex; align-items: center; width: 178px;
+    }
+    .search-box svg {
+      position: absolute; left: 9px; width: 14px; height: 14px; color: var(--ink-subtle); pointer-events: none;
+    }
+    .search-input {
+      width: 100%; height: 32px; padding: 0 28px 0 28px;
+      border-radius: 9px; border: 1px solid var(--border-strong);
+      background: var(--surface-elevated); font-size: 12px; font-weight: 500;
+    }
+    .search-input:focus { outline: none; border-color: var(--brand); background: var(--surface); }
+    .search-clear {
+      position: absolute; right: 6px; border: 0; background: transparent;
+      color: var(--ink-subtle); cursor: pointer; font-size: 13px; padding: 2px 4px;
+    }
+    .search-kbd {
+      position: absolute; right: 7px; font-size: 10px; font-weight: 700; color: var(--ink-subtle);
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px;
+      pointer-events: none;
+    }
+
+    .btn {
+      height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong);
+      background: var(--surface); font-size: 12px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--ink-subtle); background: var(--surface-soft); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .btn.primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+    body.dark .btn.primary { color: #141210; }
+    .btn.sm { height: 26px; padding: 0 9px; font-size: 11px; border-radius: 7px; }
+    .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-muted); }
+    .btn.ghost:hover:not(:disabled) { background: var(--surface-soft); color: var(--ink); }
+
+    .dirty-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--ask-bg); color: var(--ask); border: 1px solid var(--ask-border);
+    }
+    .dirty-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    /* ── Workspace Grid Containers (Lock to remaining viewport height) ── */
+    .pane-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .grid-roles { grid-template-columns: 218px 256px minmax(0, 1fr); }
+    .grid-users { grid-template-columns: 224px minmax(0, 1fr) 292px; }
+    .grid-matrix { grid-template-columns: minmax(0, 1fr); }
+
+    .card-pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .pane-head {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+    .pane-title {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: var(--ink-muted);
+    }
+    .pane-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .pane-foot {
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ── Left Rail Items (Roles & Users) ── */
+    .rail-item {
+      width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
+      border-radius: 11px; padding: 8px 10px; cursor: pointer;
+      display: flex; align-items: center; gap: 9px; margin-bottom: 3px;
+      transition: all 0.12s ease;
+    }
+    .rail-item:hover { background: var(--surface-soft); }
+    .rail-item.active { background: var(--brand-soft); border-color: var(--brand); }
+    .role-badge-ic {
+      width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 800; font-size: 12px;
+    }
+    .rail-meta { flex: 1; min-width: 0; }
+    .rail-name {
+      font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rail-sub {
+      font-size: 11px; color: var(--ink-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rail-meter {
+      display: flex; align-items: center; gap: 5px; margin-top: 4px;
+    }
+    .meter-track { flex: 1; height: 4px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; display: flex; }
+    .meter-allow { background: var(--allow); height: 100%; }
+    .meter-ask { background: var(--ask); height: 100%; }
+    .meter-txt { font-size: 10px; font-weight: 700; color: var(--ink-muted); font-family: 'JetBrains Mono', monospace; }
+
+    /* ── Middle Screen Index (Fits all 14 screens in 1 view!) ── */
+    .filter-chips {
+      display: flex; gap: 4px; padding: 7px 8px; border-bottom: 1px solid var(--border);
+      background: var(--surface-elevated); flex-shrink: 0; flex-wrap: wrap;
+    }
+    .f-chip {
+      border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+      padding: 3px 9px; font-size: 11px; font-weight: 600; color: var(--ink-muted); cursor: pointer;
+    }
+    .f-chip[aria-pressed="true"] {
+      background: var(--ink); border-color: var(--ink); color: var(--surface);
+    }
+    .scr-grp-lbl {
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.75px; color: var(--ink-subtle);
+      text-transform: uppercase; padding: 6px 8px 3px; display: flex; justify-content: space-between;
+    }
+    .scr-item {
+      width: 100%; border: 1px solid transparent; background: transparent;
+      border-radius: 9px; padding: 5px 8px; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; text-align: left;
+      margin-bottom: 1px; transition: all 0.1s ease;
+    }
+    .scr-item:hover { background: var(--surface-soft); }
+    .scr-item.active { background: var(--brand-soft); border-color: var(--brand); }
+    .scr-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .scr-dot.full { background: var(--allow); }
+    .scr-dot.partial { background: var(--ask); }
+    .scr-dot.off { background: var(--border-strong); }
+    .scr-name {
+      flex: 1; font-size: 12px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .scr-item.is-off .scr-name { color: var(--ink-muted); }
+    .scr-count {
+      font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .scr-count.full { background: var(--allow-bg); color: var(--allow); }
+    .scr-count.partial { background: var(--ask-bg); color: var(--ask); }
+    .scr-count.off { background: var(--surface-soft); color: var(--ink-subtle); }
+
+    /* ── Right Action Editor ── */
+    .editor-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; flex-shrink: 0;
+    }
+    .editor-title-wrap h2 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .editor-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+    .preset-bar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
+    .banner {
+      margin: 8px 12px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .banner.warn { background: var(--ask-bg); color: var(--ask); border: 1px solid var(--ask-border); }
+    .banner.info { background: var(--surface-tint); color: var(--ink); border: 1px solid var(--border); }
+    .banner.lock { background: var(--surface-soft); color: var(--ink-muted); border: 1px solid var(--border); }
+
+    .action-table { width: 100%; border-collapse: collapse; }
+    .action-table th {
+      position: sticky; top: 0; z-index: 2;
+      background: var(--surface-elevated);
+      text-align: left; font-size: 10px; font-weight: 800; letter-spacing: 0.7px;
+      text-transform: uppercase; color: var(--ink-subtle);
+      padding: 6px 14px; border-bottom: 1px solid var(--border);
+    }
+    .action-table td {
+      padding: 5px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .action-table tr:last-child td { border-bottom: 0; }
+    .action-table tr:hover td { background: var(--surface-elevated); }
+    .action-table tr.is-override td { background: rgba(234, 88, 12, 0.04); }
+    body.dark .action-table tr.is-override td { background: rgba(255, 143, 0, 0.06); }
+    .action-table tr.dimmed { opacity: 0.52; }
+
+    .act-label { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .act-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .key-tag {
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-subtle);
+    }
+    .pill-mini {
+      font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .pill-entry { background: var(--info-bg); color: var(--info); }
+    .pill-pin { background: var(--ask-bg); color: var(--ask); }
+    .pill-over { background: var(--brand-soft); color: var(--brand-ink); border: 1px solid rgba(234,88,12,0.28); }
+
+    /* Segmented Access Control */
+    .seg {
+      display: inline-flex; background: var(--surface-soft);
+      border: 1px solid var(--border); border-radius: 999px; padding: 2px; gap: 2px;
+    }
+    .seg button {
+      border: 0; background: transparent; border-radius: 999px;
+      padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--ink-muted);
+      cursor: pointer; white-space: nowrap; transition: all 0.12s ease;
+    }
+    .seg button:hover:not(:disabled) { color: var(--ink); }
+    .seg button:disabled { cursor: not-allowed; opacity: 0.65; }
+    .seg button[aria-pressed="true"] {
+      background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.14);
+    }
+    .seg button.allow[aria-pressed="true"] { background: var(--allow-bg); color: var(--allow); }
+    .seg button.ask[aria-pressed="true"] { background: var(--ask-bg); color: var(--ask); }
+    .seg button.deny[aria-pressed="true"] { background: var(--deny-bg); color: var(--deny); }
+
+    .eff-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .eff-tag.allow { background: var(--allow-bg); color: var(--allow); }
+    .eff-tag.ask { background: var(--ask-bg); color: var(--ask); }
+    .eff-tag.deny { background: var(--deny-bg); color: var(--deny); }
+
+    /* ── User Access 2-Row Compact Screen Strip ── */
+    .user-top-bar {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .user-id-group { display: flex; align-items: center; gap: 10px; }
+    .user-av {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    }
+    .select-sm {
+      height: 30px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: var(--surface-elevated);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .screen-pill-grid {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-elevated);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .sp-pill {
+      border: 1px solid var(--border); background: var(--surface);
+      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.1s ease;
+    }
+    .sp-pill:hover { border-color: var(--border-strong); }
+    .sp-pill.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
+    body.dark .sp-pill.active { color: var(--brand-ink); }
+    .sp-pill.has-over::after {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brand);
+    }
+    .sp-pill.is-over-mode { border-color: var(--brand); }
+    .sp-pill.is-over-mode.active { background: var(--brand); color: #FFF; }
+    body.dark .sp-pill.is-over-mode.active { color: #141210; }
+
+    /* ── Right Pane: Live "What They See" Simulator ── */
+    .sim-section { padding: 8px 11px; border-bottom: 1px solid var(--border); }
+    .sim-section:last-child { border-bottom: 0; }
+    .sim-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase;
+      color: var(--ink-subtle); margin-bottom: 5px;
+    }
+    .sim-menu-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+    }
+    .sim-menu-item {
+      padding: 4px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600;
+      display: flex; align-items: center; gap: 4px;
+      background: var(--surface-soft); color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border: 1px solid transparent;
+    }
+    .sim-menu-item.on { background: var(--allow-bg); color: var(--allow); border-color: var(--allow-border); }
+    .sim-menu-item.off { opacity: 0.42; text-decoration: line-through; background: transparent; border-color: var(--border); }
+    .sim-menu-item.always { background: var(--surface-tint); color: var(--ink-muted); border-color: var(--border); grid-column: span 2; justify-content: center; }
+
+    .sim-btn-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 3.5px 0; border-bottom: 1px dashed var(--border); font-size: 11px;
+    }
+    .sim-btn-row:last-child { border-bottom: 0; }
+    .sim-btn-state { font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+    .sim-btn-state.allow { color: var(--allow); }
+    .sim-btn-state.ask { color: var(--ask); }
+    .sim-btn-state.deny { color: var(--ink-subtle); }
+
+    /* ── Compare Matrix View ── */
+    .matrix-scroll { flex: 1; min-height: 0; overflow: auto; }
+    table.matrix { width: 100%; border-collapse: collapse; }
+    table.matrix th {
+      position: sticky; top: 0; z-index: 3;
+      background: var(--surface-elevated);
+      padding: 8px 12px; font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--ink-muted); text-align: left;
+      border-bottom: 1.5px solid var(--border-strong);
+    }
+    table.matrix th.role-col { text-align: center; min-width: 118px; }
+    table.matrix td {
+      padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle;
+    }
+    table.matrix tr:hover td { background: var(--surface-elevated); }
+    table.matrix tr.grp-row td {
+      background: var(--surface-soft); font-size: 10px; font-weight: 800;
+      letter-spacing: 0.8px; color: var(--ink-muted); padding: 4px 12px;
+    }
+    .m-cell { text-align: center; }
+    .m-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid transparent; cursor: pointer; background: transparent;
+      transition: transform 0.1s ease;
+    }
+    .m-pill:hover:not(:disabled) { transform: scale(1.04); }
+    .m-pill:disabled { cursor: default; opacity: 0.85; }
+    .m-pill.full { background: var(--allow-bg); color: var(--allow); border-color: var(--allow-border); }
+    .m-pill.partial { background: var(--ask-bg); color: var(--ask); border-color: var(--ask-border); }
+    .m-pill.off { background: var(--surface-soft); color: var(--ink-subtle); }
+    .m-pill.deny { background: var(--deny-bg); color: var(--deny); }
+
+    /* ── Dialog & Toast ── */
+    dialog {
+      border: 1px solid var(--border-strong); border-radius: var(--r-xl);
+      background: var(--surface); color: var(--ink);
+      width: 430px; max-width: calc(100vw - 24px);
+      padding: 0; box-shadow: var(--shadow-lg); margin: auto;
+    }
+    dialog::backdrop { background: rgba(15, 15, 20, 0.52); backdrop-filter: blur(3px); }
+    .dlg-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .dlg-head h3 { font-size: 16px; font-weight: 700; }
+    .dlg-body { padding: 16px 18px; display: grid; gap: 12px; }
+    .field label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ink-muted); margin-bottom: 5px; }
+    .input {
+      width: 100%; height: 36px; padding: 0 11px; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--surface-elevated); font-size: 13px;
+    }
+    .input:focus { outline: none; border-color: var(--brand); background: var(--surface); }
+    .dlg-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 20px; z-index: 200;
+      background: #1C1917; color: #FFF; padding: 10px 16px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-lg);
+      display: flex; align-items: center; gap: 8px;
+      opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Responsive fallback only if window is narrow */
+    @media (max-width: 1080px) {
+      html, body, .stage { height: auto; overflow: auto; }
+      .app-window { height: auto; min-height: 100vh; }
+      .grid-roles, .grid-users { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Preview Simulator Bar -->
+  <div class="preview-strip">
+    <div class="pv-left">
+      <span class="pv-dot"></span>
+      <span>RasaBhojan · Roles &amp; Access Windows Preview</span>
+      <span class="pv-badge">Minimal-Scroll UX · No App Code Changed</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-group" title="Simulate Windows viewport sizes to verify zero-scroll fit">
+        <button class="pv-btn active" data-win="full" onclick="setWin('full', this)">Full Window</button>
+        <button class="pv-btn" data-win="1366" onclick="setWin('1366', this)">Windows 1366×768</button>
+        <button class="pv-btn" data-win="1440" onclick="setWin('1440', this)">Desktop 1440×900</button>
+      </div>
+      <div class="pv-group">
+        <button class="pv-btn active" data-theme="light" onclick="setTheme('light', this)">Light</button>
+        <button class="pv-btn" data-theme="dark" onclick="setTheme('dark', this)">Dark</button>
+      </div>
+      <div class="pv-group" title="Test non-admin security rules">
+        <button class="pv-btn active" data-actor="admin" onclick="setActor('admin', this)">Acting: Boss (Admin)</button>
+        <button class="pv-btn" data-actor="arun" onclick="setActor('arun', this)">Acting: Arun (Non-Admin)</button>
+      </div>
+      <button class="pv-btn" style="background:#26221E;color:#FDBA74;border:1px solid #443B32;border-radius:6px;padding:4px 9px" onclick="$('uxDiffModal').showModal()">Why this fixes Windows UX</button>
+    </div>
+  </div>
+
+  <!-- Viewport Stage -->
+  <div id="stage" class="stage">
+    <div class="app-window">
+
+      <!-- RasaBhojan Permanent Windows Nav Rail -->
+      <aside id="sidebar" class="sidebar collapsed">
+        <div class="sidebar-card">
+          <div class="brand-row">
+            <div class="brand-logo">
+              <div class="brand-mark">R</div>
+              <div class="brand-meta">
+                <div class="brand-name">RasaBhojan</div>
+                <div class="brand-sub">Bistro &amp; Bakery</div>
+              </div>
+            </div>
+            <button class="icon-btn" onclick="$('sidebar').classList.toggle('collapsed')" title="Expand / collapse sidebar">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+          </div>
+          <div class="nav-list">
+            <button class="nav-item" title="POS Terminal"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10M12 18v2"/></svg><span class="nav-label">POS Terminal</span></button>
+            <button class="nav-item" title="Tables & KOT"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M5 10v9M19 10v9M9 10v9"/></svg><span class="nav-label">Tables &amp; KOT</span></button>
+            <button class="nav-item" title="Bills & History"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/></svg><span class="nav-label">Bills &amp; History</span></button>
+            <button class="nav-item" title="Reports"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15V9M12 15V5M17 15v-3"/></svg><span class="nav-label">Reports</span></button>
+            <button class="nav-item" title="Kitchen Monitor"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14h16a6 6 0 0 1-12 0M12 4v4"/></svg><span class="nav-label">Kitchen Monitor</span></button>
+            <div class="nav-sec">Admin Masters</div>
+            <button class="nav-item" title="Company Master"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg><span class="nav-label">Company Master</span></button>
+            <button class="nav-item" title="Settings"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33"/></svg><span class="nav-label">Settings</span></button>
+            <button class="nav-item" title="User Master"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg><span class="nav-label">User Master</span></button>
+            <button class="nav-item active" title="Roles & Access"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 9.5-8 10-4.5-.5-8-5-8-10V6z"/></svg><span class="nav-label">Roles &amp; Access</span></button>
+            <button class="nav-item" title="Stock & Inventory"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-5 9 5v10l-9 5-9-5z"/></svg><span class="nav-label">Stock &amp; Inventory</span></button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Screen Workspace -->
+      <main class="workspace">
+
+        <!-- Sticky Single-Row Command Header -->
+        <header class="top-bar">
+          <div class="title-block">
+            <div>
+              <div class="title-eyebrow">Admin Masters</div>
+              <h1 class="heading title-main">Roles &amp; Access</h1>
+            </div>
+            <span id="globalSummaryPill" class="stat-pill">5 Roles · 14 Screens · 52 Actions</span>
+          </div>
+
+          <nav class="mode-tabs" role="tablist" aria-label="Workspace mode">
+            <button class="mode-tab" role="tab" aria-selected="true" data-mode="roles" onclick="setMode('roles')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 9.5-8 10-4.5-.5-8-5-8-10V6z"/></svg>
+              Roles
+            </button>
+            <button class="mode-tab" role="tab" aria-selected="false" data-mode="users" onclick="setMode('users')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M17 11l2 2 4-4"/></svg>
+              User Access &amp; Preview
+            </button>
+            <button class="mode-tab" role="tab" aria-selected="false" data-mode="matrix" onclick="setMode('matrix')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+              Compare Matrix
+            </button>
+          </nav>
+
+          <div class="top-actions">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input id="searchInput" class="search-input" type="text" placeholder="Filter actions or staff..." oninput="onSearch(this.value)" />
+              <span id="searchKbd" class="search-kbd">/</span>
+              <button id="searchClear" class="search-clear" hidden onclick="clearSearch()" title="Clear search">×</button>
+            </div>
+            <span id="dirtyBadge" class="dirty-pill" hidden><span class="dirty-dot"></span><span id="dirtyCount">0</span> unsaved</span>
+            <button id="discardBtn" class="btn ghost" hidden onclick="discardChanges()">Discard</button>
+            <button id="saveBtn" class="btn primary" onclick="saveChanges()">Save Changes</button>
+          </div>
+        </header>
+
+        <!-- MODE 1: ROLES (3-Pane Zero-Scroll Cockpit) -->
+        <section id="view-roles" class="pane-grid grid-roles">
+          <!-- Col 1: Roles Rail -->
+          <div class="card-pane">
+            <div class="pane-head">
+              <span class="pane-title">Roles</span>
+              <button class="btn sm" onclick="openNewRoleDialog()">+ New Role</button>
+            </div>
+            <div id="rolesRail" class="pane-body"></div>
+            <div class="pane-foot">
+              <span class="rail-sub" style="font-size:11px">Click a role to inspect</span>
+              <button class="btn sm" onclick="openNewRoleDialog()">Copy selected</button>
+            </div>
+          </div>
+
+          <!-- Col 2: All 14 Screens Index (Visible simultaneously, zero scroll) -->
+          <div class="card-pane">
+            <div class="pane-head">
+              <span class="pane-title">Modules (14)</span>
+              <span id="roleModuleSummary" class="mono" style="font-size:11px;font-weight:700;color:var(--ink-muted)"></span>
+            </div>
+            <div class="filter-chips">
+              <button class="f-chip" aria-pressed="true" onclick="setScreenFilter('all', this)">All (14)</button>
+              <button class="f-chip" aria-pressed="false" onclick="setScreenFilter('BILLING', this)">Billing (5)</button>
+              <button class="f-chip" aria-pressed="false" onclick="setScreenFilter('ADMIN', this)">Admin (9)</button>
+              <button class="f-chip" aria-pressed="false" onclick="setScreenFilter('enabled', this)">Active</button>
+            </div>
+            <div id="screenIndex" class="pane-body" style="padding:4px 6px"></div>
+          </div>
+
+          <!-- Col 3: Screen Action Inspector -->
+          <div class="card-pane">
+            <div id="roleEditorHead" class="editor-head"></div>
+            <div id="roleBanner"></div>
+            <div id="roleActionsBody" class="pane-body" style="padding:0"></div>
+            <div id="roleEditorFoot" class="pane-foot"></div>
+          </div>
+        </section>
+
+        <!-- MODE 2: USER ACCESS + LIVE "WHAT THEY SEE" PREVIEW (3-Pane Split) -->
+        <section id="view-users" class="pane-grid grid-users" hidden>
+          <!-- Col 1: Staff Roster -->
+          <div class="card-pane">
+            <div class="pane-head">
+              <span class="pane-title">Staff Roster</span>
+              <span id="staffCountLabel" class="mono" style="font-size:11px;font-weight:700;color:var(--ink-muted)">7 users</span>
+            </div>
+            <div class="filter-chips">
+              <button class="f-chip" aria-pressed="true" onclick="setStaffFilter('all', this)">All</button>
+              <button class="f-chip" aria-pressed="false" onclick="setStaffFilter('over', this)">Custom overrides</button>
+              <button class="f-chip" aria-pressed="false" onclick="setStaffFilter('waiter', this)">Waiters</button>
+            </div>
+            <div id="userRail" class="pane-body"></div>
+          </div>
+
+          <!-- Col 2: Per-User Role & Overrides -->
+          <div class="card-pane">
+            <div id="userTopBar" class="user-top-bar"></div>
+            <div id="userBanner"></div>
+            <div id="userScreenPills" class="screen-pill-grid"></div>
+            <div id="userActionsBody" class="pane-body" style="padding:0"></div>
+            <div id="userEditorFoot" class="pane-foot"></div>
+          </div>
+
+          <!-- Col 3: Live "What [User] Sees" Simulator -->
+          <div class="card-pane">
+            <div class="pane-head">
+              <span class="pane-title">What They See (Live)</span>
+              <span id="simMenuCount" class="stat-pill" style="padding:2px 8px;font-size:10.5px"></span>
+            </div>
+            <div class="pane-body" style="padding:0">
+              <div class="sim-section">
+                <div class="sim-head">
+                  <span>Sidebar Menu</span>
+                  <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer">
+                    <input type="checkbox" id="showHiddenToggle" checked onchange="renderUserSimulator()" /> Show hidden
+                  </label>
+                </div>
+                <div id="simMenuGrid" class="sim-menu-grid"></div>
+              </div>
+              <div class="sim-section">
+                <div class="sim-head">
+                  <span id="simScreenTitle">Buttons in Screen</span>
+                  <span class="mono" style="font-size:10px">Effective</span>
+                </div>
+                <div id="simButtonsList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODE 3: COMPARE MATRIX (Zero-Scroll Executive Grid) -->
+        <section id="view-matrix" class="pane-grid grid-matrix" hidden>
+          <div class="card-pane">
+            <div class="pane-head" style="padding:8px 14px">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <span class="pane-title">Role Capability Comparison</span>
+                <div class="mode-tabs" style="padding:2px">
+                  <button class="mode-tab" style="padding:4px 10px;font-size:11.5px" aria-selected="true" id="mxBtnScreens" onclick="setMatrixView('screens')">14 Screens (Zero Scroll)</button>
+                  <button class="mode-tab" style="padding:4px 10px;font-size:11.5px" aria-selected="false" id="mxBtnActions" onclick="setMatrixView('actions')">All 52 Actions (Audit)</button>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ink-muted)">
+                <span>Click any cell to inspect or toggle</span>
+                <span class="eff-tag allow">Allow</span>
+                <span class="eff-tag ask">Partial / Ask PIN</span>
+                <span class="eff-tag" style="background:var(--surface-soft);color:var(--ink-subtle)">No access</span>
+              </div>
+            </div>
+            <div id="matrixWrap" class="matrix-scroll"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- New Role Modal -->
+  <dialog id="newRoleModal">
+    <div class="dlg-head">
+      <h3 class="heading">Create New Role</h3>
+      <button class="icon-btn" onclick="$('newRoleModal').close()">×</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field">
+        <label for="newRoleName">Role Name</label>
+        <input id="newRoleName" class="input" type="text" maxlength="40" placeholder="e.g. Floor Captain, Shift Supervisor" />
+      </div>
+      <div class="field">
+        <label for="newRoleSource">Copy initial permissions from</label>
+        <select id="newRoleSource" class="input"></select>
+      </div>
+      <div class="field">
+        <label for="newRoleNote">Short description (optional)</label>
+        <input id="newRoleNote" class="input" type="text" maxlength="60" placeholder="e.g. Senior waiter with discount & reprint access" />
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" onclick="$('newRoleModal').close()">Cancel</button>
+      <button class="btn primary" onclick="createNewRole()">Create Role</button>
+    </div>
+  </dialog>
+
+  <!-- UX Comparison Explanation Modal -->
+  <dialog id="uxDiffModal" style="width:560px">
+    <div class="dlg-head">
+      <h3 class="heading">Why This Replaces Scrolling on Windows</h3>
+      <button class="icon-btn" onclick="$('uxDiffModal').close()">×</button>
+    </div>
+    <div class="dlg-body" style="font-size:12.5px;line-height:1.55;color:var(--ink-muted)">
+      <div><b style="color:var(--ink)">1. 14 Accordions → Fixed 14-Screen Index:</b> Previously you had to scroll ~1,800px down 14 stacked cards. Now all 14 screens stay visible at once on the middle rail with live status counts (<span class="mono">8/11</span>, <span class="mono">OFF</span>), and even the biggest screen (<span class="mono">Tables &amp; KOT</span>) fits inside a <span class="mono">1366×768</span> window without scrolling.</div>
+      <div><b style="color:var(--ink)">2. User Access + "What They See" Combined:</b> No more clicking away to a separate tab. On Windows width, the right pane renders the staff member's live sidebar menu and active screen buttons as you toggle overrides.</div>
+      <div><b style="color:var(--ink)">3. One-Click Module Presets &amp; Overrides-Only Filter:</b> Use <b>Allow all / View only / Deny all</b> per screen, search all 52 actions via <span class="mono">/</span>, or click <b>Overrides only</b> to inspect a staff member's exceptions in zero scroll.</div>
+      <div><b style="color:var(--ink)">4. Compare Matrix:</b> Check who can open <span class="mono">Table Master</span> or cancel bills across every role on one screen.</div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" onclick="$('uxDiffModal').close()">Got it</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+// Exact kAccessScreens & kBuiltInRoles from lib/models/access.dart
+const SCREENS = [
+  { id:"pos", group:"BILLING", name:"POS Terminal", actions:[
+    { key:"pos.view", label:"Open screen" },
+    { key:"pos.bill", label:"Create & print bill" },
+    { key:"pos.discount", label:"Give discount", canAsk:true },
+  ]},
+  { id:"tab", group:"BILLING", name:"Tables & KOT", actions:[
+    { key:"tab.view", label:"Open screen" },
+    { key:"tab.kot", label:"Take order / send KOT" },
+    { key:"tab.cover", label:"Add or remove a cover" },
+    { key:"tab.cancelItem", label:"Reduce / cancel sent items", canAsk:true },
+    { key:"tab.cancelPrinted", label:"Cancel items after bill is printed", canAsk:true },
+    { key:"tab.waiter", label:"Change table waiter" },
+    { key:"tab.prebill", label:"Print bill only" },
+    { key:"tab.settle", label:"Settle (take payment)" },
+    { key:"tab.discount", label:"Give discount" },
+    { key:"tab.discountMax", label:"Discount above the limit", canAsk:true },
+    { key:"tab.reprint", label:"Reprint bill", canAsk:true },
+  ]},
+  { id:"kit", group:"BILLING", name:"Kitchen Monitor", actions:[
+    { key:"kit.view", label:"Open screen" },
+    { key:"kit.status", label:"Change item / ticket status" },
+  ]},
+  { id:"bill", group:"BILLING", name:"Bills & History", actions:[
+    { key:"bill.view", label:"Open screen" },
+    { key:"bill.edit", label:"Edit a bill", canAsk:true },
+    { key:"bill.cancel", label:"Cancel a bill", canAsk:true },
+    { key:"bill.print", label:"Print / download a bill" },
+  ]},
+  { id:"rep", group:"BILLING", name:"Reports", actions:[
+    { key:"rep.view", label:"View reports" },
+    { key:"rep.export", label:"Print / Excel export" },
+  ]},
+  { id:"com", group:"ADMIN", name:"Company Master", actions:[
+    { key:"com.view", label:"View" },
+    { key:"com.edit", label:"Edit company details" },
+  ]},
+  { id:"set", group:"ADMIN", name:"Settings", actions:[
+    { key:"set.view", label:"View" },
+    { key:"set.numbers", label:"Change bill & KOT numbers" },
+    { key:"set.tax", label:"Change tax & other settings" },
+    { key:"set.server", label:"Change server (also needs setup PIN)" },
+  ]},
+  { id:"prn", group:"ADMIN", name:"Printing", actions:[
+    { key:"prn.view", label:"View" },
+    { key:"prn.printer", label:"Add / remove printers" },
+    { key:"prn.layout", label:"Change KOT routing & layout" },
+  ]},
+  { id:"usr", group:"ADMIN", name:"User Master", actions:[
+    { key:"usr.view", label:"View users" },
+    { key:"usr.edit", label:"Add / edit users" },
+    { key:"usr.access", label:"Change roles & access" },
+    { key:"usr.logout", label:"Force logout" },
+  ]},
+  { id:"tm", group:"ADMIN", name:"Table Master", actions:[
+    { key:"tm.view", label:"View" },
+    { key:"tm.edit", label:"Add / edit tables" },
+    { key:"tm.alloc", label:"Allocate waiters" },
+  ]},
+  { id:"cat", group:"ADMIN", name:"Categories & Sections", actions:[
+    { key:"cat.view", label:"View" },
+    { key:"cat.edit", label:"Add / rename / hide / reorder" },
+  ]},
+  { id:"mt", group:"ADMIN", name:"Menu Timings", actions:[
+    { key:"mt.view", label:"View" },
+    { key:"mt.edit", label:"Add / edit timings" },
+  ]},
+  { id:"itm", group:"ADMIN", name:"Item Group & Item Variant", actions:[
+    { key:"itm.view", label:"View" },
+    { key:"itm.edit", label:"Add / edit items" },
+    { key:"itm.price", label:"Change price" },
+    { key:"itm.delete", label:"Delete items" },
+  ]},
+  { id:"stk", group:"ADMIN", name:"Stock & Inventory", actions:[
+    { key:"stk.view", label:"View stock" },
+    { key:"stk.material", label:"Add / edit / delete materials" },
+    { key:"stk.grn", label:"Stock in (GRN)" },
+    { key:"stk.waste", label:"Log waste" },
+    { key:"stk.count", label:"Day-end count & shift handover" },
+    { key:"stk.recipe", label:"Edit recipes" },
+  ]},
+];
+
+const ALL_ACTIONS = SCREENS.flatMap(s => s.actions.map(a => ({ ...a, screenId: s.id, screenName: s.name, group: s.group, isView: a.key === s.actions[0].key })));
+const ALL_KEYS = ALL_ACTIONS.map(a => a.key);
+const area = prefixes => ALL_KEYS.filter(k => prefixes.includes(k.split(".")[0]));
+const levels = (allowList, askList = []) => {
+  const m = {};
+  allowList.forEach(k => m[k] = "allow");
+  askList.forEach(k => m[k] = "ask");
+  return m;
+};
+
+const INITIAL_ROLES = [
+  { key:"admin", name:"Admin", baseRole:"admin", note:"Everything. Cannot be changed.", isAdmin:true, color:"#4527A0", bg:"rgba(69,39,160,0.13)", levels:levels(ALL_KEYS) },
+  { key:"manager", name:"Manager", baseRole:"manager", note:"Runs the floor and the menu", color:"#283593", bg:"rgba(40,53,147,0.12)", levels:levels(area(["pos","tab","kit","bill","rep","tm","cat","mt","itm","stk"])) },
+  { key:"cashier", name:"Cashier", baseRole:"cashier", note:"Billing counter", color:"#0D47A1", bg:"rgba(13,71,161,0.12)", levels:levels([...area(["pos"]),"tab.view","tab.kot","tab.cover","tab.waiter","tab.prebill","tab.settle","tab.discount","tab.reprint","kit.view","bill.view","bill.print","rep.view"], ["tab.cancelItem","tab.discountMax","bill.cancel"]) },
+  { key:"waiter", name:"Waiter", baseRole:"waiter", note:"Takes orders", color:"#00695C", bg:"rgba(0,105,92,0.12)", levels:levels(["tab.view","tab.kot","tab.cover","tab.prebill"]) },
+  { key:"kitchen", name:"Kitchen", baseRole:"kitchen", note:"Kitchen display only", color:"#8A3000", bg:"rgba(138,48,0,0.12)", levels:levels(area(["kit"])) },
+];
+
+const INITIAL_USERS = [
+  { id:"u1", name:"Boss", code:"EMP-01", baseRole:"admin", roleKey:null, active:true, overrides:{} },
+  { id:"u2", name:"Arun Verma", code:"EMP-02", baseRole:"manager", roleKey:null, active:true, overrides:{} },
+  { id:"u3", name:"Meena Nair", code:"EMP-03", baseRole:"cashier", roleKey:null, active:true, overrides:{"rep.view":"deny"} },
+  { id:"u4", name:"Ravi Kumar", code:"EMP-04", baseRole:"waiter", roleKey:null, active:true, overrides:{"tab.settle":"allow","tab.discount":"ask"} },
+  { id:"u5", name:"Chef Kumar", code:"EMP-05", baseRole:"kitchen", roleKey:null, active:true, overrides:{"stk.view":"allow","stk.waste":"allow"} },
+  { id:"u6", name:"Priya Sharma", code:"EMP-06", baseRole:"waiter", roleKey:null, active:true, overrides:{} },
+  { id:"u7", name:"Karthik Raj", code:"EMP-07", baseRole:"cashier", roleKey:null, active:true, overrides:{"bill.cancel":"deny"} },
+];
+
+let roles = structuredClone(INITIAL_ROLES);
+let users = structuredClone(INITIAL_USERS);
+let savedSnapshot = JSON.stringify({ roles, users });
+
+const state = {
+  mode: "roles",       // "roles" | "users" | "matrix"
+  actor: "admin",      // "admin" | "arun" (non-admin manager)
+  selectedRole: "cashier",
+  selectedScreen: "tab",
+  screenFilter: "all", // "all" | "BILLING" | "ADMIN" | "enabled"
+  selectedUser: "u4",
+  staffFilter: "all",  // "all" | "over" | "waiter"
+  userScreenFilter: "tab", // screen id OR "__overrides__"
+  matrixView: "screens",   // "screens" | "actions"
+  search: "",
+};
+
+const $ = id => document.getElementById(id);
+const LABELS = { allow:"Allow", ask:"Ask manager", deny:"No" };
+const getRole = key => roles.find(r => r.key === key) || roles[0];
+const getUser = id => users.find(u => u.id === id) || users[0];
+const getScreen = id => SCREENS.find(s => s.id === id) || SCREENS[0];
+const roleLevel = (role, key) => role.isAdmin ? "allow" : (role.levels[key] || "deny");
+const effectiveUserRoleKey = user => user.baseRole === "admin" ? "admin" : (user.roleKey || user.baseRole);
+const userLevel = (user, key) => {
+  if (user.baseRole === "admin") return "allow";
+  if (user.overrides[key]) return user.overrides[key];
+  return roleLevel(getRole(effectiveUserRoleKey(user)), key);
+};
+
+function dirtyCount() {
+  const snap = JSON.parse(savedSnapshot);
+  let diffs = 0;
+  roles.forEach(r => {
+    const orig = snap.roles.find(o => o.key === r.key);
+    if (!orig) { diffs++; return; }
+    ALL_KEYS.forEach(k => { if ((r.levels[k] || "deny") !== (orig.levels[k] || "deny")) diffs++; });
+  });
+  users.forEach(u => {
+    const orig = snap.users.find(o => o.id === u.id);
+    if (!orig) return;
+    if (u.roleKey !== orig.roleKey) diffs++;
+    const keys = new Set([...Object.keys(u.overrides), ...Object.keys(orig.overrides)]);
+    keys.forEach(k => { if (u.overrides[k] !== orig.overrides[k]) diffs++; });
+  });
+  return diffs;
+}
+
+function updateDirtyUI() {
+  const n = dirtyCount();
+  $("dirtyBadge").hidden = n === 0;
+  $("discardBtn").hidden = n === 0;
+  $("dirtyCount").textContent = n;
+  $("globalSummaryPill").textContent = `${roles.length} Roles · ${SCREENS.length} Screens · ${ALL_KEYS.length} Actions`;
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ── Top Simulator & Workspace Controls ── */
+function setWin(size, btn) {
+  const st = $("stage");
+  st.className = "stage";
+  if (size === "1366") st.classList.add("framed", "win-1366");
+  if (size === "1440") st.classList.add("framed", "win-1440");
+  btn.parentElement.querySelectorAll(".pv-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+function setTheme(theme, btn) {
+  document.body.classList.toggle("dark", theme === "dark");
+  btn.parentElement.querySelectorAll(".pv-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+function setActor(actor, btn) {
+  state.actor = actor;
+  btn.parentElement.querySelectorAll(".pv-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  render();
+}
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll(".mode-tab[data-mode]").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === mode));
+  $("view-roles").hidden = mode !== "roles";
+  $("view-users").hidden = mode !== "users";
+  $("view-matrix").hidden = mode !== "matrix";
+  render();
+}
+function onSearch(val) {
+  state.search = val.trim().toLowerCase();
+  $("searchClear").hidden = !state.search;
+  $("searchKbd").hidden = !!state.search;
+  render();
+}
+function clearSearch() {
+  $("searchInput").value = "";
+  onSearch("");
+}
+function saveChanges() {
+  savedSnapshot = JSON.stringify({ roles, users });
+  updateDirtyUI();
+  toast("Saved roles & user permissions.");
+}
+function discardChanges() {
+  const snap = JSON.parse(savedSnapshot);
+  roles = snap.roles;
+  users = snap.users;
+  if (!roles.some(r => r.key === state.selectedRole)) state.selectedRole = roles[0].key;
+  render();
+  toast("Unsaved changes discarded.");
+}
+
+/* ── Mode 1: Roles Cockpit ── */
+function setScreenFilter(f, btn) {
+  state.screenFilter = f;
+  btn.parentElement.querySelectorAll(".f-chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+  btn.setAttribute("aria-pressed", "true");
+  renderRoles();
+}
+
+function screenStats(scr, levelFn) {
+  let allow = 0, ask = 0;
+  scr.actions.forEach(a => {
+    const l = levelFn(a.key);
+    if (l === "allow") allow++;
+    else if (l === "ask") ask++;
+  });
+  const total = scr.actions.length;
+  const active = allow + ask;
+  const viewOpen = levelFn(scr.actions[0].key) !== "deny";
+  const status = active === total && ask === 0 ? "full" : (active === 0 ? "off" : "partial");
+  return { allow, ask, active, total, viewOpen, status };
+}
+
+function renderRoles() {
+  const role = getRole(state.selectedRole);
+  const scr = getScreen(state.selectedScreen);
+  const q = state.search;
+
+  // 1. Left Rail: Roles
+  $("rolesRail").innerHTML = roles.map(r => {
+    let allow = 0, ask = 0;
+    ALL_KEYS.forEach(k => {
+      const l = roleLevel(r, k);
+      if (l === "allow") allow++; else if (l === "ask") ask++;
+    });
+    const pctAllow = (allow / ALL_KEYS.length * 100).toFixed(1);
+    const pctAsk = (ask / ALL_KEYS.length * 100).toFixed(1);
+    return `
+      <button class="rail-item ${r.key === role.key ? "active" : ""}" onclick="state.selectedRole='${r.key}';renderRoles()">
+        <div class="role-badge-ic" style="background:${r.bg};color:${r.color}">${r.isAdmin ? "★" : r.name[0]}</div>
+        <div class="rail-meta">
+          <div class="rail-name">${r.name} ${r.isAdmin ? '<span title="Locked" style="font-size:11px">🔒</span>' : ""}</div>
+          <div class="rail-sub">${r.note || "Custom role"}</div>
+          <div class="rail-meter">
+            <div class="meter-track">
+              <div class="meter-allow" style="width:${pctAllow}%"></div>
+              <div class="meter-ask" style="width:${pctAsk}%"></div>
+            </div>
+            <span class="meter-txt">${allow + ask}/${ALL_KEYS.length}</span>
+          </div>
+        </div>
+      </button>`;
+  }).join("");
+
+  // 2. Middle Rail: All 14 Screens
+  let visibleScreensCount = 0;
+  const groupsHtml = ["BILLING", "ADMIN"].map(grp => {
+    if (state.screenFilter === "BILLING" && grp !== "BILLING") return "";
+    if (state.screenFilter === "ADMIN" && grp !== "ADMIN") return "";
+    const items = SCREENS.filter(s => s.group === grp).filter(s => {
+      if (state.screenFilter === "enabled") return screenStats(s, k => roleLevel(role, k)).active > 0;
+      return true;
+    });
+    if (!items.length) return "";
+    return `
+      <div class="scr-grp-lbl"><span>${grp}</span><span>${items.length}</span></div>
+      ${items.map(s => {
+        const st = screenStats(s, k => roleLevel(role, k));
+        if (st.viewOpen) visibleScreensCount++;
+        const badgeTxt = st.active === 0 ? "OFF" : (st.ask ? `${st.allow}·${st.ask}A` : `${st.allow}/${st.total}`);
+        return `
+          <button class="scr-item ${s.id === scr.id && !q ? "active" : ""} ${st.active === 0 ? "is-off" : ""}" onclick="state.selectedScreen='${s.id}';clearSearchIfActive();renderRoles()">
+            <span class="scr-dot ${st.status}"></span>
+            <span class="scr-name">${s.name}</span>
+            <span class="scr-count ${st.status}">${badgeTxt}</span>
+          </button>`;
+      }).join("")}`;
+  }).join("");
+
+  const totalOpenScreens = SCREENS.filter(s => roleLevel(role, s.actions[0].key) !== "deny").length;
+  $("roleModuleSummary").textContent = `${totalOpenScreens}/14 visible`;
+  $("screenIndex").innerHTML = groupsHtml || `<div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:12px">No screens match this filter.</div>`;
+
+  // 3. Right Pane: Head, Banner, Action Rows
+  if (q) {
+    const matches = ALL_ACTIONS.filter(a => a.label.toLowerCase().includes(q) || a.screenName.toLowerCase().includes(q) || a.key.toLowerCase().includes(q));
+    $("roleEditorHead").innerHTML = `
+      <div class="editor-title-wrap">
+        <h2 class="heading">${role.name} <span style="color:var(--ink-subtle);font-weight:500">→</span> Search “${escapeHtml(q)}”</h2>
+        <div class="editor-sub">${matches.length} matching actions across all 14 screens (no scrolling needed)</div>
+      </div>
+      <div class="preset-bar">
+        <button class="btn sm" onclick="clearSearch()">Back to ${scr.name}</button>
+      </div>`;
+    $("roleBanner").innerHTML = role.isAdmin ? `<div class="banner lock">Admin always has full access, so nobody can lock the restaurant out.</div>` : "";
+    $("roleActionsBody").innerHTML = renderActionTable(matches, k => roleLevel(role, k), role.isAdmin, false, (k, lv) => { role.levels[k] = lv; renderRoles(); }, true);
+    $("roleEditorFoot").innerHTML = `
+      <span style="font-size:11.5px;color:var(--ink-muted)">Editing <b>${role.name}</b> template · Changes affect users following this role</span>
+      <button class="btn sm" onclick="clearSearch()">Clear search</button>`;
+    return;
+  }
+
+  const st = screenStats(scr, k => roleLevel(role, k));
+  $("roleEditorHead").innerHTML = `
+    <div class="editor-title-wrap">
+      <h2 class="heading">${role.name} <span style="color:var(--ink-subtle);font-weight:500">→</span> ${scr.name}</h2>
+      <div class="editor-sub">${scr.group} module · ${st.allow} Allow · ${st.ask} Ask manager · ${st.total - st.active} Blocked</div>
+    </div>
+    ${role.isAdmin ? `<div class="preset-bar"><button class="btn sm" onclick="openNewRoleDialog()">Copy Admin to New Role</button></div>` : `
+    <div class="preset-bar">
+      <span style="font-size:11px;color:var(--ink-subtle);font-weight:600;margin-right:2px">Quick set:</span>
+      <button class="btn sm" onclick="setRoleScreenPreset('${scr.id}','all')">Allow all</button>
+      <button class="btn sm" onclick="setRoleScreenPreset('${scr.id}','view')">View only</button>
+      <button class="btn sm" onclick="setRoleScreenPreset('${scr.id}','deny')">Deny all</button>
+    </div>`}`;
+
+  if (role.isAdmin) {
+    $("roleBanner").innerHTML = `<div class="banner lock"><span><b>Admin</b> always has full access, so nobody can lock the restaurant out.</span><span>Locked</span></div>`;
+  } else if (!st.viewOpen && st.active > 0) {
+    $("roleBanner").innerHTML = `<div class="banner warn"><span><b>Open screen</b> is set to <b>No</b> — ${role.name} won't see ${scr.name} in the menu even though ${st.active} inner actions are enabled.</span><button class="btn sm" onclick="roleLevelEnableView()">Enable Open screen</button></div>`;
+  } else {
+    $("roleBanner").innerHTML = "";
+  }
+
+  $("roleActionsBody").innerHTML = renderActionTable(scr.actions.map(a => ({ ...a, screenId: scr.id, screenName: scr.name, isView: a.key === scr.actions[0].key })), k => roleLevel(role, k), role.isAdmin, false, (k, lv) => {
+    role.levels[k] = lv;
+    renderRoles();
+  }, false);
+
+  $("roleEditorFoot").innerHTML = `
+    <span style="font-size:11.5px;color:var(--ink-muted)"><b>${role.name}</b> sees <b>${totalOpenScreens} of 14</b> sidebar screens</span>
+    <div style="display:flex;gap:6px">
+      <button class="btn sm" onclick="jumpToMatrix('${scr.id}')">Compare across roles →</button>
+    </div>`;
+}
+
+function clearSearchIfActive() {
+  if (state.search) clearSearch();
+}
+function roleLevelEnableView() {
+  const role = getRole(state.selectedRole);
+  const scr = getScreen(state.selectedScreen);
+  role.levels[scr.actions[0].key] = "allow";
+  renderRoles();
+}
+function setRoleScreenPreset(scrId, preset) {
+  const role = getRole(state.selectedRole);
+  if (role.isAdmin) return;
+  const scr = getScreen(scrId);
+  scr.actions.forEach((a, idx) => {
+    if (preset === "all") role.levels[a.key] = "allow";
+    else if (preset === "view") role.levels[a.key] = idx === 0 ? "allow" : "deny";
+    else role.levels[a.key] = "deny";
+  });
+  renderRoles();
+}
+
+function renderActionTable(actions, effectiveFn, locked, isUserMode, onChange, showScreenBadge, ownFn) {
+  if (!actions.length) {
+    return `<div style="padding:36px 20px;text-align:center;color:var(--ink-muted)">No actions match this filter.</div>`;
+  }
+  const rows = actions.map(a => {
+    const eff = effectiveFn(a.key);
+    const own = isUserMode ? (ownFn(a.key) || "role") : eff;
+    const isOverride = isUserMode && own !== "role";
+    const segOpts = [
+      ...(isUserMode ? [["role", "Role", ""]] : []),
+      ["allow", "Allow", "allow"],
+      ...(a.canAsk ? [["ask", "Ask manager", "ask"]] : []),
+      ["deny", "No", "deny"],
+    ];
+    const segHtml = `<span class="seg">${segOpts.map(([val, lbl, cls]) =>
+      `<button class="${cls}" aria-pressed="${own === val}" ${locked ? "disabled" : ""} onclick="window.__actChange('${a.key}','${val}')">${lbl}</button>`
+    ).join("")}</span>`;
+
+    const effectTxt = {
+      allow: a.isView ? "Shown in menu" : "Direct access",
+      ask: "Prompts Manager PIN",
+      deny: a.isView ? "Hidden from menu" : "Blocked",
+    }[eff];
+
+    return `
+      <tr class="${isOverride ? "is-override" : ""}">
+        <td>
+          <div class="act-label">
+            <span>${a.label}</span>
+            <span class="key-tag">${a.key}</span>
+            ${a.isView ? '<span class="pill-mini pill-entry">Screen Entry</span>' : ""}
+            ${a.canAsk ? '<span class="pill-mini pill-pin">Supports PIN</span>' : ""}
+            ${showScreenBadge ? `<span class="stat-pill" style="padding:1px 7px;font-size:10px">${a.screenName}</span>` : ""}
+            ${isOverride ? '<span class="pill-mini pill-over">User Override</span>' : ""}
+          </div>
+        </td>
+        <td style="text-align:right;white-space:nowrap">${segHtml}</td>
+        <td style="width:155px;text-align:right;white-space:nowrap">
+          <span class="eff-tag ${eff}">${isUserMode ? "→ " : ""}${effectTxt}</span>
+        </td>
+      </tr>`;
+  }).join("");
+
+  window.__actChange = onChange;
+  return `
+    <table class="action-table">
+      <thead>
+        <tr>
+          <th>Action</th>
+          <th style="text-align:right">${isUserMode ? "Rule (Role vs User Override)" : "Permission"}</th>
+          <th style="text-align:right">Effective Result</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+/* ── Mode 2: User Access + Live Simulator ── */
+function setStaffFilter(f, btn) {
+  state.staffFilter = f;
+  btn.parentElement.querySelectorAll(".f-chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+  btn.setAttribute("aria-pressed", "true");
+  renderUsers();
+}
+
+function renderUsers() {
+  const q = state.search;
+  const userMatchesQ = u => u.name.toLowerCase().includes(q) || u.code.toLowerCase().includes(q) || u.baseRole.toLowerCase().includes(q);
+  const hasStaffMatch = q && users.some(userMatchesQ);
+  const filteredUsers = users.filter(u => {
+    if (state.staffFilter === "over" && Object.keys(u.overrides).length === 0 && !u.roleKey) return false;
+    if (state.staffFilter === "waiter" && u.baseRole !== "waiter") return false;
+    if (hasStaffMatch && !userMatchesQ(u)) return false;
+    return true;
+  });
+  if (filteredUsers.length && !filteredUsers.some(u => u.id === state.selectedUser)) {
+    state.selectedUser = filteredUsers[0].id;
+  }
+
+  const user = getUser(state.selectedUser);
+  const roleKey = effectiveUserRoleKey(user);
+  const role = getRole(roleKey);
+  const isSelfNonAdmin = state.actor === "arun" && user.id === "u2";
+  const isTargetAdmin = user.baseRole === "admin";
+  const nonAdminTargetingAdmin = state.actor !== "admin" && isTargetAdmin;
+  const locked = isTargetAdmin || isSelfNonAdmin || nonAdminTargetingAdmin;
+
+  // 1. Staff Rail
+  $("staffCountLabel").textContent = `${filteredUsers.length} users`;
+  $("userRail").innerHTML = filteredUsers.map(u => {
+    const r = getRole(effectiveUserRoleKey(u));
+    const ovCount = Object.keys(u.overrides).length;
+    const initials = u.name.split(" ").map(p => p[0]).slice(0, 2).join("");
+    return `
+      <button class="rail-item ${u.id === user.id ? "active" : ""}" onclick="state.selectedUser='${u.id}';renderUsers()">
+        <div class="role-badge-ic" style="background:${r.bg};color:${r.color}">${initials}</div>
+        <div class="rail-meta">
+          <div class="rail-name">${u.name} ${u.baseRole === "admin" ? "🔒" : ""}</div>
+          <div class="rail-sub">${u.code} · ${r.name}${u.roleKey ? " (reassigned)" : ""}</div>
+        </div>
+        ${ovCount > 0 ? `<span class="pill-mini pill-over">${ovCount}</span>` : ""}
+      </button>`;
+  }).join("");
+
+  // 2. Center Top Bar
+  const ovKeys = Object.keys(user.overrides);
+  const roleOptions = roles.filter(r => !r.isAdmin).map(r =>
+    `<option value="${r.key}" ${r.key === roleKey ? "selected" : ""}>${r.name}</option>`
+  ).join("");
+
+  $("userTopBar").innerHTML = `
+    <div class="user-id-group">
+      <div class="user-av" style="background:${role.bg};color:${role.color}">${user.name.split(" ").map(p=>p[0]).slice(0,2).join("")}</div>
+      <div>
+        <div style="font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:7px">
+          <span>${user.name}</span>
+          <span class="stat-pill mono" style="padding:1px 7px;font-size:10.5px">${user.code}</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-muted)">
+          Follows <b>${role.name}</b>${ovKeys.length ? ` + <b>${ovKeys.length} custom override${ovKeys.length>1?"s":""}</b>` : " (no overrides)"}
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ${!isTargetAdmin ? `
+        <label style="font-size:11.5px;font-weight:600;color:var(--ink-muted)">Role:
+          <select class="select-sm" ${locked ? "disabled" : ""} onchange="changeUserRole('${user.id}', this.value)">${roleOptions}</select>
+        </label>` : ""}
+      ${!locked && ovKeys.length > 0 ? `<button class="btn sm" onclick="resetUserOverrides('${user.id}')">Reset to role (${ovKeys.length})</button>` : ""}
+    </div>`;
+
+  // Banner
+  if (isTargetAdmin) {
+    $("userBanner").innerHTML = `<div class="banner lock">Admin users have everything; per-user overrides do not apply.</div>`;
+  } else if (isSelfNonAdmin) {
+    $("userBanner").innerHTML = `<div class="banner warn">You cannot change your own access (non-admin guard). Switch simulator actor to Boss (Admin) to edit Arun.</div>`;
+  } else {
+    $("userBanner").innerHTML = "";
+  }
+
+  // 2-Row Screen Pills + "Overrides Only" Pill
+  const ovOnlyActive = state.userScreenFilter === "__overrides__";
+  const screenPills = SCREENS.map(s => {
+    const hasOv = s.actions.some(a => user.overrides[a.key]);
+    const isAct = !ovOnlyActive && state.userScreenFilter === s.id;
+    const st = screenStats(s, k => userLevel(user, k));
+    return `<button class="sp-pill ${isAct ? "active" : ""} ${hasOv ? "has-over" : ""}" onclick="state.userScreenFilter='${s.id}';renderUsers()">
+      <span class="scr-dot ${st.status}"></span>
+      <span>${s.name.replace(" & Item Variant", "").replace("Categories & Sections", "Categories")}</span>
+    </button>`;
+  }).join("");
+
+  $("userScreenPills").innerHTML = `
+    <button class="sp-pill is-over-mode ${ovOnlyActive ? "active" : ""}" onclick="state.userScreenFilter='__overrides__';renderUsers()">
+      Overrides only (${ovKeys.length})
+    </button>
+    ${screenPills}`;
+
+  // Actions List for User
+  let displayActions = [];
+  let showScrBadge = false;
+  if (q && ALL_ACTIONS.some(a => a.label.toLowerCase().includes(q) || a.screenName.toLowerCase().includes(q))) {
+    displayActions = ALL_ACTIONS.filter(a => a.label.toLowerCase().includes(q) || a.screenName.toLowerCase().includes(q));
+    showScrBadge = true;
+  } else if (ovOnlyActive) {
+    displayActions = ALL_ACTIONS.filter(a => user.overrides[a.key]);
+    showScrBadge = true;
+  } else {
+    const scr = getScreen(state.userScreenFilter);
+    displayActions = scr.actions.map(a => ({ ...a, screenId: scr.id, screenName: scr.name, isView: a.key === scr.actions[0].key }));
+  }
+
+  $("userActionsBody").innerHTML = renderActionTable(
+    displayActions,
+    k => userLevel(user, k),
+    locked,
+    true,
+    (k, lv) => {
+      if (lv === "role") delete user.overrides[k];
+      else user.overrides[k] = lv;
+      renderUsers();
+    },
+    showScrBadge,
+    k => user.overrides[k]
+  );
+
+  $("userEditorFoot").innerHTML = `
+    <span style="font-size:11.5px;color:var(--ink-muted)">“Role” inherits from <b>${role.name}</b> · Allow / No overrides only <b>${user.name}</b></span>
+    <span class="mono" style="font-size:11px;color:var(--ink-muted)">${ovKeys.length} overrides</span>`;
+
+  renderUserSimulator();
+}
+
+function changeUserRole(userId, newRoleKey) {
+  const u = getUser(userId);
+  u.roleKey = newRoleKey === u.baseRole ? null : newRoleKey;
+  renderUsers();
+}
+function resetUserOverrides(userId) {
+  getUser(userId).overrides = {};
+  renderUsers();
+  toast("Reset user overrides back to role defaults.");
+}
+
+function renderUserSimulator() {
+  const user = getUser(state.selectedUser);
+  const showHidden = $("showHiddenToggle").checked;
+
+  // Sidebar items mirroring home_shell.dart
+  const visibleCount = SCREENS.filter(s => userLevel(user, s.actions[0].key) !== "deny").length;
+  $("simMenuCount").textContent = `${visibleCount}/14 screens`;
+
+  const menuTiles = [];
+  SCREENS.forEach(s => {
+    const ok = userLevel(user, s.actions[0].key) !== "deny";
+    if (!ok && !showHidden) return;
+    if (s.id === "itm") {
+      // Mirrors home_shell.dart where itm.view opens both Item Group & Item Variant
+      menuTiles.push(`<div class="sim-menu-item ${ok ? "on" : "off"}" title="Controlled by itm.view">${ok ? "✓" : "×"} Item Group</div>`);
+      menuTiles.push(`<div class="sim-menu-item ${ok ? "on" : "off"}" title="Controlled by itm.view">${ok ? "✓" : "×"} Item Variant</div>`);
+    } else {
+      menuTiles.push(`<div class="sim-menu-item ${ok ? "on" : "off"}">${ok ? "✓" : "×"} ${s.name.replace("Categories & Sections", "Categories")}</div>`);
+    }
+  });
+  menuTiles.push(`<div class="sim-menu-item always">My Profile (always visible)</div>`);
+  $("simMenuGrid").innerHTML = menuTiles.join("");
+
+  // Active Screen Buttons Preview
+  const scr = getScreen(state.userScreenFilter === "__overrides__" ? "tab" : state.userScreenFilter);
+  $("simScreenTitle").textContent = `${scr.name} Buttons`;
+  $("simButtonsList").innerHTML = scr.actions.map(a => {
+    const lv = userLevel(user, a.key);
+    const txt = { allow: "Button shown", ask: "Asks Manager PIN", deny: "Hidden" }[lv];
+    return `
+      <div class="sim-btn-row">
+        <span style="color:${lv === "deny" ? "var(--ink-subtle)" : "var(--ink)"}">${a.label}</span>
+        <span class="sim-btn-state ${lv}">${txt}</span>
+      </div>`;
+  }).join("");
+}
+
+/* ── Mode 3: Compare Matrix ── */
+function setMatrixView(v) {
+  state.matrixView = v;
+  $("mxBtnScreens").setAttribute("aria-selected", v === "screens");
+  $("mxBtnActions").setAttribute("aria-selected", v === "actions");
+  renderMatrix();
+}
+
+function jumpToRoleScreen(roleKey, screenId) {
+  state.selectedRole = roleKey;
+  state.selectedScreen = screenId;
+  clearSearchIfActive();
+  setMode("roles");
+}
+
+function jumpToMatrix(screenId) {
+  state.matrixView = "screens";
+  $("mxBtnScreens").setAttribute("aria-selected", "true");
+  $("mxBtnActions").setAttribute("aria-selected", "false");
+  setMode("matrix");
+}
+
+function renderMatrix() {
+  const q = state.search;
+  const thCols = roles.map(r => `<th class="role-col">${r.name} ${r.isAdmin ? "🔒" : ""}</th>`).join("");
+  let tbody = "";
+
+  if (state.matrixView === "screens") {
+    ["BILLING", "ADMIN"].forEach(grp => {
+      const scrs = SCREENS.filter(s => s.group === grp && (!q || s.name.toLowerCase().includes(q)));
+      if (!scrs.length) return;
+      tbody += `<tr class="grp-row"><td colspan="${roles.length + 1}">${grp} MODULES (${scrs.length})</td></tr>`;
+      scrs.forEach(s => {
+        const cells = roles.map(r => {
+          const st = screenStats(s, k => roleLevel(r, k));
+          let cls = "off", txt = "—";
+          if (st.status === "full") { cls = "full"; txt = `Full (${st.allow}/${st.total})`; }
+          else if (st.active > 0) {
+            cls = "partial";
+            txt = st.ask ? `${st.allow}/${st.total} · ${st.ask} PIN` : `${st.allow}/${st.total}`;
+          }
+          return `<td class="m-cell"><button class="m-pill ${cls}" onclick="jumpToRoleScreen('${r.key}','${s.id}')" title="Click to edit ${r.name} → ${s.name}">${txt}</button></td>`;
+        }).join("");
+        tbody += `<tr><td style="font-weight:700">${s.name} <span class="key-tag" style="margin-left:6px">${s.actions.length} actions</span></td>${cells}</tr>`;
+      });
+    });
+  } else {
+    SCREENS.forEach(s => {
+      const acts = s.actions.filter(a => !q || a.label.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || a.key.toLowerCase().includes(q));
+      if (!acts.length) return;
+      tbody += `<tr class="grp-row"><td colspan="${roles.length + 1}">${s.group} · ${s.name}</td></tr>`;
+      acts.forEach(a => {
+        const cells = roles.map(r => {
+          const lv = roleLevel(r, a.key);
+          const cls = lv === "allow" ? "full" : (lv === "ask" ? "partial" : "deny");
+          return `<td class="m-cell"><button class="m-pill ${cls}" ${r.isAdmin ? "disabled" : ""} onclick="cycleMatrixAction('${r.key}','${a.key}',${!!a.canAsk})">${LABELS[lv]}</button></td>`;
+        }).join("");
+        tbody += `<tr><td>${a.label} <span class="key-tag" style="margin-left:6px">${a.key}</span></td>${cells}</tr>`;
+      });
+    });
+  }
+
+  $("matrixWrap").innerHTML = `
+    <table class="matrix">
+      <thead><tr><th>${state.matrixView === "screens" ? "Screen / Module" : "Action"}</th>${thCols}</tr></thead>
+      <tbody>${tbody}</tbody>
+    </table>`;
+}
+
+function cycleMatrixAction(roleKey, actionKey, canAsk) {
+  const role = getRole(roleKey);
+  if (role.isAdmin) return;
+  const order = canAsk ? ["allow", "ask", "deny"] : ["allow", "deny"];
+  const cur = roleLevel(role, actionKey);
+  role.levels[actionKey] = order[(order.indexOf(cur) + 1) % order.length];
+  renderMatrix();
+  updateDirtyUI();
+}
+
+/* ── New Role Dialog ── */
+function openNewRoleDialog() {
+  $("newRoleName").value = "";
+  $("newRoleNote").value = "";
+  $("newRoleSource").innerHTML = roles.map(r => `<option value="${r.key}" ${r.key === state.selectedRole ? "selected" : ""}>${r.name} (${r.note})</option>`).join("");
+  $("newRoleModal").showModal();
+  setTimeout(() => $("newRoleName").focus(), 40);
+}
+function createNewRole() {
+  const name = $("newRoleName").value.trim();
+  if (!name) { toast("Please enter a role name."); return; }
+  const src = getRole($("newRoleSource").value);
+  const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "role";
+  let key = slugBase, i = 2;
+  while (roles.some(r => r.key === key)) key = `${slugBase}_${i++}`;
+  const newRole = {
+    key,
+    name,
+    baseRole: src.isAdmin ? "manager" : src.baseRole,
+    note: $("newRoleNote").value.trim() || `Copied from ${src.name}`,
+    isAdmin: false,
+    color: "#6D28D9",
+    bg: "rgba(109,40,217,0.12)",
+    levels: { ...src.levels },
+  };
+  roles.push(newRole);
+  state.selectedRole = key;
+  $("newRoleModal").close();
+  setMode("roles");
+  toast(`Created role “${name}” from ${src.name}.`);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function render() {
+  if (state.mode === "roles") renderRoles();
+  else if (state.mode === "users") renderUsers();
+  else renderMatrix();
+  updateDirtyUI();
+}
+
+/* Keyboard Shortcuts */
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT") {
+    e.preventDefault();
+    $("searchInput").focus();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    saveChanges();
+  } else if (e.key === "Escape" && state.search && document.activeElement === $("searchInput")) {
+    clearSearch();
+    $("searchInput").blur();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
