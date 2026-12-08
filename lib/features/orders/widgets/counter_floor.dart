@@ -85,13 +85,23 @@ class CounterFloor extends StatelessWidget {
                     for (final e in sections.entries) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 6, bottom: 10),
-                        child: Text(
-                          e.key.toUpperCase(),
-                          style: s.body(
-                            12,
-                            weight: FontWeight.w700,
-                            color: s.subtle,
-                          ),
+                        child: Row(
+                          children: [
+                            Text(
+                              e.key.toUpperCase(),
+                              style: s.body(
+                                12,
+                                weight: FontWeight.w700,
+                                color: s.subtle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            CounterBadge(
+                              '${e.value.length} tables · 🪑 ${e.value.fold<int>(0, (sum, t) => sum + t.seatingCapacity)} seats',
+                              background: s.soft,
+                              color: s.muted,
+                            ),
+                          ],
                         ),
                       ),
                       Wrap(
@@ -246,6 +256,10 @@ class CounterFloor extends StatelessWidget {
         : waiter.color;
     final selected = t.id == selectedId;
     final covers = t.activeCoverCount;
+    final seats = t.seatingCapacity;
+    final guests = t.effectiveActivePax;
+    final over = busy && guests > seats;
+    final shownDots = seats > 5 ? 5 : seats;
     return AnimatedOpacity(
       key: ValueKey('tile-${t.id}'),
       duration: const Duration(milliseconds: 150),
@@ -273,7 +287,7 @@ class CounterFloor extends StatelessWidget {
         child: InkWell(
           onTap: () => onTap(t),
           child: SizedBox(
-            height: 108,
+            height: 122,
             child: Stack(
               children: [
                 Positioned(
@@ -290,32 +304,40 @@ class CounterFloor extends StatelessWidget {
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Text(
-                    printed
-                        ? '🖨 Bill printed'
-                        : busy
-                        ? '● Busy'
-                        : 'Free',
-                    style: s.body(
-                      11,
-                      weight: FontWeight.w700,
-                      color: printed
-                          ? s.warning
-                          : busy
-                          ? CounterStyle.brand
-                          : s.success,
-                    ),
-                  ),
-                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(t.tableNumber, maxLines: 1, style: s.head(22)),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.tableNumber,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: s.head(21),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            printed
+                                ? '🖨 Bill printed'
+                                : busy
+                                ? '● Busy'
+                                : 'Free',
+                            style: s.body(
+                              11,
+                              weight: FontWeight.w700,
+                              color: printed
+                                  ? s.warning
+                                  : busy
+                                  ? CounterStyle.brand
+                                  : s.success,
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
                       if (waiter.name == null)
                         Text(
@@ -339,6 +361,80 @@ class CounterFloor extends StatelessWidget {
                             ),
                           ],
                         ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (var i = 0; i < shownDots; i++) ...[
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        margin: const EdgeInsets.only(right: 3),
+                                        decoration: BoxDecoration(
+                                          color: busy && i < guests
+                                              ? (over
+                                                    ? s.warning
+                                                    : CounterStyle.brand)
+                                              : s.soft,
+                                          borderRadius: BorderRadius.circular(
+                                            2.5,
+                                          ),
+                                          border: Border.all(
+                                            color: busy && i < guests
+                                                ? (over
+                                                      ? s.warning
+                                                      : CounterStyle.brand)
+                                                : s.borderStrong,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    if (seats > 5)
+                                      Text(
+                                        '+${seats - 5}',
+                                        style: s.body(
+                                          10,
+                                          weight: FontWeight.w700,
+                                          color: s.muted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: over ? s.warningBg : s.soft,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: over ? s.printedBorder : s.border,
+                              ),
+                            ),
+                            child: Text(
+                              '🪑 ${busy ? '$guests/$seats' : '$seats'}',
+                              style: s.body(
+                                10.5,
+                                weight: FontWeight.w700,
+                                color: over ? s.warning : s.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       const Spacer(),
                       Row(
                         children: [

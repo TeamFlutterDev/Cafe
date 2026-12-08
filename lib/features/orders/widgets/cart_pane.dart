@@ -27,6 +27,7 @@ class CartPane extends StatelessWidget {
     this.onChangeWaiter,
     this.showPaxControl = false,
     this.pax = 1,
+    this.seatingCapacity,
     this.onChangePax,
     this.editingSent = false,
     this.canEditSent = true,
@@ -58,6 +59,7 @@ class CartPane extends StatelessWidget {
   final VoidCallback? onChangeWaiter;
   final bool showPaxControl;
   final int pax;
+  final int? seatingCapacity;
   final ValueChanged<int>? onChangePax;
   final bool editingSent;
   final bool canEditSent;
@@ -141,7 +143,12 @@ class CartPane extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Cart', style: s.text(18, weight: FontWeight.w800)),
-                          Text(title, style: s.text(13, color: s.mute)),
+                          Text(
+                            seatingCapacity == null
+                                ? title
+                                : '$title · 🪑 $seatingCapacity seats',
+                            style: s.text(13, color: s.mute),
+                          ),
                         ],
                       ),
                     ),
@@ -363,44 +370,85 @@ class CartPane extends StatelessWidget {
     );
   }
 
-  Widget _paxRow(TablesStyle s) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: s.soft,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: s.line),
-    ),
-    child: Row(
+  Widget _paxRow(TablesStyle s) {
+    final over = seatingCapacity != null && pax > seatingCapacity!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.group_outlined, size: 16, color: s.mute),
-        const SizedBox(width: 6),
-        Text('Guests', style: s.text(12.5, color: s.mute, weight: FontWeight.w600)),
-        const Spacer(),
-        IconButton(
-          onPressed: saving || pax <= 1 ? null : () => onChangePax!(pax - 1),
-          icon: const Icon(Icons.remove_rounded, size: 16),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-        ),
-        SizedBox(
-          width: 24,
-          child: Text(
-            '$pax',
-            textAlign: TextAlign.center,
-            style: s.text(13.5, weight: FontWeight.w800),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: s.soft,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: s.line),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.group_outlined, size: 16, color: s.mute),
+              const SizedBox(width: 6),
+              Text(
+                'Guests',
+                style: s.text(12.5, color: s.mute, weight: FontWeight.w600),
+              ),
+              if (seatingCapacity != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '· 🪑 $pax/$seatingCapacity',
+                  style: s.text(
+                    12,
+                    color: over ? const Color(0xFFD97706) : s.mute,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              IconButton(
+                onPressed: saving || pax <= 1 ? null : () => onChangePax!(pax - 1),
+                icon: const Icon(Icons.remove_rounded, size: 16),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              ),
+              SizedBox(
+                width: 24,
+                child: Text(
+                  '$pax',
+                  textAlign: TextAlign.center,
+                  style: s.text(13.5, weight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                onPressed:
+                    saving || pax >= 20 ? null : () => onChangePax!(pax + 1),
+                icon: const Icon(Icons.add_rounded, size: 16),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              ),
+            ],
           ),
         ),
-        IconButton(
-          onPressed: saving || pax >= 20 ? null : () => onChangePax!(pax + 1),
-          icon: const Icon(Icons.add_rounded, size: 16),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-        ),
+        if (over) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '⚠ More guests ($pax) than table\'s $seatingCapacity seats allowed',
+              style: s.text(
+                11.5,
+                weight: FontWeight.w600,
+                color: const Color(0xFF92400E),
+              ),
+            ),
+          ),
+        ],
       ],
-    ),
-  );
+    );
+  }
 
   Widget _sentRow(TablesStyle s, CoverLine l) {
     final targetQty = (editedSentQty[l.mergeKey] ?? l.qty).clamp(0, 999);

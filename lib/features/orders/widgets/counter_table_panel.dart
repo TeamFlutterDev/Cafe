@@ -101,6 +101,13 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
           (a, c) => c.cover.coverNumber > a ? c.cover.coverNumber : a,
         ) +
         1;
+    final openGuests = open.fold<int>(
+      0,
+      (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
+    );
+    final seats = widget.table.seatingCapacity;
+    final overSeats = open.isNotEmpty && openGuests > seats;
+    final section = widget.table.section?.trim() ?? '';
     return Material(
       color: s.surface,
       elevation: 16,
@@ -113,18 +120,31 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
               border: Border(bottom: BorderSide(color: s.border)),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    Text(widget.table.tableNumber, style: s.head(20)),
-                    const SizedBox(width: 10),
-                    if (!widget.loading)
-                      CounterBadge(
-                        open.isEmpty ? 'All paid' : '${open.length} running',
-                        background: s.brandSoft,
-                        color: s.brandInk,
+                    Flexible(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(widget.table.tableNumber, style: s.head(20)),
+                          CounterBadge(
+                            '🪑 $seats seat${seats == 1 ? '' : 's'} allowed',
+                            background: overSeats ? s.warningBg : s.soft,
+                            color: overSeats ? s.warning : s.muted,
+                          ),
+                          if (!widget.loading)
+                            CounterBadge(
+                              open.isEmpty ? 'All paid' : '${open.length} running',
+                              background: s.brandSoft,
+                              color: s.brandInk,
+                            ),
+                        ],
                       ),
-                    const Spacer(),
+                    ),
                     IconButton(
                       onPressed: widget.onClose,
                       tooltip: 'Close (Esc)',
@@ -132,6 +152,21 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                     ),
                   ],
                 ),
+                if (section.isNotEmpty || open.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if (section.isNotEmpty) section,
+                      if (open.isNotEmpty)
+                        '$openGuests of $seats seats occupied',
+                    ].join(' · '),
+                    style: s.body(
+                      12,
+                      weight: overSeats ? FontWeight.w600 : FontWeight.w500,
+                      color: overSeats ? s.warning : s.muted,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 WaiterBannerRow(
                   waiterName: widget.waiterName,
