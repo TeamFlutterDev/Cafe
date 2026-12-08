@@ -6,6 +6,7 @@ import 'package:cafe/features/pos/models/pos_terminal_state.dart';
 import 'package:cafe/features/pos/presentation/modern_pos_screen.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/features/pos/widgets/pos_order_drawer.dart';
+import 'package:cafe/home_shell.dart';
 import 'package:cafe/models/access.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
@@ -550,6 +551,85 @@ void main() {
 
       final drawerX = tester.getTopLeft(find.byType(PosOrderDrawer)).dx;
       expect(drawerX, closeTo(1400 - 404 + 1, 0.5));
+    });
+
+    testWidgets('collapses open left shell drawer when an item opens the right drawer', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'user_session': jsonEncode({
+          'id': 'u1',
+          'company_id': 'c1',
+          'user_role': 'admin',
+          'user_name': 'Counter',
+          'employee_code': 'A1',
+        }),
+        'nav_collapsed': false,
+      });
+      Backend.use(_FakePosBackend());
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final user = UserProfile.fromJson({
+        'id': 'u1',
+        'company_id': 'c1',
+        'user_role': 'admin',
+        'user_name': 'Counter',
+        'employee_code': 'A1',
+      });
+      final menuItems = [
+        _standaloneItem('i_coffee', 'Filter Coffee', 60, section: 'Hot Beverages'),
+      ];
+      final container = ProviderContainer(
+        overrides: [
+          itemGroupsProvider.overrideWith((ref, id) async => menuItems),
+          allItemsProvider.overrideWith((ref, id) async => menuItems),
+          companyProvider.overrideWith(
+            (ref, id) async => Company(
+              id: 'c1',
+              companyName: 'Rasabhojan',
+              companyCode: 'RB01',
+              createdAt: DateTime(2026, 1, 1),
+            ),
+          ),
+          companySettingsProvider.overrideWith(
+            (ref, id) async => const CompanySettings(companyId: 'c1'),
+          ),
+          tablesProvider.overrideWith((ref, id) async => const []),
+          currentAccessProvider.overrideWithValue(Access.admin),
+          menuTimingProvider.overrideWith((ref, id) async => _sampleTiming()),
+          menuClockProvider.overrideWith(
+            (ref) => Stream.value(DateTime(2026, 12, 8, 13, 30)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(home: AuthenticatedShell(user: user)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Left nav starts expanded (label visible and ModernPosScreen starts at x = 300).
+      expect(find.text('POS Terminal'), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(ModernPosScreen)).dx, 300);
+
+      // Adding an item opens the right drawer and collapses the left nav.
+      await tester.tap(gridItem('Filter Coffee'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PosOrderDrawer).hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(ModernPosScreen)).dx, 88);
+
+      // Unmount AuthenticatedShell and dispose the container before test
+      // invariants check for PrintService's periodic retry timer.
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
     });
   });
 }
