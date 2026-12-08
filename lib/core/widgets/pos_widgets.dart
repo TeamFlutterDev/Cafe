@@ -171,6 +171,9 @@ class CartItemRow extends StatelessWidget {
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
   final VoidCallback onRemove;
+  final VoidCallback? onEditNote;
+  final VoidCallback? onClearNote;
+  final bool isOutOfTime;
 
   const CartItemRow({
     super.key,
@@ -178,24 +181,29 @@ class CartItemRow extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     required this.onRemove,
+    this.onEditNote,
+    this.onClearNote,
+    this.isOutOfTime = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final hasNote = cartItem.notes != null && cartItem.notes!.trim().isNotEmpty;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final compact = w < 320;
-        final imgSz = compact ? 32.0 : 38.0;
-        final pad = compact ? 7.0 : 10.0;
-        final nameSz = compact ? 11.0 : 13.0;
-        final qtySz = compact ? 11.0 : 13.0;
-        final qtyHPad = compact ? 6.0 : 8.0;
-        final amtW = compact ? 46.0 : 54.0;
-        final amtSz = compact ? 11.0 : 12.0;
-        final gap = compact ? 8.0 : 10.0;
+        final compact = w < 310;
+        final imgSz = compact ? 32.0 : 36.0;
+        final pad = compact ? 7.0 : 9.0;
+        final nameSz = compact ? 11.5 : 12.5;
+        final qtySz = compact ? 11.0 : 12.0;
+        final qtyHPad = compact ? 5.0 : 7.0;
+        final amtW = compact ? 44.0 : 50.0;
+        final amtSz = compact ? 11.5 : 12.5;
+        final gap = compact ? 6.0 : 8.0;
 
         return Dismissible(
           key: ValueKey(
@@ -208,7 +216,7 @@ class CartItemRow extends StatelessWidget {
             padding: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
               color: AppColors.error.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               Icons.delete_outline,
@@ -218,118 +226,224 @@ class CartItemRow extends StatelessWidget {
           ),
           child: Container(
             padding: EdgeInsets.all(pad),
-            margin: EdgeInsets.symmetric(
-              vertical: compact ? 2 : 3,
-              horizontal: 2,
-            ),
+            margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
             decoration: BoxDecoration(
               color: isDark
-                  ? AppColors.darkCard.withValues(alpha: 0.8)
-                  : AppColors.lightCard.withValues(alpha: 0.8),
+                  ? AppColors.darkCard
+                  : AppColors.lightSurface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isDark
-                    ? AppColors.darkBorder.withValues(alpha: 0.1)
-                    : AppColors.lightBorder.withValues(alpha: 0.2),
+                    ? AppColors.darkBorder.withValues(alpha: 0.45)
+                    : AppColors.lightBorder.withValues(alpha: 0.65),
               ),
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Image
-                Container(
-                  width: imgSz,
-                  height: imgSz,
-                  margin: EdgeInsets.only(right: gap),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.grey.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.05),
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: _buildCartItemImage(isDark, cartItem),
-                  ),
-                ),
-
-                // Item name
-                Expanded(
-                  child: Text(
-                    cartItem.itemName,
-                    style: GoogleFonts.inter(
-                      fontSize: nameSz,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textWhite : AppColors.textDark,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-
-                SizedBox(width: gap),
-
-                // Qty controls
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkBg.withValues(alpha: 0.6)
-                        : AppColors.lightBg.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.darkBorder.withValues(alpha: 0.2)
-                          : AppColors.lightBorder.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _QtyButton(
-                        icon: Icons.remove,
-                        onTap: onDecrement,
-                        isDark: isDark,
-                        compact: compact,
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: qtyHPad),
-                        child: Text(
-                          '${cartItem.qty}',
-                          style: GoogleFonts.inter(
-                            fontSize: qtySz,
-                            fontWeight: FontWeight.w700,
-                          ),
+                Row(
+                  children: [
+                    // Image
+                    Container(
+                      width: imgSz,
+                      height: imgSz,
+                      margin: EdgeInsets.only(right: gap),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.grey.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.06),
                         ),
                       ),
-                      _QtyButton(
-                        icon: Icons.add,
-                        onTap: onIncrement,
-                        isDark: isDark,
-                        compact: compact,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: _buildCartItemImage(isDark, cartItem),
                       ),
-                    ],
-                  ),
+                    ),
+
+                    // Item name + clean single-line rate & note link
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  cartItem.itemName,
+                                  style: GoogleFonts.inter(
+                                    fontSize: nameSz,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? AppColors.textWhite
+                                        : AppColors.textDark,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isOutOfTime) ...[
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.schedule_rounded,
+                                  size: 12,
+                                  color: AppColors.warning,
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '₹${cartItem.rate.toStringAsFixed(0)}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark
+                                      ? AppColors.textWhiteMuted
+                                      : AppColors.textDarkMuted,
+                                ),
+                              ),
+                              if (onEditNote != null) ...[
+                                Text(
+                                  ' · ',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? AppColors.textWhiteMuted
+                                        : AppColors.textDarkMuted,
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: onEditNote,
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Text(
+                                    hasNote ? 'Edit note' : '+ Note',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    SizedBox(width: gap),
+
+                    // Qty controls
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkBg.withValues(alpha: 0.6)
+                            : AppColors.lightBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.darkBorder.withValues(alpha: 0.4)
+                              : AppColors.lightBorder.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _QtyButton(
+                            icon: Icons.remove,
+                            onTap: onDecrement,
+                            isDark: isDark,
+                            compact: compact,
+                          ),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: qtyHPad),
+                            child: Text(
+                              '${cartItem.qty}',
+                              style: GoogleFonts.inter(
+                                fontSize: qtySz,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          _QtyButton(
+                            icon: Icons.add,
+                            onTap: onIncrement,
+                            isDark: isDark,
+                            compact: compact,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    SizedBox(width: gap),
+
+                    // Amount
+                    SizedBox(
+                      width: amtW,
+                      child: Text(
+                        '₹${cartItem.total.toStringAsFixed(0)}',
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.inter(
+                          fontSize: amtSz,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-
-                SizedBox(width: gap),
-
-                // Amount
-                SizedBox(
-                  width: amtW,
-                  child: Text(
-                    '₹${cartItem.total.toStringAsFixed(0)}',
-                    textAlign: TextAlign.right,
-                    style: GoogleFonts.inter(
-                      fontSize: amtSz,
-                      fontWeight: FontWeight.w600,
+                if (hasNote) ...[
+                  const SizedBox(height: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_note_rounded, size: 13, color: accent),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            cartItem.notes!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white : AppColors.textDark,
+                            ),
+                          ),
+                        ),
+                        if (onClearNote != null)
+                          InkWell(
+                            onTap: onClearNote,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 13,
+                              color: accent,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -755,12 +869,16 @@ class SimpleVariantTile extends StatelessWidget {
   final String? imageUrl;
   final int cartCount;
   final bool isAvailable;
+  final bool isOutOfTime;
+  final bool showAllDayTag;
+  final bool isEnterTarget;
+  final bool dense;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
 
-  /// Fixed height of the text/controls area below the photo. The grid uses
-  /// it to size tiles so the photo keeps roughly a 5:4 shape.
-  static const double infoHeight = 86;
+  /// Fixed height of the text/controls area below the photo. Kept compact so
+  /// more rows of items are visible at once on every screen size.
+  static const double infoHeight = 74;
 
   const SimpleVariantTile({
     super.key,
@@ -770,6 +888,10 @@ class SimpleVariantTile extends StatelessWidget {
     this.imageUrl,
     this.cartCount = 0,
     this.isAvailable = true,
+    this.isOutOfTime = false,
+    this.showAllDayTag = false,
+    this.isEnterTarget = false,
+    this.dense = false,
     required this.onTap,
     this.onRemove,
   });
@@ -786,28 +908,28 @@ class SimpleVariantTile extends StatelessWidget {
     final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
     final inCart = cartCount > 0;
     const radius = 14.0;
+    final effectiveOpacity = !isAvailable ? 0.45 : (isOutOfTime ? 0.75 : 1.0);
 
     return Opacity(
-      opacity: isAvailable ? 1 : 0.5,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+      opacity: effectiveOpacity,
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkCard : AppColors.lightSurface,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: inCart
+            color: (inCart || isEnterTarget)
                 ? accent
                 : (isDark
                       ? AppColors.darkBorder.withValues(alpha: 0.5)
-                      : AppColors.lightBorder.withValues(alpha: 0.6)),
-            width: inCart ? 1.5 : 1,
+                      : AppColors.lightBorder.withValues(alpha: 0.7)),
+            width: (inCart || isEnterTarget) ? 1.6 : 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: inCart
-                  ? accent.withValues(alpha: 0.12)
+              color: (inCart || isEnterTarget)
+                  ? accent.withValues(alpha: 0.16)
                   : Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-              blurRadius: inCart ? 12 : 6,
+              blurRadius: (inCart || isEnterTarget) ? 12 : 5,
               offset: const Offset(0, 3),
             ),
           ],
@@ -825,7 +947,7 @@ class SimpleVariantTile extends StatelessWidget {
                 children: [
                   Expanded(child: _buildPhoto(isDark, accent)),
                   SizedBox(
-                    height: infoHeight,
+                    height: dense ? 64 : infoHeight,
                     child: _buildInfo(isDark, accent),
                   ),
                 ],
@@ -842,12 +964,20 @@ class SimpleVariantTile extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.06)
         : const Color(0xFFFFF3E0);
     final fallback = Container(
-      color: placeholderColor,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [const Color(0xFF2B2520), const Color(0xFF201C18)]
+              : [const Color(0xFFFFE7CE), const Color(0xFFFFD8B2)],
+        ),
+      ),
       alignment: Alignment.center,
       child: Icon(
-        Icons.fastfood_rounded,
-        color: accent.withValues(alpha: 0.45),
-        size: 28,
+        Icons.restaurant_menu_rounded,
+        color: accent.withValues(alpha: 0.55),
+        size: 26,
       ),
     );
     return Stack(
@@ -855,8 +985,6 @@ class SimpleVariantTile extends StatelessWidget {
       children: [
         AppImage(
           url: imageUrl,
-          // Decode at ~2x the tile width so photos stay sharp on high-DPI
-          // screens while still being cheap to scroll.
           memCacheWidth: 400,
           maxWidthDiskCache: 600,
           placeholder: (_) => Container(color: placeholderColor),
@@ -886,8 +1014,75 @@ class SimpleVariantTile extends StatelessWidget {
               child: Text(
                 '$cartCount',
                 style: GoogleFonts.inter(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        if (isOutOfTime)
+          Positioned(
+            bottom: 6,
+            left: 6,
+            child: Tooltip(
+              message: 'Outside its timing — still addable',
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7).withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFFCD34D)),
+                ),
+                child: const Icon(
+                  Icons.schedule_rounded,
+                  size: 12,
+                  color: Color(0xFF92400E),
+                ),
+              ),
+            ),
+          )
+        else if (showAllDayTag)
+          Positioned(
+            bottom: 6,
+            left: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F0F14).withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                'All-Day',
+                style: GoogleFonts.inter(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        if (isEnterTarget)
+          Positioned(
+            bottom: 6,
+            right: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+              child: Text(
+                '↵ Enter',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),
               ),
@@ -934,25 +1129,23 @@ class SimpleVariantTile extends StatelessWidget {
 
   Widget _buildInfo(bool isDark, Color accent) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 8, 10),
+      padding: EdgeInsets.fromLTRB(dense ? 7 : 9, dense ? 6 : 7, dense ? 7 : 8, dense ? 6 : 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 34,
+          Expanded(
             child: Text(
               name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
-                fontSize: 13,
+                fontSize: dense ? 11.5 : 12.5,
                 fontWeight: FontWeight.w700,
-                height: 1.3,
+                height: 1.22,
                 color: isDark ? Colors.white : AppColors.textDark,
               ),
             ),
           ),
-          const Spacer(),
           Row(
             children: [
               Expanded(
@@ -961,7 +1154,7 @@ class SimpleVariantTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 14,
+                    fontSize: dense ? 12.5 : 13.5,
                     fontWeight: FontWeight.w800,
                     color: isDark
                         ? AppColors.primaryAmber
@@ -1050,6 +1243,8 @@ class CompactVariantTile extends StatelessWidget {
   final String foodType;
   final int cartCount;
   final bool isAvailable;
+  final bool isOutOfTime;
+  final bool isEnterTarget;
   final VoidCallback onTap;
 
   const CompactVariantTile({
@@ -1059,6 +1254,8 @@ class CompactVariantTile extends StatelessWidget {
     required this.foodType,
     this.cartCount = 0,
     this.isAvailable = true,
+    this.isOutOfTime = false,
+    this.isEnterTarget = false,
     required this.onTap,
   });
 
@@ -1073,12 +1270,11 @@ class CompactVariantTile extends StatelessWidget {
     if (foodType == 'non-veg') typeColor = Colors.red;
 
     return Opacity(
-      opacity: isAvailable ? 1 : 0.5,
+      opacity: !isAvailable ? 0.45 : (isOutOfTime ? 0.72 : 1),
       child: InkWell(
         onTap: isAvailable ? onTap : null,
         borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+        child: Container(
           padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
           decoration: BoxDecoration(
             color: inCart
@@ -1086,12 +1282,12 @@ class CompactVariantTile extends StatelessWidget {
                 : (isDark ? AppColors.darkCard : AppColors.lightCard),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: inCart
+              color: (inCart || isEnterTarget)
                   ? accent
                   : (isDark
-                        ? AppColors.darkBorder.withValues(alpha: 0.2)
-                        : AppColors.lightBorder.withValues(alpha: 0.4)),
-              width: inCart ? 1.5 : 1,
+                        ? AppColors.darkBorder.withValues(alpha: 0.25)
+                        : AppColors.lightBorder.withValues(alpha: 0.45)),
+              width: (inCart || isEnterTarget) ? 1.5 : 1,
             ),
           ),
           child: Row(
@@ -1126,7 +1322,7 @@ class CompactVariantTile extends StatelessWidget {
                       child: Text(
                         name,
                         style: GoogleFonts.inter(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           height: 1.15,
                           color: isDark
@@ -1138,13 +1334,36 @@ class CompactVariantTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '₹${price.toStringAsFixed(0)}',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: accent,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '₹${price.toStringAsFixed(0)}',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                        if (isOutOfTime) ...[
+                          const SizedBox(width: 5),
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 11,
+                            color: AppColors.warning,
+                          ),
+                        ],
+                        if (isEnterTarget) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '↵ Enter',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
