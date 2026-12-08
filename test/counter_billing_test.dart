@@ -447,6 +447,11 @@ void main() {
         await tester.tap(find.text('Open bill'));
         await tester.pumpAndSettle();
         expect(find.text('Bill — Table T5'), findsOneWidget);
+        expect(find.text('Total to pay'), findsOneWidget);
+        expect(find.text('key C'), findsOneWidget);
+        expect(find.text('key U'), findsOneWidget);
+        expect(find.text('key K'), findsOneWidget);
+        expect(find.text('Exact'), findsOneWidget);
         expect(find.text('One combined bill'), findsOneWidget);
         expect(find.text('Separate bill per cover'), findsOneWidget);
 
@@ -574,9 +579,9 @@ void main() {
       await tester.pump();
       expect(find.text('Hide preview'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('UPI [U]'));
+      await tester.ensureVisible(find.text('UPI'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('UPI [U]'));
+      await tester.tap(find.text('UPI'));
       await tester.pump();
       await tester.tap(find.text('Settle & Print · ₹120'));
       await tester.pumpAndSettle();

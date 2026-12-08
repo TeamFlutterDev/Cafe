@@ -31,6 +31,7 @@ class CounterTablePanel extends StatefulWidget {
     required this.waiterColor,
     this.canChangeWaiter = true,
     this.onChangeWaiter,
+    this.focusTrigger = 0,
   });
 
   final CafeTable table;
@@ -53,6 +54,7 @@ class CounterTablePanel extends StatefulWidget {
   final Color waiterColor;
   final bool canChangeWaiter;
   final VoidCallback? onChangeWaiter;
+  final int focusTrigger;
 
   @override
   State<CounterTablePanel> createState() => _CounterTablePanelState();
@@ -61,7 +63,15 @@ class CounterTablePanel extends StatefulWidget {
 class _CounterTablePanelState extends State<CounterTablePanel> {
   final _newCoverFocus = FocusNode();
   Set<String>? _expanded;
-  bool _focused = false;
+  bool _needsFocus = true;
+
+  @override
+  void didUpdateWidget(covariant CounterTablePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusTrigger != oldWidget.focusTrigger) {
+      _needsFocus = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -77,10 +87,11 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
     if (!widget.loading) {
       // A single running cover starts opened.
       _expanded ??= {if (open.length == 1) open.first.cover.id};
-      if (!_focused) {
-        _focused = true;
+      if (_needsFocus && !widget.busy) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _newCoverFocus.requestFocus();
+          if (!mounted || widget.loading || widget.busy || !_needsFocus) return;
+          _needsFocus = false;
+          _newCoverFocus.requestFocus();
         });
       }
     }

@@ -1173,39 +1173,50 @@ class Bill {
     return 'Cover $coverNumber';
   }
 
-  factory Bill.fromJson(Map<String, dynamic> json) => Bill(
-    id: json['id'] as String? ?? '',
-    companyId: json['company_id'] as String? ?? '',
-    orderId: json['order_id'] as String?,
-    billNumber: json['bill_number']?.toString(),
-    subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
-    taxAmount: (json['tax_amount'] as num?)?.toDouble() ?? 0,
-    discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
-    totalAmount: (json['total_amount'] as num?)?.toDouble() ?? 0,
-    paymentMode: json['payment_mode'] as String? ?? 'CASH',
-    status: json['status'] as String? ?? 'paid',
-    tableName:
-        json['table_session'] != null &&
-                json['table_session']['table_master'] != null
-            ? json['table_session']['table_master']['table_number']
-                ?.toString()
-            : null,
-    coverNumber: json['table_cover'] != null
-        ? json['table_cover']['cover_number'] as int?
-        : null,
-    coverLabel: json['table_cover'] != null
-        ? json['table_cover']['label'] as String?
-        : null,
-    isVoided: json['is_voided'] as bool? ?? false,
-    items:
-        (json['bill_item'] as List<dynamic>?)
-            ?.map((e) => BillItem.fromJson(e as Map<String, dynamic>))
-            .toList() ??
-        [],
-    createdAt: json['bill_date'] != null
-        ? DateTime.parse(json['bill_date'] as String)
-        : null,
-  );
+  factory Bill.fromJson(Map<String, dynamic> json) {
+    final rawNo = json['bill_number']?.toString();
+    final settleNo = json['settlement_no']?.toString();
+    final isDraft =
+        rawNo == null ||
+        rawNo.isEmpty ||
+        rawNo.startsWith('OPEN-') ||
+        rawNo.startsWith('CMB-');
+    final displayNo =
+        (isDraft && settleNo != null && settleNo.isNotEmpty) ? settleNo : rawNo;
+    return Bill(
+      id: json['id'] as String? ?? '',
+      companyId: json['company_id'] as String? ?? '',
+      orderId: json['order_id'] as String?,
+      billNumber: displayNo,
+      subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+      taxAmount: (json['tax_amount'] as num?)?.toDouble() ?? 0,
+      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
+      totalAmount: (json['total_amount'] as num?)?.toDouble() ?? 0,
+      paymentMode: json['payment_mode'] as String? ?? 'CASH',
+      status: json['status'] as String? ?? 'paid',
+      tableName:
+          json['table_session'] != null &&
+                  json['table_session']['table_master'] != null
+              ? json['table_session']['table_master']['table_number']
+                  ?.toString()
+              : null,
+      coverNumber: json['table_cover'] != null
+          ? json['table_cover']['cover_number'] as int?
+          : null,
+      coverLabel: json['table_cover'] != null
+          ? json['table_cover']['label'] as String?
+          : null,
+      isVoided: json['is_voided'] as bool? ?? false,
+      items:
+          (json['bill_item'] as List<dynamic>?)
+              ?.map((e) => BillItem.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      createdAt: json['bill_date'] != null
+          ? DateTime.parse(json['bill_date'] as String)
+          : null,
+    );
+  }
 }
 
 /// Bill line item (snapshot of item at time of billing)
@@ -1354,8 +1365,8 @@ class KotMaster {
 class KotItem {
   final String id;
   final String kotId;
-  final String billItemId;
-  final String itemNameSnapshot; // from bill_item join
+  final String? billItemId;
+  final String itemNameSnapshot; // from kot_item snapshot or bill_item join
   final int qty;
   final String? notes;
   String status;
@@ -1363,24 +1374,28 @@ class KotItem {
   KotItem({
     required this.id,
     required this.kotId,
-    required this.billItemId,
+    this.billItemId,
     required this.itemNameSnapshot,
     this.qty = 1,
     this.notes,
     this.status = KotItemStatus.pending,
   });
 
-  factory KotItem.fromJson(Map<String, dynamic> json) => KotItem(
-    id: json['id'] as String,
-    kotId: json['kot_id'] as String,
-    billItemId: json['bill_item_id'] as String,
-    itemNameSnapshot: json['bill_item'] != null
+  factory KotItem.fromJson(Map<String, dynamic> json) {
+    final snap = json['item_name_snapshot'] as String?;
+    final joined = json['bill_item'] != null
         ? (json['bill_item']['item_name_snapshot'] as String? ?? '')
-        : '',
-    qty: (json['qty'] as num?)?.toInt() ?? 1,
-    notes: json['notes'] as String?,
-    status: json['status'] as String? ?? KotItemStatus.pending,
-  );
+        : '';
+    return KotItem(
+      id: json['id'] as String,
+      kotId: json['kot_id'] as String,
+      billItemId: json['bill_item_id'] as String?,
+      itemNameSnapshot: (snap != null && snap.isNotEmpty) ? snap : joined,
+      qty: (json['qty'] as num?)?.toInt() ?? 1,
+      notes: json['notes'] as String?,
+      status: json['status'] as String? ?? KotItemStatus.pending,
+    );
+  }
 }
 
 /// Represents one customer group at a table (a "cover")

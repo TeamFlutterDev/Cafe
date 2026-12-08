@@ -497,6 +497,11 @@ class OfflineDb implements OfflineSqlRunner {
     for (final stmt in _mirrorStatements) {
       await db.execute(stmt);
     }
+    final cols = await db.rawQuery('PRAGMA table_info("kot_item")');
+    final names = {for (final r in cols) r['name'] as String};
+    if (!names.contains('item_name_snapshot')) {
+      await db.execute('ALTER TABLE kot_item ADD COLUMN item_name_snapshot TEXT');
+    }
   }
 }
 
@@ -1028,7 +1033,8 @@ const List<String> _mirrorStatements = [
   CREATE TABLE IF NOT EXISTS kot_item (
     id TEXT PRIMARY KEY,
     kot_id TEXT NOT NULL,
-    bill_item_id TEXT NOT NULL,
+    bill_item_id TEXT,
+    item_name_snapshot TEXT,
     qty REAL NOT NULL DEFAULT 1,
     notes TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
@@ -1101,6 +1107,19 @@ const List<String> _mirrorStatements = [
     failed_count INTEGER NOT NULL DEFAULT 0,
     last_push_at TEXT,
     last_pull_at TEXT,
+    updated_at TEXT
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS media (
+    id TEXT PRIMARY KEY,
+    company_id TEXT,
+    owner_type TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    bytes_len INTEGER NOT NULL,
+    data_b64 TEXT NOT NULL,
     updated_at TEXT
   )
   ''',

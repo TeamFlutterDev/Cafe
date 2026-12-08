@@ -370,9 +370,33 @@ void main() {
     );
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
+    expect(find.text('Keys 1–2 pick a waiter'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.pumpAndSettle();
     expect(result?.waiter?.id, 'Suresh');
+  });
+
+  testWidgets('a single waiter shows "Key 1 picks a waiter", not "Keys 1–1"', (
+    tester,
+  ) async {
+    final waiters = [
+      UserProfile(
+        id: 'ravi',
+        companyId: 'c1',
+        role: 'waiter',
+        fullName: 'Ravi',
+        employeeCode: 'W1',
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WaiterPickerDialog(tableName: '2', waiters: waiters),
+        ),
+      ),
+    );
+    expect(find.text('Key 1 picks a waiter'), findsOneWidget);
+    expect(find.textContaining('Keys 1–1'), findsNothing);
   });
 
   testWidgets('a busy table: Enter starts a new cover', (tester) async {

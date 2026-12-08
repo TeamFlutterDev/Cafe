@@ -335,7 +335,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   Future<void> _leave() async {
     if (_saving) return;
-    if (_cartOpen) {
+    if (_cartOpen && !context.isWideWindow) {
       setState(() => _cartOpen = false);
       return;
     }
@@ -522,8 +522,14 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           );
         }
 
+        final liveSentTotal = CartPane.effectiveSentTotal(
+          sent: widget.sent,
+          sentTotal: widget.sentTotal,
+          editedSentQty: _editedSentQty,
+          sentDiff: _sentDiff,
+        );
         final total =
-            widget.sentTotal +
+            liveSentTotal +
             cart.fold<double>(0, (a, ci) => a + ci.total) +
             CartPane.taxOf(cart);
         final count = cart.fold<int>(0, (a, ci) => a + ci.qty);

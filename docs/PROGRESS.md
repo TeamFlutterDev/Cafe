@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-08 (Step 11 Offline + Sync coded; analyzer + 402 offline tests pass; not yet tried against a running MySQL server/app)
+**Last updated:** 2026-12-08 (6 review/Local bugs fixed: Print/Settle bill numbering + combined bills, pre-bill discount reset on add/edit, deleted CANCEL item snapshots, own_device audit + Back fix, setup device reuse, local media table + pos_app MySQL user; analyzer + 408 offline tests pass)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -86,8 +86,8 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | 8 | Direct printing + KOT routing + layouts | **Code written**, analyzer + 102 new tests pass (252 total) + web build OK. **No real printer tried; Bluetooth and USB paths untested; Step 8 SQL not run** |
 | 9 | New reports | **Code written**, analyzer + tests pass (322, 113 skipped) + web build OK. **Not run on real data; print and Excel not tried on a device** → Cloud release point after user OK |
 | RBAC | Roles & user access | **Code written**, analyzer + tests pass (with MySQL 9.6; one test expects MySQL 8). **Not tried in a running app or on Supabase** |
-| 10 | Local MySQL (online) | **DB setup, connectivity, Server switch & login entry flow ready** (code + widget/unit tests pass; 4 s `TablesScreen` polling added in Step 11). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing click-through in Local mode, images/avatars, and phone/client-PC run |
-| 11 | Offline + sync | **Code written**, analyzer + 13 new tests pass (402 total, 117 skipped) + web build OK. **Not yet tried against a real MySQL server / Windows / phone** |
+| 10 | Local MySQL (online) | **DB setup, connectivity, Server switch, device reuse, `pos_app` restricted user, `media` table & login entry flow ready** (schema v3; code + widget/unit tests pass; 4 s `TablesScreen` polling added in Step 11). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing/image click-through in Local mode, and phone/client-PC run |
+| 11 | Offline + sync | **Code written**, analyzer + tests pass (408 total, 117 skipped) + web build OK. **Not yet tried against a real MySQL server / Windows / phone** |
 | 12 | Windows exe + installer + backup | Not started |
 
 ### Step 2 details (what was built)
@@ -187,8 +187,8 @@ Offline-first SQLite mirror (`sqflite` on phones, `sqflite_common_ffi` + `sqlite
 
 **Left over / untested in Step 11:**
 - Tested with in-memory `sqflite_common_ffi` + `FakeSyncRemote`; not yet run end-to-end against a real MySQL 8 server on Windows/Android/iOS.
-- Item/avatar `media` sync remains deferred (from Step 10).
-- Changing server or re-running setup still clears/replaces config; existing v2 MySQL DBs without `device_sync_status` fall back cleanly until **Install tables** is re-run.
+- On-demand `media` image caching (`LocalMediaStore` + SQLite `media`) added; needs live MySQL round-trip verification.
+- Existing v2 MySQL DBs without `device_sync_status` or schema v3 (`media` + nullable `kot_item.bill_item_id`) fall back / upgrade cleanly when **Install tables / Update tables** is run.
 
 ### Step 10 details (what was built)
 
@@ -204,13 +204,9 @@ Local mode = the app talks directly to the restaurant PC's MySQL 8 (no backend s
 - Tests: `test/local/` (`setup_flow_test.dart`, `app_mode_test.dart`, `app_bootstrap_test.dart`, etc.). MySQL integration tests run when MySQL is available: `CAFE_TEST_MYSQL_PORT=<port> flutter test -j 1 test/local` (`-j 1` is required: the files share one database). Without it those MySQL tests are skipped.
 
 **Pending in Step 10:**
-- **Manual check on Windows + MySQL Workbench:** create empty DB → connect → install tables → create restaurant → register device → sign in → test `Settings → Server` switch and full POS/Tables/KOT/Billing/Kitchen flow in Local mode.
+- **Manual check on Windows + MySQL Workbench:** create empty DB → connect → install tables → create restaurant → register device (`pos_app` option + device reuse) → sign in → test `Settings → Server` switch and full POS/Tables/KOT/Billing/Kitchen/image-upload flow in Local mode.
 - **Phone / multi-device test:** never run on Android/iOS over Wi-Fi or against a client's server yet.
-- **Multi-device live polling (3–5 s):** `TablesScreen` does not auto-poll `tablesProvider` every 3–5 s yet, and `KitchenScreen` polls every 20 s (spec §1.7).
-- **Item pictures & profile photos:** `uploadItemImage`, `uploadAvatar`, and `company_registration` still throw `"not available in Local mode yet"` (`media` table not implemented yet).
-- **Restricted MySQL app user (`pos_app`):** setup saves the credentials entered during install (which need `CREATE`/`CREATE VIEW` rights); using a separate limited `SELECT/INSERT/UPDATE` user for daily operation is not split in UI yet.
-- **Re-registration on server change:** finishing Local setup again registers the device again, so it gets a new bill prefix even on the same server (seen in the code, not tried).
-- **Sync / offline / devices list:** no sync indicator, no devices admin screen, no offline use (Step 11).
+- **Company self-registration:** Cloud-only by design (hidden in Local mode).
 
 ### Step 8 details (what was built)
 All new code is in `lib/features/printing/`.
@@ -369,17 +365,17 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 3 | Editing sent items was not atomic | **Fixed** — one DB function `apply_sent_item_edits` (locks the bill, refuses if not open). Dart now builds a pure plan (`planSentItemEdits`, tested) and makes one RPC call |
 | 4 | Missing SQL silently dropped data | **Fixed** — `SupabaseService.schemaWarnings` + yellow `SchemaWarningBanner` in the shell lists the dropped columns |
 | 5 | Settling covers was one update per cover | **Fixed** — one DB function `apply_bill_settlement` (also aborts if a bill was already settled on another device) |
-| 6 | Bill numbers taken when a cover's bill is opened; combined bill leaves other covers' numbers as paid bills | **OPEN — decision needed** (number at settle time? one number per combined bill?) |
+| 6 | Bill numbers taken when a cover's bill is opened; combined bill leaves other covers' numbers as paid bills | **Fixed** — open covers hold a unique draft `OPEN-...` number until first Print/Settle; combined settlement assigns ONE real `bill_number` (`settlement_no`) and gives extra combined rows `CMB-...` (`Bill.fromJson` displays `settlement_no`) |
 | 7 | Step 5 SQL needs Step 3 first | **Fixed** — run order noted in the SQL doc |
-| 8 | After a discounted pre-bill, adding items makes the on-screen running total wrong (settle recalculates correctly) | **OPEN, low** |
+| 8 | After a discounted pre-bill, adding items makes the on-screen running total wrong (settle recalculates correctly) | **Fixed** — `saveOrderWithKot` and `saveSentItemEdits` recompute pre-discount totals from `bill_item`s and clear stale pre-bill discount / `round_off` / `is_printed`; cancelling all sent lines closes the empty bill/cover cleanly |
 | 9 | Numbering fell back to the old format on any error | **Fixed** — only falls back when the SQL is missing; other errors are raised |
 | + | Bug found while fixing #3: lines a reduction did not touch were left out of the new bill total | **Fixed** (covered by tests) |
+| + | Deleted sent line on CANCEL slip & `own_device` UI audit | **Fixed** — `kot_item` now stores `item_name_snapshot` with nullable `bill_item_id` (`ON DELETE SET NULL`), so removed items show as real rows on KDS CANCEL slips; `own_device` audited & covered by `test/own_device_flow_test.dart` (fixed `CartPane` live edit total & wide-screen Back from `✎ Edit`) |
+| + | Re-running Local setup / `media` uploads / `pos_app` MySQL user | **Fixed** — `SetupFlow` reuses matching device registrations (`D1`) and can provision restricted `pos_app` user; `LocalMediaStore` + `media` table (schema v3) support item & avatar image uploads in Local mode |
 
 **Behaviour change:** Counter billing and "Edit sent items" now REQUIRE the Step 5 SQL (they show "Database update needed" otherwise). The old flow keeps working without it.
 
-**Known weakness:** a line removed completely has its `bill_item` deleted, so the CANCEL slip can only name it in the reason text (not as a kitchen item row).
-
-**Not reviewed:** UI files (`tables_screen`, `tables_floor`, `cart_pane`, `table_panel`, dialogs, settings screens), whether `own_device` mode is truly unchanged, the REST backend, `getBills` / reports using the new columns.
+**Not yet reviewed:** the REST backend and live Supabase DB execution (no Postgres available locally).
 
 ---
 
@@ -414,7 +410,9 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 2026-12-07 | Roles & user access coded (preview locked): role and per-user access, manager approval, checks on all screens; not yet tried in a running app |
 | 2026-12-07 | Counter keyboard flow matched to the locked preview: search ready on open, Enter adds the first match, "t2" opens table 2, number keys pick a waiter, Enter starts a new cover; covered by `test/counter_keyboard_test.dart` |
 | 2026-12-07 | Main-system Tables and order screens rebuilt to match `counter_order_flow_preview.html` (wide windows). Admin also sees the figures and All/Occupied/Available filters; other roles see only the preview. Own-device mode and phones unchanged. Keys covered by `test/counter_keys_flow_test.dart`; not yet tried by hand |
-| 2026-12-07 | UI run in a browser with demo data. Open, not yet fixed: a free table with no waiter asks to assign one (preview never asks); Enter does not start a new cover after Esc back to the panel; waiter box says "Keys 1–1" with one waiter; bill box not restyled |
+| 2026-12-07 | UI run in a browser with demo data. Found 4 issues (fixed 2026-12-08): a free table with no waiter asked to assign one; Enter did not start a new cover after Esc back to the panel; waiter box said "Keys 1–1" with one waiter; bill box not restyled |
 | 2026-12-07 | Local MySQL demo seed (`assets/sql/local_demo_seed.sql`), 37 bundled menu images (`assets/images/menu/`), and `AppImage` offline asset rendering added across UI screens; covered by `test/app_image_test.dart` and `test/local/local_demo_seed_test.dart` (372 offline tests pass; 117 live/optional tests skipped) |
 | 2026-12-08 | Main POS Terminal (`ModernPosScreen`) redesigned from `docs/web-view/main_pos_terminal_preview.html`: single-row `PosTopBar` + `MenuTimingSegmentedBar` (`Auto`/Morning/Afternoon/Dinner/`All`), photo/dense/text grid without item-count rebuild blink, `"No matching items"` reset state, `/` + `Enter` first-match add, top-header `Options & Print` (Auto-Print ON) & rights-gated `Discount` (disabled on Quick Bill and across POS screens without discount rights), default CGST/SGST & Cash Change helper with `Hold`/Resume + settlement footer; covered by 13 tests in `test/modern_pos_screen_test.dart` (`flutter test`: 387 passed, 117 skipped; `flutter analyze`: 0 errors/warnings) |
 | 2026-12-08 | Step 11 (Offline + Sync) coded from locked Tab ② of `local_mode_setup_preview.html`: SQLite mirror (`sqflite`/`sqflite_common_ffi`), outbox queue + push/pull `SyncEngine`, `SyncedLocalBackend`, offline bcrypt login (7 days), Common→device numbering fallback, `SyncStatusPill`, `SyncScreen`, `Settings → Devices` tab, offline banners, and 4 s `TablesScreen` polling (`flutter test`: 402 passed, 117 skipped; `flutter analyze`: 0 errors/warnings) |
+| 2026-12-08 | Fixed the 4 Counter UI bugs from the 2026-12-07 browser run: removed free-table waiter prompt (`tables_screen.dart`), restored `＋ New cover` focus when returning via Esc (`counter_table_panel.dart` + `tables_screen.dart`), fixed single-waiter hint to `"Key 1 picks a waiter"` (`waiter_picker_dialog.dart`), and restyled `CounterBillDialog` + paper receipt preview (`counter_bill_dialog.dart` + `counter_style.dart`) to match `counter_order_flow_preview.html` (`flutter test`: 403 passed, 117 skipped; `flutter analyze`: only the 3 old style notes) |
+| 2026-12-08 | Fixed the 6 open §7a & Local mode items: (1) bill numbers now generated at Print/Settle time with one number per combined bill (`OPEN-...`/`CMB-...` drafts + `apply_bill_settlement` + `checkoutCover`/`checkoutTable`); (2) `saveOrderWithKot` & `saveSentItemEdits` recompute from `bill_item`s and clear stale pre-bill discounts, plus cancelling all lines closes the empty cover/sitting; (3) `kot_item.item_name_snapshot` + nullable `bill_item_id` (`ON DELETE SET NULL`, schema v3) keeps removed items on CANCEL slips; (4) `own_device` UI audited & tested (`test/own_device_flow_test.dart`, fixed `CartPane` live edit total & wide-screen Back from `✎ Edit`); (5) `SetupFlow` reuses saved device ID/code on re-setup (`LocalSetup.reuseDevice`); (6) Local `media` table (`LocalMediaStore` + `LocalMediaImageProvider`) + restricted `pos_app` MySQL user (`LocalSetup.provisionAppUser`). Verified: `flutter test` 408 passed, 117 skipped; `flutter analyze` 0 errors/warnings (3 old style notes) |

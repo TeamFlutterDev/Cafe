@@ -109,13 +109,21 @@ void main() {
       test('bill and KOT numbers follow the settings and never skip', () async {
         final n1 = await order([e.cart(e.coffee, e.coffee.variants.first, 1)], tableId: e.tableId);
         final n2 = await order([e.cart(e.coffee, e.coffee.variants.first, 1)], tableId: e.table2Id);
+        // Open bills carry draft numbers until printed or settled.
+        final open1 = (await e.be.getSessionBills(n1.sessionId)).single['bill_number'] as String;
+        final open2 = (await e.be.getSessionBills(n2.sessionId)).single['bill_number'] as String;
+        expect(open1, startsWith('OPEN-'));
+        expect(open2, startsWith('OPEN-'));
+        expect(n1.kotNumber, isNot(n2.kotNumber));
+
+        await e.be.checkoutCover(coverId: n1.coverId, sessionId: n1.sessionId);
+        await e.be.checkoutCover(coverId: n2.coverId, sessionId: n2.sessionId);
         final b1 = (await e.be.getSessionBills(n1.sessionId)).single['bill_number'] as String;
         final b2 = (await e.be.getSessionBills(n2.sessionId)).single['bill_number'] as String;
         expect(b1, isNot(b2));
         expect(b1, startsWith('CAFE'));
         expect(b1.endsWith('1'), isTrue);
         expect(b2.endsWith('2'), isTrue);
-        expect(n1.kotNumber, isNot(n2.kotNumber));
       });
 
       test('a failed save leaves nothing behind and gives the numbers back', () async {
@@ -133,6 +141,8 @@ void main() {
         expect((await e.db.one('SELECT COUNT(*) AS n FROM bill_master'))!['n'], 0);
         expect((await e.db.one('SELECT COUNT(*) AS n FROM kot_master'))!['n'], 0);
         final ok = await order([e.cart(e.coffee, e.coffee.variants.first, 1)]);
+        expect(ok.kotNumber!.endsWith('1'), isTrue, reason: 'KOT number 1 was not used up by the failed save');
+        await e.be.checkoutCover(coverId: ok.coverId, sessionId: ok.sessionId);
         final no = (await e.be.getSessionBills(ok.sessionId)).single['bill_number'] as String;
         expect(no.endsWith('1'), isTrue, reason: 'bill number 1 was not used up by the failed save');
       });
@@ -380,7 +390,7 @@ void main() {
         expect((await e.be.getSessionBills(r.sessionId)).single['print_count'], 3);
       });
 
-      test('combined covers share one settlement number and bill_cover rows', () async {
+      test('combined covers share one settlement number, consume only one bill number, and link bill_cover rows', () async {
         final a = await order([e.cart(e.dosa, e.masala, 1)]);
         final c2 = await e.be.createCover(sessionId: a.sessionId, companyId: e.companyId, coverNumber: 2, pax: 2);
         await order([e.cart(e.coffee, e.coffee.variants.first, 1)], coverId: c2['id'] as String);
@@ -388,12 +398,21 @@ void main() {
         final s2 = await summary(a.sessionId, c2['id'] as String);
         final out = await settle(a.sessionId, [s1, s2], mode: BillSplitMode.combined);
         expect(out.billIds, hasLength(2));
+        expect(out.billNumber.endsWith('1'), isTrue);
         final bills = await e.be.getSessionBills(a.sessionId);
         expect(bills.every((b) => b['status'] == 'paid'), isTrue);
         expect(bills.map((b) => b['settlement_no']).toSet().single, out.billNumber);
+        expect(bills.where((b) => b['bill_number'] == out.billNumber), hasLength(1));
+        expect(bills.where((b) => (b['bill_number'] as String).startsWith('CMB-')), hasLength(1));
         final links = await e.db.rows('SELECT * FROM bill_cover');
         expect(links, hasLength(2));
         expect(await e.be.isTableOccupied(e.tableId), isFalse);
+
+        // Next bill gets sequence 2 (not 3).
+        final next = await order([e.cart(e.dosa, e.masala, 1)], tableId: e.table2Id);
+        final nextSum = await summary(next.sessionId, next.coverId);
+        final out2 = await settle(next.sessionId, [nextSum]);
+        expect(out2.billNumber.endsWith('2'), isTrue);
       });
 
       test('a cover someone already settled stops the whole settlement', () async {
@@ -471,7 +490,7 @@ void main() {
         expect((await e.be.getSessionBills(r.sessionId)).single['total_amount'], 90.0);
       });
 
-      test('removing a line completely deletes it and names it on the slip', () async {
+      test('removing a line completely keeps a named item on the CANCEL slip', () async {
         final r = await order([e.cart(e.coffee, e.coffee.variants.first, 2), e.cart(e.dosa, e.masala, 1)]);
         final cover = await summary(r.sessionId, r.coverId);
         final coffeeLine = cover.rawLines.firstWhere((l) => l.name.contains('Coffee'));
@@ -479,9 +498,11 @@ void main() {
         final items = await e.be.getDetailedItemsForSession(r.sessionId);
         expect(items.map((i) => i['item_name']), ['Masala Dosa']);
         expect(await stockOf(milk), 1000);
-        final slip = (await e.db.rows("SELECT cancel_reason FROM kot_master WHERE kind = 'cancel'")).single;
-        expect(slip['cancel_reason'], contains('Out of milk'));
-        expect(slip['cancel_reason'], contains('Filter Coffee'));
+        final kots = await e.be.getActiveKots(e.companyId);
+        final cancelKot = KotMaster.fromJson(kots.firstWhere((k) => k['kind'] == 'cancel'));
+        expect(cancelKot.cancelReason, 'Out of milk');
+        expect(cancelKot.items.single.itemNameSnapshot, contains('Filter Coffee'));
+        expect(cancelKot.items.single.qty, 2);
         expect((await e.be.getSessionBills(r.sessionId)).single['total_amount'], 105.0);
       });
 

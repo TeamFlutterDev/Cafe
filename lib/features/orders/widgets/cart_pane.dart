@@ -71,12 +71,37 @@ class CartPane extends StatelessWidget {
     return a + ci.total * rate / 100;
   });
 
+  /// Live sent total reflecting any pending [editedSentQty] adjustments.
+  static double effectiveSentTotal({
+    required List<CoverLine> sent,
+    required double sentTotal,
+    required Map<String, int> editedSentQty,
+    SentItemDiff? sentDiff,
+  }) {
+    if (sentDiff == null || !sentDiff.hasChanges || sent.isEmpty) {
+      return sentTotal;
+    }
+    final origSub = sent.fold<double>(0, (a, l) => a + l.amount);
+    if (origSub <= 0) return sentTotal;
+    final newSub = sent.fold<double>(
+      0,
+      (a, l) => a + (editedSentQty[l.mergeKey] ?? l.qty).clamp(0, 999) * l.rate,
+    );
+    return sentTotal * (newSub / origSub);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final count = cart.fold<int>(0, (a, ci) => a + ci.qty);
     final subtotal = cart.fold<double>(0, (a, ci) => a + ci.total);
     final tax = taxOf(cart);
+    final displaySentTotal = effectiveSentTotal(
+      sent: sent,
+      sentTotal: sentTotal,
+      editedSentQty: editedSentQty,
+      sentDiff: sentDiff,
+    );
 
     return Material(
       color: s.panel,
@@ -222,10 +247,16 @@ class CartPane extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (sentTotal > 0) _total(s, 'Already sent', sentTotal),
+                  if (sentTotal > 0 || displaySentTotal > 0)
+                    _total(s, 'Already sent', displaySentTotal),
                   _total(s, 'New items', subtotal),
                   if (tax > 0) _total(s, 'GST on new items', tax),
-                  _total(s, 'Total', sentTotal + subtotal + tax, big: true),
+                  _total(
+                    s,
+                    'Total',
+                    displaySentTotal + subtotal + tax,
+                    big: true,
+                  ),
                   const SizedBox(height: 10),
                   _primaryActionButton(s, count),
                   const SizedBox(height: 8),

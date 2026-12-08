@@ -107,7 +107,18 @@ void main() {
             waiterMode: WaiterMode.mainSystem,
           ),
         ),
-        companyUsersProvider.overrideWith((ref, id) async => <UserProfile>[]),
+        companyUsersProvider.overrideWith(
+          (ref, id) async => [
+            UserProfile(
+              id: 'w1',
+              companyId: 'c1',
+              role: 'waiter',
+              fullName: 'Ravi',
+              employeeCode: 'W1',
+              isWaiterEligible: true,
+            ),
+          ],
+        ),
         companyProvider.overrideWith((ref, id) async => null),
         allItemsProvider.overrideWith((ref, id) async => [_coffee]),
         menuTimingProvider.overrideWith(
@@ -164,7 +175,14 @@ void main() {
     expect(find.byType(OrderComposerScreen), findsOneWidget);
     expect(find.text('T5 · Cover 2'), findsOneWidget);
 
-    // Esc goes back to the panel, Esc again closes it.
+    // Esc goes back to the panel, Enter starts a new cover again, Esc returns,
+    // and Esc closes the panel.
+    await key(LogicalKeyboardKey.escape);
+    expect(find.byType(OrderComposerScreen), findsNothing);
+    expect(find.byType(CounterTablePanel), findsOneWidget);
+    await key(LogicalKeyboardKey.enter);
+    expect(find.byType(OrderComposerScreen), findsOneWidget);
+    expect(find.text('T5 · Cover 2'), findsOneWidget);
     await key(LogicalKeyboardKey.escape);
     expect(find.byType(OrderComposerScreen), findsNothing);
     expect(find.byType(CounterTablePanel), findsOneWidget);

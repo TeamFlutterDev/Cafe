@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
 import '../../models/master_lists.dart';
@@ -1405,26 +1406,36 @@ class SupabaseService {
   }) async {
     final bills = await client
         .from('bill_master')
-        .select('id, total_amount')
+        .select('id, company_id, bill_number, total_amount')
         .eq('cover_id', coverId)
         .eq('status', 'open')
         .limit(1);
     if ((bills as List).isEmpty) throw Exception('No open bill for this cover');
 
     final billId = bills[0]['id'] as String;
+    final companyId = bills[0]['company_id'] as String?;
+    final currentBillNo = bills[0]['bill_number']?.toString();
     final rawTotal = (bills[0]['total_amount'] as num?)?.toDouble() ?? 0.0;
     final discountAmount = rawTotal * (discountPercent / 100);
     final finalTotal = rawTotal - discountAmount;
     final now = DateTime.now();
 
+    final billMeta = (isDraftBillNumber(currentBillNo) && companyId != null)
+        ? await _generateBillNumberMeta(companyId)
+        : null;
+
     await Future.wait([
-      client.from('bill_master').update({
+      _updateBillMasterRow(billId, {
         'status': 'paid',
         'payment_mode': paymentMode.toLowerCase(),
         'discount_amount': discountAmount,
         'total_amount': finalTotal,
         'bill_date': now.toIso8601String(),
-      }).eq('id', billId),
+        if (billMeta != null) 'bill_number': billMeta.billNumber,
+        if (billMeta?.fy != null) 'fy': billMeta!.fy,
+        if (billMeta?.businessDate != null)
+          'business_date': billMeta!.businessDate,
+      }),
       updateCoverStatus(coverId, 'billed'),
     ]);
 
@@ -2034,18 +2045,28 @@ class SupabaseService {
     final billId = billData['id'] as String?;
     if (billId == null) throw Exception('No open bill found for this table');
 
+    final companyId = billData['company_id'] as String?;
+    final currentBillNo = billData['bill_number']?.toString();
     final rawTotal = (billData['total_amount'] as num?)?.toDouble() ?? 0.0;
     final discountAmount = rawTotal * (discountPercent / 100);
     final finalTotal = rawTotal - discountAmount;
     final now = DateTime.now();
 
-    await client.from('bill_master').update({
+    final billMeta = (isDraftBillNumber(currentBillNo) && companyId != null)
+        ? await _generateBillNumberMeta(companyId)
+        : null;
+
+    await _updateBillMasterRow(billId, {
       'status': 'paid',
       'payment_mode': paymentMode.toLowerCase(),
       'discount_amount': discountAmount,
       'total_amount': finalTotal,
       'bill_date': now.toIso8601String(),
-    }).eq('id', billId);
+      if (billMeta != null) 'bill_number': billMeta.billNumber,
+      if (billMeta?.fy != null) 'fy': billMeta!.fy,
+      if (billMeta?.businessDate != null)
+        'business_date': billMeta!.businessDate,
+    });
 
     await client.from('table_session').update({
       'status': 'billed',
@@ -2170,7 +2191,7 @@ class SupabaseService {
     // 3. Reuse existing open bill for this cover, or create new one
     final existingBills = await client
         .from('bill_master')
-        .select('id, subtotal, cgst_amount, sgst_amount, total_amount')
+        .select('id')
         .eq('table_session_id', sessionId)
         .eq('cover_id', effectiveCoverId)
         .eq('status', 'open')
@@ -2179,20 +2200,36 @@ class SupabaseService {
     String billId;
     if ((existingBills as List).isNotEmpty) {
       billId = existingBills[0]['id'] as String;
-      final prevSubtotal = (existingBills[0]['subtotal'] as num).toDouble();
-      final prevCgst = (existingBills[0]['cgst_amount'] as num).toDouble();
-      final prevSgst = (existingBills[0]['sgst_amount'] as num).toDouble();
+      // Recompute pre-discount totals from existing bill lines + new items so
+      // any earlier discounted pre-bill does not leave stale totals or taxes.
+      final existingLines = await client
+          .from('bill_item')
+          .select('gross_amount, cgst_amount, sgst_amount')
+          .eq('bill_id', billId);
+      var prevSub = 0.0, prevCgst = 0.0, prevSgst = 0.0;
+      for (final r in existingLines as List) {
+        prevSub += (r['gross_amount'] as num?)?.toDouble() ?? 0.0;
+        prevCgst += (r['cgst_amount'] as num?)?.toDouble() ?? 0.0;
+        prevSgst += (r['sgst_amount'] as num?)?.toDouble() ?? 0.0;
+      }
+      final newSub = prevSub + subtotal;
+      final newCgst = prevCgst + totalCgst;
+      final newSgst = prevSgst + totalSgst;
       await _updateBillMasterRow(billId, {
-        'subtotal': prevSubtotal + subtotal,
-        'taxable_amount': prevSubtotal + subtotal,
-        'cgst_amount': prevCgst + totalCgst,
-        'sgst_amount': prevSgst + totalSgst,
-        'total_amount':
-            prevSubtotal + subtotal + prevCgst + totalCgst + prevSgst + totalSgst,
+        'subtotal': newSub,
+        'taxable_amount': newSub,
+        'cgst_amount': newCgst,
+        'sgst_amount': newSgst,
+        'discount_amount': 0,
+        'discount_type': null,
+        'discount_value': null,
+        'net_sales': null,
+        'round_off': 0,
+        'total_amount': newSub + newCgst + newSgst,
         'is_printed': false,
       });
     } else {
-      final billMeta = await _generateBillNumberMeta(companyId);
+      final placeholderNo = draftBillNumber(const Uuid().v4());
       final bill = await _insertBillMasterRow({
         'company_id': companyId,
         'billed_by': openedBy,
@@ -2201,7 +2238,7 @@ class SupabaseService {
         'table_id': tableId,
         if (tableName != null) 'table_name': tableName,
         'pax': pax < 1 ? 1 : pax,
-        'bill_number': billMeta.billNumber,
+        'bill_number': placeholderNo,
         'bill_type': 'dine_in',
         'subtotal': subtotal,
         'discount_amount': 0,
@@ -2216,9 +2253,6 @@ class SupabaseService {
         // (which filter/sort on bill_date); refined to the payment time
         // on checkout below.
         'bill_date': DateTime.now().toIso8601String(),
-        if (billMeta.fy != null) 'fy': billMeta.fy,
-        if (billMeta.businessDate != null)
-          'business_date': billMeta.businessDate,
         if (waiterId != null) 'waiter_id': waiterId,
         if (waiterName != null) 'waiter_name': waiterName,
       });
@@ -2326,9 +2360,6 @@ class SupabaseService {
     final cleanReason = (cancelReason ?? '').trim().isEmpty
         ? 'Cancelled'
         : cancelReason!.trim();
-    final fullReason = plan.removedDescriptions.isEmpty
-        ? cleanReason
-        : '$cleanReason · Removed: ${plan.removedDescriptions.join(', ')}';
 
     double r2(double v) => double.parse(v.toStringAsFixed(2));
 
@@ -2359,11 +2390,12 @@ class SupabaseService {
           if (plan.hasCancel)
             'p_cancel_kot': {
               'kot_number': cancelKotNo,
-              'cancel_reason': fullReason,
+              'cancel_reason': cleanReason,
               'items': [
                 for (final i in plan.cancelItems)
                   {
-                    'bill_item_id': i.billItemId,
+                    'bill_item_id': i.billItemId ?? '',
+                    'item_name_snapshot': i.itemName,
                     'qty': i.qty,
                     'notes': cleanReason,
                   },
@@ -2374,7 +2406,11 @@ class SupabaseService {
               'kot_number': addKotNo,
               'items': [
                 for (final i in plan.addItems)
-                  {'bill_item_id': i.billItemId, 'qty': i.qty},
+                  {
+                    'bill_item_id': i.billItemId ?? '',
+                    'item_name_snapshot': i.itemName,
+                    'qty': i.qty,
+                  },
               ],
             },
           'p_bill': {
@@ -2461,16 +2497,31 @@ class SupabaseService {
     String? displayBillNumber;
 
     for (final group in groups) {
-      final firstCoverId = group.covers.first.cover.id;
-      final firstRow = billByCover[firstCoverId];
-      if (firstRow == null) {
-        throw Exception(
-          'No open bill found for ${group.covers.first.displayName}',
-        );
+      // Reuse an already-printed bill number in the group if one exists,
+      // otherwise generate exactly ONE real bill number for this group.
+      Map<String, dynamic>? numberedRow;
+      for (final c in group.covers) {
+        final row = billByCover[c.cover.id];
+        if (row == null) {
+          throw Exception('No open bill found for ${c.displayName}');
+        }
+        if (!isDraftBillNumber(row['bill_number']?.toString())) {
+          numberedRow = row;
+          break;
+        }
       }
-      final primaryBillNo = (firstRow['bill_number'] as String? ?? '').trim();
+      final firstRow = billByCover[group.covers.first.cover.id]!;
+      final String primaryBillNo;
+      final String primaryBillId;
+      if (numberedRow != null) {
+        primaryBillNo = (numberedRow['bill_number'] as String).trim();
+        primaryBillId = numberedRow['id'] as String;
+      } else {
+        final meta = await _generateBillNumberMeta(companyId);
+        primaryBillNo = meta.billNumber;
+        primaryBillId = firstRow['id'] as String;
+      }
       displayBillNumber ??= primaryBillNo;
-      final primaryBillId = firstRow['id'] as String;
       final settlementNo = group.isCombined && primaryBillNo.isNotEmpty
           ? primaryBillNo
           : null;
@@ -2482,9 +2533,17 @@ class SupabaseService {
         }
         final billId = row['id'] as String;
         affectedBillIds.add(billId);
+        final isPrimary = billId == primaryBillId;
+        final existingNo = row['bill_number']?.toString();
+        final assignedBillNo = isPrimary
+            ? primaryBillNo
+            : (isDraftBillNumber(existingNo)
+                ? draftBillNumber(billId, combined: true)
+                : existingNo!);
 
         updates.add({
           'id': billId,
+          'bill_number': assignedBillNo,
           if (!printOnly) 'status': 'paid',
           if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
           if (!printOnly) 'billed_by': billedBy,

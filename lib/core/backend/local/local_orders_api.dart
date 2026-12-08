@@ -1,4 +1,5 @@
 import '../../../models/company_settings.dart';
+import '../../../models/counter_billing.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
 import '../../local/local_db.dart';
@@ -285,17 +286,31 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     double discountPercent = 0,
   }) => db.transaction((tx) async {
     final bill = await tx.one(
-      "SELECT id, total_amount FROM bill_master WHERE cover_id = :c AND status = 'open' LIMIT 1 FOR UPDATE",
+      "SELECT id, company_id, bill_number, total_amount FROM bill_master WHERE cover_id = :c AND status = 'open' LIMIT 1 FOR UPDATE",
       {'c': coverId},
     );
     if (bill == null) throw Exception('No open bill for this cover');
     final raw = (bill['total_amount'] as num?)?.toDouble() ?? 0.0;
     final discount = raw * (discountPercent / 100);
     final now = DateTime.now().toUtc();
-    await tx.exec(
-      "UPDATE bill_master SET status = 'paid', payment_mode = :m, discount_amount = :d, "
-      'total_amount = :t, bill_date = :n WHERE id = :id',
-      {'m': paymentMode.toLowerCase(), 'd': discount, 't': raw - discount, 'n': now, 'id': bill['id']},
+    final billNo = isDraftBillNumber(bill['bill_number'] as String?)
+        ? await allocateBillNumber(tx, bill['company_id'] as String)
+        : null;
+    await db.updateWhere(
+      'bill_master',
+      {
+        'status': 'paid',
+        'payment_mode': paymentMode.toLowerCase(),
+        'discount_amount': discount,
+        'total_amount': raw - discount,
+        'bill_date': now,
+        if (billNo != null) 'bill_number': billNo.number,
+        if (billNo != null) 'fy': billNo.fy,
+        if (billNo != null) 'business_date': billNo.businessDate,
+      },
+      'id = :id',
+      {'id': bill['id']},
+      via: tx,
     );
     await tx.exec("UPDATE table_cover SET status = 'billed' WHERE id = :c", {'c': coverId});
     await tx.exec(
@@ -422,26 +437,39 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
 
     // 4. The cover's open bill: add to it, or open one.
     final existingBill = await tx.one(
-      "SELECT id, subtotal, cgst_amount, sgst_amount FROM bill_master "
+      "SELECT id FROM bill_master "
       "WHERE table_session_id = :s AND cover_id = :c AND status = 'open' LIMIT 1 FOR UPDATE",
       {'s': sessionId, 'c': effectiveCoverId},
     );
     String billId;
     if (existingBill != null) {
       billId = existingBill['id'] as String;
-      final sub = (existingBill['subtotal'] as num).toDouble() + subtotal;
-      final cgst = (existingBill['cgst_amount'] as num).toDouble() + totalCgst;
-      final sgst = (existingBill['sgst_amount'] as num).toDouble() + totalSgst;
+      // Recompute from stored lines + new lines so an earlier discounted
+      // pre-bill never leaves stale taxes or totals behind.
+      final sumRow = await tx.one(
+        'SELECT COALESCE(SUM(gross_amount), 0) AS s, '
+        'COALESCE(SUM(cgst_amount), 0) AS c, '
+        'COALESCE(SUM(sgst_amount), 0) AS g '
+        'FROM bill_item WHERE bill_id = :b',
+        {'b': billId},
+      );
+      final sub = ((sumRow?['s'] as num?)?.toDouble() ?? 0.0) + subtotal;
+      final cgst = ((sumRow?['c'] as num?)?.toDouble() ?? 0.0) + totalCgst;
+      final sgst = ((sumRow?['g'] as num?)?.toDouble() ?? 0.0) + totalSgst;
       await db.updateWhere('bill_master', {
         'subtotal': sub,
         'taxable_amount': sub,
         'cgst_amount': cgst,
         'sgst_amount': sgst,
+        'discount_amount': 0,
+        'discount_type': null,
+        'discount_value': null,
+        'net_sales': null,
+        'round_off': 0,
         'total_amount': sub + cgst + sgst,
         'is_printed': false,
       }, 'id = :id', {'id': billId}, via: tx);
     } else {
-      final billNo = await allocateBillNumber(tx, companyId);
       billId = newId();
       await db.save('bill_master', {
         'id': billId,
@@ -452,7 +480,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'table_id': tableId,
         'table_name': tableName,
         'pax': pax < 1 ? 1 : pax,
-        'bill_number': billNo.number,
+        'bill_number': draftBillNumber(billId),
         'bill_type': 'dine_in',
         'subtotal': subtotal,
         'discount_amount': 0,
@@ -464,8 +492,6 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'payment_mode': 'cash',
         'status': 'open',
         'bill_date': DateTime.now().toUtc(),
-        'fy': billNo.fy,
-        'business_date': billNo.businessDate,
         'waiter_id': waiterId,
         'waiter_name': waiterName,
       }, via: tx);
@@ -498,6 +524,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'id': kotItemId,
         'kot_id': kotId,
         'bill_item_id': line['id'],
+        'item_name_snapshot': line['item_name_snapshot'],
         'qty': line['_cart_qty'],
         'notes': line['notes'],
         'status': 'pending',
@@ -526,8 +553,9 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     );
     if (kots.isEmpty) return const [];
     final items = await rowsIn(
-      'SELECT ki.*, bi.item_name_snapshot AS _name FROM kot_item ki '
-      'LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id WHERE ki.kot_id IN ({in})',
+      'SELECT ki.*, COALESCE(ki.item_name_snapshot, bi.item_name_snapshot) AS _name '
+      'FROM kot_item ki LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id '
+      'WHERE ki.kot_id IN ({in})',
       [for (final k in kots) k['id'] as String],
     );
     final byKot = <String, List<Map<String, dynamic>>>{};

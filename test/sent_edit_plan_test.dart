@@ -37,14 +37,16 @@ void main() {
       expect(plan.sgst, 2.5);
     });
 
-    test('removing everything deletes the row and names it in the slip', () {
+    test('removing everything deletes the row and keeps a named cancel item', () {
       final plan = planSentItemEdits(
         originalRawLines: [line('a', 2)],
         targetQtyByMergeKey: {line('a', 2).mergeKey: 0},
       );
       expect(plan.deleteIds, ['a']);
       expect(plan.updates, isEmpty);
-      expect(plan.cancelItems, isEmpty);
+      expect(plan.cancelItems.single.billItemId, isNull);
+      expect(plan.cancelItems.single.itemName, 'Masala Dosa');
+      expect(plan.cancelItems.single.qty, 2);
       expect(plan.removedDescriptions, ['2x Masala Dosa']);
       expect(plan.subtotal, 0);
     });

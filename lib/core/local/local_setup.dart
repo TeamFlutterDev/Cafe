@@ -252,6 +252,113 @@ class LocalSetup {
     throw const LocalDbException('Could not get a device code. Try again.');
   }
 
+  /// Reuses an existing device row when re-running setup on the same PC/phone
+  /// so its bill prefix (`D1` / `P1`) stays unchanged.
+  static Future<RegisteredDevice> reuseDevice(
+    LocalDb db, {
+    required String deviceId,
+    required String name,
+    String platform = 'unknown',
+    String? appVersion,
+  }) async {
+    final label = name.trim();
+    if (label.isEmpty) throw const LocalDbException('Give this device a name.');
+    final existing = await db.one(
+      'SELECT id, device_code FROM devices WHERE id = :id',
+      {'id': deviceId},
+    );
+    if (existing == null) {
+      throw const LocalDbException('That device is no longer registered.');
+    }
+    await db.updateWhere(
+      'devices',
+      {
+        'name': label,
+        'platform': platform,
+        'last_seen_at': DateTime.now().toUtc(),
+        if (appVersion != null) 'app_version': appVersion,
+      },
+      'id = :id',
+      {'id': deviceId},
+    );
+    return RegisteredDevice(
+      id: deviceId,
+      code: existing['device_code'] as String,
+      name: label,
+    );
+  }
+
+  /// Creates or updates the restricted daily MySQL user (e.g. `pos_app`) with
+  /// `SELECT`, `INSERT`, `UPDATE` on the restaurant database and `DELETE` only
+  /// on editable non-ledger tables (no `DROP`/`ALTER`/`CREATE` or deleting
+  /// finalized bills/KOTs/stock ledger). Returns the restricted [LocalDbConfig].
+  static Future<LocalDbConfig> provisionAppUser(
+    LocalDb db, {
+    required LocalDbConfig adminConfig,
+    String appUser = 'pos_app',
+    required String appPassword,
+  }) async {
+    final user = appUser.trim();
+    final database = adminConfig.database.trim();
+    final ident = RegExp(r'^[a-zA-Z0-9_]+$');
+    if (!ident.hasMatch(user)) {
+      throw const LocalDbException(
+        'App MySQL user name may contain only letters, numbers, and underscores.',
+      );
+    }
+    if (!ident.hasMatch(database)) {
+      throw const LocalDbException('Invalid database name.');
+    }
+    if (appPassword.length < 6) {
+      throw const LocalDbException(
+        'The restricted app MySQL password needs at least 6 characters.',
+      );
+    }
+    final escapedPw = appPassword.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
+
+    const deletableTables = [
+      'bill_item',
+      'table_cover',
+      'item_menu_session',
+      'printer',
+      'printer_route',
+      'variant_recipe',
+      'item_master',
+      'item_variant',
+    ];
+
+    for (final host in const ['localhost', '%']) {
+      await db.exec(
+        "CREATE USER IF NOT EXISTS '$user'@'$host' IDENTIFIED BY '$escapedPw'",
+      );
+      await db.exec(
+        "ALTER USER '$user'@'$host' IDENTIFIED BY '$escapedPw'",
+      );
+      await db.exec(
+        "GRANT SELECT, INSERT, UPDATE ON `$database`.* TO '$user'@'$host'",
+      );
+      for (final table in deletableTables) {
+        await db.exec(
+          "GRANT DELETE ON `$database`.`$table` TO '$user'@'$host'",
+        );
+      }
+    }
+    await db.exec('FLUSH PRIVILEGES');
+
+    final restrictedConfig = adminConfig.copyWith(
+      user: user,
+      password: appPassword,
+    );
+    // Verify the new restricted login works immediately before saving it.
+    final verifyDb = LocalDb(restrictedConfig, poolSize: 1);
+    try {
+      await verifyDb.one('SELECT 1 AS ok');
+    } finally {
+      await verifyDb.close();
+    }
+    return restrictedConfig;
+  }
+
   /// Marks the device as seen (shown on the devices list).
   static Future<void> touchDevice(LocalDb db, String deviceId, {String? appVersion}) =>
       db.updateWhere(
