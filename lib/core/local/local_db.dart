@@ -441,6 +441,16 @@ class LocalDb implements SqlRunner {
 
   final Map<String, Set<String>> _columns = {};
 
+  /// True when MySQL's `information_schema.COLUMNS.EXTRA` marks a computed
+  /// generated column (`VIRTUAL GENERATED` / `STORED GENERATED`). Must not
+  /// match `DEFAULT_GENERATED`, which MySQL 8 emits for `DEFAULT CURRENT_TIMESTAMP`.
+  @visibleForTesting
+  static bool isGeneratedExtra(String? extra) {
+    final upper = (extra ?? '').toUpperCase();
+    return upper.contains('VIRTUAL GENERATED') ||
+        upper.contains('STORED GENERATED');
+  }
+
   /// Writable columns of [table] (generated columns excluded).
   Future<Set<String>> writableColumns(String table, {SqlRunner? via}) async {
     final cached = _columns[table];
@@ -452,8 +462,7 @@ class LocalDb implements SqlRunner {
     );
     final cols = {
       for (final r in rows)
-        if (!(r['extra'] as String? ?? '').toUpperCase().contains('GENERATED'))
-          r['name'] as String,
+        if (!isGeneratedExtra(r['extra'] as String?)) r['name'] as String,
     };
     return _columns[table] = cols;
   }

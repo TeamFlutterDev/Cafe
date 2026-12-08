@@ -13,10 +13,14 @@ class AppTheme {
       primary: AppColors.primaryAmber,
       onPrimary: Colors.black,
       primaryContainer: AppColors.primaryAmber.withValues(alpha: 0.2),
+      onPrimaryContainer: AppColors.primaryAmber,
       secondary: AppColors.accentTeal,
       onSecondary: Colors.white,
+      secondaryContainer: AppColors.accentTeal.withValues(alpha: 0.25),
+      onSecondaryContainer: AppColors.textWhite,
       surface: AppColors.darkSurface,
       onSurface: AppColors.textWhite,
+      onSurfaceVariant: AppColors.textWhiteMuted,
       error: AppColors.error,
       outline: AppColors.darkBorder,
     );
@@ -96,14 +100,14 @@ class AppTheme {
         color: AppColors.darkBorder.withValues(alpha: 0.3),
         thickness: 1,
       ),
-      chipTheme: ChipThemeData(
+      chipTheme: _buildChipTheme(
         backgroundColor: AppColors.darkCard,
         selectedColor: AppColors.primaryAmber.withValues(alpha: 0.2),
-        labelStyle: GoogleFonts.inter(fontSize: 13),
-        side: BorderSide(color: AppColors.darkBorder.withValues(alpha: 0.3)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        disabledColor: AppColors.darkCard.withValues(alpha: 0.5),
+        borderColor: AppColors.darkBorder.withValues(alpha: 0.3),
+        textColor: AppColors.textWhite,
+        mutedColor: AppColors.textWhiteMuted,
+        selectedTextColor: AppColors.primaryAmber,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.darkSurface,
@@ -134,10 +138,14 @@ class AppTheme {
       primary: AppColors.primaryOrange,
       onPrimary: Colors.white,
       primaryContainer: AppColors.primaryOrange.withValues(alpha: 0.1),
+      onPrimaryContainer: const Color(0xFFC44500),
       secondary: AppColors.accentTeal,
       onSecondary: Colors.white,
+      secondaryContainer: AppColors.accentTeal.withValues(alpha: 0.15),
+      onSecondaryContainer: const Color(0xFF004D40),
       surface: AppColors.lightSurface,
       onSurface: AppColors.textDark,
+      onSurfaceVariant: AppColors.textDarkMuted,
       error: AppColors.error,
       outline: AppColors.lightBorder,
     );
@@ -217,14 +225,14 @@ class AppTheme {
         color: AppColors.lightBorder.withValues(alpha: 0.4),
         thickness: 1,
       ),
-      chipTheme: ChipThemeData(
+      chipTheme: _buildChipTheme(
         backgroundColor: AppColors.lightCard,
         selectedColor: AppColors.primaryOrange.withValues(alpha: 0.15),
-        labelStyle: GoogleFonts.inter(fontSize: 13),
-        side: BorderSide(color: AppColors.lightBorder.withValues(alpha: 0.4)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        disabledColor: AppColors.lightBorder.withValues(alpha: 0.25),
+        borderColor: AppColors.lightBorder.withValues(alpha: 0.4),
+        textColor: AppColors.textDark,
+        mutedColor: AppColors.textDarkMuted,
+        selectedTextColor: const Color(0xFFC44500),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.lightSurface,
@@ -245,6 +253,54 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
         ),
         behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // ─── CHIP THEME ─────────────────────────────────────────
+  /// Explicit foreground/checkmark colors for chips in all states (enabled,
+  /// selected, disabled) so label text never falls back to a null/white color.
+  static ChipThemeData _buildChipTheme({
+    required Color backgroundColor,
+    required Color selectedColor,
+    required Color disabledColor,
+    required Color borderColor,
+    required Color textColor,
+    required Color mutedColor,
+    required Color selectedTextColor,
+  }) {
+    Color resolveLabel(Set<WidgetState> states) {
+      if (states.contains(WidgetState.selected)) {
+        return states.contains(WidgetState.disabled)
+            ? selectedTextColor.withValues(alpha: 0.75)
+            : selectedTextColor;
+      }
+      if (states.contains(WidgetState.disabled)) {
+        return mutedColor;
+      }
+      return textColor;
+    }
+
+    return ChipThemeData(
+      backgroundColor: backgroundColor,
+      selectedColor: selectedColor,
+      disabledColor: disabledColor,
+      labelStyle: GoogleFonts.inter(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: WidgetStateColor.resolveWith(resolveLabel),
+      ),
+      secondaryLabelStyle: GoogleFonts.inter(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith(resolveLabel),
+      ),
+      checkmarkColor: selectedTextColor,
+      deleteIconColor: mutedColor,
+      iconTheme: IconThemeData(color: textColor, size: 18),
+      side: BorderSide(color: borderColor),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
       ),
     );
   }
