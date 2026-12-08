@@ -502,8 +502,7 @@ class PosMenuToolbar extends StatelessWidget {
                     if (showGroups) ...[
                       Expanded(child: groupStrip),
                       const SizedBox(width: 10),
-                    ] else
-                      const Spacer(),
+                    ],
                     searchCluster,
                   ],
                 )
