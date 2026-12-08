@@ -13,10 +13,12 @@ import '../sync/sync_widgets.dart';
 import '../../models/models.dart';
 import '../../models/sales_report.dart';
 import '../../models/waiter.dart';
+import '../../providers/cash_register_provider.dart';
 import '../../providers/providers.dart';
 import 'report_data.dart';
 import 'report_pdf.dart';
 import 'widgets/bills_style.dart';
+import 'widgets/opening_closing_report_view.dart';
 import 'widgets/report_file.dart';
 import 'widgets/sales_report_parts.dart';
 import 'widgets/table_report_view.dart';
@@ -36,6 +38,7 @@ class SalesReportsScreen extends ConsumerStatefulWidget {
 
 class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
   ReportTab _tab = ReportTab.waiter;
+  bool _showRegisterReport = false;
   ReportPreset _preset = ReportPreset.thisMonth;
   DateTimeRange? _custom;
 
@@ -132,6 +135,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
     ReportPrintData printData() => ReportPrintData(
       tab: _tab,
       companyName: company?.companyName ?? 'Reports',
+      logoUrl: company?.logoUrl,
       rangeNote: note,
       range: range,
       bills: shown ?? const [],
@@ -153,24 +157,34 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => ref.invalidate(reportBillsProvider(query)),
+            onPressed: () {
+              if (_showRegisterReport) {
+                ref
+                    .read(cashRegisterProvider(widget.companyId).notifier)
+                    .load();
+              } else {
+                ref.invalidate(reportBillsProvider(query));
+              }
+            },
           ),
-          IconButton(
-            tooltip: 'Print',
-            icon: const Icon(Icons.print_rounded),
-            onPressed: hasData
-                ? () async {
-                    if (!await ensureAccess(context, 'rep.export')) return;
-                    if (!mounted) return;
-                    await showReportPrintDialog(this.context, printData());
-                  }
-                : null,
-          ),
-          IconButton(
-            tooltip: 'Excel',
-            icon: const Icon(Icons.file_download_rounded),
-            onPressed: hasData ? () => _exportExcel(printData()) : null,
-          ),
+          if (!_showRegisterReport) ...[
+            IconButton(
+              tooltip: 'Print',
+              icon: const Icon(Icons.print_rounded),
+              onPressed: hasData
+                  ? () async {
+                      if (!await ensureAccess(context, 'rep.export')) return;
+                      if (!mounted) return;
+                      await showReportPrintDialog(this.context, printData());
+                    }
+                  : null,
+            ),
+            IconButton(
+              tooltip: 'Excel',
+              icon: const Icon(Icons.file_download_rounded),
+              onPressed: hasData ? () => _exportExcel(printData()) : null,
+            ),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -185,11 +199,25 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                   'Reports: showing this device only until the server is back.',
             ),
             const SizedBox(height: 8),
-            ChipPicker<ReportTab>(
-              options: {for (final v in ReportTab.values) v: v.title},
-              selected: _tab,
-              onSelected: (v) => setState(() => _tab = v),
+            ChipPicker<String>(
+              options: {
+                for (final v in ReportTab.values) v.name: v.title,
+                'register': 'Opening & Closing',
+              },
+              selected: _showRegisterReport ? 'register' : _tab.name,
+              onSelected: (v) => setState(() {
+                if (v == 'register') {
+                  _showRegisterReport = true;
+                } else {
+                  _showRegisterReport = false;
+                  _tab = ReportTab.values.firstWhere((t) => t.name == v);
+                }
+              }),
             ),
+            if (_showRegisterReport) ...[
+              const SizedBox(height: 14),
+              OpeningClosingReportView(companyId: widget.companyId),
+            ] else ...[
             const SizedBox(height: 12),
             ChipPicker<ReportPreset>(
               options: {for (final v in ReportPreset.values) v: v.label},
@@ -247,6 +275,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                 'saved on the bill. Bills not yet settled are not counted.',
                 style: TextStyle(fontSize: 12, color: t.muted),
               ),
+            ],
             ],
           ],
         ),

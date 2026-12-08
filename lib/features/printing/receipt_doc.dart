@@ -4,10 +4,47 @@
 /// same document into their own output, so they can never disagree.
 library;
 
+import 'dart:typed_data';
+
 enum ReceiptAlign { left, center, right }
 
 sealed class ReceiptLine {
   const ReceiptLine();
+}
+
+/// Restaurant logo shown at the top of a bill.
+final class LogoLine extends ReceiptLine {
+  const LogoLine({this.logoUrl, this.bytes, this.heightPx = 56});
+
+  final String? logoUrl;
+  final Uint8List? bytes;
+  final double heightPx;
+}
+
+/// Pre-rendered monochrome (1-bit ESC/POS `GS v 0`) + optional PNG raster row
+/// used for logos and Tamil / non-Latin text on thermal printers.
+final class RasterLine extends ReceiptLine {
+  const RasterLine({
+    required this.widthPx,
+    required this.heightPx,
+    required this.monoBytes,
+    this.pngBytes,
+    this.align = ReceiptAlign.center,
+    this.label,
+  });
+
+  final int widthPx;
+  final int heightPx;
+
+  /// Packed 1-bit MSB-first rows, `ceil(widthPx / 8) * heightPx` bytes.
+  final Uint8List monoBytes;
+
+  /// Optional PNG bytes used by PDF/preview renderers.
+  final Uint8List? pngBytes;
+  final ReceiptAlign align;
+
+  /// Plain-text description for diagnostics / tests.
+  final String? label;
 }
 
 /// A line (or several, when long) of text.

@@ -44,6 +44,7 @@ class PrinterConfig {
     this.beep = false,
     this.isActive = true,
     this.sortOrder = 0,
+    this.printLocalLanguage = false,
   });
 
   final String id;
@@ -64,6 +65,10 @@ class PrinterConfig {
   final bool isActive;
   final int sortOrder;
 
+  /// When true, lines with Tamil / non-Latin script are rasterized into ESC/POS
+  /// `GS v 0` bitmaps instead of ASCII fallback `?`.
+  final bool printLocalLanguage;
+
   int get paperMm => paper == '58' ? 58 : 80;
   bool get isRoll => paper == '58' || paper == '80';
 
@@ -80,6 +85,7 @@ class PrinterConfig {
     beep: json['beep'] as bool? ?? false,
     isActive: json['is_active'] as bool? ?? true,
     sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+    printLocalLanguage: json['print_local_language'] as bool? ?? false,
   );
 
   Map<String, dynamic> toJson() => {
@@ -108,6 +114,7 @@ class PrinterConfig {
     bool? beep,
     bool? isActive,
     int? sortOrder,
+    bool? printLocalLanguage,
   }) => PrinterConfig(
     id: id,
     companyId: companyId,
@@ -121,6 +128,7 @@ class PrinterConfig {
     beep: beep ?? this.beep,
     isActive: isActive ?? this.isActive,
     sortOrder: sortOrder ?? this.sortOrder,
+    printLocalLanguage: printLocalLanguage ?? this.printLocalLanguage,
   );
 }
 
@@ -128,6 +136,7 @@ class PrinterConfig {
 /// Defaults match the approved Settings preview.
 class PrintFlags {
   const PrintFlags({
+    this.showLogo = false,
     this.showGstin = true,
     this.showFssai = true,
     this.showHsn = false,
@@ -148,6 +157,7 @@ class PrintFlags {
     this.copiesKot = 1,
   });
 
+  final bool showLogo;
   final bool showGstin;
   final bool showFssai;
   final bool showHsn;
@@ -176,6 +186,7 @@ class PrintFlags {
     return PrintFlags(
       // The first four reuse the column names that already exist in the
       // live `company_print_config` table.
+      showLogo: b('show_logo', d.showLogo),
       showGstin: b('print_gstin', d.showGstin),
       showHsn: b('print_hsn', d.showHsn),
       showUpiQr: b('print_qr_code', d.showUpiQr),
@@ -219,6 +230,7 @@ class PrintFlags {
   };
 
   PrintFlags copyWith({
+    bool? showLogo,
     bool? showGstin,
     bool? showFssai,
     bool? showHsn,
@@ -238,6 +250,7 @@ class PrintFlags {
     int? copiesBill,
     int? copiesKot,
   }) => PrintFlags(
+    showLogo: showLogo ?? this.showLogo,
     showGstin: showGstin ?? this.showGstin,
     showFssai: showFssai ?? this.showFssai,
     showHsn: showHsn ?? this.showHsn,

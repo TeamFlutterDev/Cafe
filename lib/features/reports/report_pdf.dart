@@ -13,6 +13,7 @@ import 'package:printing/printing.dart';
 
 import '../../core/utils/api_helper.dart';
 import '../../models/sales_report.dart';
+import '../printing/receipt_rasterizer.dart';
 import 'report_data.dart';
 import 'widgets/table_report_view.dart' show kFloorRamp, rampStep;
 
@@ -30,6 +31,7 @@ class ReportPrintData {
     required this.rangeNote,
     required this.range,
     required this.bills,
+    this.logoUrl,
     this.meta = const {},
     this.colors = const {},
     this.hidden = const {},
@@ -40,6 +42,7 @@ class ReportPrintData {
   final String rangeNote;
   final ReportRange range;
   final List<ReportBill> bills;
+  final String? logoUrl;
   final Map<String, TableMeta> meta;
 
   /// Waiter colours (ARGB), matching the screen.
@@ -51,7 +54,7 @@ Future<Uint8List> buildReportPdf(
   ReportPrintData data, {
   required PdfPageFormat format,
   required bool charts,
-}) {
+}) async {
   final small = math.min(format.width, format.height) < PdfPageFormat.a4.width;
   final size = small ? 7.0 : 9.0;
   final bills = billsForTab(data.tab, data.bills);
@@ -64,16 +67,63 @@ Future<Uint8List> buildReportPdf(
   const muted = PdfColor.fromInt(0xFF57534E);
   const line = PdfColor.fromInt(0xFFD9CFC2);
 
+  final theme = await PdfTextHelper.tryLoadUnicodeTheme();
+  final sym = theme == null ? _symbol : '₹';
+  final titleStr = '${data.companyName} - ${data.tab.title}';
+  final tableRows = [for (final r in [...rows, totalRow(bills)]) r];
+  final cache = await PdfTextHelper.cacheNonLatin([
+    (titleStr, true, PdfColors.black.toInt()),
+    for (final r in rows) (r.name, false, PdfColors.black.toInt()),
+    for (final r in rows) (r.name, false, PdfColors.white.toInt()),
+    for (final r in tableRows)
+      for (final c in columns) (c.text(r, sym), false, PdfColors.black.toInt()),
+  ]);
+  pw.MemoryImage? logoImg;
+  if (data.logoUrl != null && data.logoUrl!.trim().isNotEmpty) {
+    final bytes = await loadLogoBytes(data.logoUrl);
+    if (bytes != null) logoImg = pw.MemoryImage(bytes);
+  }
+
+  pw.Widget textOrRaster(String s, pw.TextStyle style, {double? h}) =>
+      PdfTextHelper.cachedWidget(
+        s,
+        cache,
+        style: style,
+        imageHeight: h,
+        fallbackClean: pdfSafe(s),
+      );
+
+  dynamic cellValue(String s, pw.TextStyle style) {
+    final key = '${style.fontWeight == pw.FontWeight.bold}|${style.color?.toInt() ?? 0xFF000000}|$s';
+    final img = cache[key];
+    if (img != null) {
+      return pw.Image(img, height: (style.fontSize ?? size) * 1.35, fit: pw.BoxFit.contain);
+    }
+    return pdfSafe(s);
+  }
+
   final doc = pw.Document();
   doc.addPage(
     pw.MultiPage(
       pageFormat: format,
+      theme: theme,
       margin: pw.EdgeInsets.all((small ? 8 : 12) * PdfPageFormat.mm),
       maxPages: 200,
       build: (context) => [
-        pw.Text(
-          pdfSafe('${data.companyName} - ${data.tab.title}'),
-          style: pw.TextStyle(fontSize: size + 6, fontWeight: pw.FontWeight.bold),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            if (logoImg != null) ...[
+              pw.Image(logoImg, width: 32, height: 32, fit: pw.BoxFit.contain),
+              pw.SizedBox(width: 8),
+            ],
+            pw.Expanded(
+              child: textOrRaster(
+                titleStr,
+                pw.TextStyle(fontSize: size + 6, fontWeight: pw.FontWeight.bold),
+              ),
+            ),
+          ],
         ),
         pw.Text(
           pdfSafe(
@@ -85,7 +135,7 @@ Future<Uint8List> buildReportPdf(
         pw.Divider(thickness: 1.5),
         pw.Row(
           children: [
-            for (final box in summaryBoxes(summarise(bills), symbol: _symbol))
+            for (final box in summaryBoxes(summarise(bills), symbol: sym))
               pw.Expanded(
                 child: pw.Container(
                   margin: const pw.EdgeInsets.only(right: 3),
@@ -121,20 +171,26 @@ Future<Uint8List> buildReportPdf(
           )
         else ...[
           if (charts && data.tab == ReportTab.waiter) ...[
-            ..._bars(rows, data.colors, size),
+            ..._bars(rows, data.colors, size, sym: sym, cache: cache),
             pw.SizedBox(height: 10),
-            ..._trend(data, bills, size, small ? 100 : 160),
+            ..._trend(data, bills, size, small ? 100 : 160, cache: cache),
             pw.SizedBox(height: 10),
           ],
           if (charts && data.tab == ReportTab.table) ...[
-            _floor(rows, size),
+            _floor(rows, size, cache: cache),
             pw.SizedBox(height: 10),
           ],
           pw.TableHelper.fromTextArray(
             headers: [for (final c in columns) c.label],
             data: [
-              for (final r in [...rows, totalRow(bills)])
-                [for (final c in columns) pdfSafe(c.text(r, _symbol))],
+              for (final r in tableRows)
+                [
+                  for (final c in columns)
+                    cellValue(
+                      c.text(r, sym),
+                      pw.TextStyle(fontSize: size - 1),
+                    ),
+                ],
             ],
             headerStyle: pw.TextStyle(
               fontSize: size - 1,
@@ -163,8 +219,10 @@ PdfColor _colorOf(Map<String, int> colors, String key) =>
 List<pw.Widget> _bars(
   List<ReportRow> rows,
   Map<String, int> colors,
-  double size,
-) {
+  double size, {
+  String sym = _symbol,
+  Map<String, pw.MemoryImage> cache = const {},
+}) {
   final max = rows.fold<double>(0, (m, r) => math.max(m, r.total.sales));
   final style = pw.TextStyle(fontSize: size - 1);
   return [
@@ -177,7 +235,12 @@ List<pw.Widget> _bars(
           children: [
             pw.SizedBox(
               width: 70,
-              child: pw.Text(pdfSafe(r.name), style: style),
+              child: PdfTextHelper.cachedWidget(
+                r.name,
+                cache,
+                style: style,
+                fallbackClean: pdfSafe(r.name),
+              ),
             ),
             pw.Expanded(
               child: pw.Row(
@@ -207,7 +270,7 @@ List<pw.Widget> _bars(
             pw.SizedBox(
               width: 60,
               child: pw.Text(
-                money(r.total.sales, symbol: _symbol),
+                money(r.total.sales, symbol: sym),
                 style: style,
                 textAlign: pw.TextAlign.right,
               ),
@@ -222,8 +285,9 @@ List<pw.Widget> _trend(
   ReportPrintData data,
   List<ReportBill> bills,
   double size,
-  double height,
-) {
+  double height, {
+  Map<String, pw.MemoryImage> cache = const {},
+}) {
   final trend = buildTrend(bills, data.range);
   final series = trend.series
       .where((s) => !data.hidden.contains(s.key))
@@ -252,9 +316,11 @@ List<pw.Widget> _trend(
       spacing: 8,
       children: [
         for (final s in series)
-          pw.Text(
-            pdfSafe(s.name),
+          PdfTextHelper.cachedWidget(
+            s.name,
+            cache,
             style: style.copyWith(color: _colorOf(data.colors, s.key)),
+            fallbackClean: pdfSafe(s.name),
           ),
       ],
     ),
@@ -292,7 +358,11 @@ List<pw.Widget> _trend(
 }
 
 /// Table tiles shaded by number of guests, like the on-screen floor map.
-pw.Widget _floor(List<ReportRow> rows, double size) {
+pw.Widget _floor(
+  List<ReportRow> rows,
+  double size, {
+  Map<String, pw.MemoryImage> cache = const {},
+}) {
   final values = rows.map((r) => r.total.guests.toDouble()).toList()..sort();
   return pw.Wrap(
     spacing: 3,
@@ -316,7 +386,12 @@ pw.Widget _floor(List<ReportRow> rows, double size) {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(pdfSafe(r.name), style: style),
+                PdfTextHelper.cachedWidget(
+                  r.name,
+                  cache,
+                  style: style,
+                  fallbackClean: pdfSafe(r.name),
+                ),
                 pw.Text('${r.total.guests} guests', style: style),
               ],
             ),

@@ -7,6 +7,7 @@ import '../../providers/providers.dart';
 import 'kot_routing.dart';
 import 'print_coordinator.dart';
 import 'print_models.dart';
+import 'print_prefs.dart';
 import 'print_service.dart';
 import 'sample_receipts.dart';
 
@@ -44,14 +45,19 @@ final printersProvider = FutureProvider.family<List<PrinterConfig>, String>((
 ) async {
   try {
     final rows = await Backend.getPrinters(companyId);
-    return [
-      for (final r in rows) PrinterConfig.fromJson(r),
-    ]..sort((a, b) {
+    final configs = <PrinterConfig>[];
+    for (final r in rows) {
+      final base = PrinterConfig.fromJson(r);
+      final localLang = await PrintPrefs.getPrintLocalLanguage(base.id);
+      configs.add(base.copyWith(printLocalLanguage: localLang));
+    }
+    configs.sort((a, b) {
       final byOrder = a.sortOrder.compareTo(b.sortOrder);
       return byOrder != 0
           ? byOrder
           : a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
+    return configs;
   } on Exception catch (e) {
     if (isMissingTableError(e)) return const [];
     rethrow;
@@ -67,10 +73,15 @@ final printSetupProvider = FutureProvider.family<PrintSetup, String>((
     final results = await Future.wait([
       Backend.getPrintConfig(companyId),
       Backend.getPrinterRoutes(companyId),
+      PrintPrefs.getShowLogo(companyId),
     ]);
-    return PrintSetup.fromRows(
+    final base = PrintSetup.fromRows(
       results[0] as Map<String, dynamic>?,
       results[1] as List<Map<String, dynamic>>,
+    );
+    return PrintSetup(
+      flags: base.flags.copyWith(showLogo: results[2] as bool),
+      routing: base.routing,
     );
   } on Exception catch (e) {
     if (isMissingTableError(e) || e.toString().contains('42703')) {
@@ -121,6 +132,7 @@ final printIdentityProvider = FutureProvider.family<PrintIdentity, String>((
       gstin: clean(row?['gstin']),
       fssai: settings.fssaiNo,
       upiId: settings.upiId,
+      logoUrl: clean(row?['logo_url']),
     ),
     gstType: settings.gstType,
   );

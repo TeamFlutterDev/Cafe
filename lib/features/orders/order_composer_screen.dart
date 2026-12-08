@@ -9,6 +9,7 @@ import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
+import 'package:cafe/models/master_lists.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/features/printing/kot_routing.dart';
@@ -456,9 +457,36 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   Widget _layout(TablesStyle s, List<Item> items, List<CartItem> cart) {
     final timing = watchMenuTiming(ref, widget.companyId);
-    final categories =
-        items.map((i) => i.sectionLabel).whereType<String>().toSet().toList()
-          ..sort();
+    final masterCategories =
+        ref.watch(itemCategoriesProvider(widget.companyId)).value ??
+        const <ItemCategory>[];
+    final orderedCats = orderMenuCategories(
+      masterCategories: masterCategories,
+      items: [
+        for (final i in items)
+          (categoryId: i.categoryId, sectionLabel: i.sectionLabel),
+      ],
+    );
+    final categories = orderedCats.names;
+    final categoryColors = <String, Color>{
+      for (final e in orderedCats.colors.entries)
+        if (parseMasterHexColor(e.value) != null)
+          e.key: Color(parseMasterHexColor(e.value)!),
+    };
+    final masterById = {for (final c in masterCategories) c.id: c};
+    final masterByKey = {
+      for (final c in masterCategories) c.name.trim().toLowerCase(): c,
+    };
+    String? categoryOf(Item item) {
+      final master =
+          (item.categoryId != null ? masterById[item.categoryId!] : null) ??
+          (item.sectionLabel != null
+              ? masterByKey[item.sectionLabel!.trim().toLowerCase()]
+              : null);
+      if (master != null) return master.name;
+      final label = item.sectionLabel?.trim();
+      return (label == null || label.isEmpty) ? null : label;
+    }
 
     // Each variant is its own tile.
     final all = <(Item, ItemVariant?)>[
@@ -472,8 +500,11 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final visible = all.where((e) {
       final (item, variant) = e;
       // A search looks in every category.
-      if (query.isEmpty && _category != null && item.sectionLabel != _category) {
-        return false;
+      if (query.isEmpty && _category != null) {
+        final itemCat = categoryOf(item);
+        if (itemCat?.toLowerCase() != _category!.toLowerCase()) {
+          return false;
+        }
       }
       // Menu timings: list only the running timing's items plus all-day
       // items; search still finds everything.
@@ -485,7 +516,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
     final counts = <String?, int>{null: all.length};
     for (final (item, _) in all) {
-      final label = item.sectionLabel;
+      final label = categoryOf(item);
       if (label != null) counts[label] = (counts[label] ?? 0) + 1;
     }
 
@@ -493,7 +524,14 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       builder: (context, box) {
         final wide = box.maxWidth >= 840;
         if (wide && widget.isMainSystem) {
-          return _counterLayout(box.maxWidth, categories, visible, cart, timing);
+          return _counterLayout(
+            box.maxWidth,
+            categories,
+            visible,
+            cart,
+            timing,
+            categoryColors: categoryColors,
+          );
         }
         final menu = _menu(s, visible, cart, timing);
         if (wide) {
@@ -507,7 +545,12 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   padding: const EdgeInsets.all(10),
                   children: [
                     for (final c in [null, ...categories])
-                      _categoryRow(s, c, counts[c] ?? 0),
+                      _categoryRow(
+                        s,
+                        c,
+                        counts[c] ?? 0,
+                        swatchColor: c != null ? categoryColors[c] : null,
+                      ),
                   ],
                 ),
               ),
@@ -550,6 +593,16 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
+                            avatar: c != null && categoryColors[c] != null
+                                ? Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: categoryColors[c],
+                                      shape: BoxShape.circle,
+                                    ),
+                                  )
+                                : null,
                             label: Text(c ?? 'All'),
                             selected: _category == c,
                             onSelected: (_) => setState(() => _category = c),
@@ -603,12 +656,18 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     List<String> categories,
     List<(Item, ItemVariant?)> visible,
     List<CartItem> cart,
-    MenuTimingView timing,
-  ) {
+    MenuTimingView timing, {
+    Map<String, Color> categoryColors = const {},
+  }) {
     _focusSearchOnce();
     final s = CounterStyle(context);
     final notifier = ref.read(cartProvider(_tableId).notifier);
     final waiter = _waiter;
+    final timing = watchMenuTiming(ref, widget.companyId);
+    final outOfTimeIds = {
+      for (final ci in cart)
+        if (timing.isOutOfTime(ci.item.id)) ci.item.id,
+    };
     return Column(
       children: [
         CounterAppBar(
@@ -627,6 +686,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   onBack: _leave,
                   categories: categories,
                   category: _category,
+                  categoryColors: categoryColors,
                   onCategory: (c) => setState(() {
                     _category = c;
                     _search.clear();
@@ -668,6 +728,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                       ? (v) => setState(() => _pax = v)
                       : null,
                   cart: cart,
+                  outOfTimeItemIds: outOfTimeIds,
                   sent: widget.sent,
                   sentTotal: widget.sentTotal,
                   editingSent: _editingSent,
@@ -727,6 +788,11 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   Widget _cartPane(List<CartItem> cart, {VoidCallback? onClose}) {
     final notifier = ref.read(cartProvider(_tableId).notifier);
+    final timing = watchMenuTiming(ref, widget.companyId);
+    final outOfTimeIds = {
+      for (final ci in cart)
+        if (timing.isOutOfTime(ci.item.id)) ci.item.id,
+    };
     final waiter = _waiter;
     final waiterColor = waiter != null
         ? effectiveWaiterColor(waiter, widget.waiters)
@@ -737,6 +803,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           'Table ${widget.table.tableName} · ${widget.coverLabel}'
           '${widget.coverId == null ? ' (new)' : ''}',
       cart: cart,
+      outOfTimeItemIds: outOfTimeIds,
       sent: widget.sent,
       sentTotal: widget.sentTotal,
       saving: _saving,
@@ -767,7 +834,12 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
   }
 
-  Widget _categoryRow(TablesStyle s, String? category, int count) {
+  Widget _categoryRow(
+    TablesStyle s,
+    String? category,
+    int count, {
+    Color? swatchColor,
+  }) {
     final on = _category == category;
     final color = on ? TablesStyle.brand : s.ink;
     return Padding(
@@ -782,6 +854,17 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(
               children: [
+                if (swatchColor != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: swatchColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
                     category ?? 'All',

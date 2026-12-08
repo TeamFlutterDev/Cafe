@@ -8,7 +8,11 @@ import '../../core/widgets/shell_menu_button.dart';
 import '../../core/utils/api_helper.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart'
-    show allItemsProvider, companyProvider, currentAccessProvider;
+    show
+        allItemsProvider,
+        companyProvider,
+        currentAccessProvider,
+        itemCategoriesProvider;
 import '../../providers/report_provider.dart';
 import 'widgets/bill_receipt_inspector.dart';
 import 'widgets/bills_analytics_views.dart';
@@ -122,10 +126,16 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
     final canEdit = access.can('bill.edit');
     final canCancel = access.can('bill.cancel');
 
+    final categories =
+        ref.watch(itemCategoriesProvider(widget.companyId)).value ?? const [];
+    final catById = {for (final c in categories) c.id: c.name};
     final Map<String, String> itemToCategory = {
       if (itemsAsync.hasValue)
         for (final item in itemsAsync.value!)
-          item.id: item.sectionLabel ?? 'Uncategorized',
+          item.id:
+              (item.categoryId != null ? catById[item.categoryId!] : null) ??
+              item.sectionLabel ??
+              'Uncategorized',
     };
 
     final validBills = reportState.validBills;
@@ -197,6 +207,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                         filteredBills,
                         companyName,
                         itemToCategory,
+                        logoUrl: company?.logoUrl,
                       ),
                       if (reportState.isLoading) ...[
                         const SizedBox(height: 10),
@@ -269,8 +280,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
     ReportNotifier notifier,
     List<Bill> filteredBills,
     String companyName,
-    Map<String, String> itemToCategory,
-  ) {
+    Map<String, String> itemToCategory, {
+    String? logoUrl,
+  }) {
     final periodTitle = _periodLabel(state.filter);
     final compact = MediaQuery.sizeOf(context).width < 600;
 
@@ -369,6 +381,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                   reportState: state,
                   companyName: companyName,
                   itemToCategory: itemToCategory,
+                  logoUrl: logoUrl,
                 );
               },
               style: ElevatedButton.styleFrom(

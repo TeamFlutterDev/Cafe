@@ -299,6 +299,18 @@ final companySettingsProvider = FutureProvider.family<CompanySettings, String>((
 });
 
 // ─── ITEM GROUPS ─────────────────────────────────────────
+final itemCategoriesProvider = FutureProvider.family<List<ItemCategory>, String>(
+  (ref, companyId) async {
+    try {
+      final rows = await Backend.getItemCategories(companyId);
+      return sortedCategories(rows.map(ItemCategory.fromJson));
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
+  },
+);
+
 final itemGroupsProvider = FutureProvider.family<List<Item>, String>((
   ref,
   companyId,
