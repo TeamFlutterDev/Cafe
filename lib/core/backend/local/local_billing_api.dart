@@ -232,17 +232,31 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
     );
     if (session == null) throw Exception('No open order found for this table');
     final bill = await tx.one(
-      "SELECT id, total_amount FROM bill_master WHERE table_session_id = :s AND status = 'open' LIMIT 1 FOR UPDATE",
+      "SELECT id, company_id, bill_number, total_amount FROM bill_master WHERE table_session_id = :s AND status = 'open' LIMIT 1 FOR UPDATE",
       {'s': session['id']},
     );
     if (bill == null) throw Exception('No open bill found for this table');
     final raw = (bill['total_amount'] as num?)?.toDouble() ?? 0.0;
     final discount = raw * (discountPercent / 100);
     final now = DateTime.now().toUtc();
-    await tx.exec(
-      "UPDATE bill_master SET status = 'paid', payment_mode = :m, discount_amount = :d, "
-      'total_amount = :t, bill_date = :n WHERE id = :id',
-      {'m': paymentMode.toLowerCase(), 'd': discount, 't': raw - discount, 'n': now, 'id': bill['id']},
+    final billNo = isDraftBillNumber(bill['bill_number'] as String?)
+        ? await allocateBillNumber(tx, bill['company_id'] as String)
+        : null;
+    await db.updateWhere(
+      'bill_master',
+      {
+        'status': 'paid',
+        'payment_mode': paymentMode.toLowerCase(),
+        'discount_amount': discount,
+        'total_amount': raw - discount,
+        'bill_date': now,
+        if (billNo != null) 'bill_number': billNo.number,
+        if (billNo != null) 'fy': billNo.fy,
+        if (billNo != null) 'business_date': billNo.businessDate,
+      },
+      'id = :id',
+      {'id': bill['id']},
+      via: tx,
     );
     await tx.exec(
       "UPDATE table_session SET status = 'billed', closed_at = :n WHERE id = :s",
@@ -310,13 +324,29 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       final billIds = <String>[];
       String? display;
       for (final group in groups) {
-        final first = billByCover[group.covers.first.cover.id];
-        if (first == null) {
-          throw Exception('Bill already settled or not found for ${group.covers.first.displayName}');
+        Map<String, dynamic>? numberedRow;
+        for (final c in group.covers) {
+          final row = billByCover[c.cover.id];
+          if (row == null) {
+            throw Exception('Bill already settled or not found for ${c.displayName}');
+          }
+          if (!isDraftBillNumber(row['bill_number'] as String?)) {
+            numberedRow = row;
+            break;
+          }
         }
-        final primaryNo = (first['bill_number'] as String? ?? '').trim();
+        final first = billByCover[group.covers.first.cover.id]!;
+        final String primaryNo;
+        final String primaryId;
+        if (numberedRow != null) {
+          primaryNo = (numberedRow['bill_number'] as String).trim();
+          primaryId = numberedRow['id'] as String;
+        } else {
+          final allocated = await allocateBillNumber(tx, companyId);
+          primaryNo = allocated.number;
+          primaryId = first['id'] as String;
+        }
         display ??= primaryNo;
-        final primaryId = first['id'] as String;
         final settlementNo = group.isCombined && primaryNo.isNotEmpty ? primaryNo : null;
 
         for (final share in group.coverShares) {
@@ -326,7 +356,15 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
           }
           final billId = row['id'] as String;
           billIds.add(billId);
+          final isPrimary = billId == primaryId;
+          final existingNo = row['bill_number'] as String?;
+          final assignedBillNo = isPrimary
+              ? primaryNo
+              : (isDraftBillNumber(existingNo)
+                  ? draftBillNumber(billId, combined: true)
+                  : existingNo!);
           await db.updateWhere('bill_master', {
+            'bill_number': assignedBillNo,
             if (!printOnly) 'status': 'paid',
             if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
             if (!printOnly) 'billed_by': billedBy,
@@ -437,9 +475,6 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       final cancelNo = plan.hasCancel ? await allocateKotNumber(tx, companyId) : null;
       final addNo = plan.hasAdd ? await allocateKotNumber(tx, companyId) : null;
       final clean = (cancelReason ?? '').trim().isEmpty ? 'Cancelled' : cancelReason!.trim();
-      final fullReason = plan.removedDescriptions.isEmpty
-          ? clean
-          : '$clean · Removed: ${plan.removedDescriptions.join(', ')}';
 
       // Stock goes back for every cancelled quantity (from the saved quantities).
       final affected = <String, int>{
@@ -486,7 +521,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
           'kot_number': cancelNo,
           'status': 'pending',
           'kind': 'cancel',
-          'cancel_reason': fullReason,
+          'cancel_reason': clean,
           'created_by': editedBy,
           'waiter_id': waiterId,
           'entered_by': editedBy,
@@ -496,6 +531,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
             'id': newId(),
             'kot_id': kotId,
             'bill_item_id': i.billItemId,
+            'item_name_snapshot': i.itemName,
             'qty': i.qty,
             'notes': clean,
             'status': 'pending',
@@ -524,6 +560,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
             'id': kotItemId,
             'kot_id': kotId,
             'bill_item_id': i.billItemId,
+            'item_name_snapshot': i.itemName,
             'qty': i.qty,
             'status': 'pending',
           }, via: tx);
@@ -546,14 +583,30 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
         await tx.exec('DELETE FROM bill_item WHERE id = :id AND bill_id = :b', {'id': id, 'b': billId});
       }
 
+      final emptied = plan.updates.isEmpty && plan.addItems.isEmpty && plan.subtotal <= 0;
       await db.updateWhere('bill_master', {
         'subtotal': plan.subtotal,
         'taxable_amount': plan.subtotal,
         'cgst_amount': plan.cgst,
         'sgst_amount': plan.sgst,
+        'discount_amount': 0,
+        'discount_type': null,
+        'discount_value': null,
+        'net_sales': null,
+        'round_off': 0,
         'total_amount': _r2(plan.total),
         'is_printed': false,
+        if (emptied) 'status': 'cancelled',
       }, 'id = :id', {'id': billId}, via: tx);
+
+      if (emptied) {
+        await tx.exec("UPDATE table_cover SET status = 'billed' WHERE id = :c", {'c': coverId});
+        await tx.exec(
+          "UPDATE table_session SET status = 'billed', closed_at = :n WHERE id = :s "
+          "AND NOT EXISTS (SELECT 1 FROM table_cover WHERE table_session_id = :s AND status = 'active')",
+          {'n': DateTime.now().toUtc(), 's': sessionId},
+        );
+      }
 
       return (cancelKotNumber: cancelNo, addKotNumber: addNo);
     });

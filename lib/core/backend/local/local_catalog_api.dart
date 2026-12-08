@@ -1,3 +1,5 @@
+import '../../local/app_bootstrap.dart';
+import '../../local/local_media_store.dart';
 import 'local_backend_base.dart';
 
 /// Items, selling items (variants) and tables.
@@ -94,7 +96,14 @@ mixin LocalCatalogApi on LocalBackendBase {
   });
 
   Future<String> uploadItemImage(String id, List<int> bytes, String extension) =>
-      unsupported('Item pictures');
+      LocalMediaStore.saveToMysql(
+        db: db,
+        ownerType: 'item',
+        ownerId: id,
+        bytes: bytes,
+        extension: extension,
+        offlineDb: activeOfflineDb,
+      );
 
   Future<void> saveItemGroup(Map<String, dynamic> itemData) =>
       db.save('item_master', itemData, upsert: true);

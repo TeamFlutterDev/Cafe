@@ -114,26 +114,33 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     String billId;
     if (existingBill != null) {
       billId = existingBill['id'] as String;
-      final sub = (existingBill['subtotal'] as num).toDouble() + subtotal;
-      final cgst = (existingBill['cgst_amount'] as num).toDouble() + totalCgst;
-      final sgst = (existingBill['sgst_amount'] as num).toDouble() + totalSgst;
+      final sumRow = await tx.one(
+        'SELECT COALESCE(SUM(gross_amount), 0) AS s, '
+        'COALESCE(SUM(cgst_amount), 0) AS c, '
+        'COALESCE(SUM(sgst_amount), 0) AS g '
+        'FROM bill_item WHERE bill_id = :b',
+        {'b': billId},
+      );
+      final sub = ((sumRow?['s'] as num?)?.toDouble() ?? 0.0) + subtotal;
+      final cgst = ((sumRow?['c'] as num?)?.toDouble() ?? 0.0) + totalCgst;
+      final sgst = ((sumRow?['g'] as num?)?.toDouble() ?? 0.0) + totalSgst;
       final updatedBill = {
         ...existingBill,
         'subtotal': sub,
         'taxable_amount': sub,
         'cgst_amount': cgst,
         'sgst_amount': sgst,
+        'discount_amount': 0.0,
+        'discount_type': null,
+        'discount_value': null,
+        'net_sales': null,
+        'round_off': 0.0,
         'total_amount': sub + cgst + sgst,
         'is_printed': false,
       };
       await db.save('bill_master', updatedBill, via: tx, upsert: true);
       mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
     } else {
-      final billNo = await allocateBillNumber(
-        tx,
-        cid,
-        onlineCommon: onlineCommon,
-      );
       billId = newId();
       final newBill = {
         'id': billId,
@@ -144,7 +151,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'table_id': tableId,
         'table_name': tableName,
         'pax': pax < 1 ? 1 : pax,
-        'bill_number': billNo.number,
+        'bill_number': draftBillNumber(billId),
         'bill_type': 'dine_in',
         'subtotal': subtotal,
         'discount_amount': 0.0,
@@ -160,8 +167,6 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'print_count': 0,
         'bill_date': now,
         'created_at': now,
-        'fy': billNo.fy,
-        'business_date': billNo.businessDate,
         'waiter_id': waiterId,
         'waiter_name': waiterName,
       };
@@ -207,6 +212,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'id': kotItemId,
         'kot_id': kotId,
         'bill_item_id': line['id'],
+        'item_name_snapshot': line['item_name_snapshot'],
         'qty': line['_cart_qty'],
         'notes': line['notes'],
         'status': 'pending',
@@ -371,6 +377,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    OnlineSeriesAllocator? onlineCommon,
   }) async {
     final groups = computeBillGroups(
       selectedCovers: covers,
@@ -406,15 +413,35 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       String? display;
       var grandTotal = 0.0;
       for (final group in groups) {
-        final first = billByCover[group.covers.first.cover.id];
-        if (first == null) {
-          throw Exception(
-            'Bill already settled or not found for ${group.covers.first.displayName}',
-          );
+        Map<String, dynamic>? numberedRow;
+        for (final c in group.covers) {
+          final row = billByCover[c.cover.id];
+          if (row == null) {
+            throw Exception(
+              'Bill already settled or not found for ${c.displayName}',
+            );
+          }
+          if (!isDraftBillNumber(row['bill_number'] as String?)) {
+            numberedRow = row;
+            break;
+          }
         }
-        final primaryNo = (first['bill_number'] as String? ?? '').trim();
+        final first = billByCover[group.covers.first.cover.id]!;
+        final String primaryNo;
+        final String primaryId;
+        if (numberedRow != null) {
+          primaryNo = (numberedRow['bill_number'] as String).trim();
+          primaryId = numberedRow['id'] as String;
+        } else {
+          final allocated = await allocateBillNumber(
+            tx,
+            cid,
+            onlineCommon: onlineCommon,
+          );
+          primaryNo = allocated.number;
+          primaryId = first['id'] as String;
+        }
         display ??= primaryNo;
-        final primaryId = first['id'] as String;
         final settlementNo =
             group.isCombined && primaryNo.isNotEmpty ? primaryNo : null;
         grandTotal += group.total;
@@ -428,8 +455,16 @@ mixin OfflineStoreWrites on OfflineStoreBase {
           }
           final billId = row['id'] as String;
           billIds.add(billId);
+          final isPrimary = billId == primaryId;
+          final existingNo = row['bill_number'] as String?;
+          final assignedBillNo = isPrimary
+              ? primaryNo
+              : (isDraftBillNumber(existingNo)
+                  ? draftBillNumber(billId, combined: true)
+                  : existingNo!);
           final updated = {
             ...row,
+            'bill_number': assignedBillNo,
             if (!printOnly) 'status': 'paid',
             if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
             if (!printOnly) 'billed_by': billedBy,
@@ -570,9 +605,6 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       final clean = (cancelReason ?? '').trim().isEmpty
           ? 'Cancelled'
           : cancelReason!.trim();
-      final fullReason = plan.removedDescriptions.isEmpty
-          ? clean
-          : '$clean · Removed: ${plan.removedDescriptions.join(', ')}';
 
       final affected = <String, int>{
         for (final u in plan.updates) u.id: u.qty,
@@ -630,7 +662,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
           'kot_number': cancelNo,
           'status': 'pending',
           'kind': 'cancel',
-          'cancel_reason': fullReason,
+          'cancel_reason': clean,
           'is_printed': false,
           'created_by': editedBy,
           'waiter_id': waiterId,
@@ -644,6 +676,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
             'id': newId(),
             'kot_id': kotId,
             'bill_item_id': i.billItemId,
+            'item_name_snapshot': i.itemName,
             'qty': i.qty,
             'notes': clean,
             'status': 'pending',
@@ -678,6 +711,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
             'id': kotItemId,
             'kot_id': kotId,
             'bill_item_id': i.billItemId,
+            'item_name_snapshot': i.itemName,
             'qty': i.qty,
             'status': 'pending',
           };
@@ -709,17 +743,45 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         mutations.add(SyncMutation.deleteById(table: 'bill_item', id: id));
       }
 
+      final emptied = plan.updates.isEmpty && plan.addItems.isEmpty && plan.subtotal <= 0;
       final updatedBill = {
         ...bill,
         'subtotal': plan.subtotal,
         'taxable_amount': plan.subtotal,
         'cgst_amount': plan.cgst,
         'sgst_amount': plan.sgst,
+        'discount_amount': 0.0,
+        'discount_type': null,
+        'discount_value': null,
+        'net_sales': null,
+        'round_off': 0.0,
         'total_amount': _r2(plan.total),
         'is_printed': false,
+        if (emptied) 'status': 'cancelled',
       };
       await db.save('bill_master', updatedBill, via: tx, upsert: true);
       mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
+
+      if (emptied) {
+        final cov = await tx.one('SELECT * FROM table_cover WHERE id = :c', {'c': coverId});
+        if (cov != null) {
+          final updatedCov = {...cov, 'status': 'billed'};
+          await db.save('table_cover', updatedCov, via: tx, upsert: true);
+          mutations.add(SyncMutation.upsert(table: 'table_cover', data: updatedCov));
+        }
+        final activeLeft = await tx.one(
+          "SELECT 1 AS x FROM table_cover WHERE table_session_id = :s AND status = 'active' LIMIT 1",
+          {'s': sessionId},
+        );
+        if (activeLeft == null) {
+          final sess = await tx.one('SELECT * FROM table_session WHERE id = :s', {'s': sessionId});
+          if (sess != null) {
+            final updatedSess = {...sess, 'status': 'billed', 'closed_at': now};
+            await db.save('table_session', updatedSess, via: tx, upsert: true);
+            mutations.add(SyncMutation.upsert(table: 'table_session', data: updatedSess));
+          }
+        }
+      }
 
       await enqueue(
         tx,
@@ -842,6 +904,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     required String tableId,
     required String paymentMode,
     double discountPercent = 0,
+    OnlineSeriesAllocator? onlineCommon,
   }) => db.transaction((tx) async {
     final session = await tx.one(
       "SELECT * FROM table_session WHERE table_id = :t AND status = 'open' LIMIT 1",
@@ -856,6 +919,10 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     final raw = (bill['total_amount'] as num?)?.toDouble() ?? 0.0;
     final discount = raw * (discountPercent / 100);
     final now = DateTime.now().toUtc().toIso8601String();
+    final cid = (bill['company_id'] as String?) ?? companyId;
+    final billNo = isDraftBillNumber(bill['bill_number'] as String?)
+        ? await allocateBillNumber(tx, cid, onlineCommon: onlineCommon)
+        : null;
     final updatedBill = {
       ...bill,
       'status': 'paid',
@@ -863,15 +930,18 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       'discount_amount': discount,
       'total_amount': raw - discount,
       'bill_date': now,
+      if (billNo != null) 'bill_number': billNo.number,
+      if (billNo != null) 'fy': billNo.fy,
+      if (billNo != null) 'business_date': billNo.businessDate,
     };
     final updatedSession = {...session, 'status': 'billed', 'closed_at': now};
     await db.save('bill_master', updatedBill, via: tx, upsert: true);
     await db.save('table_session', updatedSession, via: tx, upsert: true);
     await enqueue(
       tx,
-      cid: (bill['company_id'] as String?) ?? companyId,
+      cid: cid,
       entityType: 'Bill',
-      displayNumber: (bill['bill_number'] as String?) ?? '',
+      displayNumber: (updatedBill['bill_number'] as String?) ?? '',
       details: 'Table checkout · ₹${(raw - discount).toStringAsFixed(0)}',
       operations: [
         SyncMutation.upsert(table: 'bill_master', data: updatedBill),
@@ -885,6 +955,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     required String sessionId,
     String paymentMode = 'cash',
     double discountPercent = 0,
+    OnlineSeriesAllocator? onlineCommon,
   }) => db.transaction((tx) async {
     final bill = await tx.one(
       "SELECT * FROM bill_master WHERE cover_id = :c AND status = 'open' LIMIT 1",
@@ -894,6 +965,10 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     final raw = (bill['total_amount'] as num?)?.toDouble() ?? 0.0;
     final discount = raw * (discountPercent / 100);
     final now = DateTime.now().toUtc().toIso8601String();
+    final cid = (bill['company_id'] as String?) ?? companyId;
+    final billNo = isDraftBillNumber(bill['bill_number'] as String?)
+        ? await allocateBillNumber(tx, cid, onlineCommon: onlineCommon)
+        : null;
     final mutations = <SyncMutation>[];
     final updatedBill = {
       ...bill,
@@ -902,6 +977,9 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       'discount_amount': discount,
       'total_amount': raw - discount,
       'bill_date': now,
+      if (billNo != null) 'bill_number': billNo.number,
+      if (billNo != null) 'fy': billNo.fy,
+      if (billNo != null) 'business_date': billNo.businessDate,
     };
     await db.save('bill_master', updatedBill, via: tx, upsert: true);
     mutations.add(SyncMutation.upsert(table: 'bill_master', data: updatedBill));
@@ -928,9 +1006,9 @@ mixin OfflineStoreWrites on OfflineStoreBase {
 
     await enqueue(
       tx,
-      cid: (bill['company_id'] as String?) ?? companyId,
+      cid: cid,
       entityType: 'Bill',
-      displayNumber: (bill['bill_number'] as String?) ?? '',
+      displayNumber: (updatedBill['bill_number'] as String?) ?? '',
       details: 'Cover checkout · ₹${(raw - discount).toStringAsFixed(0)}',
       operations: mutations,
     );

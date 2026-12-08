@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:cafe/core/local/local_media_store.dart';
+import 'package:cafe/core/local/offline_db.dart';
 import 'package:cafe/core/widgets/app_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +38,42 @@ void main() {
       appImageProvider('https://example.com/food.png'),
       isA<NetworkImage>(),
     );
+    expect(
+      appImageProvider('local-media://m1?h=abcdef123456'),
+      isA<LocalMediaImageProvider>().having(
+        (p) => p.url,
+        'url',
+        'local-media://m1?h=abcdef123456',
+      ),
+    );
+  });
+
+  test('LocalMediaStore parses local-media URLs and loads cached SQLite bytes', () async {
+    LocalMediaStore.clearMemoryCache();
+    expect(LocalMediaStore.isLocalMediaUrl('local-media://id-1?h=abc123'), isTrue);
+    expect(LocalMediaStore.parseMediaId('local-media://id-1?h=abc123'), 'id-1');
+    expect(LocalMediaStore.parseHashPrefix('local-media://id-1?h=abc123'), 'abc123');
+
+    final offlineDb = await OfflineDb.openInMemory();
+    final sampleBytes = [137, 80, 78, 71, 13, 10, 26, 10];
+    await offlineDb.save('media', {
+      'id': 'id-1',
+      'company_id': 'c1',
+      'owner_type': 'item',
+      'owner_id': 'itm-1',
+      'hash': 'abc123def456',
+      'mime': 'image/png',
+      'bytes_len': sampleBytes.length,
+      'data_b64': base64Encode(sampleBytes),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+
+    final loaded = await LocalMediaStore.loadBytes(
+      'local-media://id-1?h=abc123',
+      offlineDb: offlineDb,
+    );
+    expect(loaded, sampleBytes);
+    await offlineDb.close();
   });
 
   testWidgets('AppImage renders local asset and blank fallback', (tester) async {

@@ -9,7 +9,6 @@ import '../../printing/bill_printing.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
-import 'tables_style.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../models/access.dart';
 import 'counter_style.dart';
@@ -581,7 +580,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final s = TablesStyle(context);
+    final s = CounterStyle(context);
     final groups = _groups;
 
     return Focus(
@@ -589,58 +588,63 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
       autofocus: true,
       onKeyEvent: _handleKey,
       child: Dialog(
-        backgroundColor: s.panel,
+        backgroundColor: s.surface,
+        clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 780;
             return ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: wide ? 900 : 480,
-                maxHeight: constraints.maxHeight * 0.94,
+                maxWidth: wide ? 880 : 480,
+                maxHeight: constraints.maxHeight * 0.92,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _header(s, wide),
-                  const Divider(height: 1),
-                  Flexible(
-                    child: wide
-                        ? Row(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Container(
+                            color: s.soft,
+                            padding: const EdgeInsets.all(22),
+                            child: _ReceiptPreviewPane(
+                              companyName: widget.companyName,
+                              table: widget.table,
+                              groups: groups,
+                              settings: widget.settings,
+                              paymentMode: _paymentMode,
+                              cashReceived: _paymentMode == 'cash'
+                                  ? _cashEntered
+                                  : null,
+                              waiterName: widget.waiterName,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 7,
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(
-                                flex: 5,
-                                child: Container(
-                                  color: s.bg,
-                                  padding: const EdgeInsets.all(16),
-                                  child: _ReceiptPreviewPane(
-                                    companyName: widget.companyName,
-                                    table: widget.table,
-                                    groups: groups,
-                                    settings: widget.settings,
-                                    paymentMode: _paymentMode,
-                                    cashReceived: _paymentMode == 'cash'
-                                        ? _cashEntered
-                                        : null,
-                                    waiterName: widget.waiterName,
-                                  ),
-                                ),
-                              ),
-                              VerticalDivider(width: 1, color: s.line),
-                              Expanded(
-                                flex: 6,
-                                child: _controlsScroll(s, wide, groups),
-                              ),
+                              _header(s, wide),
+                              Expanded(child: _controlsScroll(s, wide, groups)),
+                              _footer(s),
                             ],
-                          )
-                        : _controlsScroll(s, wide, groups),
-                  ),
-                  const Divider(height: 1),
-                  _footer(s),
-                ],
-              ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _header(s, wide),
+                        Divider(height: 1, color: s.border),
+                        Flexible(child: _controlsScroll(s, wide, groups)),
+                        _footer(s),
+                      ],
+                    ),
             );
           },
         ),
@@ -648,63 +652,75 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
     );
   }
 
-  Widget _header(TablesStyle s, bool wide) => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 14, 10, 12),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Bill — Table ${widget.table.tableNumber}',
-                style: s.text(17, weight: FontWeight.w800),
-              ),
-              Text(
-                '${_selectedCovers.length} cover(s) · ₹${_grandTotal.toStringAsFixed(0)} payable',
-                style: s.text(12, color: s.mute, weight: FontWeight.w600),
-              ),
-            ],
-          ),
-        ),
-        if (!wide)
-          TextButton.icon(
-            onPressed: () =>
-                setState(() => _showMobilePreview = !_showMobilePreview),
-            icon: Icon(
-              _showMobilePreview
-                  ? Icons.visibility_off_outlined
-                  : Icons.receipt_long_outlined,
-              size: 17,
+  Widget _header(CounterStyle s, bool wide) {
+    final selected = _selectedCovers;
+    final allPrinted =
+        selected.isNotEmpty && selected.every((c) => c.isPrinted);
+    final pax = selected.fold<int>(0, (sum, c) => sum + c.cover.pax);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(wide ? 24 : 18, 18, 14, wide ? 6 : 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Bill — Table ${widget.table.tableNumber}',
+                  style: s.head(20),
+                ),
+                CounterBadge(
+                  allPrinted
+                      ? 'Bill already printed'
+                      : '$pax guest${pax == 1 ? '' : 's'}',
+                  background: allPrinted ? s.warningBg : s.infoBg,
+                  color: allPrinted ? s.warning : s.info,
+                ),
+              ],
             ),
-            label: Text(_showMobilePreview ? 'Hide preview' : 'Preview'),
           ),
-        IconButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          icon: Icon(Icons.close, color: s.mute),
-          tooltip: 'Close (Esc)',
-        ),
-      ],
-    ),
-  );
+          if (!wide)
+            TextButton.icon(
+              onPressed: () =>
+                  setState(() => _showMobilePreview = !_showMobilePreview),
+              icon: Icon(
+                _showMobilePreview
+                    ? Icons.visibility_off_outlined
+                    : Icons.receipt_long_outlined,
+                size: 17,
+              ),
+              label: Text(_showMobilePreview ? 'Hide preview' : 'Preview'),
+            ),
+          IconButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            icon: Icon(Icons.close_rounded, color: s.muted),
+            tooltip: 'Close (Esc)',
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _controlsScroll(
-    TablesStyle s,
+    CounterStyle s,
     bool wide,
     List<ComputedBillGroup> groups,
   ) => SingleChildScrollView(
-    padding: const EdgeInsets.all(18),
+    padding: EdgeInsets.fromLTRB(wide ? 24 : 18, 12, wide ? 24 : 18, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!wide && _showMobilePreview) ...[
           Container(
-            padding: const EdgeInsets.all(12),
-            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 16),
             decoration: BoxDecoration(
-              color: s.bg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: s.line),
+              color: s.soft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: s.border),
             ),
             child: _ReceiptPreviewPane(
               companyName: widget.companyName,
@@ -720,56 +736,34 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
         // 1) Covers & Split Mode
         if (_billableCovers.length > 1) ...[
-          _sectionLabel(s, 'COVERS TO BILL'),
+          _sectionLabel(s, 'COVERS ON THIS BILL'),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final c in _billableCovers)
-                FilterChip(
-                  selected: _selectedCoverIds.contains(c.cover.id),
-                  onSelected: (_) => _toggleCover(c),
-                  label: Text(
-                    '${c.displayName} · ₹${c.effectiveSubtotal.toStringAsFixed(0)}',
-                    style: s.text(12.5, weight: FontWeight.w600),
-                  ),
-                  selectedColor: TablesStyle.brand.withValues(alpha: 0.14),
-                  checkmarkColor: TablesStyle.brand,
-                  side: BorderSide(
-                    color: _selectedCoverIds.contains(c.cover.id)
-                        ? TablesStyle.brand
-                        : s.line,
-                  ),
-                ),
-            ],
-          ),
           if (_selectedCovers.length > 1) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: s.soft,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: s.line),
-              ),
-              child: Row(
-                children: [
-                  _splitModeTab(
-                    s,
-                    mode: BillSplitMode.combined,
-                    label: 'One combined bill',
-                  ),
-                  _splitModeTab(
-                    s,
-                    mode: BillSplitMode.separate,
-                    label: 'Separate bill per cover',
-                  ),
-                ],
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                CounterChip(
+                  label: 'One combined bill',
+                  selected: _splitMode == BillSplitMode.combined,
+                  onTap: () =>
+                      setState(() => _splitMode = BillSplitMode.combined),
+                ),
+                CounterChip(
+                  label: 'Separate bill per cover',
+                  selected: _splitMode == BillSplitMode.separate,
+                  onTap: () =>
+                      setState(() => _splitMode = BillSplitMode.separate),
+                ),
+              ],
             ),
+            const SizedBox(height: 10),
           ],
-          const SizedBox(height: 16),
+          for (final c in _billableCovers) ...[
+            _coverCheckCard(s, c),
+            const SizedBox(height: 6),
+          ],
+          const SizedBox(height: 10),
         ],
 
         // 2) Discount
@@ -781,7 +775,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
               if (widget.settings.maxDiscountPercent > 0)
                 Text(
                   'Limit: ${widget.settings.maxDiscountPercent.toStringAsFixed(0)}%',
-                  style: s.text(11, color: s.mute, weight: FontWeight.w600),
+                  style: s.body(11, color: s.muted, weight: FontWeight.w600),
                 ),
             ],
           ),
@@ -790,22 +784,22 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              ChoiceChip(
-                label: const Text('None'),
+              CounterChip(
+                label: 'None',
                 selected: !_customDiscountOpen && _discountValue == 0,
-                onSelected: (_) => _selectPresetDiscount(null),
+                onTap: () => _selectPresetDiscount(null),
               ),
               for (final pct in widget.settings.discountPresets)
-                ChoiceChip(
-                  label: Text('$pct%'),
+                CounterChip(
+                  label: '$pct%',
                   selected: !_customDiscountOpen && _activePreset == pct,
-                  onSelected: (_) => _selectPresetDiscount(pct),
+                  onTap: () => _selectPresetDiscount(pct),
                 ),
               if (widget.settings.allowCustomDiscount)
-                ChoiceChip(
-                  label: const Text('✎ Custom'),
+                CounterChip(
+                  label: '✎ Custom',
                   selected: _customDiscountOpen,
-                  onSelected: (_) {
+                  onTap: () {
                     setState(() {
                       _customDiscountOpen = true;
                       _activePreset = null;
@@ -820,49 +814,71 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
           ),
           if (_customDiscountOpen) ...[
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                SegmentedButton<DiscountKind>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: DiscountKind.percent, label: Text('%')),
-                    ButtonSegment(value: DiscountKind.flat, label: Text('₹')),
-                  ],
-                  selected: {_discountKind},
-                  onSelectionChanged: (sel) {
-                    setState(() {
-                      _discountKind = sel.first;
-                      _errorText = null;
-                    });
-                  },
-                ),
-                const SizedBox(width: 10),
-                Expanded(
+                SizedBox(
+                  width: 140,
                   child: TextField(
                     controller: _discountCtrl,
                     focusNode: _discountFocus,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: s.text(14, weight: FontWeight.w700),
+                    style: s.mono(14, weight: FontWeight.w700),
                     decoration: InputDecoration(
                       hintText: _discountKind == DiscountKind.percent
                           ? 'Discount % (e.g. 12)'
                           : 'Amount ₹ (e.g. 100)',
+                      hintStyle: s.body(12, color: s.subtle),
                       isDense: true,
                       filled: true,
-                      fillColor: s.bg,
+                      fillColor: s.surface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 10,
                       ),
-                      border: OutlineInputBorder(
+                      enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: s.line),
+                        borderSide: BorderSide(
+                          color: s.borderStrong,
+                          width: 1.5,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: CounterStyle.brand,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                     onChanged: _applyCustomDiscountText,
                   ),
+                ),
+                CounterChip(
+                  label: '%',
+                  selected: _discountKind == DiscountKind.percent,
+                  onTap: () => setState(() {
+                    _discountKind = DiscountKind.percent;
+                    _errorText = null;
+                  }),
+                ),
+                CounterChip(
+                  label: '₹ amount',
+                  selected: _discountKind == DiscountKind.flat,
+                  onTap: () => setState(() {
+                    _discountKind = DiscountKind.flat;
+                    _errorText = null;
+                  }),
+                ),
+                Text(
+                  _discountKind == DiscountKind.percent
+                      ? 'percent off'
+                      : 'rupees off',
+                  style: s.body(12, color: s.muted),
                 ),
               ],
             ),
@@ -873,140 +889,146 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
             Text(
               'Discount (${_effectiveDiscountPercent.toStringAsFixed(1)}%) exceeds '
               '${widget.settings.maxDiscountPercent.toStringAsFixed(0)}% limit — manager permission required.',
-              style: s.text(12, color: s.occupied, weight: FontWeight.w600),
+              style: s.body(12, color: s.danger, weight: FontWeight.w600),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
         ],
 
         // 3) Payment Mode
-        _sectionLabel(s, 'PAYMENT MODE'),
+        _sectionLabel(s, 'PAYMENT'),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final mode in _enabledPaymentModes)
-              ChoiceChip(
-                selected: _paymentMode == mode,
-                onSelected: (_) => setState(() {
-                  _paymentMode = mode;
-                  _errorText = null;
-                }),
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_iconForMode(mode), size: 16),
-                    const SizedBox(width: 6),
-                    Text(
-                      _labelForMode(mode),
-                      style: s.text(13, weight: FontWeight.w700),
-                    ),
-                  ],
+        if (_enabledPaymentModes.length <= 3)
+          Row(
+            children: [
+              for (var i = 0; i < _enabledPaymentModes.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _paymentCard(s, _enabledPaymentModes[i]),
                 ),
-                selectedColor: TablesStyle.brand.withValues(alpha: 0.14),
-                side: BorderSide(
-                  color: _paymentMode == mode ? TablesStyle.brand : s.line,
-                ),
-              ),
-          ],
-        ),
+              ],
+            ],
+          )
+        else
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final mode in _enabledPaymentModes)
+                SizedBox(width: 120, child: _paymentCard(s, mode)),
+            ],
+          ),
 
         // 4) Mode specifics: Cash change OR UPI handle
         if (_paymentMode == 'cash') ...[
-          const SizedBox(height: 14),
-          _sectionLabel(s, 'CASH RECEIVED & CHANGE'),
+          const SizedBox(height: 18),
+          _sectionLabel(s, 'CASH RECEIVED'),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
+              CounterChip(
+                label: 'Exact',
+                selected: _cashEntered == null,
+                onTap: () => setState(() {
+                  _cashCtrl.clear();
+                  _errorText = null;
+                }),
+              ),
+              for (final amt in quickCashSuggestions(_grandTotal))
+                CounterChip(
+                  label: '₹$amt',
+                  selected: _cashEntered == amt.toDouble(),
+                  onTap: () => setState(() {
+                    _cashCtrl.text = '$amt';
+                    _errorText = null;
+                  }),
+                ),
+              SizedBox(
+                width: 130,
                 child: TextField(
                   controller: _cashCtrl,
                   focusNode: _cashFocus,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  style: s.text(15, weight: FontWeight.w700),
+                  style: s.mono(14, weight: FontWeight.w700),
                   decoration: InputDecoration(
                     prefixText: '₹ ',
-                    hintText: 'Exact (₹${_grandTotal.toStringAsFixed(0)})',
+                    hintText: _grandTotal.toStringAsFixed(0),
+                    hintStyle: s.mono(13, color: s.subtle),
                     isDense: true,
                     filled: true,
-                    fillColor: s.bg,
+                    fillColor: s.surface,
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 11,
+                      horizontal: 10,
+                      vertical: 8,
                     ),
-                    border: OutlineInputBorder(
+                    enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: s.line),
+                      borderSide: BorderSide(
+                        color: s.borderStrong,
+                        width: 1.5,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: CounterStyle.brand,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                   onChanged: (_) => setState(() => _errorText = null),
                 ),
               ),
-              if (_cashEntered != null) ...[
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (_cashChange >= 0 ? s.free : s.occupied)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        _cashChange >= 0 ? 'CHANGE RETURN' : 'SHORT BY',
-                        style: s.text(10,
-                          color: _cashChange >= 0 ? s.free : s.occupied,
-                          weight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '₹${_cashChange.abs().toStringAsFixed(0)}',
-                        style: s.text(15,
-                          color: _cashChange >= 0 ? s.free : s.occupied,
-                          weight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ],
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final amt in quickCashSuggestions(_grandTotal))
-                ActionChip(
-                  label: Text('₹$amt'),
-                  onPressed: () {
-                    setState(() {
-                      _cashCtrl.text = '$amt';
-                      _errorText = null;
-                    });
-                  },
-                ),
-            ],
-          ),
+          if (_cashEntered != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: _cashChange >= 0
+                    ? s.successBg
+                    : s.danger.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _cashChange >= 0 ? 'CHANGE RETURN' : 'SHORT BY',
+                    style: s.body(
+                      12.5,
+                      color: _cashChange >= 0 ? s.success : s.danger,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    '₹${_cashChange.abs().toStringAsFixed(0)}',
+                    style: s.mono(
+                      16,
+                      color: _cashChange >= 0 ? s.success : s.danger,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ] else if (_paymentMode == 'upi' &&
             widget.settings.upiId != null &&
             widget.settings.upiId!.isNotEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: s.soft,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: s.line),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: s.border),
             ),
             child: Row(
               children: [
@@ -1015,7 +1037,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                 Expanded(
                   child: Text(
                     'UPI ID: ${widget.settings.upiId}',
-                    style: s.text(12.5, weight: FontWeight.w600),
+                    style: s.body(13, weight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -1027,125 +1049,276 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
           const SizedBox(height: 12),
           Text(
             _errorText!,
-            style: s.text(12.5, color: s.occupied, weight: FontWeight.w600),
+            style: s.body(12.5, color: s.danger, weight: FontWeight.w600),
           ),
         ],
       ],
     ),
   );
 
-  Widget _splitModeTab(
-    TablesStyle s, {
-    required BillSplitMode mode,
-    required String label,
-  }) {
-    final selected = _splitMode == mode;
-    return Expanded(
+  Widget _coverCheckCard(CounterStyle s, CoverSummary c) {
+    final checked = _selectedCoverIds.contains(c.cover.id);
+    final bg = checked
+        ? (s.dark ? const Color(0xFF102A1A) : const Color(0xFFF0FDF4))
+        : s.surface;
+    final subtitle = [
+      '${c.cover.pax} guest${c.cover.pax == 1 ? '' : 's'}',
+      '${c.lines.length} item${c.lines.length == 1 ? '' : 's'}',
+      if (c.isPrinted) 'bill printed',
+    ].join(' · ');
+
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: checked ? s.success : s.border,
+          width: 1.5,
+        ),
+      ),
       child: InkWell(
-        onTap: () => setState(() => _splitMode = mode),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? s.panel : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 3,
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _toggleCover(c),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: checked ? s.success : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: checked ? s.success : s.borderStrong,
+                    width: 2,
+                  ),
+                ),
+                child: checked
+                    ? const Text(
+                        '✓',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          height: 1,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.displayName,
+                      style: s.body(14, weight: FontWeight.w600),
                     ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            style: s.text(12.5,
-              weight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? s.ink : s.mute,
-            ),
+                    Text(subtitle, style: s.body(12, color: s.muted)),
+                  ],
+                ),
+              ),
+              Text(
+                '₹${c.effectiveSubtotal.toStringAsFixed(0)}',
+                style: s.mono(14, weight: FontWeight.w700),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _footer(TablesStyle s) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-    child: SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            onPressed: (_busy || _discountBlockedByLimit)
-                ? null
-                : () => _submit(printOnly: true),
-            icon: const Icon(Icons.print_outlined, size: 17),
-            label: const Text('Print bill only'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: s.ink,
-              side: BorderSide(color: s.line),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
-              ),
-            ),
-          ),
-          FilledButton.icon(
-            onPressed: (_busy || _discountBlockedByLimit)
-                ? null
-                : () => _submit(printOnly: false),
-            icon: _busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.check_circle_outline, size: 18),
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Settle & Print · ₹${_grandTotal.toStringAsFixed(0)}',
+  Widget _paymentCard(CounterStyle s, String mode) {
+    final selected = _paymentMode == mode;
+    final keyHint = switch (mode.toLowerCase()) {
+      'cash' => 'key C',
+      'upi' => 'key U',
+      'card' => 'key K',
+      _ => null,
+    };
+
+    return Material(
+      color: selected ? s.brandSoft : s.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? CounterStyle.brand : s.border,
+          width: 2,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() {
+          _paymentMode = mode;
+          _errorText = null;
+        }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _iconForMode(mode),
+                    size: 17,
+                    color: selected ? s.brandInk : s.ink,
                   ),
-                ),
-                const SizedBox(width: 8),
-                const KeyCap('Enter', onColor: true),
-              ],
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF16A34A),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
+                  const SizedBox(width: 6),
+                  Text(
+                    _labelForMode(mode),
+                    style: s.body(
+                      14.5,
+                      weight: FontWeight.w800,
+                      color: selected ? s.brandInk : s.ink,
+                    ),
+                  ),
+                ],
               ),
-              textStyle: s.text(13.5, weight: FontWeight.w800),
-            ),
+              if (keyHint != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  keyHint,
+                  style: s.mono(10.5, color: selected ? s.brandInk : s.subtle),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _footer(CounterStyle s) {
+    final totalText =
+        '₹${_grandTotal.toStringAsFixed(widget.settings.roundOff == RoundOffMode.nearest1 ? 0 : 2)}';
+    final disabled = _busy || _selectedCovers.isEmpty || _discountBlockedByLimit;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
+      decoration: BoxDecoration(
+        color: s.surface,
+        border: Border(top: BorderSide(color: s.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                'Total to pay',
+                style: s.body(14, color: s.muted, weight: FontWeight.w700),
+              ),
+              const Spacer(),
+              Text(totalText, style: s.head(28)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, box) {
+              final compact = box.maxWidth < 360;
+              final prebillBtn = OutlinedButton.icon(
+                onPressed: disabled ? null : () => _submit(printOnly: true),
+                icon: const Icon(Icons.print_outlined, size: 17),
+                label: const Text('Print bill only'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: s.ink,
+                  backgroundColor: s.surface,
+                  side: BorderSide(color: s.borderStrong, width: 1.5),
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: s.body(13.5, weight: FontWeight.w700),
+                ),
+              );
+              final settleBtn = FilledButton(
+                onPressed: disabled ? null : () => _submit(printOnly: false),
+                style: FilledButton.styleFrom(
+                  backgroundColor: s.success,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: s.body(14.5, weight: FontWeight.w800),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_busy) ...[
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        'Settle & Print · $totalText',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const KeyCap('Enter', onColor: true),
+                  ],
+                ),
+              );
+
+              if (compact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    settleBtn,
+                    const SizedBox(height: 8),
+                    prebillBtn,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(flex: 10, child: prebillBtn),
+                  const SizedBox(width: 10),
+                  Expanded(flex: 16, child: settleBtn),
+                ],
+              );
+            },
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _sectionLabel(TablesStyle s, String text) => Text(
+  Widget _sectionLabel(CounterStyle s, String text) => Text(
     text,
-    style: s.text(11, color: s.mute, weight: FontWeight.w800),
+    style: s.body(11.5, color: s.muted, weight: FontWeight.w700),
   );
 
   String _labelForMode(String mode) => switch (mode.toLowerCase()) {
-    'cash' => 'Cash [C]',
-    'upi' => 'UPI [U]',
-    'card' => 'Card [K]',
+    'cash' => 'Cash',
+    'upi' => 'UPI',
+    'card' => 'Card',
     _ => mode.toUpperCase(),
   };
 
@@ -1178,176 +1351,250 @@ class _ReceiptPreviewPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = TablesStyle(context);
+    final s = CounterStyle(context);
     if (groups.isEmpty) {
       return Center(
         child: Text(
           'Select at least one cover',
-          style: s.text(13, color: s.mute),
+          style: s.body(13, color: s.muted),
         ),
       );
     }
 
     return SingleChildScrollView(
-      child: Column(
-        children: [
-          for (var i = 0; i < groups.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            _singlePaper(s, groups[i], i + 1, groups.length),
+      child: Center(
+        child: Column(
+          children: [
+            for (var i = 0; i < groups.length; i++) ...[
+              if (i > 0) const SizedBox(height: 18),
+              _singlePaper(s, groups[i], i + 1, groups.length),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
   Widget _singlePaper(
-    TablesStyle s,
+    CounterStyle s,
     ComputedBillGroup g,
     int index,
     int count,
   ) {
     final coverTitle = g.covers.map((c) => c.displayName).join(', ');
     final billNo = g.covers.first.billNumber;
+    final multiCover = g.covers.length > 1;
+    final paperInk = s.dark ? s.ink : const Color(0xFF292524);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: s.panel,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: s.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (count > 1)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                'Bill $index of $count',
-                style: s.text(10.5, color: TablesStyle.brand, weight: FontWeight.w700),
-              ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 296),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
+        decoration: BoxDecoration(
+          color: s.paper,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: s.paperEdge),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
-          Text(
-            companyName.toUpperCase(),
-            textAlign: TextAlign.center,
-            style: s.text(12.5, weight: FontWeight.w800),
-          ),
-          if (settings.fssaiNo != null && settings.fssaiNo!.isNotEmpty)
-            Text(
-              'FSSAI: ${settings.fssaiNo}',
-              textAlign: TextAlign.center,
-              style: s.text(10, color: s.mute),
-            ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Table ${table.tableNumber} · $coverTitle',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: s.text(11, color: s.mute, weight: FontWeight.w600),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (count > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Bill $index of $count',
+                    style: s.mono(
+                      10.5,
+                      color: CounterStyle.brand,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                billNo != null ? '#$billNo' : 'Preview',
-                style: s.text(11, color: s.mute, weight: FontWeight.w600),
-              ),
-            ],
-          ),
-          if (waiterName != null && waiterName!.isNotEmpty)
             Text(
-              'Server: $waiterName · Pax ${g.pax}',
-              style: s.text(10.5, color: s.mute),
+              companyName.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: s.mono(15, color: paperInk, weight: FontWeight.w700),
             ),
-          const Divider(height: 16),
-          for (final l in g.lines)
+            if (settings.fssaiNo != null && settings.fssaiNo!.isNotEmpty)
+              Text(
+                'FSSAI: ${settings.fssaiNo}',
+                textAlign: TextAlign.center,
+                style: s.mono(10.5, color: s.muted, weight: FontWeight.w500),
+              ),
+            _dashedRule(s),
+            _kv(s, 'Bill', billNo != null ? '#$billNo' : 'Preview', paperInk),
+            _kv(s, 'Table', '${table.tableNumber} · $coverTitle', paperInk),
+            if (waiterName != null && waiterName!.isNotEmpty)
+              _kv(s, 'Waiter', waiterName!, paperInk),
+            _kv(s, 'Guests', '${g.pax}', paperInk),
+            _dashedRule(s),
+            if (multiCover)
+              for (final cov in g.covers) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 2),
+                  child: Text(
+                    '— ${cov.displayName} · ${cov.cover.pax} guest${cov.cover.pax == 1 ? '' : 's'} —',
+                    style: s.mono(10.5, color: s.muted, weight: FontWeight.w500),
+                  ),
+                ),
+                for (final l in cov.lines)
+                  _kv(
+                    s,
+                    '${l.qty} × ${l.name}',
+                    '₹${l.lineTotal.toStringAsFixed(0)}',
+                    paperInk,
+                  ),
+                _kv(
+                  s,
+                  '${cov.displayName} total',
+                  '₹${cov.effectiveSubtotal.toStringAsFixed(0)}',
+                  paperInk,
+                  bold: true,
+                ),
+              ]
+            else
+              for (final l in g.lines)
+                _kv(
+                  s,
+                  '${l.qty} × ${l.name}',
+                  '₹${l.lineTotal.toStringAsFixed(0)}',
+                  paperInk,
+                ),
+            _dashedRule(s),
+            _kv(s, 'Subtotal', '₹${g.subtotal.toStringAsFixed(2)}', paperInk),
+            if (g.discountAmount > 0)
+              _kv(
+                s,
+                'Discount',
+                '−₹${g.discountAmount.toStringAsFixed(2)}',
+                s.success,
+              ),
+            if (settings.gstType == GstType.regular && g.taxTotal > 0) ...[
+              _kv(s, 'CGST', '₹${g.cgst.toStringAsFixed(2)}', paperInk),
+              _kv(s, 'SGST', '₹${g.sgst.toStringAsFixed(2)}', paperInk),
+            ],
+            if (g.serviceCharge > 0)
+              _kv(
+                s,
+                'Service charge',
+                '₹${g.serviceCharge.toStringAsFixed(2)}',
+                paperInk,
+              ),
+            if (g.roundOff.abs() > 0.001)
+              _kv(
+                s,
+                'Round off',
+                '${g.roundOff >= 0 ? '+' : ''}₹${g.roundOff.toStringAsFixed(2)}',
+                paperInk,
+              ),
+            _dashedRule(s),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      '${l.qty}× ${l.name}',
-                      style: s.text(12),
-                    ),
-                  ),
                   Text(
-                    '₹${l.lineTotal.toStringAsFixed(0)}',
-                    style: s.text(12, weight: FontWeight.w600),
+                    'TOTAL',
+                    style: s.mono(15, color: paperInk, weight: FontWeight.w700),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '₹${g.total.toStringAsFixed(settings.roundOff == RoundOffMode.nearest1 ? 0 : 2)}',
+                    style: s.mono(15, color: paperInk, weight: FontWeight.w700),
                   ),
                 ],
               ),
             ),
-          const Divider(height: 16),
-          _kv(s, 'Subtotal', '₹${g.subtotal.toStringAsFixed(2)}'),
-          if (g.discountAmount > 0)
             _kv(
               s,
-              'Discount',
-              '−₹${g.discountAmount.toStringAsFixed(2)}',
-              color: const Color(0xFF16A34A),
+              'Paid by',
+              count == 1 && cashReceived != null && cashReceived! >= g.total
+                  ? '${paymentMode.toUpperCase()} · Change ₹${(cashReceived! - g.total).toStringAsFixed(0)}'
+                  : paymentMode.toUpperCase(),
+              paperInk,
             ),
-          if (settings.gstType == GstType.regular && g.taxTotal > 0) ...[
-            _kv(s, 'CGST', '₹${g.cgst.toStringAsFixed(2)}'),
-            _kv(s, 'SGST', '₹${g.sgst.toStringAsFixed(2)}'),
+            if (settings.gstType == GstType.composition)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Composition dealer · not eligible to collect tax',
+                  textAlign: TextAlign.center,
+                  style: s.mono(10, color: s.muted, weight: FontWeight.w500),
+                ),
+              ),
+            _dashedRule(s),
+            Text(
+              'Thank you! Visit again',
+              textAlign: TextAlign.center,
+              style: s.mono(11, color: s.muted, weight: FontWeight.w500),
+            ),
           ],
-          if (g.serviceCharge > 0)
-            _kv(s, 'Service charge', '₹${g.serviceCharge.toStringAsFixed(2)}'),
-          if (g.roundOff.abs() > 0.001)
-            _kv(
-              s,
-              'Round off',
-              '${g.roundOff >= 0 ? '+' : ''}₹${g.roundOff.toStringAsFixed(2)}',
-            ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Text('TOTAL', style: s.text(13.5, weight: FontWeight.w800)),
-              const Spacer(),
-              Text(
-                '₹${g.total.toStringAsFixed(settings.roundOff == RoundOffMode.nearest1 ? 0 : 2)}',
-                style: s.text(14.5, weight: FontWeight.w800),
-              ),
-            ],
-          ),
-          if (settings.gstType == GstType.composition)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Composition dealer · not eligible to collect tax',
-                textAlign: TextAlign.center,
-                style: s.text(10, color: s.mute),
-              ),
-            ),
-          const SizedBox(height: 6),
-          Text(
-            count == 1 && cashReceived != null && cashReceived! >= g.total
-                ? 'PAID ${paymentMode.toUpperCase()} · Change ₹${(cashReceived! - g.total).toStringAsFixed(0)}'
-                : 'Mode: ${paymentMode.toUpperCase()}',
-            textAlign: TextAlign.center,
-            style: s.text(10.5, color: s.mute, weight: FontWeight.w600),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _kv(TablesStyle s, String k, String v, {Color? color}) => Padding(
+  Widget _dashedRule(CounterStyle s) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: LayoutBuilder(
+      builder: (_, box) {
+        final count = (box.maxWidth / 7).floor().clamp(10, 60);
+        return Text(
+          List.filled(count, '-').join(' '),
+          maxLines: 1,
+          overflow: TextOverflow.clip,
+          style: s.mono(9, color: s.subtle, weight: FontWeight.w500),
+        );
+      },
+    ),
+  );
+
+  Widget _kv(
+    CounterStyle s,
+    String k,
+    String v,
+    Color color, {
+    bool bold = false,
+  }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 1.5),
-    child: Row(
-      children: [
-        Text(k, style: s.text(11.5, color: color ?? s.mute)),
-        const Spacer(),
-        Text(
-          v,
-          style: s.text(11.5,
-            color: color ?? s.ink,
-            weight: FontWeight.w600,
+    child: LayoutBuilder(
+      builder: (_, box) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              k,
+              style: s.mono(
+                11.5,
+                color: color,
+                weight: bold ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
+            child: Text(
+              v,
+              textAlign: TextAlign.right,
+              style: s.mono(
+                11.5,
+                color: color,
+                weight: bold ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

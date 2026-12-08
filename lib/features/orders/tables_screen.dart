@@ -57,6 +57,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   /// Holds focus on this screen so "/" and Esc keep working.
   final _keys = FocusNode(debugLabel: 'tables-keys');
+  int _panelFocusTrigger = 0;
 
   /// Drops expired paid covers and keeps the "seated" times current.
   late final Timer _ticker;
@@ -331,6 +332,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       skipLabel: skipLabel,
     );
     if (res == null || !res.picked || !mounted) {
+      if (mounted && _table != null) {
+        setState(() => _panelFocusTrigger++);
+      }
       return (proceed: false, waiter: null);
     }
     final picked = res.waiter;
@@ -400,21 +404,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
 
     final resolved = resolveTableWaiter(table, waiters);
-    var activeWaiter = resolved.waiter;
-    if (isMainSystem &&
-        resolved.id == null &&
-        canChange &&
-        waiters.isNotEmpty &&
-        existing == null &&
-        !table.isOccupied) {
-      final pick = await _pickAndAssignWaiter(
-        table,
-        waiters: waiters,
-        skipLabel: 'Continue without waiter',
-      );
-      if (!pick.proceed || !mounted) return;
-      activeWaiter = pick.waiter;
-    }
+    final activeWaiter = resolved.waiter;
 
     if (!mounted) return;
     final number = existing?.cover.coverNumber ??
@@ -453,7 +443,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       ),
     );
     if (!mounted) return;
-    if (isMainSystem) _keys.requestFocus();
+    if (isMainSystem) {
+      if (_table == null) {
+        _keys.requestFocus();
+      } else {
+        setState(() => _panelFocusTrigger++);
+      }
+    }
     if (forTable == null && _table?.id != table.id) return;
     if (result == null) {
       if (sid != null) await _load(sid, quiet: true);
@@ -481,6 +477,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     });
     await _load(result.sessionId);
     if (!mounted) return;
+    if (_summaries.isEmpty && _table != null) {
+      _close();
+    }
     if (!result.bill) {
       final coverName = existing?.cover.displayName ?? 'Cover $number';
       if (isMainSystem) {
@@ -688,7 +687,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       },
     );
 
-    if (!mounted || submitted == null) return;
+    if (!mounted) return;
+    if (submitted == null) {
+      if (_table != null) {
+        setState(() => _panelFocusTrigger++);
+      } else {
+        _keys.requestFocus();
+      }
+      return;
+    }
     ref.invalidate(tablesProvider(widget.companyId));
     if (submitted!.printOnly) {
       await _load(sessionId, quiet: true);
@@ -697,6 +704,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         if (_table?.id == table.id) {
           _table = _table!.copyWith(hasPrintedBill: true);
         }
+        _panelFocusTrigger++;
       });
       AppFeedback.success(
         context,
@@ -707,6 +715,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         _close();
       } else {
         await _load(sessionId, quiet: true);
+        if (mounted && _table != null) {
+          setState(() => _panelFocusTrigger++);
+        }
       }
       if (!mounted) return;
       final label = savedBillNo.isEmpty ? '' : '#$savedBillNo ';
@@ -1016,6 +1027,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                 waiterColor: resolved.color,
                 canChangeWaiter: canChangeWaiter,
                 onChangeWaiter: changeWaiter,
+                focusTrigger: _panelFocusTrigger,
               )
             : TablePanel(
           key: ValueKey(table.id),

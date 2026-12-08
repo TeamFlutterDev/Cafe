@@ -298,4 +298,96 @@ void main() {
 
     expect(result, isTrue);
   });
+
+  testWidgets(
+    'Re-running Local setup reuses existing device code and saves restricted pos_app user',
+    (t) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        t.view.resetPhysicalSize();
+        t.view.resetDevicePixelRatio();
+      });
+
+      var registeredNew = false;
+      String? reusedId;
+      LocalDbConfig? savedCfg;
+      RegisteredDevice? finishedDevice;
+
+      await t.pumpWidget(
+        wrap(
+          SetupFlow(
+            savedCompanyId: 'comp-1',
+            savedDeviceId: 'dev-1',
+            onTestConnection: (cfg) async => ConnectionReport(
+              serverVersion: '8.0.39',
+              database: cfg.database,
+              latencyMs: 3,
+              schemaVersion: kLocalSchemaVersion,
+              companyCount: 1,
+              existingCompanyName: 'RasaBhojan Cafe',
+              existingCompanyCode: 'CAFE',
+            ),
+            onUseExistingRestaurant: (_) async => (
+              companyId: 'comp-1',
+              devices: const [
+                RegisteredDevice(id: 'dev-1', code: 'D1', name: 'Counter 1'),
+              ],
+            ),
+            onRegisterDevice: (_, {required companyId, required name, required desktop, required platform}) async {
+              registeredNew = true;
+              return RegisteredDevice(id: 'dev-2', code: 'D2', name: name);
+            },
+            onReuseDevice: (_, {required deviceId, required name, required platform}) async {
+              reusedId = deviceId;
+              return RegisteredDevice(id: deviceId, code: 'D1', name: name);
+            },
+            onProvisionAppUser: (adminCfg, {required appUser, required appPassword}) async =>
+                adminCfg.copyWith(user: appUser, password: appPassword),
+            onFinishLocal: ({required config, required companyId, required device}) async {
+              savedCfg = config;
+              finishedDevice = device;
+            },
+            onDone: () {},
+          ),
+        ),
+      );
+
+      await t.tap(find.text('Local server'));
+      await t.pumpAndSettle();
+      for (final d in ['1', '2', '3', '4']) {
+        await t.tap(find.text(d));
+        await t.pump();
+      }
+      await t.tap(find.byIcon(Icons.check));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Test connection'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Use this restaurant'));
+      await t.pumpAndSettle();
+
+      // Saved device D1 is pre-selected to reuse (not D2).
+      expect(find.text('Bill prefix (reusing existing registration)'), findsOneWidget);
+      expect(find.text('Keep D1 and continue'), findsOneWidget);
+
+      // Enable restricted pos_app MySQL login.
+      await t.ensureVisible(find.text('Use restricted daily MySQL user (pos_app)'));
+      await t.tap(find.text('Use restricted daily MySQL user (pos_app)'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.widgetWithText(TextField, 'Restricted MySQL password (6+ characters)'),
+        'posSecret1',
+      );
+      await t.ensureVisible(find.text('Keep D1 and continue'));
+      await t.tap(find.text('Keep D1 and continue'));
+      await t.pumpAndSettle();
+
+      expect(registeredNew, isFalse);
+      expect(reusedId, 'dev-1');
+      expect(finishedDevice?.code, 'D1');
+      expect(savedCfg?.user, 'pos_app');
+      expect(savedCfg?.password, 'posSecret1');
+    },
+  );
 }

@@ -655,5 +655,132 @@ void main() {
       );
       await db.close();
     });
+
+    test('discounted pre-bill + adding items recomputes true totals; combined covers use 1 bill number; deleted cancel line shows on CANCEL KOT', () async {
+      final coffee = Item(
+        id: 'itm-1',
+        companyId: 'comp-1',
+        itemCode: 'C1',
+        itemName: 'Filter Coffee',
+        baseRate: 100,
+        isTaxable: true,
+        gstRate: 5,
+        hasVariants: true,
+        variants: [
+          ItemVariant(
+            id: 'var-1',
+            itemId: 'itm-1',
+            variantName: 'Regular',
+            baseRate: 100,
+            gstRate: 5,
+            isDefault: true,
+          ),
+        ],
+      );
+
+      // 1. Order 2 coffees (200 + 10 GST = 210); open bill gets draft OPEN-... number.
+      final o1 = await store.saveOrderWithKotOffline(
+        cid: 'comp-1',
+        tableId: 'tab-1',
+        openedBy: 'user-1',
+        cart: [CartItem(item: coffee, variant: coffee.variants.first, qty: 2)],
+        tableName: 'T1',
+      );
+      final openBills1 = await store.getSessionBills(o1.sessionId);
+      expect(openBills1.single['bill_number'], startsWith('OPEN-'));
+
+      // 2. Discounted pre-bill (10% off 200 = 180 + 9 GST = 189).
+      final lines1 = (await store.getDetailedItemsForSession(o1.sessionId))
+          .map((m) => CoverLine(
+                m['item_name'] as String,
+                m['qty'] as int,
+                (m['rate'] as num).toDouble(),
+                billItemId: m['bill_item_id'] as String?,
+                billId: m['bill_id'] as String?,
+                gstRate: (m['gst_rate'] as num?)?.toDouble() ?? 0,
+                isTaxable: m['is_taxable'] == true,
+              ))
+          .toList();
+      final pre = await store.settleOrPreBillCoversOffline(
+        cid: 'comp-1',
+        sessionId: o1.sessionId,
+        tableId: 'tab-1',
+        tableName: 'T1',
+        billedBy: 'user-1',
+        covers: [
+          CoverSummary(
+            cover: TableCover.fromJson((await store.getCoversForSession(o1.sessionId)).single),
+            lines: lines1,
+            rawLines: lines1,
+            total: 210,
+            paid: false,
+          ),
+        ],
+        splitMode: BillSplitMode.combined,
+        discountKind: DiscountKind.percent,
+        discountValue: 10,
+        gstType: GstType.regular,
+        roundOffMode: RoundOffMode.nearest1,
+        paymentMode: 'cash',
+        printOnly: true,
+      );
+      expect(pre.billNumber, contains('/P1/'));
+      expect((await store.getCoverTotals(o1.sessionId))[o1.coverId], 189.0);
+
+      // 3. Add 1 more coffee (total 300 + 15 GST = 315) — stale pre-bill discount must clear!
+      await store.saveOrderWithKotOffline(
+        cid: 'comp-1',
+        tableId: 'tab-1',
+        openedBy: 'user-1',
+        coverId: o1.coverId,
+        cart: [CartItem(item: coffee, variant: coffee.variants.first, qty: 1)],
+        tableName: 'T1',
+      );
+      expect((await store.getCoverTotals(o1.sessionId))[o1.coverId], 315.0);
+      final afterAddBill = (await store.getSessionBills(o1.sessionId)).single;
+      expect(afterAddBill['is_printed'], isFalse);
+      expect((afterAddBill['discount_amount'] as num).toDouble(), 0.0);
+
+      // 4. Remove all coffees in a separate cover edit -> CANCEL KOT item still carries name!
+      final c2 = await store.createCoverOffline(
+        sessionId: o1.sessionId,
+        cid: 'comp-1',
+        coverNumber: 2,
+      );
+      await store.saveOrderWithKotOffline(
+        cid: 'comp-1',
+        tableId: 'tab-1',
+        openedBy: 'user-1',
+        coverId: c2['id'] as String,
+        cart: [CartItem(item: coffee, variant: coffee.variants.first, qty: 1)],
+        tableName: 'T1',
+      );
+      final c2Lines = (await store.getDetailedItemsForSession(o1.sessionId))
+          .where((m) => m['cover_id'] == c2['id'])
+          .map((m) => CoverLine(
+                m['item_name'] as String,
+                m['qty'] as int,
+                (m['rate'] as num).toDouble(),
+                billItemId: m['bill_item_id'] as String?,
+                billId: m['bill_id'] as String?,
+                gstRate: (m['gst_rate'] as num?)?.toDouble() ?? 0,
+                isTaxable: m['is_taxable'] == true,
+              ))
+          .toList();
+      await store.saveSentItemEditsOffline(
+        cid: 'comp-1',
+        sessionId: o1.sessionId,
+        coverId: c2['id'] as String,
+        editedBy: 'user-1',
+        originalRawLines: c2Lines,
+        targetQtyByMergeKey: {c2Lines.single.mergeKey: 0},
+        cancelReason: 'Guest left',
+      );
+      final kots = await store.getActiveKots('comp-1');
+      final cancelKot = KotMaster.fromJson(kots.firstWhere((k) => k['kind'] == 'cancel'));
+      expect(cancelKot.cancelReason, 'Guest left');
+      expect(cancelKot.items.single.itemNameSnapshot, 'Regular');
+      expect(cancelKot.items.single.qty, 1);
+    });
   });
 }

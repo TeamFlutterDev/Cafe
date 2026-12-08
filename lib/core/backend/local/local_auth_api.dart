@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../local/app_bootstrap.dart';
+import '../../local/local_media_store.dart';
 import '../../local/password_hasher.dart';
 import 'local_backend_base.dart';
 
@@ -178,7 +180,14 @@ mixin LocalAuthApi on LocalBackendBase {
   }
 
   Future<String> uploadAvatar(String userId, List<int> bytes, String extension) =>
-      unsupported('Profile pictures');
+      LocalMediaStore.saveToMysql(
+        db: db,
+        ownerType: 'user',
+        ownerId: userId,
+        bytes: bytes,
+        extension: extension,
+        offlineDb: activeOfflineDb,
+      );
 
   Future<void> forceLogoutUser(String userId) async {
     await db.exec(

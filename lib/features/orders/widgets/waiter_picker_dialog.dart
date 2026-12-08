@@ -158,7 +158,9 @@ class WaiterPickerDialog extends StatelessWidget {
           ),
           if (waiters.isNotEmpty)
             Text(
-              'Keys 1–${waiters.length > 9 ? 9 : waiters.length} pick a waiter',
+              waiters.length == 1
+                  ? 'Key 1 picks a waiter'
+                  : 'Keys 1–${waiters.length > 9 ? 9 : waiters.length} pick a waiter',
               style: s.text(12, color: s.mute),
             ),
         ],

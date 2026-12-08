@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/local/app_bootstrap.dart';
+import '../../core/local/app_mode.dart';
 import '../../core/local/local_db.dart';
 import '../../core/local/local_setup.dart';
 import '../../core/theme/app_colors.dart';
@@ -31,6 +32,17 @@ typedef SetupRegisterDeviceFn = Future<RegisteredDevice> Function(
   required bool desktop,
   required String platform,
 });
+typedef SetupReuseDeviceFn = Future<RegisteredDevice> Function(
+  LocalDbConfig config, {
+  required String deviceId,
+  required String name,
+  required String platform,
+});
+typedef SetupProvisionAppUserFn = Future<LocalDbConfig> Function(
+  LocalDbConfig adminConfig, {
+  required String appUser,
+  required String appPassword,
+});
 typedef SetupChooseCloudFn = Future<void> Function();
 typedef SetupFinishLocalFn = Future<void> Function({
   required LocalDbConfig config,
@@ -53,7 +65,11 @@ class SetupFlow extends StatefulWidget {
     this.onCreateRestaurant,
     this.onUseExistingRestaurant,
     this.onRegisterDevice,
+    this.onReuseDevice,
+    this.onProvisionAppUser,
     this.onFinishLocal,
+    this.savedCompanyId,
+    this.savedDeviceId,
   });
 
   /// Called once the choice is saved; the app then starts normally.
@@ -67,7 +83,11 @@ class SetupFlow extends StatefulWidget {
   final SetupCreateRestaurantFn? onCreateRestaurant;
   final SetupUseExistingFn? onUseExistingRestaurant;
   final SetupRegisterDeviceFn? onRegisterDevice;
+  final SetupReuseDeviceFn? onReuseDevice;
+  final SetupProvisionAppUserFn? onProvisionAppUser;
   final SetupFinishLocalFn? onFinishLocal;
+  final String? savedCompanyId;
+  final String? savedDeviceId;
 
   @override
   State<SetupFlow> createState() => _SetupFlowState();
@@ -124,7 +144,11 @@ class _SetupFlowState extends State<SetupFlow> {
                   companyId: _companyId!,
                   existingDevices: _existingDevices,
                   onRegisterDevice: widget.onRegisterDevice,
+                  onReuseDevice: widget.onReuseDevice,
+                  onProvisionAppUser: widget.onProvisionAppUser,
                   onFinishLocal: widget.onFinishLocal,
+                  savedCompanyId: widget.savedCompanyId,
+                  savedDeviceId: widget.savedDeviceId,
                   onBack: () => setState(() => _step = _Step.server),
                   onRegistered: (device) => setState(() {
                     _registeredDevice = device;
@@ -309,6 +333,25 @@ class _ServerStepState extends State<_ServerStep> {
   bool _busy = false;
   String? _error;
   ConnectionReport? _report;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefillSaved();
+  }
+
+  Future<void> _prefillSaved() async {
+    try {
+      final saved = await AppModeStore.loadLocalConfig();
+      if (!mounted || saved == null) return;
+      _host.text = saved.host;
+      _port.text = '${saved.port}';
+      _database.text = saved.database;
+      _user.text = saved.user;
+    } on Object {
+      // Ignore in tests or when preferences aren't initialized yet.
+    }
+  }
 
   @override
   void dispose() {
@@ -606,7 +649,11 @@ class _DeviceStep extends StatefulWidget {
     required this.onBack,
     required this.onRegistered,
     this.onRegisterDevice,
+    this.onReuseDevice,
+    this.onProvisionAppUser,
     this.onFinishLocal,
+    this.savedCompanyId,
+    this.savedDeviceId,
   });
 
   final LocalDbConfig config;
@@ -615,7 +662,11 @@ class _DeviceStep extends StatefulWidget {
   final VoidCallback onBack;
   final ValueChanged<RegisteredDevice> onRegistered;
   final SetupRegisterDeviceFn? onRegisterDevice;
+  final SetupReuseDeviceFn? onReuseDevice;
+  final SetupProvisionAppUserFn? onProvisionAppUser;
   final SetupFinishLocalFn? onFinishLocal;
+  final String? savedCompanyId;
+  final String? savedDeviceId;
 
   @override
   State<_DeviceStep> createState() => _DeviceStepState();
@@ -623,12 +674,16 @@ class _DeviceStep extends StatefulWidget {
 
 class _DeviceStepState extends State<_DeviceStep> {
   final _name = TextEditingController();
+  final _appUser = TextEditingController(text: 'pos_app');
+  final _appPassword = TextEditingController();
   late bool _desktop = !kIsWeb &&
       const {
         TargetPlatform.windows,
         TargetPlatform.macOS,
         TargetPlatform.linux,
       }.contains(defaultTargetPlatform);
+  String? _reuseDeviceId;
+  bool _useRestrictedUser = false;
   bool _busy = false;
   String? _error;
 
@@ -641,11 +696,37 @@ class _DeviceStepState extends State<_DeviceStep> {
   void initState() {
     super.initState();
     _name.text = _desktop ? 'Counter 1' : 'Waiter Phone';
+    _initSavedDevice();
+  }
+
+  Future<void> _initSavedDevice() async {
+    String? savedCo = widget.savedCompanyId;
+    String? savedDev = widget.savedDeviceId;
+    if (savedCo == null || savedDev == null) {
+      try {
+        savedCo ??= await AppModeStore.loadCompanyId();
+        savedDev ??= await AppModeStore.loadDeviceId();
+      } on Object {
+        // Ignore when preferences aren't available.
+      }
+    }
+    if (!mounted || savedCo != widget.companyId || savedDev == null) return;
+    final match = widget.existingDevices
+        .where((d) => d.id == savedDev)
+        .firstOrNull;
+    if (match != null) {
+      setState(() {
+        _reuseDeviceId = match.id;
+        _name.text = match.name;
+      });
+    }
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _appUser.dispose();
+    _appPassword.dispose();
     super.dispose();
   }
 
@@ -656,8 +737,53 @@ class _DeviceStepState extends State<_DeviceStep> {
     });
     try {
       final platform = kIsWeb ? 'web' : defaultTargetPlatform.name;
+      var activeConfig = widget.config;
+      if (_useRestrictedUser) {
+        if (widget.onProvisionAppUser != null) {
+          activeConfig = await widget.onProvisionAppUser!(
+            widget.config,
+            appUser: _appUser.text,
+            appPassword: _appPassword.text,
+          );
+        } else {
+          final adminDb = LocalDb(widget.config, poolSize: 1);
+          try {
+            activeConfig = await LocalSetup.provisionAppUser(
+              adminDb,
+              adminConfig: widget.config,
+              appUser: _appUser.text,
+              appPassword: _appPassword.text,
+            );
+          } finally {
+            await adminDb.close();
+          }
+        }
+      }
+
       final RegisteredDevice device;
-      if (widget.onRegisterDevice != null) {
+      final reuseId = _reuseDeviceId;
+      if (reuseId != null) {
+        if (widget.onReuseDevice != null) {
+          device = await widget.onReuseDevice!(
+            widget.config,
+            deviceId: reuseId,
+            name: _name.text,
+            platform: platform,
+          );
+        } else {
+          final db = LocalDb(widget.config, poolSize: 1);
+          try {
+            device = await LocalSetup.reuseDevice(
+              db,
+              deviceId: reuseId,
+              name: _name.text,
+              platform: platform,
+            );
+          } finally {
+            await db.close();
+          }
+        }
+      } else if (widget.onRegisterDevice != null) {
         device = await widget.onRegisterDevice!(
           widget.config,
           companyId: widget.companyId,
@@ -680,7 +806,7 @@ class _DeviceStepState extends State<_DeviceStep> {
         }
       }
       await (widget.onFinishLocal ?? AppBootstrap.finishLocalSetup)(
-        config: widget.config,
+        config: activeConfig,
         companyId: widget.companyId,
         device: device,
       );
@@ -696,7 +822,10 @@ class _DeviceStepState extends State<_DeviceStep> {
 
   @override
   Widget build(BuildContext context) {
-    final code = _predictedCode;
+    final reused = widget.existingDevices
+        .where((d) => d.id == _reuseDeviceId)
+        .firstOrNull;
+    final code = reused?.code ?? _predictedCode;
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -716,25 +845,27 @@ class _DeviceStepState extends State<_DeviceStep> {
               border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 12),
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(
-                value: false,
-                icon: Icon(Icons.phone_android_outlined),
-                label: Text('Phone / tablet'),
-              ),
-              ButtonSegment(
-                value: true,
-                icon: Icon(Icons.desktop_windows_outlined),
-                label: Text('Desktop PC'),
-              ),
-            ],
-            selected: {_desktop},
-            onSelectionChanged: _busy
-                ? null
-                : (s) => setState(() => _desktop = s.first),
-          ),
+          if (reused == null) ...[
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.phone_android_outlined),
+                  label: Text('Phone / tablet'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.desktop_windows_outlined),
+                  label: Text('Desktop PC'),
+                ),
+              ],
+              selected: {_desktop},
+              onSelectionChanged: _busy
+                  ? null
+                  : (s) => setState(() => _desktop = s.first),
+            ),
+          ],
           const SizedBox(height: 12),
           Card(
             child: Padding(
@@ -743,7 +874,9 @@ class _DeviceStepState extends State<_DeviceStep> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Bill prefix (automatic)',
+                    reused != null
+                        ? 'Bill prefix (reusing existing registration)'
+                        : 'Bill prefix (automatic)',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: AppColors.textWhiteMuted,
                     ),
@@ -756,6 +889,17 @@ class _DeviceStepState extends State<_DeviceStep> {
                       color: AppColors.primaryAmber,
                     ),
                   ),
+                  if (reused != null)
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _reuseDeviceId = null),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 32),
+                      ),
+                      child: const Text('Register as a new device instead'),
+                    ),
                 ],
               ),
             ),
@@ -766,32 +910,107 @@ class _DeviceStepState extends State<_DeviceStep> {
               'Already registered',
               style: Theme.of(context).textTheme.labelLarge,
             ),
+            Text(
+              'Tap a device below to reuse its registration',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textWhiteMuted,
+              ),
+            ),
             const SizedBox(height: 6),
             for (final d in widget.existingDevices)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryAmber.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        d.code,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _busy
+                      ? null
+                      : () => setState(() {
+                          _reuseDeviceId = d.id;
+                          _name.text = d.name;
+                        }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(d.name)),
-                  ],
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryAmber.withValues(
+                              alpha: _reuseDeviceId == d.id ? 0.35 : 0.16,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            d.code,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(d.name)),
+                        if (_reuseDeviceId == d.id)
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: AppColors.success,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Use restricted daily MySQL user (pos_app)'),
+                    subtitle: const Text(
+                      'Creates a limited MySQL login for daily POS use instead of saving admin credentials.',
+                    ),
+                    value: _useRestrictedUser,
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _useRestrictedUser = v),
+                  ),
+                  if (_useRestrictedUser) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _appUser,
+                      enabled: !_busy,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Restricted MySQL user',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _appPassword,
+                      enabled: !_busy,
+                      obscureText: true,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Restricted MySQL password (6+ characters)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+          ),
           if (_error != null) _Message(_error!, ok: false),
           const SizedBox(height: 16),
           FilledButton(
@@ -802,7 +1021,11 @@ class _DeviceStepState extends State<_DeviceStep> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Register and continue'),
+                : Text(
+                    reused != null
+                        ? 'Keep ${reused.code} and continue'
+                        : 'Register and continue',
+                  ),
           ),
           TextButton(
             onPressed: _busy ? null : widget.onBack,
