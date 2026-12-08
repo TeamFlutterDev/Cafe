@@ -54,6 +54,7 @@ class BillPrintData {
     this.received,
     this.change,
     this.upiId,
+    this.logoUrl,
     this.isPaid = true,
     this.isDuplicate = false,
   });
@@ -86,6 +87,7 @@ class BillPrintData {
   final double? received;
   final double? change;
   final String? upiId;
+  final String? logoUrl;
 
   /// False for "Print bill only" (printed before payment).
   final bool isPaid;
@@ -125,6 +127,10 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
         invert: true,
       ),
     );
+  }
+
+  if (f.showLogo) {
+    out.add(LogoLine(logoUrl: d.logoUrl));
   }
 
   out.add(

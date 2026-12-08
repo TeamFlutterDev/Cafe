@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/widgets/app_image.dart';
 import '../receipt_doc.dart';
+import '../receipt_rasterizer.dart';
 import '../receipt_render.dart';
 
 /// Draws a [ReceiptDoc] like a strip of thermal paper, using the same row
@@ -41,6 +43,33 @@ class ReceiptPreview extends StatelessWidget {
   }
 
   Widget _row(RenderedRow r) {
+    if (r.isLogo) {
+      final url = (r.logoUrl == null || r.logoUrl!.trim().isEmpty)
+          ? kDefaultLogoAsset
+          : r.logoUrl!;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: r.imageBytes != null
+                ? Image.memory(r.imageBytes!, height: 48, fit: BoxFit.contain)
+                : AppImage(
+                    url: url,
+                    height: 48,
+                    fit: BoxFit.contain,
+                    fallback: const SizedBox.shrink(),
+                  ),
+          ),
+        ),
+      );
+    }
+    if (r.imageBytes != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Image.memory(r.imageBytes!, fit: BoxFit.contain),
+      );
+    }
     if (r.qr != null) {
       return Center(
         child: Container(

@@ -1,5 +1,6 @@
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
@@ -33,6 +34,7 @@ class CartPane extends StatelessWidget {
     this.editedSentQty = const {},
     this.onChangeSentQty,
     this.sentDiff,
+    this.outOfTimeItemIds = const {},
   });
 
   final String title;
@@ -63,6 +65,7 @@ class CartPane extends StatelessWidget {
   final Map<String, int> editedSentQty;
   final void Function(CoverLine line, int qty)? onChangeSentQty;
   final SentItemDiff? sentDiff;
+  final Set<String> outOfTimeItemIds;
 
   /// Same tax rule the backend applies when saving the order.
   static double taxOf(Iterable<CartItem> cart) => cart.fold(0, (a, ci) {
@@ -317,7 +320,16 @@ class CartPane extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ci.itemName, style: s.text(14, weight: FontWeight.w600)),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(ci.itemName, style: s.text(14, weight: FontWeight.w600)),
+                    if (outOfTimeItemIds.contains(ci.item.id))
+                      const OutOfTimeBadge(compact: true),
+                  ],
+                ),
                 Text(
                   '${rupees(ci.rate)} each',
                   style: s.text(12, color: s.mute),

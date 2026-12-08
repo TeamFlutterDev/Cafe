@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_colors.dart';
+import '../../features/pos/widgets/menu_timing_chip.dart';
 import '../../models/models.dart';
 import 'app_image.dart';
 
@@ -288,12 +289,8 @@ class CartItemRow extends StatelessWidget {
                                 ),
                               ),
                               if (isOutOfTime) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.schedule_rounded,
-                                  size: 12,
-                                  color: AppColors.warning,
-                                ),
+                                const SizedBox(width: 5),
+                                const OutOfTimeBadge(compact: true),
                               ],
                             ],
                           ),

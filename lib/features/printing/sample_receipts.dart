@@ -14,6 +14,7 @@ class PrintCompany {
     this.gstin = '33ABCDE1234F1Z5',
     this.fssai = '12422999000123',
     this.upiId,
+    this.logoUrl,
   });
 
   final String name;
@@ -22,6 +23,7 @@ class PrintCompany {
   final String? gstin;
   final String? fssai;
   final String? upiId;
+  final String? logoUrl;
 }
 
 BillPrintData sampleBill({
@@ -65,6 +67,7 @@ BillPrintData sampleBill({
     received: 500,
     change: 500 - total,
     upiId: company.upiId,
+    logoUrl: company.logoUrl,
     isPaid: isPaid,
     isDuplicate: isDuplicate,
   );

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
+import '../../pos/widgets/menu_timing_chip.dart';
 import 'counter_style.dart';
 import 'menu_tile.dart';
 import 'tables_style.dart';
@@ -27,6 +28,7 @@ class CounterMenu extends StatelessWidget {
     required this.onAdd,
     required this.tileWrapper,
     this.timingChip,
+    this.categoryColors = const {},
   });
 
   final TextEditingController searchController;
@@ -44,6 +46,7 @@ class CounterMenu extends StatelessWidget {
   /// Lets the screen mark items outside their menu timing.
   final Widget Function(Item item, Widget tile) tileWrapper;
   final Widget? timingChip;
+  final Map<String, Color> categoryColors;
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +136,16 @@ class CounterMenu extends StatelessWidget {
                             child: CounterChip(
                               label: c ?? 'All',
                               selected: !searching && category == c,
+                              leading: c != null && categoryColors[c] != null
+                                  ? Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: categoryColors[c],
+                                        shape: BoxShape.circle,
+                                      ),
+                                    )
+                                  : null,
                               onTap: () => onCategory(c),
                             ),
                           ),
@@ -287,6 +300,7 @@ class CounterTicket extends StatelessWidget {
     required this.onChangeSentQty,
     required this.onSend,
     required this.onBill,
+    this.outOfTimeItemIds = const {},
   });
 
   final String title;
@@ -315,6 +329,7 @@ class CounterTicket extends StatelessWidget {
   final void Function(CoverLine line, int qty) onChangeSentQty;
   final VoidCallback onSend;
   final VoidCallback onBill;
+  final Set<String> outOfTimeItemIds;
 
   int _targetOf(CoverLine l) =>
       (editedSentQty[l.mergeKey] ?? l.qty).clamp(0, 999);
@@ -528,7 +543,16 @@ class CounterTicket extends StatelessWidget {
 
   Widget _cartLine(CounterStyle s, CartItem ci) => _line(s, [
     Expanded(
-      child: Text(ci.itemName, style: s.body(14, weight: FontWeight.w600)),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(ci.itemName, style: s.body(14, weight: FontWeight.w600)),
+          if (outOfTimeItemIds.contains(ci.item.id))
+            const OutOfTimeBadge(compact: true),
+        ],
+      ),
     ),
     _Stepper(
       value: ci.qty,

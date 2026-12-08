@@ -434,3 +434,45 @@ class OutOfTimeMark extends StatelessWidget {
     );
   }
 }
+
+/// Compact amber pill shown on cart/ticket lines added outside their timing
+/// ("🕐 out of time" from the approved timing preview).
+class OutOfTimeBadge extends StatelessWidget {
+  const OutOfTimeBadge({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 5 : 6,
+        vertical: compact ? 1.5 : 2,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFFDE68A)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: compact ? 10.5 : 11.5,
+            color: const Color(0xFFB45309),
+          ),
+          const SizedBox(width: 3),
+          Text(
+            'out of time',
+            style: TextStyle(
+              fontSize: compact ? 9.5 : 10,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF92400E),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

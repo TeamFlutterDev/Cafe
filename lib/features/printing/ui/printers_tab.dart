@@ -8,6 +8,7 @@ import '../../../core/services/device_settings_service.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../admin/presentation/widgets/admin_ui.dart';
 import '../print_models.dart';
+import '../print_prefs.dart';
 import '../printer_transports.dart';
 import '../printing_providers.dart';
 import '../sample_receipts.dart';
@@ -95,6 +96,7 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
     if (!await ensureAccess(context, 'prn.printer') || !mounted) return false;
     try {
       await Backend.savePrinter(p.toJson());
+      await PrintPrefs.setPrintLocalLanguage(p.id, p.printLocalLanguage);
       ref.invalidate(printersProvider(widget.companyId));
       if (mounted) AppFeedback.success(context, 'Printer “${p.name}” saved');
       setState(() => _newDraft = null);
@@ -442,6 +444,7 @@ class _PrinterEditorState extends State<PrinterEditor> {
   late bool _cut = widget.printer.cutPaper;
   late bool _drawer = widget.printer.openDrawer;
   late bool _beep = widget.printer.beep;
+  late bool _localLang = widget.printer.printLocalLanguage;
   late bool _active = widget.printer.isActive;
   List<(String, String)> _found = const [];
   bool _searching = false;
@@ -466,6 +469,7 @@ class _PrinterEditorState extends State<PrinterEditor> {
     openDrawer: _drawer,
     beep: _beep,
     isActive: _active,
+    printLocalLanguage: _localLang,
   );
 
   String? _validate() {
@@ -618,11 +622,13 @@ class _PrinterEditorState extends State<PrinterEditor> {
               style: GoogleFonts.inter(fontSize: 12, color: t.muted),
             ),
           const SizedBox(height: 6),
-          const AdminSwitchTile(
+          AdminSwitchTile(
             title: 'Print Tamil / local-language names',
-            subtitle: 'Not available yet — names print in English letters',
-            value: false,
-            onChanged: _noop,
+            subtitle: _connection.isRaw
+                ? 'Printed as an image — slightly slower, works on all thermal printers'
+                : 'Uses the system font on installed printers',
+            value: _localLang,
+            onChanged: (v) => setState(() => _localLang = v),
           ),
         ],
         const SizedBox(height: 6),
@@ -673,8 +679,6 @@ class _PrinterEditorState extends State<PrinterEditor> {
       ],
     );
   }
-
-  static void _noop(bool _) {}
 
   List<Widget> _addressFields(AdminTokens t) {
     switch (_connection) {

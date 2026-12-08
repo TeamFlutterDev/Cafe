@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/backend/backend.dart';
 import '../../core/local/app_mode.dart';
+import '../../models/models.dart';
 import '../../models/sales_report.dart';
 
 enum ReportTab {
@@ -204,3 +205,60 @@ List<({String label, String value, String note})> summaryBoxes(
     note: '${count(t.covers)} covers billed',
   ),
 ];
+
+/// Aggregate for one dish that was sold outside its menu timing.
+class OutOfTimingItemSummary {
+  const OutOfTimingItemSummary({
+    required this.name,
+    required this.qty,
+    required this.revenue,
+    required this.billCount,
+  });
+
+  final String name;
+  final double qty;
+  final double revenue;
+  final int billCount;
+}
+
+/// Counts items with [BillItem.outOfTime] across valid (non-cancelled) [bills],
+/// sorted by quantity then revenue descending.
+List<OutOfTimingItemSummary> outOfTimingItemsFromBills(
+  Iterable<Bill> bills,
+) {
+  final qtyByKey = <String, double>{};
+  final revByKey = <String, double>{};
+  final nameByKey = <String, String>{};
+  final billIdsByKey = <String, Set<String>>{};
+
+  for (final bill in bills) {
+    if (bill.isCancelled) continue;
+    for (final item in bill.items) {
+      if (!item.outOfTime) continue;
+      final label = (item.itemName?.trim().isNotEmpty ?? false)
+          ? item.itemName!.trim()
+          : 'Unknown Item';
+      final key = item.itemId.isNotEmpty
+          ? '${item.itemId}::${label.toLowerCase()}'
+          : label.toLowerCase();
+      nameByKey[key] = label;
+      qtyByKey[key] = (qtyByKey[key] ?? 0) + item.qty;
+      revByKey[key] = (revByKey[key] ?? 0) + item.total;
+      (billIdsByKey[key] ??= {}).add(bill.id);
+    }
+  }
+
+  final out = [
+    for (final key in nameByKey.keys)
+      OutOfTimingItemSummary(
+        name: nameByKey[key]!,
+        qty: qtyByKey[key] ?? 0,
+        revenue: revByKey[key] ?? 0,
+        billCount: billIdsByKey[key]?.length ?? 0,
+      ),
+  ]..sort((a, b) {
+      final byQty = b.qty.compareTo(a.qty);
+      return byQty != 0 ? byQty : b.revenue.compareTo(a.revenue);
+    });
+  return out;
+}

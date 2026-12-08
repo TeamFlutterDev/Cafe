@@ -7,9 +7,11 @@ import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/widgets/network_error_view.dart';
 
+import '../../../models/company_settings.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
+import '../../printing/bill_printing.dart';
 
 /// Quick Bill Screen — tea shops, fast billing
 /// Minimal UI — just a grid of items and instant billing
@@ -321,8 +323,11 @@ class QuickBillScreen extends ConsumerWidget {
     if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
     const discountAmount = 0.0;
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
+    final settings =
+        ref.read(companySettingsProvider(user.companyId)).value ??
+        CompanySettings(companyId: user.companyId);
     try {
-      await Backend.createBill(
+      final created = await Backend.createBill(
         companyId: user.companyId,
         billedBy: user.id,
         subtotal: subtotal,
@@ -347,10 +352,35 @@ class QuickBillScreen extends ConsumerWidget {
             )
             .toList(),
       );
-      ref.read(cartProvider(null).notifier).clear();
-      ref.read(discountProvider.notifier).reset();
+      final billNo = (created['bill_number'] as String?) ?? 'BILL';
+      final totalTax = (created['tax_amount'] as num?)?.toDouble() ?? 0.0;
       if (context.mounted) {
-        AppFeedback.success(context, '₹${total.toStringAsFixed(0)} via $mode');
+        final printSummary = await printCartBillThermal(
+          context,
+          companyId: user.companyId,
+          billNumber: billNo,
+          cart: cart,
+          subtotal: subtotal,
+          cgst: totalTax / 2,
+          sgst: totalTax / 2,
+          total: total,
+          paymentMode: mode,
+          settings: settings,
+          waiterName: user.fullName,
+        );
+        ref.read(cartProvider(null).notifier).clear();
+        ref.read(discountProvider.notifier).reset();
+        if (!context.mounted) return;
+        if (!printSummary.skipped) {
+          final msg = '₹${total.toStringAsFixed(0)} via $mode · ${printSummary.message('Bill $billNo')}';
+          if (printSummary.allSent) {
+            AppFeedback.success(context, msg);
+          } else {
+            AppFeedback.warn(context, msg);
+          }
+        } else {
+          AppFeedback.success(context, '₹${total.toStringAsFixed(0)} via $mode');
+        }
       }
     } catch (e) {
       if (context.mounted) AppFeedback.toastError(context, e);

@@ -7,7 +7,9 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'escpos_encoder.dart';
 import 'receipt_doc.dart';
+import 'receipt_rasterizer.dart';
 import 'receipt_render.dart';
 
 PdfPageFormat _pageFor(String paper) {
@@ -43,24 +45,99 @@ Future<Uint8List> renderReceiptPdf(ReceiptDoc doc, {String paper = '80'}) async 
 
   final regular = pw.Font.courier();
   final bold = pw.Font.courierBold();
-  final rows = layoutReceipt(doc, columns, asciiOnly: true);
+  final rows = layoutReceipt(doc, columns, asciiOnly: false);
 
-  pw.Widget rowWidget(RenderedRow r) {
-    if (r.qr != null) {
-      return pw.Center(
-        child: pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 4),
-          child: pw.BarcodeWidget(
-            barcode: pw.Barcode.qrCode(),
-            data: r.qr!,
-            width: 90,
-            height: 90,
+  final widgets = <pw.Widget>[];
+  for (final r in rows) {
+    if (r.isLogo) {
+      final bytes = r.imageBytes ?? await loadLogoBytes(r.logoUrl);
+      if (bytes != null) {
+        final box = pw.SizedBox(
+          width: contentWidth,
+          child: pw.Center(
+            child: pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 6),
+              child: pw.Image(
+                pw.MemoryImage(bytes),
+                height: 44,
+                fit: pw.BoxFit.contain,
+              ),
+            ),
+          ),
+        );
+        widgets.add(
+          isRoll ? box : pw.Align(alignment: pw.Alignment.topCenter, child: box),
+        );
+      }
+      continue;
+    }
+    if (r.imageBytes != null) {
+      final box = pw.SizedBox(
+        width: contentWidth,
+        child: pw.Center(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+            child: pw.Image(
+              pw.MemoryImage(r.imageBytes!),
+              width: contentWidth,
+              fit: pw.BoxFit.contain,
+            ),
           ),
         ),
       );
+      widgets.add(
+        isRoll ? box : pw.Align(alignment: pw.Alignment.topCenter, child: box),
+      );
+      continue;
     }
+    if (r.qr != null) {
+      widgets.add(
+        pw.Center(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 4),
+            child: pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: r.qr!,
+              width: 90,
+              height: 90,
+            ),
+          ),
+        ),
+      );
+      continue;
+    }
+
+    final hasNonLatin = containsNonLatinScript(r.text);
+    if (hasNonLatin) {
+      final png = await rasterizeTextPng(
+        r.text.trim().isEmpty ? ' ' : r.text.trim(),
+        fontSize: fontSize * (r.size >= 2 ? 3.2 : 2.1),
+        bold: r.bold,
+      );
+      final img = pw.Image(
+        pw.MemoryImage(png),
+        height: fontSize * (r.size >= 2 ? 2.1 : 1.35),
+        fit: pw.BoxFit.contain,
+      );
+      final box = pw.SizedBox(
+        width: contentWidth,
+        child: pw.Align(
+          alignment: switch (r.align) {
+            ReceiptAlign.left => pw.Alignment.centerLeft,
+            ReceiptAlign.center => pw.Alignment.center,
+            ReceiptAlign.right => pw.Alignment.centerRight,
+          },
+          child: img,
+        ),
+      );
+      widgets.add(
+        isRoll ? box : pw.Align(alignment: pw.Alignment.topCenter, child: box),
+      );
+      continue;
+    }
+
     final text = pw.Text(
-      r.text,
+      printableAscii(r.text),
       textAlign: switch (r.align) {
         ReceiptAlign.left => pw.TextAlign.left,
         ReceiptAlign.center => pw.TextAlign.center,
@@ -78,7 +155,9 @@ Future<Uint8List> renderReceiptPdf(ReceiptDoc doc, {String paper = '80'}) async 
           ? pw.Container(color: PdfColors.black, child: text)
           : text,
     );
-    return isRoll ? box : pw.Align(alignment: pw.Alignment.topCenter, child: box);
+    widgets.add(
+      isRoll ? box : pw.Align(alignment: pw.Alignment.topCenter, child: box),
+    );
   }
 
   final pdf = pw.Document();
@@ -87,7 +166,7 @@ Future<Uint8List> renderReceiptPdf(ReceiptDoc doc, {String paper = '80'}) async 
       pageFormat: page,
       build: (_) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [for (final r in rows) rowWidget(r)],
+        children: widgets,
       ),
     ),
   );

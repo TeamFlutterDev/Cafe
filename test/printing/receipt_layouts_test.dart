@@ -48,6 +48,8 @@ String text(ReceiptDoc d) => d.lines
         RuleLine() => '---',
         QrLine(:final data) => 'QR:$data',
         BlankLine() => '',
+        LogoLine() => '[LOGO]',
+        RasterLine(:final label) => label ?? '[IMAGE]',
       },
     )
     .join('\n');

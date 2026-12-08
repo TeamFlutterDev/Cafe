@@ -8,6 +8,7 @@ class Company {
   final bool hasTableManagement;
   final bool hasItemVariants;
   final bool showItemImages;
+  final String? logoUrl;
   final bool isActive;
   final DateTime? createdAt;
 
@@ -19,6 +20,7 @@ class Company {
     this.hasTableManagement = true,
     this.hasItemVariants = false,
     this.showItemImages = true,
+    this.logoUrl,
     this.isActive = true,
     this.createdAt,
   });
@@ -31,6 +33,7 @@ class Company {
     hasTableManagement: json['has_table_management'] as bool? ?? true,
     hasItemVariants: json['has_item_variants'] as bool? ?? false,
     showItemImages: json['show_item_images'] as bool? ?? true,
+    logoUrl: json['logo_url'] as String?,
     isActive: json['is_active'] as bool? ?? true,
     createdAt: json['created_at'] != null
         ? DateTime.parse(json['created_at'] as String)
@@ -380,6 +383,7 @@ class Item {
   final int displayOrder;
   final double inclusiveRate;
   final bool isRateInclusive;
+  final String? categoryId;
   final String? sectionLabel;
   final String? colorTag;
   final String foodType; // 'veg', 'egg', 'non-veg'
@@ -434,6 +438,7 @@ class Item {
     this.displayOrder = 0,
     this.inclusiveRate = 0,
     this.isRateInclusive = false,
+    this.categoryId,
     this.sectionLabel,
     this.colorTag,
     this.foodType = 'veg',
@@ -530,6 +535,7 @@ class Item {
     displayOrder: json['display_order'] as int? ?? 0,
     inclusiveRate: (json['inclusive_rate'] as num?)?.toDouble() ?? 0,
     isRateInclusive: json['is_rate_inclusive'] as bool? ?? false,
+    categoryId: json['category_id'] as String?,
     sectionLabel: json['section_label'] as String?,
     colorTag: json['color_tag'] as String?,
     foodType: json['food_type'] as String? ?? 'veg',
@@ -601,6 +607,7 @@ class Item {
     'display_order': displayOrder,
     'inclusive_rate': inclusiveRate,
     'is_rate_inclusive': isRateInclusive,
+    'category_id': categoryId,
     'section_label': sectionLabel,
     'color_tag': colorTag,
     'food_type': foodType,
@@ -623,6 +630,7 @@ class Item {
     int? displayOrder,
     double? inclusiveRate,
     bool? isRateInclusive,
+    String? categoryId,
     String? sectionLabel,
     String? colorTag,
     String? foodType,
@@ -650,6 +658,7 @@ class Item {
     displayOrder: displayOrder ?? this.displayOrder,
     inclusiveRate: inclusiveRate ?? this.inclusiveRate,
     isRateInclusive: isRateInclusive ?? this.isRateInclusive,
+    categoryId: categoryId ?? this.categoryId,
     sectionLabel: sectionLabel ?? this.sectionLabel,
     colorTag: colorTag ?? this.colorTag,
     foodType: foodType ?? this.foodType,
@@ -1274,6 +1283,8 @@ class BillItem {
   final double cgstAmount;
   final double sgstAmount;
   final double igstAmount;
+  final String? menuSessionId;
+  final bool outOfTime;
 
   BillItem({
     required this.id,
@@ -1286,6 +1297,8 @@ class BillItem {
     this.cgstAmount = 0,
     this.sgstAmount = 0,
     this.igstAmount = 0,
+    this.menuSessionId,
+    this.outOfTime = false,
   });
 
   double get total => rate * qty;
@@ -1303,6 +1316,8 @@ class BillItem {
     cgstAmount: (json['cgst_amount'] as num?)?.toDouble() ?? 0,
     sgstAmount: (json['sgst_amount'] as num?)?.toDouble() ?? 0,
     igstAmount: (json['igst_amount'] as num?)?.toDouble() ?? 0,
+    menuSessionId: json['menu_session_id'] as String?,
+    outOfTime: json['out_of_time'] == true || json['out_of_time'] == 1,
   );
 }
 

@@ -10,9 +10,11 @@ import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/web_layout.dart';
 import '../../../core/widgets/web_panel_controls.dart';
 import '../../../models/company_settings.dart';
+import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
+import '../../printing/bill_printing.dart';
 
 /// Classic POS Screen — Traditional list-based UI
 /// Left: Scrollable item list with groups | Right: Cart & bill
@@ -251,23 +253,49 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     CartNotifier cartNotifier,
     bool isDark,
   ) {
-    final sections = masterItems
-        .map((i) => i.sectionLabel ?? 'Other')
-        .toSet()
-        .toList();
-    sections.sort();
+    final companyId = ref.watch(authStateProvider).value?.companyId;
+    final masterCategories = companyId == null
+        ? const <ItemCategory>[]
+        : (ref.watch(itemCategoriesProvider(companyId)).value ??
+              const <ItemCategory>[]);
+    final byId = {for (final c in masterCategories) c.id: c};
+    final byKey = {
+      for (final c in masterCategories) c.name.trim().toLowerCase(): c,
+    };
+    String sectionOf(Item i) {
+      final master =
+          (i.categoryId != null ? byId[i.categoryId!] : null) ??
+          (i.sectionLabel != null
+              ? byKey[i.sectionLabel!.trim().toLowerCase()]
+              : null);
+      if (master != null) return master.name;
+      final label = i.sectionLabel?.trim();
+      return (label == null || label.isEmpty) ? 'Other' : label;
+    }
+
+    final orderedCats = orderMenuCategories(
+      masterCategories: masterCategories,
+      items: [
+        for (final i in masterItems)
+          (categoryId: i.categoryId, sectionLabel: i.sectionLabel),
+      ],
+    );
+    final hasOther = masterItems.any((i) => sectionOf(i) == 'Other');
+    final sections = [
+      ...orderedCats.names,
+      if (hasOther && !orderedCats.names.contains('Other')) 'Other',
+    ];
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),
       itemCount: sections.length,
       itemBuilder: (context, gi) {
         final sectionName = sections[gi];
+        final swatchArgb = parseMasterHexColor(orderedCats.colors[sectionName]);
         final items = masterItems.where((i) {
           if (!i.isAvailable) return false;
-          if (i.sectionLabel != (sectionName == 'Other' ? null : sectionName)) {
-            if (sectionName == 'Other' && i.sectionLabel != null) return false;
-            if (sectionName != 'Other' && i.sectionLabel != sectionName)
-              return false;
+          if (sectionOf(i).toLowerCase() != sectionName.toLowerCase()) {
+            return false;
           }
           if (_searchQuery.isNotEmpty) {
             return i.itemName.toLowerCase().contains(_searchQuery);
@@ -288,6 +316,17 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   : AppColors.lightBg,
               child: Row(
                 children: [
+                  if (swatchArgb != null) ...[
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: Color(swatchArgb),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   Text(
                     sectionName.toUpperCase(),
                     style: GoogleFonts.inter(
@@ -695,7 +734,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
     final discountAmount = subtotal * (discount / 100);
     try {
-      await Backend.createBill(
+      final created = await Backend.createBill(
         companyId: user.companyId,
         billedBy: user.id,
         subtotal: subtotal,
@@ -719,10 +758,37 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
             )
             .toList(),
       );
-      ref.read(cartProvider(null).notifier).clear();
-      ref.read(discountProvider.notifier).reset();
+      final billNo = (created['bill_number'] as String?) ?? 'BILL';
+      final totalTax = (created['tax_amount'] as num?)?.toDouble() ?? 0.0;
       if (mounted) {
-        AppFeedback.success(context, '₹${total.toStringAsFixed(0)} via $mode');
+        final printSummary = await printCartBillThermal(
+          context,
+          companyId: user.companyId,
+          billNumber: billNo,
+          cart: cart,
+          subtotal: subtotal,
+          discountAmount: discountAmount,
+          discountLabel: discount > 0 ? 'Discount (${discount.toStringAsFixed(0)}%)' : null,
+          cgst: totalTax / 2,
+          sgst: totalTax / 2,
+          total: total,
+          paymentMode: mode,
+          settings: settings,
+          waiterName: user.fullName,
+        );
+        ref.read(cartProvider(null).notifier).clear();
+        ref.read(discountProvider.notifier).reset();
+        if (!mounted) return;
+        if (!printSummary.skipped) {
+          final msg = '₹${total.toStringAsFixed(0)} via $mode · ${printSummary.message('Bill $billNo')}';
+          if (printSummary.allSent) {
+            AppFeedback.success(context, msg);
+          } else {
+            AppFeedback.warn(context, msg);
+          }
+        } else {
+          AppFeedback.success(context, '₹${total.toStringAsFixed(0)} via $mode');
+        }
       }
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);

@@ -51,6 +51,37 @@ List<int> _ascii(String text) {
 /// everything outside ASCII shown as `?`.
 String printableAscii(String text) => String.fromCharCodes(_ascii(text));
 
+/// Converts an RGBA8888 pixel buffer ([width] × [height]) into packed 1-bit
+/// MSB-first rows (`1` = dark dot, `0` = paper) ready for ESC/POS `GS v 0`.
+Uint8List rgbaToEscPosMono(
+  Uint8List rgba,
+  int width,
+  int height, {
+  int threshold = 165,
+}) {
+  final widthBytes = (width + 7) ~/ 8;
+  final mono = Uint8List(widthBytes * height);
+  for (var y = 0; y < height; y++) {
+    final rowOffset = y * widthBytes;
+    for (var x = 0; x < width; x++) {
+      final p = (y * width + x) * 4;
+      if (p + 3 >= rgba.length) continue;
+      final a = rgba[p + 3];
+      if (a < 96) continue;
+      // Blend over white background before thresholding luminance.
+      final alpha = a / 255.0;
+      final r = rgba[p] * alpha + 255 * (1 - alpha);
+      final g = rgba[p + 1] * alpha + 255 * (1 - alpha);
+      final b = rgba[p + 2] * alpha + 255 * (1 - alpha);
+      final lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (lum < threshold) {
+        mono[rowOffset + (x >> 3)] |= 0x80 >> (x & 7);
+      }
+    }
+  }
+  return mono;
+}
+
 Uint8List encodeEscPos(
   ReceiptDoc doc, {
   int paperMm = 80,
@@ -122,6 +153,33 @@ Uint8List encodeEscPos(
         for (var i = 0; i < l.count; i++) {
           out.add(0x0A);
         }
+      case LogoLine():
+        // Logo bytes are rasterized beforehand by PrintService; skip if raw.
+        break;
+      case RasterLine():
+        final widthBytes = (l.widthPx + 7) ~/ 8;
+        if (widthBytes <= 0 || l.heightPx <= 0 || l.monoBytes.isEmpty) break;
+        final expected = widthBytes * l.heightPx;
+        final data = l.monoBytes.length >= expected
+            ? l.monoBytes.sublist(0, expected)
+            : Uint8List(expected)
+          ..setRange(0, l.monoBytes.length < expected ? l.monoBytes.length : expected, l.monoBytes);
+        style(align: l.align, bold: false, size: 1, invert: false);
+        out
+          // GS v 0 m xL xH yL yH d1..dk (m = 0 normal density)
+          ..addAll([
+            _gs,
+            0x76,
+            0x30,
+            0x00,
+            widthBytes & 0xFF,
+            (widthBytes >> 8) & 0xFF,
+            l.heightPx & 0xFF,
+            (l.heightPx >> 8) & 0xFF,
+            ...data,
+          ])
+          ..add(0x0A);
+        resetStyle();
       case QrLine():
         style(
           align: ReceiptAlign.center,

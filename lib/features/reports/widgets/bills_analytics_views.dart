@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../providers/report_provider.dart';
 import '../../orders/widgets/tables_style.dart';
+import '../../pos/widgets/menu_timing_chip.dart';
+import '../report_data.dart';
 import 'bills_style.dart';
 import 'report_widgets.dart';
 
@@ -423,6 +425,40 @@ class BillsInsightsTab extends StatelessWidget {
             ),
     );
 
+    final outOfTiming = outOfTimingItemsFromBills(state.validBills);
+    final maxOotRev = outOfTiming.isNotEmpty
+        ? outOfTiming.map((e) => e.revenue).reduce((a, b) => a > b ? a : b)
+        : 0.0;
+    final ootCard = _ChartCard(
+      title: 'Items Sold Outside Timing',
+      subtitle: 'Dishes billed after or before their scheduled menu hours',
+      trailing: const OutOfTimeBadge(compact: true),
+      child: outOfTiming.isEmpty
+          ? _emptyMsg(t, 'No out-of-timing sales in this period')
+          : Column(
+              children: [
+                for (var i = 0; i < outOfTiming.length; i++) ...[
+                  () {
+                    final e = outOfTiming[i];
+                    final q = e.qty == e.qty.roundToDouble()
+                        ? e.qty.toInt().toString()
+                        : e.qty.toStringAsFixed(1);
+                    return _RankedBarRow(
+                      rank: i + 1,
+                      label: e.name,
+                      amount: formatInr(e.revenue),
+                      meta:
+                          '· $q sold · ${e.billCount} ${e.billCount == 1 ? 'bill' : 'bills'}',
+                      fraction: maxOotRev > 0 ? e.revenue / maxOotRev : 0,
+                      barColor: const Color(0xFFD97706),
+                    );
+                  }(),
+                  if (i < outOfTiming.length - 1) const SizedBox(height: 11),
+                ],
+              ],
+            ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -444,6 +480,8 @@ class BillsInsightsTab extends StatelessWidget {
                   tableCard,
                   const SizedBox(height: 14),
                   coverCard,
+                  const SizedBox(height: 14),
+                  ootCard,
                 ],
               );
             }
@@ -466,6 +504,8 @@ class BillsInsightsTab extends StatelessWidget {
                     Expanded(child: coverCard),
                   ],
                 ),
+                const SizedBox(height: 14),
+                ootCard,
               ],
             );
           },
