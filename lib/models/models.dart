@@ -955,6 +955,7 @@ class CafeTable {
   final double activeOrderTotal;
   final String? activeSessionId;
   final int activeCoverCount;
+  final int activePax;
   final String? activeSessionWaiterId;
   final String? activeSessionWaiterName;
   final bool hasPrintedBill;
@@ -977,6 +978,7 @@ class CafeTable {
     this.activeOrderTotal = 0.0,
     this.activeSessionId,
     this.activeCoverCount = 0,
+    this.activePax = 0,
     this.activeSessionWaiterId,
     this.activeSessionWaiterName,
     this.hasPrintedBill = false,
@@ -986,6 +988,10 @@ class CafeTable {
   String get tableName => tableNumber;
   String get status => isOccupied ? 'OCCUPIED' : 'FREE';
   bool get isFree => !isOccupied;
+
+  /// Active guest count on the table (falls back to [activeCoverCount] if
+  /// `active_pax` wasn't populated).
+  int get effectiveActivePax => activePax > 0 ? activePax : activeCoverCount;
 
   factory CafeTable.fromJson(Map<String, dynamic> json) => CafeTable(
     id: json['id'] as String,
@@ -1001,6 +1007,7 @@ class CafeTable {
     activeOrderTotal: (json['active_order_total'] as num?)?.toDouble() ?? 0.0,
     activeSessionId: json['active_session_id'] as String?,
     activeCoverCount: json['active_cover_count'] as int? ?? 0,
+    activePax: (json['active_pax'] as num?)?.toInt() ?? 0,
     activeSessionWaiterId: json['active_session_waiter_id'] as String?,
     activeSessionWaiterName: json['active_session_waiter_name'] as String?,
     hasPrintedBill: json['has_printed_bill'] as bool? ?? false,
@@ -1022,6 +1029,7 @@ class CafeTable {
     double? activeOrderTotal,
     String? activeSessionId,
     int? activeCoverCount,
+    int? activePax,
     String? activeSessionWaiterId,
     bool clearSessionWaiter = false,
     String? activeSessionWaiterName,
@@ -1043,6 +1051,7 @@ class CafeTable {
     activeOrderTotal: activeOrderTotal ?? this.activeOrderTotal,
     activeSessionId: activeSessionId ?? this.activeSessionId,
     activeCoverCount: activeCoverCount ?? this.activeCoverCount,
+    activePax: activePax ?? this.activePax,
     activeSessionWaiterId: clearSessionWaiter
         ? null
         : (activeSessionWaiterId ?? this.activeSessionWaiterId),

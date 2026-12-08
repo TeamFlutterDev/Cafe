@@ -724,6 +724,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   canChangeWaiter: widget.canChangeWaiter,
                   onChangeWaiter: _changeWaiter,
                   pax: _pax,
+                  seatingCapacity: widget.table.seatingCapacity,
                   onChangePax: widget.askPax
                       ? (v) => setState(() => _pax = v)
                       : null,
@@ -820,6 +821,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       onChangeWaiter: _changeWaiter,
       showPaxControl: widget.isMainSystem && widget.askPax,
       pax: _pax,
+      seatingCapacity: widget.table.seatingCapacity,
       onChangePax: (v) => setState(() => _pax = v),
       editingSent: _editingSent,
       canEditSent: widget.canEditSent,

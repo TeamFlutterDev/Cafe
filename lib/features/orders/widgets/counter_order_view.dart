@@ -300,6 +300,7 @@ class CounterTicket extends StatelessWidget {
     required this.onChangeSentQty,
     required this.onSend,
     required this.onBill,
+    this.seatingCapacity,
     this.outOfTimeItemIds = const {},
   });
 
@@ -329,6 +330,7 @@ class CounterTicket extends StatelessWidget {
   final void Function(CoverLine line, int qty) onChangeSentQty;
   final VoidCallback onSend;
   final VoidCallback onBill;
+  final int? seatingCapacity;
   final Set<String> outOfTimeItemIds;
 
   int _targetOf(CoverLine l) =>
@@ -381,11 +383,22 @@ class CounterTicket extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Wrap(
-                  spacing: 10,
+                  spacing: 8,
+                  runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(title, style: s.head(20)),
                     CounterBadge(badge, background: badgeBg, color: badgeFg),
+                    if (seatingCapacity != null)
+                      CounterBadge(
+                        pax > seatingCapacity!
+                            ? '🪑 $pax/$seatingCapacity seats'
+                            : '🪑 $seatingCapacity seats',
+                        background: pax > seatingCapacity!
+                            ? s.warningBg
+                            : s.soft,
+                        color: pax > seatingCapacity! ? s.warning : s.muted,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -412,9 +425,38 @@ class CounterTicket extends StatelessWidget {
                             : () => onChangePax!(pax + 1),
                       ),
                       const SizedBox(width: 10),
-                      Text('optional', style: s.body(12, color: s.muted)),
+                      Flexible(
+                        child: Text(
+                          seatingCapacity == null
+                              ? 'optional'
+                              : '($pax of $seatingCapacity seats)',
+                          overflow: TextOverflow.ellipsis,
+                          style: s.body(12, color: s.muted),
+                        ),
+                      ),
                     ],
                   ),
+                  if (seatingCapacity != null && pax > seatingCapacity!) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: s.warningBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '⚠ More guests ($pax) than table\'s $seatingCapacity seats allowed — still allowed to save.',
+                        style: s.body(
+                          12,
+                          weight: FontWeight.w600,
+                          color: const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ),

@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Table Seats Allowed in Tables &amp; KOT (Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F1EDE8;
+      --surface-tint: #FFF8F0;
+      --border: #E8E2DA;
+      --border-strong: #D9CFC2;
+      --ink: #1C1917;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+      --brand: #EA580C;
+      --brand-hover: #C44500;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --shadow-sm: 0 1px 2px rgba(28, 25, 23, .04);
+      --shadow-md: 0 8px 24px -6px rgba(28, 25, 23, .10);
+      --shadow-lg: 0 20px 44px -12px rgba(28, 25, 23, .22);
+      --r-s: 8px;
+      --r-m: 14px;
+      --r-l: 20px;
+      --fast: 150ms;
+      --ease: cubic-bezier(.16, 1, .3, 1);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 40px;
+    }
+    h1, h2, h3 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button { font-family: inherit; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+
+    /* Page chrome */
+    .page-head {
+      padding: 22px 32px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .page-head h1 { font-size: 22px; font-weight: 800; }
+    .page-head p { margin: 6px 0 0; color: var(--ink-muted); font-size: 14px; max-width: 740px; }
+
+    .controls-bar {
+      padding: 10px 32px 16px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .tab-group {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: all var(--fast) var(--ease);
+    }
+    .tab-btn.on {
+      background: var(--brand);
+      color: #fff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .style-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+    .style-picker strong { color: var(--ink); }
+    .pill-opt {
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-opt.on {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+
+    /* App frame */
+    .app {
+      margin: 0 32px;
+      min-height: 670px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-l);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .appbar {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .appbar .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--brand);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+    .appbar .who {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.soft { background: var(--surface-soft); color: var(--ink-muted); border: 1px solid var(--border); }
+
+    .screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .screen.on { display: flex; }
+
+    /* Filter bar */
+    .filterbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .chip {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink);
+    }
+    .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .chip .n { font-size: 11px; opacity: .75; }
+    .jump { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+    .jump input {
+      width: 110px;
+      padding: 7px 10px;
+      border-radius: var(--r-s);
+      border: 1.5px solid var(--border-strong);
+      font: 600 13px "JetBrains Mono";
+    }
+    kbd {
+      font: 600 11px "JetBrains Mono";
+      padding: 2px 6px;
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--ink-muted);
+    }
+
+    /* Floor grid */
+    .grid-wrap { flex: 1; overflow: auto; padding: 16px 18px 24px; }
+    .section-h {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--ink-subtle);
+      margin: 6px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .tgrid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 1100px) { .tgrid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 720px) { .tgrid { grid-template-columns: repeat(2, 1fr); } }
+
+    .tile {
+      position: relative;
+      text-align: left;
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-m);
+      background: var(--surface);
+      padding: 11px 12px 10px 14px;
+      cursor: pointer;
+      min-height: 114px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), border-color var(--fast);
+    }
+    .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+    .tile.busy { background: var(--surface-tint); border-color: #FBD5BA; }
+    .tile.printed { background: #FFFBEB; border-color: #FCD34D; }
+    .tile.selected { border-color: var(--brand); border-width: 2px; box-shadow: 0 0 0 3px var(--brand-soft); }
+    .tile .stripe {
+      position: absolute;
+      left: 0;
+      top: 14px;
+      bottom: 14px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+    }
+    .tile-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-right: 76px;
+    }
+    .tile .tno { font: 800 22px "Plus Jakarta Sans"; line-height: 1; }
+    .seat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .seat-pill.over {
+      background: var(--warning-bg);
+      color: var(--warning);
+      border-color: #FCD34D;
+    }
+    .tile .status {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .tile .status.free { color: var(--success); }
+    .tile .status.busy { color: var(--brand); }
+    .tile .status.printed { color: var(--warning); }
+
+    .tile .wname { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+    .tile .wname.none { color: var(--ink-subtle); font-weight: 600; font-style: italic; }
+
+    .seat-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .sdot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-strong);
+    }
+    .sdot.used {
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .tile .meta {
+      margin-top: auto;
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Side panel + Order view split */
+    .split-demo {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      flex: 1;
+      min-height: 0;
+      background: var(--bg);
+    }
+    @media (max-width: 960px) { .split-demo { grid-template-columns: 1fr; } }
+
+    .panel-card {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-head { padding: 16px 18px; border-bottom: 1px solid var(--border); }
+    .th-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .th-title { font: 800 20px "Plus Jakarta Sans"; }
+    .waiter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--r-m);
+      background: var(--surface-soft);
+    }
+    .ava {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .link {
+      border: 0;
+      background: none;
+      color: var(--brand);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin-left: auto;
+    }
+    .panel-body { flex: 1; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+    .cover {
+      border: 1.5px solid var(--brand);
+      border-radius: var(--r-m);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .cover-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+    }
+    .cn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .ct { font-weight: 700; font-size: 14px; }
+    .cs { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+    .amt { margin-left: auto; font: 700 15px "JetBrains Mono"; }
+    .cover-body { border-top: 1px dashed var(--border-strong); padding: 8px 12px 12px; font-size: 13px; }
+    .ci { display: flex; justify-content: space-between; padding: 4px 0; }
+    .panel-foot {
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: var(--r-m);
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+    /* Ticket pane */
+    .ticket-pane {
+      padding: 18px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .ticket {
+      width: 100%;
+      max-width: 420px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-m);
+      background: var(--surface-tint);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .ticket-head { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .stepper button {
+      border: 0;
+      background: var(--surface);
+      width: 30px;
+      height: 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .stepper button:hover { background: var(--brand-soft); }
+    .stepper span { min-width: 28px; text-align: center; font: 700 14px "JetBrains Mono"; }
+    .seat-warn {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--warning-bg);
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ticket-lines { padding: 12px 16px; font-size: 13.5px; }
+    .ticket-line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--border-strong); }
+    .ticket-foot { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface); display: flex; justify-content: space-between; align-items: center; }
+
+    /* Own device tile preview */
+    .own-wrap { padding: 22px 24px; background: var(--bg); flex: 1; }
+    .own-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 980px; }
+    @media (max-width: 900px) { .own-grid { grid-template-columns: repeat(2, 1fr); } }
+    .own-tile {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-m);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 145px;
+    }
+    .own-tile.busy { background: var(--surface-tint); border-color: #FBD5BA; }
+
+    .note-box {
+      margin: 16px 32px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-m);
+      padding: 14px 18px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+    .note-box strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+
+  <div class="page-head">
+    <div>
+      <h1>Tables &amp; KOT — Show Table Seat Capacity</h1>
+      <p>
+        Table Master already saves <strong>Seating Capacity</strong> (seats allowed per table). Currently, <strong>Own-device</strong> mode shows seats on tiles, while <strong>Main-system (Counter)</strong> mode does not show seat counts on tiles, table panel, or cover ticket. Below is the proposed UI across all 3 places.
+      </p>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="tab-group" role="tablist">
+      <button class="tab-btn on" onclick="showTab('floor', this)">1. Counter Floor Tiles</button>
+      <button class="tab-btn" onclick="showTab('panel', this)">2. Table Panel &amp; Cover Ticket</button>
+      <button class="tab-btn" onclick="showTab('own', this)">3. Own-Device Floor (Already Exists)</button>
+    </div>
+
+    <div class="style-picker" id="stylePicker">
+      <strong>Tile seat style:</strong>
+      <button class="pill-opt on" onclick="setStyle('pill', this)">A · Pill + Dots</button>
+      <button class="pill-opt" onclick="setStyle('compact', this)">B · Compact Pill Only</button>
+      <button class="pill-opt" onclick="setStyle('meta', this)">C · Bottom Meta Only</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="appbar">
+      <div class="logo">RB</div>
+      <div>
+        <strong style="font-size:15px;">Tables &amp; KOT</strong>
+        <span style="font-size:12px; color:var(--ink-muted); margin-left:8px;">Main system mode</span>
+      </div>
+      <div class="who">
+        <span class="badge soft">🪑 Total seats: 38</span>
+        <span class="badge ok">Counter PC</span>
+      </div>
+    </div>
+
+    <!-- TAB 1: COUNTER FLOOR -->
+    <div class="screen on" id="tab-floor">
+      <div class="filterbar">
+        <button class="chip" aria-pressed="true">All tables</button>
+        <button class="chip"><span class="dot" style="background:#257DE0"></span> Arun <span class="n">3</span></button>
+        <button class="chip"><span class="dot" style="background:#F47230"></span> Priya <span class="n">3</span></button>
+        <button class="chip"><span class="dot" style="background:transparent; border:1.5px solid #A8A29E"></span> No waiter <span class="n">2</span></button>
+        <div class="jump">
+          <span>Table no.</span>
+          <input type="text" placeholder="e.g. 5" />
+          <kbd>Enter</kbd>
+        </div>
+      </div>
+
+      <div class="grid-wrap">
+        <div class="section-h">MAIN HALL <span class="badge soft" style="text-transform:none; letter-spacing:0;">5 tables · 22 seats</span></div>
+        <div class="tgrid" id="mainGrid"></div>
+
+        <div class="section-h">AC SECTION <span class="badge soft" style="text-transform:none; letter-spacing:0;">3 tables · 16 seats</span></div>
+        <div class="tgrid" id="acGrid"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TABLE PANEL + COVER TICKET -->
+    <div class="screen" id="tab-panel">
+      <div class="split-demo">
+        <!-- Side panel -->
+        <div class="panel-card">
+          <div class="panel-head">
+            <div class="th-row">
+              <span class="th-title">T2</span>
+              <span class="badge soft">🪑 4 seats allowed</span>
+              <span class="badge brand">1 running</span>
+            </div>
+            <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;" id="panelSeatSummary">
+              Main Hall · 3 of 4 seats occupied
+            </div>
+            <div class="waiter-row">
+              <div class="ava" style="background:#257DE0">A</div>
+              <div>
+                <div style="font-size:11px; color:var(--ink-muted);">Waiter</div>
+                <div style="font-size:13.5px; font-weight:700;">Arun</div>
+              </div>
+              <button class="link">Change</button>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="cover">
+              <div class="cover-head">
+                <div class="cn">C1</div>
+                <div>
+                  <div class="ct">Cover 1</div>
+                  <div class="cs" id="coverSub">3 guests (of 4 seats) · 2 items · 14m</div>
+                </div>
+                <div class="amt">₹480</div>
+              </div>
+              <div class="cover-body">
+                <div class="ci"><span>2× Masala Dosa</span><span class="mono">₹240</span></div>
+                <div class="ci"><span>2× Filter Coffee</span><span class="mono">₹120</span></div>
+                <div class="ci"><span>1× Medu Vada</span><span class="mono">₹120</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-foot">
+            <button class="btn">Bill whole table</button>
+            <button class="btn primary">＋ New cover 2</button>
+          </div>
+        </div>
+
+        <!-- Ticket header -->
+        <div class="ticket-pane">
+          <div style="font-size:13px; color:var(--ink-muted); max-width:420px; text-align:center;">
+            Try clicking <strong>+ / −</strong> on Guests below to see how the allowed seat limit appears (soft warning only — never blocks extra guests):
+          </div>
+
+          <div class="ticket">
+            <div class="ticket-head">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                  <div style="font:800 17px 'Plus Jakarta Sans';">T2 · Cover 1</div>
+                  <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Waiter: Arun · Main Hall</div>
+                </div>
+                <span class="badge soft" id="ticketSeatBadge">🪑 4 seats</span>
+              </div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
+                <div>
+                  <span style="font-size:13px; font-weight:700;">Guests</span>
+                  <span style="font-size:12px; color:var(--ink-muted); margin-left:6px;" id="paxHint">(3 of 4 seats)</span>
+                </div>
+                <div class="stepper">
+                  <button onclick="changeGuests(-1)">−</button>
+                  <span id="guestVal">3</span>
+                  <button onclick="changeGuests(1)">+</button>
+                </div>
+              </div>
+
+              <div class="seat-warn" id="seatWarn" style="display:none;">
+                ⚠ More guests (<span id="warnGuests">5</span>) than table's 4 seats allowed — still allowed to save.
+              </div>
+            </div>
+
+            <div class="ticket-lines">
+              <div class="ticket-line"><span>2× Masala Dosa</span><span class="mono">₹240</span></div>
+              <div class="ticket-line"><span>2× Filter Coffee</span><span class="mono">₹120</span></div>
+              <div class="ticket-line"><span>1× Medu Vada</span><span class="mono">₹120</span></div>
+            </div>
+
+            <div class="ticket-foot">
+              <div>
+                <div style="font-size:11px; color:var(--ink-muted);">Total (incl. GST)</div>
+                <div class="mono" style="font-size:17px; font-weight:800;">₹480</div>
+              </div>
+              <button class="btn primary">Send KOT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: OWN DEVICE -->
+    <div class="screen" id="tab-own">
+      <div class="own-wrap">
+        <p style="margin:0 0 14px; font-size:13.5px; color:var(--ink-muted);">
+          In <strong>Own-device</strong> mode, tiles already display seat dots + <code class="mono">seatingCapacity</code> (e.g. <em>4-seat · 4 seats</em>). No change needed unless you want the same <span class="seat-pill">🪑 4</span> pill or occupied guest ratio (<code class="mono">3/4 seats</code>) there too.
+        </p>
+        <div class="own-grid">
+          <div class="own-tile">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font:800 18px 'Plus Jakarta Sans';">T1</strong>
+              <span class="badge ok">Free</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--ink-muted); font-style:italic;">No waiter</div>
+            <div class="seat-dots">
+              <span class="sdot"></span><span class="sdot"></span>
+            </div>
+            <div style="font-size:12px; color:var(--ink-muted);">2-seat · 2 seats</div>
+            <div style="margin-top:auto; font-size:12px; color:var(--ink-muted);">Tap to seat</div>
+          </div>
+
+          <div class="own-tile busy">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font:800 18px 'Plus Jakarta Sans';">T2</strong>
+              <span class="badge brand">Occupied</span>
+            </div>
+            <div style="font-size:12.5px; font-weight:700;">● Arun</div>
+            <div class="seat-dots">
+              <span class="sdot used"></span><span class="sdot used"></span><span class="sdot used"></span><span class="sdot"></span>
+            </div>
+            <div style="font-size:12px; color:var(--ink-muted);">4-seat · 4 seats · 14m</div>
+            <div style="margin-top:auto; display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; color:var(--ink-muted);">1 cover</span>
+              <strong style="font-size:17px;">₹480</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <strong>What changes in Flutter once you say "lock":</strong><br />
+    1. <strong>Counter Floor tiles</strong> (<code class="mono">CounterFloor</code>): show each table's <code class="mono">seatingCapacity</code> (using whichever style A / B / C you pick above) and show active guests vs allowed seats when busy (e.g. <code class="mono">3/4</code> or warning tint if guests &gt; seats).<br />
+    2. <strong>Counter Table Panel</strong> (<code class="mono">CounterTablePanel</code>): show <code class="mono">🪑 N seats</code> badge next to the table number + occupied guests vs seats.<br />
+    3. <strong>Cover Ticket</strong> (<code class="mono">CounterTicket</code> &amp; <code class="mono">CartPane</code>): show table seat capacity next to Guests (e.g. <code class="mono">3 of 4 seats</code>) with a gentle non-blocking amber hint if guests exceed table seats.
+  </div>
+
+  <script>
+    const mainTables = [
+      { no: 'T1', seats: 2, busy: false, printed: false, waiter: 'Arun', color: '#257DE0', guests: 0, covers: 0, mins: '', total: '' },
+      { no: 'T2', seats: 4, busy: true, printed: false, waiter: 'Arun', color: '#257DE0', guests: 3, covers: 1, mins: '14m', total: '₹480' },
+      { no: 'T3', seats: 4, busy: true, printed: true, waiter: 'Priya', color: '#F47230', guests: 4, covers: 2, mins: '32m', total: '₹1,140' },
+      { no: 'T4', seats: 6, busy: false, printed: false, waiter: null, color: null, guests: 0, covers: 0, mins: '', total: '' },
+      { no: 'T5', seats: 6, busy: true, printed: false, waiter: 'Priya', color: '#F47230', guests: 7, covers: 2, mins: '19m', total: '₹890' }
+    ];
+    const acTables = [
+      { no: 'A1', seats: 4, busy: false, printed: false, waiter: 'Arun', color: '#257DE0', guests: 0, covers: 0, mins: '', total: '' },
+      { no: 'A2', seats: 6, busy: true, printed: false, waiter: 'Priya', color: '#F47230', guests: 5, covers: 1, mins: '8m', total: '₹620' },
+      { no: 'A3', seats: 6, busy: false, printed: false, waiter: null, color: null, guests: 0, covers: 0, mins: '', total: '' }
+    ];
+
+    let tileStyle = 'pill';
+    let selectedNo = 'T2';
+    let guestCount = 3;
+
+    function renderGrid(elId, list) {
+      const el = document.getElementById(elId);
+      el.innerHTML = list.map(t => {
+        const cls = ['tile'];
+        if (t.printed) cls.push('printed');
+        else if (t.busy) cls.push('busy');
+        if (t.no === selectedNo) cls.push('selected');
+
+        const status = t.printed
+          ? '<span class="status printed">🖨 Bill printed</span>'
+          : t.busy
+          ? '<span class="status busy">● Busy</span>'
+          : '<span class="status free">Free</span>';
+
+        const over = t.busy && t.guests > t.seats;
+        const seatPill = tileStyle === 'meta'
+          ? ''
+          : `<span class="seat-pill ${over ? 'over' : ''}">🪑 ${t.busy ? `${t.guests}/${t.seats}` : `${t.seats}`}</span>`;
+
+        const dots = tileStyle === 'pill'
+          ? `<div class="seat-dots">${Array.from({ length: Math.min(t.seats, 8) }, (_, i) =>
+              `<span class="sdot ${t.busy && i < t.guests ? 'used' : ''}"></span>`
+            ).join('')}${t.seats > 8 ? `<span style="font-size:10px;color:var(--ink-muted)">+${t.seats - 8}</span>` : ''}</div>`
+          : '';
+
+        const waiterHtml = t.waiter
+          ? `<div class="wname"><span class="dot" style="background:${t.color}"></span>${t.waiter}</div>`
+          : `<div class="wname none">No waiter</div>`;
+
+        const metaLeft = tileStyle === 'meta'
+          ? (t.busy ? `${t.guests}/${t.seats} seats · ${t.covers} cover${t.covers > 1 ? 's' : ''} · ${t.mins}` : `${t.seats} seats · Tap to order`)
+          : (t.busy ? `${t.covers} cover${t.covers > 1 ? 's' : ''} · ${t.mins}` : `${t.seats} seats allowed`);
+
+        return `
+          <button class="${cls.join(' ')}" onclick="selectTile('${t.no}')">
+            <span class="stripe" style="background:${t.color || 'transparent'}"></span>
+            ${status}
+            <div class="tile-top">
+              <span class="tno">${t.no}</span>
+              ${seatPill}
+            </div>
+            ${waiterHtml}
+            ${dots}
+            <div class="meta">
+              <span>${metaLeft}</span>
+              ${t.busy ? `<span class="mono">${t.total}</span>` : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderGrid('mainGrid', mainTables);
+      renderGrid('acGrid', acTables);
+    }
+
+    function selectTile(no) {
+      selectedNo = no;
+      renderAll();
+    }
+
+    function setStyle(style, btn) {
+      tileStyle = style;
+      document.querySelectorAll('.pill-opt').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      renderAll();
+    }
+
+    function showTab(id, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+      document.getElementById('tab-' + id).classList.add('on');
+      document.getElementById('stylePicker').style.display = id === 'floor' ? 'inline-flex' : 'none';
+    }
+
+    function changeGuests(delta) {
+      guestCount = Math.max(1, Math.min(12, guestCount + delta));
+      document.getElementById('guestVal').textContent = guestCount;
+      document.getElementById('paxHint').textContent = `(${guestCount} of 4 seats)`;
+      document.getElementById('panelSeatSummary').textContent = `Main Hall · ${guestCount} of 4 seats occupied`;
+      document.getElementById('coverSub').textContent = `${guestCount} guest${guestCount === 1 ? '' : 's'} (of 4 seats) · 2 items · 14m`;
+
+      const warn = document.getElementById('seatWarn');
+      const badge = document.getElementById('ticketSeatBadge');
+      if (guestCount > 4) {
+        warn.style.display = 'flex';
+        document.getElementById('warnGuests').textContent = guestCount;
+        badge.className = 'badge warn';
+        badge.textContent = `🪑 ${guestCount}/4 seats`;
+      } else {
+        warn.style.display = 'none';
+        badge.className = 'badge soft';
+        badge.textContent = '🪑 4 seats';
+      }
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

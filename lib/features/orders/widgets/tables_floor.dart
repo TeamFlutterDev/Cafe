@@ -537,7 +537,7 @@ class _TableCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              '${tableSizeLabel(table)} · ${table.seatingCapacity} seats',
+                              '🪑 ${table.seatingCapacity} seats · ${tableSizeLabel(table)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: s.text(12, color: s.mute),
