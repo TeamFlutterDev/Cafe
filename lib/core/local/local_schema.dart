@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'local_db.dart';
 
 /// Bump when `local_schema.sql` gains a change older databases need.
-const int kLocalSchemaVersion = 2;
+const int kLocalSchemaVersion = 3;
 
 class LocalSchema {
   LocalSchema._();
@@ -41,12 +41,50 @@ class LocalSchema {
   }
 
   /// Applies the script. Every statement is `IF NOT EXISTS` / `INSERT
-  /// IGNORE`, so it is safe to run again.
+  /// IGNORE`, so it is safe to run again. Also upgrades older `kot_item`
+  /// tables idempotently.
   static Future<int> apply(LocalDb db, {String? script}) async {
     final statements = split(script ?? await loadScript());
     for (final s in statements) {
       await db.exec(s);
     }
+    if (script == null) {
+      await _migrateExisting(db);
+    }
     return statements.length;
+  }
+
+  static Future<void> _migrateExisting(LocalDb db) async {
+    final col = await db.one(
+      "SELECT IS_NULLABLE FROM information_schema.COLUMNS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kot_item' AND COLUMN_NAME = 'bill_item_id'",
+    );
+    if (col != null && col['IS_NULLABLE'] == 'NO') {
+      final fk = await db.one(
+        "SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kot_item' "
+        "AND COLUMN_NAME = 'bill_item_id' AND REFERENCED_TABLE_NAME = 'bill_item'",
+      );
+      if (fk != null) {
+        final name = fk['CONSTRAINT_NAME'] as String;
+        await db.exec('ALTER TABLE kot_item DROP FOREIGN KEY `$name`');
+      }
+      await db.exec(
+        'ALTER TABLE kot_item MODIFY COLUMN bill_item_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL',
+      );
+      await db.exec(
+        'ALTER TABLE kot_item ADD CONSTRAINT fk_ki_bill_item '
+        'FOREIGN KEY (bill_item_id) REFERENCES bill_item (id) ON DELETE SET NULL',
+      );
+    }
+    final snap = await db.one(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kot_item' AND COLUMN_NAME = 'item_name_snapshot'",
+    );
+    if (snap == null) {
+      await db.exec(
+        'ALTER TABLE kot_item ADD COLUMN item_name_snapshot VARCHAR(255) NULL AFTER bill_item_id',
+      );
+    }
   }
 }

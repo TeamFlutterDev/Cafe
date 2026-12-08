@@ -42,6 +42,9 @@ class CounterStyle {
   Color get info => dark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
   Color get infoBg => dark ? const Color(0xFF16294D) : const Color(0xFFDBEAFE);
   Color get danger => base.occupied;
+  Color get paper => dark ? const Color(0xFF26221E) : const Color(0xFFFFFCF7);
+  Color get paperEdge =>
+      dark ? const Color(0xFF474039) : const Color(0xFFE8E0D4);
 
   TextStyle body(
     double size, {

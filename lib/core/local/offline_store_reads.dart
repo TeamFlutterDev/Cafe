@@ -363,8 +363,9 @@ mixin OfflineStoreReads on OfflineStoreBase {
     );
     if (kots.isEmpty) return const [];
     final items = await rowsIn(
-      'SELECT ki.*, bi.item_name_snapshot AS _name FROM kot_item ki '
-      'LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id WHERE ki.kot_id IN ({in})',
+      'SELECT ki.*, COALESCE(ki.item_name_snapshot, bi.item_name_snapshot) AS _name '
+      'FROM kot_item ki LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id '
+      'WHERE ki.kot_id IN ({in})',
       [for (final k in kots) k['id'] as String],
     );
     final byKot = <String, List<Map<String, dynamic>>>{};

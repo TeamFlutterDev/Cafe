@@ -618,19 +618,20 @@ CREATE TABLE IF NOT EXISTS kot_master (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS kot_item (
-  id            CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  kot_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  bill_item_id  CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  qty           DECIMAL(8,3) NOT NULL DEFAULT 1,
-  notes         TEXT         NULL,
-  status        VARCHAR(15)  NOT NULL DEFAULT 'pending',
-  updated_at    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  id                  CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  kot_id              CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  bill_item_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  item_name_snapshot  VARCHAR(255) NULL,
+  qty                 DECIMAL(8,3) NOT NULL DEFAULT 1,
+  notes               TEXT         NULL,
+  status              VARCHAR(15)  NOT NULL DEFAULT 'pending',
+  updated_at          DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
   KEY ix_ki_kot (kot_id),
   KEY ix_ki_bill_item (bill_item_id),
   CONSTRAINT chk_ki_status CHECK (status IN ('pending','in_progress','done','void','cancelled')),
   CONSTRAINT fk_ki_kot       FOREIGN KEY (kot_id)       REFERENCES kot_master (id) ON DELETE CASCADE,
-  CONSTRAINT fk_ki_bill_item FOREIGN KEY (bill_item_id) REFERENCES bill_item (id) ON DELETE CASCADE
+  CONSTRAINT fk_ki_bill_item FOREIGN KEY (bill_item_id) REFERENCES bill_item (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS raw_material (
@@ -764,5 +765,21 @@ CREATE TABLE IF NOT EXISTS device_sync_status (
   CONSTRAINT fk_dss_company FOREIGN KEY (company_id) REFERENCES company_master (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS media (
+  id          CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  company_id  CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  owner_type  VARCHAR(20)  NOT NULL,
+  owner_id    CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  hash        VARCHAR(64)  NOT NULL,
+  mime        VARCHAR(64)  NOT NULL,
+  bytes_len   INT          NOT NULL,
+  data_b64    MEDIUMTEXT   NOT NULL,
+  updated_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_media_owner (owner_type, owner_id),
+  KEY ix_media_company_updated (company_id, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 INSERT IGNORE INTO schema_version (version, note) VALUES (1, 'Step 10: first local schema');
 INSERT IGNORE INTO schema_version (version, note) VALUES (2, 'Roles and per-user access');
+INSERT IGNORE INTO schema_version (version, note) VALUES (3, 'Media uploads and cancel KOT item snapshots');

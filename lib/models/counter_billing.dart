@@ -547,10 +547,27 @@ List<CoverLine> _mergeCoverLines(Iterable<CoverLine> source) {
 double _r2(double v) => double.parse(v.toStringAsFixed(2));
 
 /// One `bill_item` row whose quantity changes (still above zero afterwards).
+/// True when [number] is an internal draft/placeholder number for an
+/// unsettled cover bill (`OPEN-...`) or secondary combined-cover row (`CMB-...`)
+/// rather than a printed/settled sequence number.
+bool isDraftBillNumber(String? number) {
+  final n = number?.trim() ?? '';
+  return n.isEmpty || n.startsWith('OPEN-') || n.startsWith('CMB-');
+}
+
+/// Unique placeholder `bill_number` stored on an `open` (unprinted/unsettled)
+/// cover bill or secondary combined-cover row so `UNIQUE(company_id, bill_number)`
+/// holds without consuming a real bill sequence number.
+String draftBillNumber(String billId, {bool combined = false}) {
+  final short = billId.replaceAll('-', '').padRight(8, '0').substring(0, 8);
+  return '${combined ? 'CMB' : 'OPEN'}-$short';
+}
+
 typedef SentLineUpdate = ({String id, int qty, CoverLine sample});
 
 /// A `kot_item` the kitchen slip should carry.
-typedef SentKotItem = ({String billItemId, int qty});
+/// [billItemId] is null when a sent line was removed completely (`bill_item` deleted).
+typedef SentKotItem = ({String? billItemId, String itemName, int qty});
 
 /// Everything needed to apply an "edit already-sent items" action in one go.
 /// Built by [planSentItemEdits]; the database applies it as one transaction.
@@ -652,9 +669,12 @@ SentEditPlan planSentItemEdits({
         }
       }
       final cancelled = origTotal - target;
-      if (survivorId != null) {
-        cancelItems.add((billItemId: survivorId, qty: cancelled));
-      } else {
+      cancelItems.add((
+        billItemId: survivorId,
+        itemName: rows.first.name,
+        qty: cancelled,
+      ));
+      if (survivorId == null) {
         removed.add('${cancelled}x ${rows.first.name}');
       }
     } else {
@@ -663,7 +683,11 @@ SentEditPlan planSentItemEdits({
       final last = rows.last;
       if (last.billItemId != null) {
         updates.add((id: last.billItemId!, qty: last.qty + added, sample: last));
-        addItems.add((billItemId: last.billItemId!, qty: added));
+        addItems.add((
+          billItemId: last.billItemId!,
+          itemName: last.name,
+          qty: added,
+        ));
       } else {
         unchanged.add(last.copyWith(qty: last.qty + added));
       }

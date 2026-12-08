@@ -270,7 +270,7 @@ class SyncedLocalBackend implements PosBackend {
     String userId,
     List<int> bytes,
     String extension,
-  ) => remote.uploadAvatar(userId, bytes, extension);
+  ) => _requireOnlineMaster(() => remote.uploadAvatar(userId, bytes, extension));
 
   @override
   Future<void> forceLogoutUser(String userId) =>
@@ -409,7 +409,7 @@ class SyncedLocalBackend implements PosBackend {
     String id,
     List<int> bytes,
     String extension,
-  ) => remote.uploadItemImage(id, bytes, extension);
+  ) => _requireOnlineMaster(() => remote.uploadItemImage(id, bytes, extension));
 
   @override
   Future<void> saveItemGroup(Map<String, dynamic> itemData) =>
@@ -704,6 +704,7 @@ class SyncedLocalBackend implements PosBackend {
       serviceChargePercent: serviceChargePercent,
       waiterId: waiterId,
       waiterName: waiterName,
+      onlineCommon: _onlineCommon,
     );
     await _pushAfterWrite();
     return res;
@@ -752,6 +753,7 @@ class SyncedLocalBackend implements PosBackend {
       sessionId: sessionId,
       paymentMode: paymentMode,
       discountPercent: discountPercent,
+      onlineCommon: _onlineCommon,
     );
     await _pushAfterWrite();
   }
@@ -857,6 +859,7 @@ class SyncedLocalBackend implements PosBackend {
       tableId: tableId,
       paymentMode: paymentMode,
       discountPercent: discountPercent,
+      onlineCommon: _onlineCommon,
     );
     await _pushAfterWrite();
   }

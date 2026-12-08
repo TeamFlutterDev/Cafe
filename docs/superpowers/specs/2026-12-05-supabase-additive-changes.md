@@ -447,6 +447,7 @@ begin
   for e in select * from jsonb_array_elements(p_updates) loop
     update bill_master b set
       status          = coalesce(e->>'status', b.status),
+      bill_number     = coalesce(e->>'bill_number', b.bill_number),
       payment_mode    = coalesce(e->>'payment_mode', b.payment_mode),
       billed_by       = coalesce((e->>'billed_by')::uuid, b.billed_by),
       bill_date       = coalesce((e->>'bill_date')::timestamptz, b.bill_date),
@@ -507,6 +508,13 @@ begin
   end if;
 end;
 $$;
+
+alter table kot_item alter column bill_item_id drop not null;
+alter table kot_item add column if not exists item_name_snapshot text;
+alter table kot_item drop constraint if exists kot_item_bill_item_id_fkey;
+alter table kot_item
+  add constraint kot_item_bill_item_id_fkey
+  foreign key (bill_item_id) references bill_item(id) on delete set null;
 
 -- ─── 5. Edit already-sent items as ONE transaction ─────────────────────────
 -- Updates/deletes the bill lines, writes the CANCEL and/or extra ORDER kitchen
@@ -595,8 +603,11 @@ begin
       'cancel', p_cancel_kot->>'cancel_reason', p_edited_by, p_waiter_id, p_edited_by
     ) returning id into v_kot_id;
 
-    insert into kot_item (kot_id, bill_item_id, qty, notes, status)
-    select v_kot_id, (i->>'bill_item_id')::uuid, (i->>'qty')::numeric,
+    insert into kot_item (kot_id, bill_item_id, item_name_snapshot, qty, notes, status)
+    select v_kot_id,
+           nullif(i->>'bill_item_id', '')::uuid,
+           i->>'item_name_snapshot',
+           (i->>'qty')::numeric,
            i->>'notes', 'pending'
       from jsonb_array_elements(coalesce(p_cancel_kot->'items', '[]'::jsonb)) i;
   end if;
@@ -612,24 +623,49 @@ begin
       'order', p_edited_by, p_waiter_id, p_edited_by
     ) returning id into v_kot_id;
 
-    insert into kot_item (kot_id, bill_item_id, qty, status)
-    select v_kot_id, (i->>'bill_item_id')::uuid, (i->>'qty')::numeric, 'pending'
+    insert into kot_item (kot_id, bill_item_id, item_name_snapshot, qty, status)
+    select v_kot_id,
+           nullif(i->>'bill_item_id', '')::uuid,
+           i->>'item_name_snapshot',
+           (i->>'qty')::numeric, 'pending'
       from jsonb_array_elements(coalesce(p_add_kot->'items', '[]'::jsonb)) i;
   end if;
 
-  -- Lines removed completely (their kitchen rows go with them).
+  -- Lines removed completely (their kitchen rows keep item_name_snapshot).
   delete from bill_item
    where bill_id = p_bill_id and id = any(p_delete_ids);
 
-  -- New totals; the bill was changed, so it is no longer "printed".
+  -- New totals; reset any stale pre-bill discount / printed state.
+  -- If every line on the bill was cancelled, cancel the empty bill & cover
+  -- and close the sitting if no active covers remain.
   update bill_master set
-    subtotal       = (p_bill->>'subtotal')::numeric,
-    taxable_amount = (p_bill->>'taxable_amount')::numeric,
-    cgst_amount    = (p_bill->>'cgst_amount')::numeric,
-    sgst_amount    = (p_bill->>'sgst_amount')::numeric,
-    total_amount   = (p_bill->>'total_amount')::numeric,
-    is_printed     = false
+    subtotal        = (p_bill->>'subtotal')::numeric,
+    taxable_amount  = (p_bill->>'taxable_amount')::numeric,
+    cgst_amount     = (p_bill->>'cgst_amount')::numeric,
+    sgst_amount     = (p_bill->>'sgst_amount')::numeric,
+    total_amount    = (p_bill->>'total_amount')::numeric,
+    discount_amount = 0,
+    discount_type   = null,
+    discount_value  = null,
+    net_sales       = null,
+    round_off       = 0,
+    is_printed      = false,
+    status          = case when coalesce((p_bill->>'subtotal')::numeric, 0) <= 0
+                           and jsonb_array_length(coalesce(p_lines, '[]'::jsonb)) = 0
+                      then 'cancelled' else status end
   where id = p_bill_id;
+
+  if coalesce((p_bill->>'subtotal')::numeric, 0) <= 0
+     and jsonb_array_length(coalesce(p_lines, '[]'::jsonb)) = 0 then
+    update table_cover set status = 'billed' where id = p_cover_id;
+    update table_session
+       set status = 'billed', closed_at = now()
+     where id = p_session_id
+       and not exists (
+         select 1 from table_cover c
+          where c.table_session_id = p_session_id and c.status = 'active'
+       );
+  end if;
 end;
 $$;
 

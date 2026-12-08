@@ -79,7 +79,7 @@ void main() {
       expect(statements.length, greaterThan(25));
       expect(statements.every((s) => !s.contains('\n--')), isTrue);
       expect(statements.first, startsWith('SET NAMES'));
-      expect(statements.where((s) => s.startsWith('CREATE TABLE')).length, 32);
+      expect(statements.where((s) => s.startsWith('CREATE TABLE')).length, 33);
     });
 
     test('save and updateWhere inspect schema through `via` (no pool deadlock)', () async {
