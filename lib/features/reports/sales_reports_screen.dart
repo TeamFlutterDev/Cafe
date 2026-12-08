@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/access/access_guard.dart';
 import '../../core/utils/api_helper.dart';
 import '../../core/widgets/shell_menu_button.dart';
+import '../sync/sync_widgets.dart';
 import '../../models/models.dart';
 import '../../models/sales_report.dart';
 import '../../models/waiter.dart';
@@ -178,6 +179,12 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const LocalOfflineBanner(
+              kind: OfflineBannerKind.info,
+              message:
+                  'Reports: showing this device only until the server is back.',
+            ),
+            const SizedBox(height: 8),
             ChipPicker<ReportTab>(
               options: {for (final v in ReportTab.values) v: v.title},
               selected: _tab,
