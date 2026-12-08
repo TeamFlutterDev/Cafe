@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' show min;
 import 'package:cafe/core/backend/backend.dart';
+import 'package:cafe/core/local/app_bootstrap.dart';
 import 'package:cafe/core/utils/api_helper.dart';
+import 'package:cafe/features/sync/sync_widgets.dart';
 import 'package:cafe/core/widgets/network_error_view.dart';
 import 'package:cafe/core/widgets/saved_dialog.dart';
 import 'package:cafe/core/widgets/window_class.dart';
@@ -58,6 +60,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   /// Drops expired paid covers and keeps the "seated" times current.
   late final Timer _ticker;
+  Timer? _localPollTimer;
 
   @override
   void initState() {
@@ -74,11 +77,20 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         _load(sid, quiet: true);
       }
     });
+    if (AppBootstrap.isLocalMode) {
+      _localPollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+        if (!mounted || _busy) return;
+        final engine = activeSyncEngine;
+        if (engine != null && engine.isOffline) return;
+        ref.invalidate(tablesProvider(widget.companyId));
+      });
+    }
   }
 
   @override
   void dispose() {
     _ticker.cancel();
+    _localPollTimer?.cancel();
     _jumpCtrl.dispose();
     _jumpFocus.dispose();
     _keys.dispose();
@@ -846,6 +858,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   ),
                 ],
               ),
+            ),
+            const LocalOfflineBanner(
+              kind: OfflineBannerKind.error,
+              message:
+                  'Offline — orders and bills still work and are saved on this device. Table status may be out of date.',
             ),
             Expanded(
               child: Stack(

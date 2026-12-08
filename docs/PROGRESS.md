@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-07 (Roles & user access coded; not yet tried in a running app)
+**Last updated:** 2026-12-08 (Step 11 Offline + Sync coded; analyzer + 402 offline tests pass; not yet tried against a running MySQL server/app)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -12,7 +12,7 @@
 
 **Try Roles & Access** (menu → Admin → Roles & Access). Cloud: run the "Roles & user access" SQL (Supabase doc §11) on the test project first. Local: an existing database needs **Install tables** again (schema version 2). Sign in as admin, then as a waiter and a cashier, and check the menu, buttons and manager approval. **Existing users now follow the built-in role access**, so check each person's access before real use.
 
-0. **Try Local mode DB create, connect & login on Windows** (Step 10): pull `feature/local-mysql` on Windows, create an empty schema in MySQL Workbench, launch the app → Local server → PIN (`1234` in debug) → enter MySQL details → Test connection → Install tables → Create restaurant & first admin → Register device (`D1`) → Sign in → check Admin/Settings → **Server → Change server** works.
+0. **Try Local mode DB create, connect & login + Offline/Sync on Windows** (Steps 10 & 11): pull `feature/local-mysql` on Windows, create an empty schema in MySQL Workbench, launch the app → Local server → PIN (`1234` in debug) → enter MySQL details → Test connection → Install tables (adds `device_sync_status`) → Create restaurant & first admin → Register device (`D1`) → Sign in → disconnect Wi-Fi/MySQL → take orders/KOTs/bills offline (`🟠 N waiting` / `🔴 Offline`), reconnect → tap **Sync now** (or wait 45 s) → check **Sync & Offline** and **Admin → Settings → Devices**.
 1. **User (when ready for Supabase):** run the Step 2, Step 3, Step 4, and Step 5 SQL **in that order, on a TEST Supabase project first** (see §7a) — `docs/superpowers/specs/2026-12-05-supabase-additive-changes.md`, **section 11**.
 2. **User:** open the app to review:
    - **Admin → Categories & Sections** (once Step 2 SQL is run),
@@ -86,8 +86,8 @@ Other previews in that folder (login, chime sounds, recipe editor, bills history
 | 8 | Direct printing + KOT routing + layouts | **Code written**, analyzer + 102 new tests pass (252 total) + web build OK. **No real printer tried; Bluetooth and USB paths untested; Step 8 SQL not run** |
 | 9 | New reports | **Code written**, analyzer + tests pass (322, 113 skipped) + web build OK. **Not run on real data; print and Excel not tried on a device** → Cloud release point after user OK |
 | RBAC | Roles & user access | **Code written**, analyzer + tests pass (with MySQL 9.6; one test expects MySQL 8). **Not tried in a running app or on Supabase** |
-| 10 | Local MySQL (online) | **DB setup, connectivity, Server switch & login entry flow ready** (code + widget/unit tests pass). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing click-through in Local mode, multi-device 3–5 s polling, images/avatars, and phone/client-PC run |
-| 11 | Offline + sync | Not started |
+| 10 | Local MySQL (online) | **DB setup, connectivity, Server switch & login entry flow ready** (code + widget/unit tests pass; 4 s `TablesScreen` polling added in Step 11). **Pending:** Windows MySQL Workbench manual check, full POS/KOT/billing click-through in Local mode, images/avatars, and phone/client-PC run |
+| 11 | Offline + sync | **Code written**, analyzer + 13 new tests pass (402 total, 117 skipped) + web build OK. **Not yet tried against a real MySQL server / Windows / phone** |
 | 12 | Windows exe + installer + backup | Not started |
 
 ### Step 2 details (what was built)
@@ -168,6 +168,27 @@ Design: `superpowers/specs/2026-12-07-roles-access-design.md`.
 - The offline "this device only" banner comes with Step 11.
 - Tamil and other non-Latin names do not print in the PDF (same limit as the old report PDF).
 - Excel sharing on Android uses the PDF share call; untested on a phone.
+
+### Step 11 details (what was built)
+Offline-first SQLite mirror (`sqflite` on phones, `sqflite_common_ffi` + `sqlite3_flutter_libs` on Windows/macOS/Linux) + push/pull sync engine + Sync & Devices UI matching `docs/web-view/local_mode_setup_preview.html` (Tab ②).
+
+| File | Change |
+|---|---|
+| `pubspec.yaml` | Added `sqflite`, `sqflite_common_ffi`, `sqlite3_flutter_libs` |
+| `assets/sql/local_schema.sql` | Added `device_sync_status` table (32 `CREATE TABLE` statements total; `IF NOT EXISTS` so safe on existing v2 DBs) |
+| `lib/core/local/{sqlite_factory*,offline_db}.dart` | SQLite mirror (30 schema tables + `sync_outbox` + `sync_meta`), bool/JSON/UTC conversions, named SQL compiler, 7-day purge of synced transactions (never deletes `pending`/`failed` rows) |
+| `lib/core/local/offline_sync_models.dart` | `SyncConnectionState`, `SyncMutation`, `SyncOutboxItem`, `DeviceInfo`, `SyncSnapshot`, `isOfflineError` |
+| `lib/core/local/{offline_store,offline_store_reads,offline_store_writes}.dart` | Local SQLite reads & offline transaction writes (KOTs, edit-sent/Cancel KOT, covers, billing, stock ledger deductions/reversals), local `number_series` with Common → device-series fallback (`forceDeviceCode: true`), offline bcrypt login with `offlineLoginDays` (7-day) limit |
+| `lib/core/local/sync_engine.dart` | `SyncRemote` + `MysqlSyncRemote`, batch push in parent→child MySQL transactions (3 tries → `failed` without blocking others), delta pull (`updated_at > last_pull_at`, outbox-locked ID protection, full-reconcile for `printer_route`/`item_menu_session`/`variant_recipe`), `schema_version` check (`"Update app"`), 45 s auto-sync, device heartbeat |
+| `lib/core/backend/local/synced_local_backend.dart` | `PosBackend` wrapper wired in `AppBootstrap`: offline-first transaction saves + immediate push, online-first master/report reads with SQLite fallback, master edits blocked offline, online table-open check before opening a free table |
+| `lib/core/utils/network_check.dart` | Skips `google.com` lookup in Local mode so private LANs without internet still work |
+| `lib/features/sync/{sync_widgets,sync_screen}.dart`, `lib/home_shell.dart`, `settings_screen.dart`, `tables_screen.dart`, `sales_reports_screen.dart` | App-bar `SyncStatusPill` (`Synced` / `N waiting` / `Offline` / `Update app`), `SyncScreen` (stats, Waiting, Failed + `Retry`, `Sync now`, `Devices`, Rules), **Settings → Devices** tab, offline banners on Tables/Masters/Reports, and 4 s `TablesScreen` polling in Local mode |
+| `test/local/{offline_sync_test,sync_ui_test}.dart` | 13 new unit + widget tests (full-day offline queue + sync, Common fallback, 3-try fail + retry, mid-sync drop, outbox lock, schema mismatch, 7-day offline login/purge, master-edit block, Sync pill/screen/390px layout) |
+
+**Left over / untested in Step 11:**
+- Tested with in-memory `sqflite_common_ffi` + `FakeSyncRemote`; not yet run end-to-end against a real MySQL 8 server on Windows/Android/iOS.
+- Item/avatar `media` sync remains deferred (from Step 10).
+- Changing server or re-running setup still clears/replaces config; existing v2 MySQL DBs without `device_sync_status` fall back cleanly until **Install tables** is re-run.
 
 ### Step 10 details (what was built)
 
@@ -396,3 +417,4 @@ Reviewed `supabase_service.dart`, the Step 3–5 SQL and `computeBillGroups`; fi
 | 2026-12-07 | UI run in a browser with demo data. Open, not yet fixed: a free table with no waiter asks to assign one (preview never asks); Enter does not start a new cover after Esc back to the panel; waiter box says "Keys 1–1" with one waiter; bill box not restyled |
 | 2026-12-07 | Local MySQL demo seed (`assets/sql/local_demo_seed.sql`), 37 bundled menu images (`assets/images/menu/`), and `AppImage` offline asset rendering added across UI screens; covered by `test/app_image_test.dart` and `test/local/local_demo_seed_test.dart` (372 offline tests pass; 117 live/optional tests skipped) |
 | 2026-12-08 | Main POS Terminal (`ModernPosScreen`) redesigned from `docs/web-view/main_pos_terminal_preview.html`: single-row `PosTopBar` + `MenuTimingSegmentedBar` (`Auto`/Morning/Afternoon/Dinner/`All`), photo/dense/text grid without item-count rebuild blink, `"No matching items"` reset state, `/` + `Enter` first-match add, top-header `Options & Print` (Auto-Print ON) & rights-gated `Discount` (disabled on Quick Bill and across POS screens without discount rights), default CGST/SGST & Cash Change helper with `Hold`/Resume + settlement footer; covered by 13 tests in `test/modern_pos_screen_test.dart` (`flutter test`: 387 passed, 117 skipped; `flutter analyze`: 0 errors/warnings) |
+| 2026-12-08 | Step 11 (Offline + Sync) coded from locked Tab ② of `local_mode_setup_preview.html`: SQLite mirror (`sqflite`/`sqflite_common_ffi`), outbox queue + push/pull `SyncEngine`, `SyncedLocalBackend`, offline bcrypt login (7 days), Common→device numbering fallback, `SyncStatusPill`, `SyncScreen`, `Settings → Devices` tab, offline banners, and 4 s `TablesScreen` polling (`flutter test`: 402 passed, 117 skipped; `flutter analyze`: 0 errors/warnings) |

@@ -6,10 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
+import 'core/local/app_bootstrap.dart';
 import 'core/widgets/app_image.dart';
 import 'core/widgets/shell_notifications.dart';
 import 'core/widgets/window_class.dart';
 import 'core/widgets/schema_warning_banner.dart';
+import 'features/sync/sync_screen.dart';
+import 'features/sync/sync_widgets.dart';
 import 'models/access.dart';
 import 'models/models.dart';
 import 'providers/providers.dart';
@@ -176,6 +179,16 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         ),
       ..._adminModules(access),
     ];
+    if (AppBootstrap.isLocalMode) {
+      modules.add(
+        const _NavModule(
+          Icons.sync_rounded,
+          'Sync & Offline',
+          SyncScreen(),
+          section: 'ACCOUNT',
+        ),
+      );
+    }
     // Admin masters and My Profile open inside the shell too, exactly like
     // the main modules, instead of being pushed as separate screens.
     modules.add(
@@ -207,9 +220,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               ),
         body: isWide
             ? _buildWideBody(context, isDark, safeIndex, modules)
-            : PrintQueueBanner(
+            : LocalSyncShellBar(
                 child: PrintQueueBanner(
-                  child: SchemaWarningBanner(child: modules[safeIndex].screen),
+                  child: SchemaWarningBanner(
+                    child: _wrapMasterOfflineBanner(modules[safeIndex]),
+                  ),
                 ),
               ),
       ),
@@ -230,8 +245,12 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       children: [
         Positioned.fill(
           left: target,
-          child: PrintQueueBanner(
-            child: SchemaWarningBanner(child: modules[safeIndex].screen),
+          child: LocalSyncShellBar(
+            child: PrintQueueBanner(
+              child: SchemaWarningBanner(
+                child: _wrapMasterOfflineBanner(modules[safeIndex]),
+              ),
+            ),
           ),
         ),
         Positioned(
@@ -253,6 +272,20 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _wrapMasterOfflineBanner(_NavModule module) {
+    if (module.section != 'ADMIN MASTERS') return module.screen;
+    return Column(
+      children: [
+        const LocalOfflineBanner(
+          kind: OfflineBannerKind.warning,
+          message:
+              'Editing items, prices, users or tables needs the server connection.',
+        ),
+        Expanded(child: module.screen),
       ],
     );
   }

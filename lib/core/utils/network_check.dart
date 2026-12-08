@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+import '../local/app_bootstrap.dart';
+
 /// `InternetAddress.lookup` is dart:io-only and throws `UnsupportedError` on
-/// web, so every screen using it as a pre-flight check was permanently
-/// treating the web build as offline. There's no CORS-safe cross-platform
-/// equivalent, so on web this just returns true and leaves the real
-/// online/offline signal to the actual request's own error handling (every
-/// caller already catches `SocketException`/`TimeoutException`).
+/// web, and in Local mode the restaurant's LAN may have no internet access at
+/// all. So on web and in Local mode this returns true and leaves the real
+/// online/offline signal to the request itself.
 Future<bool> hasNetwork() async {
-  if (kIsWeb) return true;
+  if (kIsWeb || AppBootstrap.isLocalMode) return true;
   try {
     final result = await InternetAddress.lookup(
       'google.com',
