@@ -30,17 +30,30 @@ class SyncedLocalBackend implements PosBackend {
   final OfflineStore store;
   final SyncEngine sync;
 
+  /// SQLite-first master read: serves instantaneously from the local SQLite
+  /// mirror once synced (or when already populated), falling back to MySQL
+  /// only before the first sync or if SQLite has no data yet.
   Future<T> _masterRead<T>(
     Future<T> Function() online,
-    Future<T> Function() offline,
-  ) async {
-    if (sync.isOffline) return offline();
+    Future<T> Function() offline, {
+    bool Function(T value)? isPopulated,
+  }) async {
+    final local = await offline();
+    final hasData = isPopulated != null
+        ? isPopulated(local)
+        : (local is Iterable
+              ? local.isNotEmpty
+              : (local is Map ? local.isNotEmpty : local != null));
+    if (hasData || await store.lastSuccessfulSyncAt() != null) {
+      return local;
+    }
+    if (sync.isOffline) return local;
     try {
       return await online();
     } on Object catch (e) {
       if (!isOfflineError(e)) rethrow;
       sync.markOffline();
-      return offline();
+      return local;
     }
   }
 
@@ -69,7 +82,11 @@ class SyncedLocalBackend implements PosBackend {
     }
     try {
       final res = await action();
-      unawaited(sync.syncNow());
+      try {
+        await sync.pullMastersNow();
+      } on Object {
+        unawaited(sync.syncNow());
+      }
       return res;
     } on Object catch (e) {
       if (isOfflineError(e)) {
@@ -239,18 +256,30 @@ class SyncedLocalBackend implements PosBackend {
     required String companyId,
     required String username,
     required String password,
-  }) => _masterRead(
-    () => remote.verifyPassword(
-      companyId: companyId,
-      username: username,
-      password: password,
-    ),
-    () => store.verifyPassword(
-      cid: companyId,
-      username: username,
-      password: password,
-    ),
-  );
+  }) async {
+    if (sync.isOffline) {
+      return store.verifyPassword(
+        cid: companyId,
+        username: username,
+        password: password,
+      );
+    }
+    try {
+      return await remote.verifyPassword(
+        companyId: companyId,
+        username: username,
+        password: password,
+      );
+    } on Object catch (e) {
+      if (!isOfflineError(e)) rethrow;
+      sync.markOffline();
+      return store.verifyPassword(
+        cid: companyId,
+        username: username,
+        password: password,
+      );
+    }
+  }
 
   @override
   Future<void> upsertUserWithPermissions({

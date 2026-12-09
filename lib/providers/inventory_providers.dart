@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/backend/backend.dart';
+import '../core/local/app_bootstrap.dart';
 import '../models/inventory_models.dart';
 import '../models/models.dart';
 import 'providers.dart';
@@ -100,15 +101,20 @@ final companyRecipesProvider =
       ref,
       companyId,
     ) async {
-      final items = await ref.watch(allItemsProvider(companyId).future);
-      final variantIds = <String>[
-        for (final item in items)
-          for (final v in item.variants) v.id,
-      ];
-      final res = await Backend.getAllRecipesForCompany(
-        companyId,
-        variantIds: variantIds,
-      );
+      final List<Map<String, dynamic>> res;
+      if (AppBootstrap.isLocalMode) {
+        res = await Backend.getAllRecipesForCompany(companyId);
+      } else {
+        final items = await ref.watch(allItemsProvider(companyId).future);
+        final variantIds = <String>[
+          for (final item in items)
+            for (final v in item.variants) v.id,
+        ];
+        res = await Backend.getAllRecipesForCompany(
+          companyId,
+          variantIds: variantIds,
+        );
+      }
       final grouped = <String, List<VariantRecipe>>{};
       for (final row in res) {
         final recipe = VariantRecipe.fromJson(row);

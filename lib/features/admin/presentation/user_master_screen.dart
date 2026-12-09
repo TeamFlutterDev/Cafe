@@ -266,7 +266,9 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   Future<void> _pickImage() async {
     final image = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      imageQuality: 50,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 75,
     );
     if (image == null) return;
     final bytes = await image.readAsBytes();

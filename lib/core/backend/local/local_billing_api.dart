@@ -113,26 +113,36 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       {'c': companyId, 'a': ?startDate, 'b': ?endDate},
     );
     if (bills.isEmpty) return const [];
+    final billIds = [for (final b in bills) b['id'] as String];
+    final sessionIds = [
+      for (final b in bills)
+        if (b['table_session_id'] != null) b['table_session_id'] as String,
+    ];
+    final coverIds = [
+      for (final b in bills)
+        if (b['cover_id'] != null) b['cover_id'] as String,
+    ];
+    final fetched = await Future.wait([
+      rowsIn('SELECT * FROM bill_item WHERE bill_id IN ({in})', billIds),
+      rowsIn(
+        'SELECT s.id, t.table_number FROM table_session s '
+        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
+        sessionIds,
+      ),
+      rowsIn(
+        'SELECT id, cover_number, label FROM table_cover WHERE id IN ({in})',
+        coverIds,
+      ),
+    ]);
     final items = <String, List<Map<String, dynamic>>>{};
-    for (final i in await rowsIn(
-      'SELECT * FROM bill_item WHERE bill_id IN ({in})',
-      [for (final b in bills) b['id'] as String],
-    )) {
+    for (final i in fetched[0]) {
       (items[i['bill_id'] as String] ??= []).add(i);
     }
     final tables = {
-      for (final r in await rowsIn(
-        'SELECT s.id, t.table_number FROM table_session s '
-        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
-        [for (final b in bills) if (b['table_session_id'] != null) b['table_session_id'] as String],
-      ))
-        r['id'] as String: r['table_number'],
+      for (final r in fetched[1]) r['id'] as String: r['table_number'],
     };
     final covers = {
-      for (final r in await rowsIn(
-        'SELECT id, cover_number, label FROM table_cover WHERE id IN ({in})',
-        [for (final b in bills) if (b['cover_id'] != null) b['cover_id'] as String],
-      ))
+      for (final r in fetched[2])
         r['id'] as String: {'cover_number': r['cover_number'], 'label': r['label']},
     };
     return [

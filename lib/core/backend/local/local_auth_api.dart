@@ -193,15 +193,21 @@ mixin LocalAuthApi on LocalBackendBase {
     });
   }
 
-  Future<String> uploadAvatar(String userId, List<int> bytes, String extension) =>
-      LocalMediaStore.saveToMysql(
-        db: db,
-        ownerType: 'user',
-        ownerId: userId,
-        bytes: bytes,
-        extension: extension,
-        offlineDb: activeOfflineDb,
-      );
+  Future<String> uploadAvatar(String userId, List<int> bytes, String extension) async {
+    final row = await db.one(
+      'SELECT company_id FROM user_profiles WHERE id = :id LIMIT 1',
+      {'id': userId},
+    );
+    return LocalMediaStore.saveToMysql(
+      db: db,
+      ownerType: 'user',
+      ownerId: userId,
+      bytes: bytes,
+      extension: extension,
+      companyId: row?['company_id'] as String?,
+      offlineDb: activeOfflineDb,
+    );
+  }
 
   Future<void> forceLogoutUser(String userId) async {
     await db.exec(

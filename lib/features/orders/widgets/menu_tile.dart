@@ -67,6 +67,8 @@ class MenuTile extends StatelessWidget {
                   Expanded(
                     child: AppImage(
                       url: url,
+                      memCacheWidth: 360,
+                      maxWidthDiskCache: 500,
                       fallback: fallback,
                     ),
                   ),

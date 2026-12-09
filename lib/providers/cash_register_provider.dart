@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/backend/backend.dart';
+import '../core/local/app_bootstrap.dart';
+import '../core/local/offline_sync_models.dart';
 import '../core/services/cash_register_store.dart';
 import '../models/cash_register.dart';
 import '../models/models.dart';
@@ -15,6 +17,45 @@ final cashRegisterBillsFetcherProvider =
       Future<List<Bill>> Function(String companyId, DateTime from, DateTime to)
     >(
       (ref) => (companyId, from, to) async {
+        if (AppBootstrap.isLocalMode) {
+          final offlineDb = activeOfflineDb;
+          final localDb = activeLocalDb;
+          final sync = activeSyncEngine;
+          const cols =
+              'id, company_id, billed_by, table_session_id, cover_id, bill_number, '
+              'bill_type, subtotal, discount_amount, discount_type, cgst_amount, '
+              'sgst_amount, igst_amount, total_amount, payment_mode, status, '
+              'bill_date, created_at, is_printed, printed_at, print_count, '
+              'table_name, settlement_no';
+          const sql =
+              'SELECT $cols FROM bill_master WHERE company_id = :c '
+              'AND bill_date >= :a AND bill_date <= :b ORDER BY bill_date DESC';
+          List<Map<String, dynamic>> rows;
+          final useOffline = sync != null &&
+              (sync.isOffline ||
+                  (offlineDb != null &&
+                      (sync.status.value.waitingCount > 0)));
+          if (!useOffline && localDb != null) {
+            try {
+              rows = await localDb
+                  .rows(sql, {'c': companyId, 'a': from, 'b': to})
+                  .timeout(const Duration(seconds: 15));
+            } on Object catch (e) {
+              if (!isOfflineError(e) || offlineDb == null) rethrow;
+              sync?.markOffline();
+              rows = await offlineDb.rows(sql, {'c': companyId, 'a': from, 'b': to});
+            }
+          } else if (offlineDb != null) {
+            rows = await offlineDb.rows(sql, {'c': companyId, 'a': from, 'b': to});
+          } else {
+            rows = await Backend.getBills(
+              companyId,
+              startDate: from,
+              endDate: to,
+            ).timeout(const Duration(seconds: 15));
+          }
+          return [for (final r in rows) Bill.fromJson(r)];
+        }
         final rows = await Backend.getBills(
           companyId,
           startDate: from,

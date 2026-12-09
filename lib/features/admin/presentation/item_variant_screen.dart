@@ -998,7 +998,9 @@ class _VariantEditorState extends State<_VariantEditor> {
   Future<void> _pickImage() async {
     final img = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      imageQuality: 50,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 75,
     );
     if (img == null) return;
     final bytes = await img.readAsBytes();
