@@ -98,7 +98,7 @@ class _CategorySectionMasterScreenState
         Backend.getTableSections(companyId),
         Backend.getItemGroups(companyId),
         Backend.getTables(companyId),
-      ]);
+      ]).timeout(const Duration(seconds: 20));
       if (!mounted) return;
       setState(() {
         _sqlMissing = false;
@@ -107,7 +107,7 @@ class _CategorySectionMasterScreenState
         _items = results[2];
         _tables = results[3];
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         if (isMissingTableError(e)) {
@@ -175,10 +175,10 @@ class _CategorySectionMasterScreenState
 
   Future<bool> _run(Future<void> Function() action, String done) async {
     try {
-      await action();
+      await safeApiCall(action, timeout: const Duration(seconds: 20));
       if (mounted) AppFeedback.success(context, done);
       return true;
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (mounted) AppFeedback.error(context, e);
       return false;
     }

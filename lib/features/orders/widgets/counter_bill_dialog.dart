@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../printing/bill_printing.dart';
+import '../../printing/receipt_rasterizer.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
@@ -86,15 +87,7 @@ Future<void> printCounterBillsPdf(
   }
 
   try {
-    pw.ThemeData? theme;
-    try {
-      theme = pw.ThemeData.withFont(
-        base: await PdfGoogleFonts.notoSansRegular(),
-        bold: await PdfGoogleFonts.notoSansBold(),
-      );
-    } catch (_) {
-      theme = null;
-    }
+    final theme = await PdfTextHelper.tryLoadUnicodeTheme();
 
     String money(num v) => theme == null
         ? 'Rs ${v.toStringAsFixed(2)}'
@@ -325,6 +318,8 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
   late String _paymentMode;
   bool _showMobilePreview = false;
   bool _busy = false;
+  bool _checkingAccess = false;
+  bool _submittingPrintOnly = false;
   String? _errorText;
 
   final _discountCtrl = TextEditingController();
@@ -506,13 +501,23 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
   }
 
   Future<void> _submit({required bool printOnly}) async {
-    if (_busy || _selectedCovers.isEmpty || _discountBlockedByLimit) return;
-    final action = printOnly ? 'tab.prebill' : 'tab.settle';
-    if (!widget.access.allows(action)) {
-      if (!await ensureAccess(context, action) || !mounted) return;
+    if (_busy ||
+        _checkingAccess ||
+        _selectedCovers.isEmpty ||
+        _discountBlockedByLimit) {
+      return;
     }
-    if (_discountOverLimit && !widget.access.allows('tab.discountMax')) {
-      if (!await ensureAccess(context, 'tab.discountMax') || !mounted) return;
+    _checkingAccess = true;
+    try {
+      final action = printOnly ? 'tab.prebill' : 'tab.settle';
+      if (!widget.access.allows(action)) {
+        if (!await ensureAccess(context, action) || !mounted) return;
+      }
+      if (_discountOverLimit && !widget.access.allows('tab.discountMax')) {
+        if (!await ensureAccess(context, 'tab.discountMax') || !mounted) return;
+      }
+    } finally {
+      _checkingAccess = false;
     }
     if (!printOnly &&
         _paymentMode == 'cash' &&
@@ -527,6 +532,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
     setState(() {
       _busy = true;
+      _submittingPrintOnly = printOnly;
       _errorText = null;
     });
 
@@ -543,6 +549,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
       groups: _groups,
     );
 
+    var popped = false;
     try {
       final res = await widget.onSubmit(submission);
       if (mounted) {
@@ -566,13 +573,22 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
         }
       }
       if (mounted) {
+        popped = true;
         Navigator.of(context).pop(submission);
       }
     } catch (e) {
       if (mounted) {
         setState(() {
+          _errorText = e is ApiException
+              ? e.userMessage
+              : friendlyApiError(e);
+        });
+      }
+    } finally {
+      if (mounted && !popped) {
+        setState(() {
           _busy = false;
-          _errorText = e.toString().replaceFirst('Exception: ', '');
+          _submittingPrintOnly = false;
         });
       }
     }
@@ -1045,13 +1061,6 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
           ),
         ],
 
-        if (_errorText != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            _errorText!,
-            style: s.body(12.5, color: s.danger, weight: FontWeight.w600),
-          ),
-        ],
       ],
     ),
   );
@@ -1207,7 +1216,23 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_errorText != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: s.danger.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: s.danger.withValues(alpha: 0.35)),
+              ),
+              child: Text(
+                _errorText!,
+                style: s.body(12.5, color: s.danger, weight: FontWeight.w600),
+              ),
+            ),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -1226,7 +1251,16 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
               final compact = box.maxWidth < 360;
               final prebillBtn = OutlinedButton.icon(
                 onPressed: disabled ? null : () => _submit(printOnly: true),
-                icon: const Icon(Icons.print_outlined, size: 17),
+                icon: _busy && _submittingPrintOnly
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: s.ink,
+                        ),
+                      )
+                    : const Icon(Icons.print_outlined, size: 17),
                 label: const Text('Print bill only'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: s.ink,
@@ -1262,7 +1296,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_busy) ...[
+                    if (_busy && !_submittingPrintOnly) ...[
                       const SizedBox(
                         width: 16,
                         height: 16,

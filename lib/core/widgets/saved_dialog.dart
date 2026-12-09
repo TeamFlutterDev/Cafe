@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 import '../theme/app_colors.dart';
 import '../utils/api_helper.dart';
 import '../../features/admin/presentation/widgets/admin_ui.dart';
+import '../../features/printing/receipt_rasterizer.dart';
 
 /// "Congratulations" flash + printable slip, shown after something is saved.
 ///
@@ -64,7 +65,7 @@ Future<Uint8List> _thanksImage() async {
     fontWeight: FontWeight.w700,
     color: Colors.black,
   );
-  await GoogleFonts.pendingFonts();
+  await tryLoadPendingGoogleFonts();
   final painter = TextPainter(
     text: TextSpan(text: _thanks, style: style),
     textDirection: ui.TextDirection.ltr,
@@ -161,15 +162,7 @@ class _SavedDialogState extends State<_SavedDialog>
 
   Future<Uint8List> _buildPdf(PdfPageFormat _) async {
     // NotoSans carries the ₹ glyph; the built-in PDF font does not.
-    pw.ThemeData? theme;
-    try {
-      theme = pw.ThemeData.withFont(
-        base: await PdfGoogleFonts.notoSansRegular(),
-        bold: await PdfGoogleFonts.notoSansBold(),
-      );
-    } catch (_) {
-      theme = null; // offline: fall back to the default font
-    }
+    final theme = await PdfTextHelper.tryLoadUnicodeTheme();
     String safe(String v) =>
         theme == null ? v.replaceAll('₹', 'Rs ').replaceAll('×', 'x') : v;
     pw.Widget row(String a, String b, {pw.TextStyle? style}) => pw.Row(

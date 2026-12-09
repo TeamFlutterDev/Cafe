@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../../core/utils/api_helper.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
 
@@ -40,6 +41,7 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
   late String _category;
   late String _zone;
   bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -83,7 +85,10 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
 
   Future<void> _submit() async {
     if (_saving || !_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final packSize = (double.tryParse(_packSizeCtrl.text.trim()) ?? 1)
           .clamp(0.001, 1000000.0);
@@ -112,6 +117,26 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
       );
       await widget.onSave(mat);
       if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyApiError(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deactivate() async {
+    final onDeactivate = widget.onDeactivate;
+    final existing = widget.existing;
+    if (_saving || onDeactivate == null || existing == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await onDeactivate(existing);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyApiError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -122,32 +147,34 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
     final t = StockTokens.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= 600;
 
-    return Dialog(
-      backgroundColor: t.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: t.border),
-      ),
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isWide ? 32 : 14,
-        vertical: 20,
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            StockCardHeader(
-              title: widget.existing == null
-                  ? 'New Raw Material (Dual-Unit Master)'
-                  : 'Edit ${widget.existing!.name}',
-              subtitle:
-                  'Define recipe base unit, purchase pack conversion, par & reorder targets',
-              trailing: IconButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                icon: Icon(Icons.close_rounded, color: t.muted),
+    return PopScope(
+      canPop: !_saving,
+      child: Dialog(
+        backgroundColor: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: t.border),
+        ),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: isWide ? 32 : 14,
+          vertical: 20,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StockCardHeader(
+                title: widget.existing == null
+                    ? 'New Raw Material (Dual-Unit Master)'
+                    : 'Edit ${widget.existing!.name}',
+                subtitle:
+                    'Define recipe base unit, purchase pack conversion, par & reorder targets',
+                trailing: IconButton(
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+                  icon: Icon(Icons.close_rounded, color: t.muted),
+                ),
               ),
-            ),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(18),
@@ -390,34 +417,46 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
                   bottom: Radius.circular(20),
                 ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.existing != null && widget.onDeactivate != null)
-                    StockButton(
-                      label: 'Deactivate',
-                      icon: Icons.delete_outline_rounded,
-                      variant: StockButtonVariant.dangerSoft,
-                      onPressed: _saving
-                          ? null
-                          : () async {
-                              await widget.onDeactivate!(widget.existing!);
-                              if (context.mounted) {
-                                Navigator.of(context).pop(true);
-                              }
-                            },
+                  if (_error != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        _error!,
+                        style: t.body(
+                          12.5,
+                          weight: FontWeight.w600,
+                          color: t.danger,
+                        ),
+                      ),
                     ),
-                  const Spacer(),
-                  StockButton(
-                    label: 'Cancel',
-                    onPressed:
-                        _saving ? null : () => Navigator.of(context).pop(false),
-                  ),
-                  const SizedBox(width: 8),
-                  StockButton(
-                    label: _saving ? 'Saving…' : 'Save Material',
-                    icon: Icons.check_rounded,
-                    variant: StockButtonVariant.primary,
-                    onPressed: _saving ? null : _submit,
+                  ],
+                  Row(
+                    children: [
+                      if (widget.existing != null && widget.onDeactivate != null)
+                        StockButton(
+                          label: _saving ? 'Working…' : 'Deactivate',
+                          icon: Icons.delete_outline_rounded,
+                          variant: StockButtonVariant.dangerSoft,
+                          onPressed: _saving ? null : _deactivate,
+                        ),
+                      const Spacer(),
+                      StockButton(
+                        label: 'Cancel',
+                        onPressed:
+                            _saving ? null : () => Navigator.of(context).pop(false),
+                      ),
+                      const SizedBox(width: 8),
+                      StockButton(
+                        label: _saving ? 'Saving…' : 'Save Material',
+                        icon: Icons.check_rounded,
+                        variant: StockButtonVariant.primary,
+                        onPressed: _saving ? null : _submit,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -425,6 +464,7 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
           ],
         ),
       ),
+    ),
     );
   }
 }

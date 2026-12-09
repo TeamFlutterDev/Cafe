@@ -23,6 +23,17 @@ import 'print_models.dart';
 import 'receipt_doc.dart';
 
 const String kDefaultLogoAsset = 'assets/rasabhojan.png';
+const Duration _kFontLoadTimeout = Duration(seconds: 2);
+
+/// Waits briefly for pending Google Fonts (e.g. Noto Sans Tamil), falling
+/// back cleanly if offline on a LAN so printing never stalls.
+Future<void> tryLoadPendingGoogleFonts() async {
+  try {
+    await GoogleFonts.pendingFonts().timeout(_kFontLoadTimeout);
+  } catch (_) {
+    // Offline fallback uses system/bundled script fonts cleanly.
+  }
+}
 
 /// Characters swapped natively by [encodeEscPos] without needing bitmap mode.
 const Set<int> _escposReplacedRunes = {
@@ -82,11 +93,7 @@ Future<Uint8List> rasterizeTextPng(
   Color color = Colors.black,
   double? maxWidth,
 }) async {
-  try {
-    await GoogleFonts.pendingFonts();
-  } catch (_) {
-    // Offline fallback uses system/bundled script fonts cleanly.
-  }
+  await tryLoadPendingGoogleFonts();
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -137,13 +144,15 @@ Future<Uint8List?> loadLogoBytes(String? logoUrl) async {
     if (kIsWeb) return null;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
     try {
-      final req = await client.getUrl(Uri.parse(raw));
+      final req = await client.getUrl(Uri.parse(raw)).timeout(const Duration(seconds: 3));
       final res = await req.close().timeout(const Duration(seconds: 3));
       if (res.statusCode != 200) return null;
       final builder = BytesBuilder(copy: false);
-      await for (final chunk in res) {
-        builder.add(chunk);
-      }
+      await (() async {
+        await for (final chunk in res) {
+          builder.add(chunk);
+        }
+      })().timeout(const Duration(seconds: 3));
       return builder.takeBytes();
     } catch (_) {
       return null;
@@ -223,9 +232,7 @@ Future<RasterLine?> rasterizeLogoBytes(
 Future<RasterLine> rasterizeTextLine(TextLine line, {int paperMm = 80}) async {
   final dotWidth = escPosDotWidth(paperMm);
   final fontSize = line.size >= 2 ? 34.0 : 24.0;
-  try {
-    await GoogleFonts.pendingFonts();
-  } catch (_) {}
+  await tryLoadPendingGoogleFonts();
   final painter = TextPainter(
     text: TextSpan(
       text: line.text,
@@ -271,9 +278,7 @@ Future<RasterLine> rasterizeTextLine(TextLine line, {int paperMm = 80}) async {
 Future<RasterLine> rasterizePairLine(PairLine line, {int paperMm = 80}) async {
   final dotWidth = escPosDotWidth(paperMm);
   final fontSize = line.size >= 2 ? 32.0 : 24.0;
-  try {
-    await GoogleFonts.pendingFonts();
-  } catch (_) {}
+  await tryLoadPendingGoogleFonts();
 
   final rightPainter = TextPainter(
     text: TextSpan(
@@ -390,10 +395,11 @@ class PdfTextHelper {
 
   static Future<pw.ThemeData?> tryLoadUnicodeTheme() async {
     try {
-      return pw.ThemeData.withFont(
-        base: await PdfGoogleFonts.notoSansRegular(),
-        bold: await PdfGoogleFonts.notoSansBold(),
-      );
+      final fonts = await Future.wait([
+        PdfGoogleFonts.notoSansRegular(),
+        PdfGoogleFonts.notoSansBold(),
+      ]).timeout(_kFontLoadTimeout);
+      return pw.ThemeData.withFont(base: fonts[0], bold: fonts[1]);
     } catch (_) {
       return null;
     }

@@ -56,4 +56,17 @@ void main() {
     expect(find.textContaining('Local database update needed'), findsOneWidget);
     expect(find.textContaining('item_master.new_col'), findsOneWidget);
   });
+
+  testWidgets('ignores Supabase warnings when in Local mode', (t) async {
+    final db = LocalDb(
+      const LocalDbConfig(host: '127.0.0.1', database: 'cafe', user: 'u', password: 'p'),
+    );
+    activeLocalDb = db;
+    await t.pumpWidget(host());
+
+    SupabaseService.schemaWarnings.value = {'waiter_id'};
+    await t.pump();
+    expect(find.textContaining('Database update needed'), findsNothing);
+    expect(find.textContaining('Local database update needed'), findsNothing);
+  });
 }

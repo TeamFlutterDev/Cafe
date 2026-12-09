@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../../../core/access/access_guard.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/api_helper.dart';
 import '../../../models/cash_register.dart';
 import '../../../providers/cash_register_provider.dart';
 import '../../../providers/providers.dart';
@@ -56,6 +57,8 @@ class _OpeningClosingReportViewState
   RegisterReportRange _range = RegisterReportRange.last7Days;
   RegisterStatusFilter _status = RegisterStatusFilter.all;
   String? _selectedSessionId;
+  bool _exportingExcel = false;
+  bool _exportingPdf = false;
 
   List<CashRegisterSession> _filtered(List<CashRegisterSession> all) {
     final now = DateTime.now();
@@ -83,16 +86,22 @@ class _OpeningClosingReportViewState
   }
 
   Future<void> _exportExcel(List<CashRegisterSession> rows) async {
-    if (!await ensureAccess(context, 'rep.export') || !mounted) return;
+    if (_exportingExcel) return;
+    setState(() => _exportingExcel = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
+      if (!await ensureAccess(context, 'rep.export') || !mounted) return;
       final msg = await exportRegisterLedgerExcel(
         sessions: rows,
         rangeSlug: _range.name,
-      );
+      ).timeout(const Duration(seconds: 25));
       messenger.showSnackBar(SnackBar(content: Text(msg)));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Export failed: ${friendlyApiError(e)}')),
+      );
+    } finally {
+      if (mounted) setState(() => _exportingExcel = false);
     }
   }
 
@@ -100,16 +109,27 @@ class _OpeningClosingReportViewState
     List<CashRegisterSession> rows,
     String companyName,
   ) async {
-    if (!await ensureAccess(context, 'rep.export') || !mounted) return;
-    final bytes = await buildRegisterLedgerPdf(
-      sessions: rows,
-      companyName: companyName,
-      rangeLabel: _range.label,
-    );
-    await Printing.layoutPdf(
-      name: 'Opening_Closing_Report.pdf',
-      onLayout: (_) async => bytes,
-    );
+    if (_exportingPdf) return;
+    setState(() => _exportingPdf = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (!await ensureAccess(context, 'rep.export') || !mounted) return;
+      final bytes = await buildRegisterLedgerPdf(
+        sessions: rows,
+        companyName: companyName,
+        rangeLabel: _range.label,
+      ).timeout(const Duration(seconds: 25));
+      await Printing.layoutPdf(
+        name: 'Opening_Closing_Report.pdf',
+        onLayout: (_) async => bytes,
+      ).timeout(const Duration(seconds: 30));
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Export failed: ${friendlyApiError(e)}')),
+      );
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
   }
 
   void _openInspector(CashRegisterSession session, String companyName) {
@@ -265,8 +285,16 @@ class _OpeningClosingReportViewState
               ),
             ),
             OutlinedButton.icon(
-              onPressed: rows.isEmpty ? null : () => _exportExcel(rows),
-              icon: const Icon(Icons.download_rounded, size: 16),
+              onPressed: (rows.isEmpty || _exportingExcel)
+                  ? null
+                  : () => _exportExcel(rows),
+              icon: _exportingExcel
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
+                    )
+                  : const Icon(Icons.download_rounded, size: 16),
               label: const Text('Excel'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: t.ink,
@@ -276,10 +304,16 @@ class _OpeningClosingReportViewState
               ),
             ),
             OutlinedButton.icon(
-              onPressed: rows.isEmpty
+              onPressed: (rows.isEmpty || _exportingPdf)
                   ? null
                   : () => _exportPdf(rows, companyName),
-              icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+              icon: _exportingPdf
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
+                    )
+                  : const Icon(Icons.picture_as_pdf_rounded, size: 16),
               label: const Text('PDF'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: t.ink,
@@ -1002,22 +1036,61 @@ class _RegisterInspectorSheet extends StatelessWidget {
               color: t.soft,
               border: Border(top: BorderSide(color: t.border)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () => printOrShareZReport(
-                    session: session,
-                    companyName: companyName,
-                  ),
-                  icon: const Icon(Icons.print_rounded, size: 17),
-                  label: const Text('Print / Save Z-Report'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: t.brand,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ],
+            child: Builder(
+              builder: (_) {
+                var printing = false;
+                return StatefulBuilder(
+                  builder: (sheetCtx, setLocal) {
+                    return Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: printing
+                          ? null
+                          : () async {
+                              setLocal(() => printing = true);
+                              try {
+                                await printOrShareZReport(
+                                  session: session,
+                                  companyName: companyName,
+                                ).timeout(const Duration(seconds: 30));
+                              } catch (e) {
+                                if (sheetCtx.mounted) {
+                                  ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Could not print Z-Report: ${friendlyApiError(e)}',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (sheetCtx.mounted) setLocal(() => printing = false);
+                              }
+                            },
+                      icon: printing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.print_rounded, size: 17),
+                      label: Text(
+                        printing ? 'Preparing...' : 'Print / Save Z-Report',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: t.brand,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                );
+                  },
+                );
+              },
             ),
           ),
         ],

@@ -222,7 +222,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           }
         }
       }
-      await Future.wait(futures);
+      await Future.wait(futures).timeout(const Duration(seconds: 20));
       ref.invalidate(activeKotsProvider(widget.companyId));
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
@@ -250,7 +250,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           futures.add(Backend.updateKotItemStatus(item.id, KotItemStatus.pending));
         }
       }
-      await Future.wait(futures);
+      await Future.wait(futures).timeout(const Duration(seconds: 20));
       ref.invalidate(activeKotsProvider(widget.companyId));
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
@@ -280,7 +280,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           kot.status == KotStatus.pending) {
         futures.add(Backend.updateKotStatus(kot.id, KotStatus.inProgress));
       }
-      await Future.wait(futures);
+      await Future.wait(futures).timeout(const Duration(seconds: 20));
       ref.invalidate(activeKotsProvider(widget.companyId));
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
@@ -1168,6 +1168,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       onStepBackKot: () => _stepBackKot(kot),
       onBumpKot: () => _bumpKot(kot),
       onCycleItem: (item) => _cycleItem(kot, item),
+      isBusy: _busyKots.contains(kot.id),
+      busyItemIds: _busyItems,
       lateMinutes: _lateMinutes,
       onSeen: () => _markSeen(kot),
     );

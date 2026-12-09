@@ -23,6 +23,8 @@ class SyncScreen extends StatefulWidget {
 
 class _SyncScreenState extends State<SyncScreen> {
   SyncEngine? get _engine => widget.engine ?? activeSyncEngine;
+  bool _syncRequested = false;
+  final Set<String> _retryingIds = <String>{};
 
   @override
   void initState() {
@@ -32,22 +34,67 @@ class _SyncScreenState extends State<SyncScreen> {
 
   Future<void> _syncNow() async {
     final engine = _engine;
-    if (engine == null) return;
-    await engine.syncNow();
-    if (!mounted) return;
-    final snap = engine.status.value;
-    if (snap.schemaMismatch) {
-      AppFeedback.error(
-        context,
-        'Update app — server schema version is newer than this app.',
-      );
-    } else if (snap.isOffline) {
-      AppFeedback.warn(
-        context,
-        'Server not reachable — will retry automatically',
-      );
-    } else {
-      AppFeedback.success(context, 'Synced');
+    if (engine == null || _syncRequested || engine.status.value.syncing) return;
+    setState(() => _syncRequested = true);
+    try {
+      await engine.syncNow().timeout(const Duration(seconds: 45));
+      if (!mounted) return;
+      final snap = engine.status.value;
+      if (snap.schemaMismatch) {
+        AppFeedback.error(
+          context,
+          'Update app — server schema version is newer than this app.',
+        );
+      } else if (engine.lastSyncError != null) {
+        AppFeedback.error(context, engine.lastSyncError!);
+      } else if (snap.isOffline) {
+        AppFeedback.warn(
+          context,
+          'Server not reachable — will retry automatically',
+        );
+      } else {
+        AppFeedback.success(context, 'Synced');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _syncRequested = false);
+    }
+  }
+
+  Future<void> _retryFailed(String outboxId) async {
+    final engine = _engine;
+    if (engine == null || _retryingIds.contains(outboxId)) return;
+    setState(() => _retryingIds.add(outboxId));
+    try {
+      await engine.retryFailed(outboxId).timeout(const Duration(seconds: 45));
+      if (!mounted) return;
+      final snap = engine.status.value;
+      final stillFailed = snap.failedItems.any((item) => item.id == outboxId);
+      if (snap.schemaMismatch) {
+        AppFeedback.error(
+          context,
+          'Update app — server schema version is newer than this app.',
+        );
+      } else if (engine.lastSyncError != null) {
+        AppFeedback.error(context, engine.lastSyncError!);
+      } else if (snap.isOffline) {
+        AppFeedback.warn(
+          context,
+          'Queued for retry — server not reachable right now.',
+        );
+      } else if (stillFailed) {
+        AppFeedback.error(
+          context,
+          'Retry failed — check the error reason in the table.',
+        );
+      } else {
+        AppFeedback.success(context, 'Retried queued item.');
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _retryingIds.remove(outboxId));
     }
   }
 
@@ -88,8 +135,9 @@ class _SyncScreenState extends State<SyncScreen> {
               final pad = c.maxWidth >= 600 ? 28.0 : 16.0;
               final main = _MainSyncColumn(
                 snap: snap,
-                onSyncNow: snap.syncing ? null : _syncNow,
-                onRetryFailed: (id) => engine.retryFailed(id),
+                onSyncNow: (_syncRequested || snap.syncing) ? null : _syncNow,
+                retryingIds: _retryingIds,
+                onRetryFailed: _retryFailed,
               );
               const rules = _RulesCard();
 
@@ -135,11 +183,13 @@ class _MainSyncColumn extends StatelessWidget {
   const _MainSyncColumn({
     required this.snap,
     required this.onSyncNow,
+    required this.retryingIds,
     required this.onRetryFailed,
   });
 
   final SyncSnapshot snap;
   final VoidCallback? onSyncNow;
+  final Set<String> retryingIds;
   final void Function(String outboxId) onRetryFailed;
 
   @override
@@ -395,8 +445,18 @@ class _MainSyncColumn extends StatelessWidget {
                             ),
                             DataCell(
                               OutlinedButton(
-                                onPressed: () => onRetryFailed(item.id),
-                                child: const Text('Retry'),
+                                onPressed: retryingIds.contains(item.id)
+                                    ? null
+                                    : () => onRetryFailed(item.id),
+                                child: retryingIds.contains(item.id)
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text('Retry'),
                               ),
                             ),
                           ],

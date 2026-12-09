@@ -207,6 +207,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                     widget.busy || widget.total <= 0
                         ? null
                         : widget.onBillTable,
+                    busy: widget.busy,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -233,6 +234,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
     VoidCallback? onTap, {
     Color? background,
     FocusNode? focusNode,
+    bool busy = false,
   }) => OutlinedButton(
     focusNode: focusNode,
     onPressed: onTap,
@@ -255,9 +257,18 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                 : BorderSide(color: background ?? s.borderStrong, width: 1.5),
           ),
         ),
-    child: Text(
-      label,
-      maxLines: 1,
+    child: busy
+        ? SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: background == null ? s.ink : Colors.white,
+            ),
+          )
+        : Text(
+            label,
+            maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: s.body(
         13.5,

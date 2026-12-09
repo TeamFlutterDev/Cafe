@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show SocketException;
 
 import 'package:cafe/core/backend/local/local_mysql_backend.dart';
@@ -29,6 +30,7 @@ class FakeSyncRemote implements SyncRemote {
 
   /// Optional fault injection called before applying each batch.
   Object? Function(List<SyncMutation> ops, int callIndex)? onBatch;
+  Future<void>? batchDelay;
   int _batchCalls = 0;
   final Set<String> missingPullTables = {};
   bool enforceUniqueKotNumber = false;
@@ -68,6 +70,7 @@ class FakeSyncRemote implements SyncRemote {
   @override
   Future<void> applyOutboxBatch(List<SyncMutation> operations) async {
     _checkOnline();
+    if (batchDelay != null) await batchDelay;
     _batchCalls++;
     final injected = onBatch?.call(operations, _batchCalls);
     if (injected != null) throw injected;
@@ -1346,6 +1349,63 @@ void main() {
         remote.advanceClock(const Duration(seconds: 10));
         await engine.syncNow();
         expect(engine.masterVersion.value, vAfterFirst);
+      },
+    );
+
+    test(
+      'SyncedLocalBackend.saveOrderWithKot saves locally without waiting for slow LAN push',
+      () async {
+        final db = LocalDb(
+          const LocalDbConfig(host: '127.0.0.1', database: 'd', user: 'u', password: 'p'),
+        );
+        final backend = SyncedLocalBackend(
+          remote: LocalMySqlBackend(db),
+          store: store,
+          sync: engine,
+        );
+        final gate = Completer<void>();
+        remote.batchDelay = gate.future;
+
+        final coffee = Item(
+          id: 'itm-nb',
+          companyId: 'comp-1',
+          itemCode: 'C9',
+          itemName: 'Coffee',
+          baseRate: 80,
+          isTaxable: true,
+          gstRate: 5,
+          hasVariants: true,
+          variants: [
+            ItemVariant(
+              id: 'var-nb',
+              itemId: 'itm-nb',
+              variantName: 'Regular',
+              baseRate: 80,
+              gstRate: 5,
+              isDefault: true,
+            ),
+          ],
+        );
+
+        final res = await backend
+            .saveOrderWithKot(
+              companyId: 'comp-1',
+              tableId: 'tab-nb',
+              openedBy: 'user-1',
+              cart: [CartItem(item: coffee, variant: coffee.variants.first, qty: 1)],
+              tableName: 'T9',
+            )
+            .timeout(const Duration(seconds: 1));
+
+        expect(res.kotNumber, isNotNull);
+        expect(remote.appliedBatches, isEmpty);
+        final counts = await store.outboxCounts();
+        expect(counts.pending, 1);
+
+        gate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(remote.appliedBatches.length, 1);
+        await db.close();
       },
     );
   });

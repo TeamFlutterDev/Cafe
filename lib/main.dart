@@ -65,8 +65,10 @@ class _AppRootState extends State<AppRoot> {
   });
 
   // Best-effort: enables registration-OTP push on owner/super-admin devices.
-  // No-ops gracefully when Firebase isn't configured for the platform yet.
-  Future<void> _afterReady() => PushService.init();
+  // Skipped in Local mode so Wi-Fi/LAN terminals never invoke Firebase/Cloud
+  // services; no-ops gracefully in Cloud mode when Firebase isn't configured.
+  Future<void> _afterReady() =>
+      AppBootstrap.isLocalMode ? Future.value() : PushService.init();
 
   Future<void> _setupDone() async {
     final ready = await AppBootstrap.start();

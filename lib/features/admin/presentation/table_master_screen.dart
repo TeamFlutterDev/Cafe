@@ -1268,7 +1268,6 @@ class _BulkAllocationDialogState extends State<_BulkAllocationDialog> {
   bool _saving = false;
 
   Future<void> _save() async {
-    if (!await ensureAccess(context, 'tm.alloc') || !mounted) return;
     if (_saving) return;
     final changed = [
       for (final t in widget.tables)
@@ -1280,6 +1279,7 @@ class _BulkAllocationDialogState extends State<_BulkAllocationDialog> {
     }
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'tm.alloc') || !mounted) return;
       for (final table in changed) {
         final wid = _selected[table.id];
         final waiter = wid == null
@@ -1296,9 +1296,10 @@ class _BulkAllocationDialogState extends State<_BulkAllocationDialog> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
-        setState(() => _saving = false);
         AppFeedback.error(context, e);
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 

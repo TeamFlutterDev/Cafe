@@ -53,45 +53,95 @@ class _RawMaterialScreenState extends ConsumerState<RawMaterialScreen> {
     // Warn if the material is still referenced by recipes.
     int usage = 0;
     try {
-      usage = await Backend.countRecipeLinesUsingMaterial(m.id);
+      usage = await safeApiCall(
+        () => Backend.countRecipeLinesUsingMaterial(m.id),
+        timeout: const Duration(seconds: 15),
+      );
     } catch (_) {}
     if (!mounted) return;
 
-    final confirm = await showDialog<bool>(
+    final deleted = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Deactivate "${m.name}"?'),
-        content: Text(
-          usage > 0
-              ? 'This material is used in $usage recipe line${usage == 1 ? '' : 's'}. '
-                    'Deactivating will hide it from new recipes but won\'t affect '
-                    'existing KOTs or historical data.'
-              : 'Deactivating hides it from the active materials list. '
-                    'Historical stock data is kept.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Deactivate',
-              style: TextStyle(color: AppColors.error),
+      builder: (dialogCtx) {
+        var deleting = false;
+        String? dialogError;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => PopScope(
+            canPop: !deleting,
+            child: AlertDialog(
+              title: Text('Deactivate "${m.name}"?'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    usage > 0
+                        ? 'This material is used in $usage recipe line${usage == 1 ? '' : 's'}. '
+                              'Deactivating will hide it from new recipes but won\'t affect '
+                              'existing KOTs or historical data.'
+                        : 'Deactivating hides it from the active materials list. '
+                              'Historical stock data is kept.',
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      dialogError!,
+                      style: const TextStyle(color: AppColors.error, fontSize: 13),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: deleting ? null : () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: deleting
+                      ? null
+                      : () async {
+                          setLocal(() {
+                            deleting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await safeApiCall(
+                              () => Backend.deleteRawMaterial(m.id),
+                              timeout: const Duration(seconds: 20),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setLocal(() => dialogError = friendlyApiError(e));
+                            }
+                          } finally {
+                            if (ctx.mounted) setLocal(() => deleting = false);
+                          }
+                        },
+                  child: deleting
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Deactivate',
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
-    if (confirm != true) return;
-
-    try {
-      await Backend.deleteRawMaterial(m.id);
-      await _refresh(m.companyId);
-      _showSnack('Material deactivated', AppColors.success);
-    } catch (e) {
-      _showSnack('Error: $e', AppColors.error);
+    if (deleted == true && mounted) {
+      try {
+        await _refresh(m.companyId).timeout(const Duration(seconds: 20));
+        _showSnack('Material deactivated', AppColors.success);
+      } catch (e) {
+        _showSnack('Error: ${friendlyApiError(e)}', AppColors.error);
+      }
     }
   }
 
@@ -360,11 +410,11 @@ class _RawMaterialEditorSheetState
   }
 
   Future<void> _save() async {
-    if (!await ensureAccess(context, 'stk.material') || !mounted) return;
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'stk.material') || !mounted) return;
       final id = widget.existing?.id ?? const Uuid().v4();
       final material = RawMaterial(
         id: id,
@@ -376,11 +426,15 @@ class _RawMaterialEditorSheetState
         costPerUnit: double.tryParse(_cost.text.trim()) ?? 0,
         isActive: widget.existing?.isActive ?? true,
       );
-      await Backend.upsertRawMaterial(material.toJson());
+      await safeApiCall(
+        () => Backend.upsertRawMaterial(material.toJson()),
+        timeout: const Duration(seconds: 20),
+      );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      setState(() => _saving = false);
       if (mounted) AppFeedback.toastError(context, e);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 

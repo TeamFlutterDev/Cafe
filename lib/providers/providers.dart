@@ -10,6 +10,7 @@ import '../features/pos/models/pos_terminal_state.dart';
 import '../core/backend/backend.dart';
 import '../core/constants/app_constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
 import 'dart:convert';
 
 // ─── AUTH STATE ──────────────────────────────────────────
@@ -97,7 +98,10 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
     final currentUser = state.value;
     if (clearRemote && currentUser != null) {
       try {
-        await Backend.setLoginStatus(currentUser.id, false);
+        await Backend.setLoginStatus(
+          currentUser.id,
+          false,
+        ).timeout(const Duration(seconds: 4));
       } catch (_) {}
     }
     final prefs = await SharedPreferences.getInstance();
@@ -105,7 +109,7 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
     await prefs.remove(_lastLoginKey);
     await ref.read(accessProvider.notifier).clear();
     try {
-      await Backend.signOut();
+      await Backend.signOut().timeout(const Duration(seconds: 4));
     } catch (_) {}
     state = const AsyncValue.data(null);
   }
@@ -120,7 +124,9 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
 
     Map<String, dynamic>? status;
     try {
-      status = await Backend.getUserSessionStatus(user.id);
+      status = await Backend.getUserSessionStatus(
+        user.id,
+      ).timeout(const Duration(seconds: 8));
     } catch (_) {
       return; // offline / transient — don't kick the user out
     }
@@ -201,8 +207,12 @@ class SessionKickNotifier extends Notifier<String?> {
 Future<Access> loadAccess(UserProfile user) async {
   if (user.isAdmin) return Access.admin;
   try {
-    final roles = await Backend.getAccessRoles(user.companyId);
-    final row = await Backend.getUserAccess(user.id);
+    final roles = await Backend.getAccessRoles(
+      user.companyId,
+    ).timeout(const Duration(seconds: 12));
+    final row = await Backend.getUserAccess(
+      user.id,
+    ).timeout(const Duration(seconds: 12));
     return resolveAccess(
       userRole: user.role,
       roleKey: row?['role_key'] as String?,
@@ -271,7 +281,9 @@ final companyProvider = FutureProvider.family<Company?, String>((
   ref,
   companyId,
 ) async {
-  final json = await Backend.getCompany(companyId);
+  final json = await Backend.getCompany(
+    companyId,
+  ).timeout(const Duration(seconds: 20));
   return json != null ? Company.fromJson(json) : null;
 });
 
@@ -282,7 +294,9 @@ final companySettingsProvider = FutureProvider.family<CompanySettings, String>((
 ) async {
   final company = await ref.watch(companyProvider(companyId).future);
   try {
-    final row = await Backend.getCompanySettings(companyId);
+    final row = await Backend.getCompanySettings(
+      companyId,
+    ).timeout(const Duration(seconds: 20));
     if (row == null) {
       return CompanySettings.defaultsFor(
         companyId,
@@ -311,7 +325,9 @@ final companySettingsProvider = FutureProvider.family<CompanySettings, String>((
 final itemCategoriesProvider = FutureProvider.family<List<ItemCategory>, String>(
   (ref, companyId) async {
     try {
-      final rows = await Backend.getItemCategories(companyId);
+      final rows = await Backend.getItemCategories(
+        companyId,
+      ).timeout(const Duration(seconds: 20));
       return sortedCategories(rows.map(ItemCategory.fromJson));
     } on Exception catch (e) {
       if (isMissingTableError(e)) return const [];
@@ -324,7 +340,9 @@ final itemGroupsProvider = FutureProvider.family<List<Item>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getItemGroups(companyId);
+  final res = await Backend.getItemGroups(
+    companyId,
+  ).timeout(const Duration(seconds: 20));
   return res.map((e) => Item.fromJson(e)).toList();
 });
 
@@ -352,7 +370,7 @@ final menuTimingProvider = FutureProvider.family<MenuTimingData, String>((
     final results = await Future.wait([
       Backend.getMenuSessions(companyId),
       Backend.getItemMenuSessions(companyId),
-    ]);
+    ]).timeout(const Duration(seconds: 20));
     final links = <String, Set<String>>{};
     for (final r in results[1]) {
       (links[r['item_id'] as String] ??= {}).add(r['menu_session_id'] as String);
@@ -413,7 +431,7 @@ final variantsByGroupProvider =
   final res = await Backend.getVariantsByGroup(
     itemId,
     onlySellable: true,
-  );
+  ).timeout(const Duration(seconds: 20));
   return res.map((e) => ItemVariant.fromJson(e)).toList();
 });
 
@@ -422,7 +440,9 @@ final tablesProvider = FutureProvider.family<List<CafeTable>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getTables(companyId);
+  final res = await Backend.getTables(
+    companyId,
+  ).timeout(const Duration(seconds: 20));
   return res.map((e) => CafeTable.fromJson(e)).toList();
 });
 
@@ -432,7 +452,9 @@ final companyUsersProvider = FutureProvider.family<List<UserProfile>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getUsersForCompany(companyId);
+  final res = await Backend.getUsersForCompany(
+    companyId,
+  ).timeout(const Duration(seconds: 20));
   return res.map((e) => UserProfile.fromJson(e)).toList();
 });
 
@@ -654,7 +676,9 @@ final activeKotsProvider = FutureProvider.family<List<KotMaster>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getActiveKots(companyId);
+  final res = await Backend.getActiveKots(
+    companyId,
+  ).timeout(const Duration(seconds: 20));
   return res.map((e) => KotMaster.fromJson(e)).toList();
 });
 
@@ -663,6 +687,8 @@ final billsProvider = FutureProvider.family<List<Bill>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getBills(companyId);
+  final res = await Backend.getBills(
+    companyId,
+  ).timeout(const Duration(seconds: 25));
   return res.map((e) => Bill.fromJson(e)).toList();
 });

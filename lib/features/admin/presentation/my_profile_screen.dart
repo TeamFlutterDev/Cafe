@@ -118,10 +118,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
   Future<void> _saveProfile() async {
     if (_isLoading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (!await _checkNetworkAndWarn()) return;
 
     setState(() => _isLoading = true);
     try {
+      if (!await _checkNetworkAndWarn() || !mounted) return;
       String? newAvatarUrl = _profile.avatarUrl;
 
       if (_pickedImage != null && _pickedImageBytes != null) {

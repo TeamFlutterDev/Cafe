@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,7 +80,9 @@ final rawMaterialsProvider = FutureProvider.family<List<RawMaterial>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getRawMaterials(companyId);
+  final res = await Backend.getRawMaterials(
+    companyId,
+  ).timeout(const Duration(seconds: 20));
   final metaNotifier = ref.read(inventoryMetaCacheProvider.notifier);
   ref.watch(inventoryMetaCacheProvider);
   return res.map((e) => metaNotifier.merge(RawMaterial.fromJson(e))).toList();
@@ -91,7 +94,9 @@ final variantRecipeProvider =
       ref,
       itemVariantId,
     ) async {
-      final res = await Backend.getRecipeForVariant(itemVariantId);
+      final res = await Backend.getRecipeForVariant(
+        itemVariantId,
+      ).timeout(const Duration(seconds: 20));
       return res.map((e) => VariantRecipe.fromJson(e)).toList();
     });
 
@@ -103,7 +108,9 @@ final companyRecipesProvider =
     ) async {
       final List<Map<String, dynamic>> res;
       if (AppBootstrap.isLocalMode) {
-        res = await Backend.getAllRecipesForCompany(companyId);
+        res = await Backend.getAllRecipesForCompany(
+          companyId,
+        ).timeout(const Duration(seconds: 20));
       } else {
         final items = await ref.watch(allItemsProvider(companyId).future);
         final variantIds = <String>[
@@ -113,7 +120,7 @@ final companyRecipesProvider =
         res = await Backend.getAllRecipesForCompany(
           companyId,
           variantIds: variantIds,
-        );
+        ).timeout(const Duration(seconds: 25));
       }
       final grouped = <String, List<VariantRecipe>>{};
       for (final row in res) {
@@ -126,14 +133,19 @@ final companyRecipesProvider =
 // ─── CURRENT STOCK (by company) ──────────────────────────
 final currentStockProvider =
     FutureProvider.family<List<CurrentStockRow>, String>((ref, companyId) async {
-      final res = await Backend.getCurrentStock(companyId);
+      final res = await Backend.getCurrentStock(
+        companyId,
+      ).timeout(const Duration(seconds: 20));
       return res.map((e) => CurrentStockRow.fromJson(e)).toList();
     });
 
 // ─── STOCK LEDGER (by company) ───────────────────────────
 final stockLedgerProvider =
     FutureProvider.family<List<StockLedgerEntry>, String>((ref, companyId) async {
-      final res = await Backend.getStockLedger(companyId, limit: 300);
+      final res = await Backend.getStockLedger(
+        companyId,
+        limit: 300,
+      ).timeout(const Duration(seconds: 25));
       return res.map((e) => StockLedgerEntry.fromJson(e)).toList();
     });
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -101,10 +103,25 @@ class _SetupFlowState extends State<SetupFlow> {
   String? _companyId;
   List<RegisteredDevice> _existingDevices = const [];
   RegisteredDevice? _registeredDevice;
+  bool _choosingCloud = false;
 
   Future<void> _chooseCloud() async {
-    await (widget.onChooseCloud ?? AppBootstrap.chooseCloud)();
-    widget.onDone();
+    if (_choosingCloud) return;
+    setState(() => _choosingCloud = true);
+    try {
+      await (widget.onChooseCloud ?? AppBootstrap.chooseCloud)().timeout(
+        const Duration(seconds: 15),
+      );
+      if (mounted) widget.onDone();
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _choosingCloud = false);
+    }
   }
 
   @override
@@ -121,6 +138,7 @@ class _SetupFlowState extends State<SetupFlow> {
                   onCancel: widget.onCancel,
                   onCloud: _chooseCloud,
                   onLocal: () => setState(() => _step = _Step.pin),
+                  choosingCloud: _choosingCloud,
                 ),
                 _Step.pin => SetupPinPad(
                   onCancel: () => setState(() => _step = _Step.welcome),
@@ -222,10 +240,16 @@ class _Message extends StatelessWidget {
 // ─── Welcome ─────────────────────────────────────────────────────────────────
 
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.onCloud, required this.onLocal, this.onCancel});
+  const _Welcome({
+    required this.onCloud,
+    required this.onLocal,
+    this.onCancel,
+    this.choosingCloud = false,
+  });
   final VoidCallback? onCancel;
   final VoidCallback onCloud;
   final VoidCallback onLocal;
+  final bool choosingCloud;
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +265,8 @@ class _Welcome extends StatelessWidget {
           icon: Icons.cloud_outlined,
           title: 'Cloud',
           text: 'The usual sign-in. Nothing changes.',
-          onTap: onCloud,
+          loading: choosingCloud,
+          onTap: choosingCloud ? null : onCloud,
         ),
         if (!kIsWeb) ...[
           const SizedBox(height: 12),
@@ -249,13 +274,13 @@ class _Welcome extends StatelessWidget {
             icon: Icons.storage_outlined,
             title: 'Local server',
             text: "The restaurant's own computer. Needs our team's PIN.",
-            onTap: onLocal,
+            onTap: choosingCloud ? null : onLocal,
           ),
         ],
         if (onCancel != null) ...[
           const SizedBox(height: 12),
           TextButton(
-            onPressed: onCancel,
+            onPressed: choosingCloud ? null : onCancel,
             child: const Text('Cancel and keep the current server'),
           ),
         ],
@@ -270,11 +295,13 @@ class _ChoiceCard extends StatelessWidget {
     required this.title,
     required this.text,
     required this.onTap,
+    this.loading = false,
   });
   final IconData icon;
   final String title;
   final String text;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -283,7 +310,13 @@ class _ChoiceCard extends StatelessWidget {
       leading: Icon(icon, size: 30, color: AppColors.primaryAmber),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(text),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: loading
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.chevron_right),
       onTap: onTap,
     ),
   );
@@ -331,6 +364,7 @@ class _ServerStepState extends State<_ServerStep> {
   bool _hasGst = true;
 
   bool _busy = false;
+  String? _busyAction;
   String? _error;
   ConnectionReport? _report;
 
@@ -380,27 +414,41 @@ class _ServerStepState extends State<_ServerStep> {
     password: _password.text,
   );
 
-  Future<void> _run(Future<void> Function() job) async {
+  Future<void> _run(String action, Future<void> Function() job) async {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _busyAction = action;
       _error = null;
     });
     try {
       await job();
     } on LocalDbException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error = 'Server took too long to respond. Please try again.',
+        );
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyAction = null;
+        });
+      }
     }
   }
 
   Future<ConnectionReport> _callTest(LocalDbConfig cfg) =>
-      (widget.onTestConnection ?? LocalSetup.testConnection)(cfg);
+      (widget.onTestConnection ?? LocalSetup.testConnection)(
+        cfg,
+      ).timeout(const Duration(seconds: 20));
 
-  Future<void> _test() => _run(() async {
+  Future<void> _test() => _run('test', () async {
     if (_host.text.trim().isEmpty ||
         _database.text.trim().isEmpty ||
         _user.text.trim().isEmpty) {
@@ -412,14 +460,14 @@ class _ServerStepState extends State<_ServerStep> {
     if (mounted) setState(() => _report = report);
   });
 
-  Future<void> _install() => _run(() async {
+  Future<void> _install() => _run('install', () async {
     final installFn = widget.onInstallSchema ?? LocalSetup.installSchema;
-    await installFn(_config);
+    await installFn(_config).timeout(const Duration(seconds: 30));
     final report = await _callTest(_config);
     if (mounted) setState(() => _report = report);
   });
 
-  Future<void> _createRestaurant() => _run(() async {
+  Future<void> _createRestaurant() => _run('create', () async {
     if (widget.onCreateRestaurant != null) {
       final res = await widget.onCreateRestaurant!(
         _config,
@@ -431,7 +479,7 @@ class _ServerStepState extends State<_ServerStep> {
             : _adminName.text.trim(),
         adminUsername: _adminUser.text,
         adminPassword: _adminPass.text,
-      );
+      ).timeout(const Duration(seconds: 20));
       if (mounted) widget.onReady(_config, res.companyId, res.devices);
       return;
     }
@@ -447,30 +495,38 @@ class _ServerStepState extends State<_ServerStep> {
             : _adminName.text.trim(),
         adminUsername: _adminUser.text,
         adminPassword: _adminPass.text,
-      );
-      final devices = await LocalSetup.devices(db, id);
+      ).timeout(const Duration(seconds: 20));
+      final devices = await LocalSetup.devices(
+        db,
+        id,
+      ).timeout(const Duration(seconds: 20));
       if (mounted) widget.onReady(_config, id, devices);
     } finally {
       await db.close();
     }
   });
 
-  Future<void> _useExisting() => _run(() async {
+  Future<void> _useExisting() => _run('existing', () async {
     if (widget.onUseExistingRestaurant != null) {
-      final res = await widget.onUseExistingRestaurant!(_config);
+      final res = await widget.onUseExistingRestaurant!(
+        _config,
+      ).timeout(const Duration(seconds: 20));
       if (mounted) widget.onReady(_config, res.companyId, res.devices);
       return;
     }
     final db = LocalDb(_config, poolSize: 1);
     try {
-      final row = await db.one(
-        'SELECT id FROM company_master ORDER BY created_at LIMIT 1',
-      );
+      final row = await db
+          .one('SELECT id FROM company_master ORDER BY created_at LIMIT 1')
+          .timeout(const Duration(seconds: 20));
       if (row == null) {
         throw const LocalDbException('No restaurant found on this server.');
       }
       final companyId = row['id'] as String;
-      final devices = await LocalSetup.devices(db, companyId);
+      final devices = await LocalSetup.devices(
+        db,
+        companyId,
+      ).timeout(const Duration(seconds: 20));
       if (mounted) widget.onReady(_config, companyId, devices);
     } finally {
       await db.close();
@@ -556,7 +612,7 @@ class _ServerStepState extends State<_ServerStep> {
           ),
           FilledButton.icon(
             onPressed: _busy ? null : _test,
-            icon: _busy
+            icon: _busyAction == 'test'
                 ? const SizedBox(
                     width: 18,
                     height: 18,
@@ -596,7 +652,16 @@ class _ServerStepState extends State<_ServerStep> {
         const SizedBox(height: 8),
         FilledButton(
           onPressed: _busy ? null : _install,
-          child: Text(report.schemaInstalled ? 'Update tables' : 'Install tables'),
+          child: _busyAction == 'install'
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(report.schemaInstalled ? 'Update tables' : 'Install tables'),
         ),
       ];
     }
@@ -611,7 +676,16 @@ class _ServerStepState extends State<_ServerStep> {
         const SizedBox(height: 8),
         FilledButton(
           onPressed: _busy ? null : _useExisting,
-          child: const Text('Use this restaurant'),
+          child: _busyAction == 'existing'
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Use this restaurant'),
         ),
       ];
     }
@@ -634,7 +708,16 @@ class _ServerStepState extends State<_ServerStep> {
       _field(_adminPass, 'Admin password (6+ characters)', obscure: true),
       FilledButton(
         onPressed: _busy ? null : _createRestaurant,
-        child: const Text('Create restaurant'),
+        child: _busyAction == 'create'
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Create restaurant'),
       ),
     ];
   }
@@ -746,7 +829,7 @@ class _DeviceStepState extends State<_DeviceStep> {
             widget.config,
             appUser: _appUser.text,
             appPassword: _appPassword.text,
-          );
+          ).timeout(const Duration(seconds: 20));
         } else {
           final adminDb = LocalDb(widget.config, poolSize: 1);
           try {
@@ -755,7 +838,7 @@ class _DeviceStepState extends State<_DeviceStep> {
               adminConfig: widget.config,
               appUser: _appUser.text,
               appPassword: _appPassword.text,
-            );
+            ).timeout(const Duration(seconds: 20));
           } finally {
             await adminDb.close();
           }
@@ -771,7 +854,7 @@ class _DeviceStepState extends State<_DeviceStep> {
             deviceId: reuseId,
             name: _name.text,
             platform: platform,
-          );
+          ).timeout(const Duration(seconds: 20));
         } else {
           final db = LocalDb(widget.config, poolSize: 1);
           try {
@@ -780,7 +863,7 @@ class _DeviceStepState extends State<_DeviceStep> {
               deviceId: reuseId,
               name: _name.text,
               platform: platform,
-            );
+            ).timeout(const Duration(seconds: 20));
           } finally {
             await db.close();
           }
@@ -792,7 +875,7 @@ class _DeviceStepState extends State<_DeviceStep> {
           name: _name.text,
           desktop: _desktop,
           platform: platform,
-        );
+        ).timeout(const Duration(seconds: 20));
       } else {
         final db = LocalDb(widget.config, poolSize: 1);
         try {
@@ -802,7 +885,7 @@ class _DeviceStepState extends State<_DeviceStep> {
             name: _name.text,
             desktop: _desktop,
             platform: platform,
-          );
+          ).timeout(const Duration(seconds: 20));
         } finally {
           await db.close();
         }
@@ -811,10 +894,16 @@ class _DeviceStepState extends State<_DeviceStep> {
         config: activeConfig,
         companyId: widget.companyId,
         device: device,
-      );
+      ).timeout(const Duration(seconds: 20));
       if (mounted) widget.onRegistered(device);
     } on LocalDbException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error = 'Server took too long to respond. Please try again.',
+        );
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {

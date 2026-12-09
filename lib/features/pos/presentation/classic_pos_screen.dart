@@ -26,7 +26,9 @@ class ClassicPosScreen extends ConsumerStatefulWidget {
 class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
   String _searchQuery = '';
   final _searchController = TextEditingController();
-  bool _paying = false;
+  String? _payingMode;
+
+  bool get _paying => _payingMode != null;
 
   @override
   void dispose() {
@@ -212,7 +214,16 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       ),
       // Mobile bottom bar
       bottomSheet: !isTablet && cart.isNotEmpty
-          ? _buildMobileBar(total, cart.length, isDark)
+          ? _buildMobileBar(
+              total,
+              cart.length,
+              isDark,
+              () => _openMobileCartSheet(
+                cartNotifier: cartNotifier,
+                isDark: isDark,
+                user: user,
+              ),
+            )
           : null,
         );
       },
@@ -626,11 +637,13 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   children: [
                     _payBtn(
                       'Cash',
+                      'CASH',
                       AppColors.success,
                       () => _pay('CASH', total, cart, user),
                     ),
                     const SizedBox(width: 6),
                     _payBtn(
+                      'UPI',
                       'UPI',
                       AppColors.info,
                       () => _pay('UPI', total, cart, user),
@@ -638,6 +651,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                     const SizedBox(width: 6),
                     _payBtn(
                       'Card',
+                      'CARD',
                       AppColors.warning,
                       () => _pay('CARD', total, cart, user),
                     ),
@@ -650,7 +664,8 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     );
   }
 
-  Widget _payBtn(String label, Color color, VoidCallback onTap) {
+  Widget _payBtn(String label, String mode, Color color, VoidCallback onTap) {
+    final isThisBusy = _payingMode == mode;
     return Expanded(
       child: ElevatedButton(
         onPressed: _paying ? null : onTap,
@@ -660,15 +675,29 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        child: Text(
-          label,
-          style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
-        ),
+        child: isThisBusy
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Text(
+                label,
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
       ),
     );
   }
 
-  Widget _buildMobileBar(double total, int count, bool isDark) {
+  Widget _buildMobileBar(
+    double total,
+    int count,
+    bool isDark,
+    VoidCallback onOpenCart,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -684,8 +713,66 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
             style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const Spacer(),
-          ElevatedButton(onPressed: () {}, child: const Text('Pay')),
+          ElevatedButton(
+            onPressed: _paying ? null : onOpenCart,
+            child: _paying
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Pay'),
+          ),
         ],
+      ),
+    );
+  }
+
+  void _openMobileCartSheet({
+    required CartNotifier cartNotifier,
+    required bool isDark,
+    required UserProfile user,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) => Consumer(
+        builder: (context, modalRef, _) {
+          final liveCart = modalRef.watch(cartProvider(null));
+          if (liveCart.isEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (sheetCtx.mounted && Navigator.of(sheetCtx).canPop()) {
+                Navigator.of(sheetCtx).pop();
+              }
+            });
+            return const SizedBox.shrink();
+          }
+          final settings =
+              modalRef.watch(companySettingsProvider(user.companyId)).value;
+          final canDiscount =
+              modalRef.watch(currentAccessProvider).can('pos.discount') &&
+              (settings?.allowCustomDiscount != false ||
+                  (settings?.discountPresets.isNotEmpty ?? false));
+          final disc = canDiscount ? modalRef.watch(discountProvider) : 0.0;
+          final sub = liveCart.fold<double>(0, (s, ci) => s + ci.total);
+          final discAmt = sub * (disc / 100);
+          final tot = (sub - discAmt).clamp(0.0, double.infinity);
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.72,
+              child: _buildCartPanel(
+                liveCart,
+                cartNotifier,
+                sub,
+                tot,
+                discAmt,
+                disc,
+                isDark,
+                user,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -697,7 +784,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     UserProfile user,
   ) async {
     if (_paying) return;
-    setState(() => _paying = true);
+    setState(() => _payingMode = mode);
     try {
       if (!await ensureAccess(context, 'pos.bill') || !mounted) return;
       final settings =
@@ -709,29 +796,32 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       final discount = canDiscount ? ref.read(discountProvider) : 0.0;
       final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
       final discountAmount = subtotal * (discount / 100);
-      final created = await Backend.createBill(
-        companyId: user.companyId,
-        billedBy: user.id,
-        subtotal: subtotal,
-        discountAmount: discountAmount,
-        totalAmount: total,
-        paymentMode: mode,
-        billItems: cart
-            .map(
-              (ci) => {
-                'item_id': ci.item.id,
-                'variant_id': ci.variant?.id,
-                'qty': ci.qty,
-                'rate': ci.rate,
-                'item_name': ci.itemName,
-                'hsn_code': ci.variant?.hsnCode ?? ci.item.hsnCode,
-                'gst_rate': ci.variant?.gstRate ?? ci.item.gstRate,
-                'is_taxable': ci.item.isTaxable,
-                'discount_item': 0,
-                'notes': ci.notes,
-              },
-            )
-            .toList(),
+      final created = await safeApiCall(
+        () => Backend.createBill(
+          companyId: user.companyId,
+          billedBy: user.id,
+          subtotal: subtotal,
+          discountAmount: discountAmount,
+          totalAmount: total,
+          paymentMode: mode,
+          billItems: cart
+              .map(
+                (ci) => {
+                  'item_id': ci.item.id,
+                  'variant_id': ci.variant?.id,
+                  'qty': ci.qty,
+                  'rate': ci.rate,
+                  'item_name': ci.itemName,
+                  'hsn_code': ci.variant?.hsnCode ?? ci.item.hsnCode,
+                  'gst_rate': ci.variant?.gstRate ?? ci.item.gstRate,
+                  'is_taxable': ci.item.isTaxable,
+                  'discount_item': 0,
+                  'notes': ci.notes,
+                },
+              )
+              .toList(),
+        ),
+        timeout: const Duration(seconds: 20),
       );
       final billNo = (created['bill_number'] as String?) ?? 'BILL';
       final totalTax = (created['tax_amount'] as num?)?.toDouble() ?? 0.0;
@@ -768,7 +858,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
     } finally {
-      if (mounted) setState(() => _paying = false);
+      if (mounted) setState(() => _payingMode = null);
     }
   }
 }
