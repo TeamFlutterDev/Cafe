@@ -145,7 +145,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   void _refresh() {
     ref.invalidate(tablesProvider(widget.companyId));
     final sid = _sessionId;
-    if (sid != null) _load(sid, quiet: true);
+    if (sid != null) _load(sid, quiet: false);
   }
 
   /// Prints the kitchen slips of an order (KOT, CANCEL, extra items) and
@@ -170,12 +170,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   Future<void> _load(String sessionId, {bool quiet = false}) async {
     if (!quiet) setState(() => _loading = true);
     try {
-      final results = await Future.wait([
-        Backend.getCoversForSession(sessionId),
-        Backend.getCoverTotals(sessionId),
-        Backend.getDetailedItemsForSession(sessionId),
-        Backend.getSessionBills(sessionId),
-      ]);
+      final results = await safeApiCall(
+        () => Future.wait([
+          Backend.getCoversForSession(sessionId),
+          Backend.getCoverTotals(sessionId),
+          Backend.getDetailedItemsForSession(sessionId),
+          Backend.getSessionBills(sessionId),
+        ]),
+        timeout: const Duration(seconds: 15),
+      );
       final covers = (results[0] as List<Map<String, dynamic>>)
           .map(TableCover.fromJson)
           .toList();
@@ -330,6 +333,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     String? currentWaiterId,
     String? skipLabel,
   }) async {
+    if (_busy) return (proceed: false, waiter: null);
     final res = await WaiterPickerDialog.show(
       context,
       tableName: table.tableName,
@@ -350,12 +354,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
     setState(() => _busy = true);
     try {
-      await Backend.assignTableWaiter(
-        companyId: widget.companyId,
-        tableId: table.id,
-        waiterId: picked?.id,
-        waiterName: picked?.fullName,
-        sessionId: table.isOccupied ? table.activeSessionId : null,
+      await safeApiCall(
+        () => Backend.assignTableWaiter(
+          companyId: widget.companyId,
+          tableId: table.id,
+          waiterId: picked?.id,
+          waiterName: picked?.fullName,
+          sessionId: table.isOccupied ? table.activeSessionId : null,
+        ),
+        timeout: const Duration(seconds: 15),
       );
       ref.invalidate(tablesProvider(widget.companyId));
       if (!mounted) return (proceed: true, waiter: picked);
@@ -589,15 +596,21 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           if (cover.isActive &&
               !_totals.containsKey(cover.id) &&
               _linesFor(cover.id).isEmpty) {
-            await Backend.deleteCover(cover.id);
+            await safeApiCall(
+              () => Backend.deleteCover(cover.id),
+              timeout: const Duration(seconds: 10),
+            );
           }
         }
       }
       for (final c in covers) {
-        await Backend.checkoutCover(
-          coverId: c.cover.id,
-          sessionId: sessionId,
-          paymentMode: mode,
+        await safeApiCall(
+          () => Backend.checkoutCover(
+            coverId: c.cover.id,
+            sessionId: sessionId,
+            paymentMode: mode,
+          ),
+          timeout: const Duration(seconds: 25),
         );
       }
       var billNo =
@@ -607,7 +620,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               .firstOrNull ??
           '';
       if (billNo.isEmpty) {
-        final latestBills = await Backend.getSessionBills(sessionId);
+        final latestBills = await safeApiCall(
+          () => Backend.getSessionBills(sessionId),
+          timeout: const Duration(seconds: 15),
+        );
         for (final b in latestBills) {
           if (paying.contains(b['cover_id']) && b['bill_number'] != null) {
             billNo = b['bill_number'] as String;
@@ -741,28 +757,34 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           if (settledAll) {
             for (final cover in _covers) {
               if (cover.isActive && _linesFor(cover.id).isEmpty) {
-                await Backend.deleteCover(cover.id);
+                await safeApiCall(
+                  () => Backend.deleteCover(cover.id),
+                  timeout: const Duration(seconds: 10),
+                );
               }
             }
           }
         }
-        final res = await Backend.settleOrPreBillCovers(
-          companyId: widget.companyId,
-          sessionId: sessionId,
-          tableId: table.id,
-          tableName: table.tableNumber,
-          billedBy: user?.id ?? '',
-          covers: sub.selectedCovers,
-          splitMode: sub.splitMode,
-          discountKind: sub.discountKind,
-          discountValue: sub.discountValue,
-          gstType: settings.gstType,
-          roundOffMode: settings.roundOff,
-          paymentMode: sub.paymentMode,
-          printOnly: sub.printOnly,
-          serviceChargePercent: settings.serviceChargePercent,
-          waiterId: resolved.id,
-          waiterName: resolved.name,
+        final res = await safeApiCall(
+          () => Backend.settleOrPreBillCovers(
+            companyId: widget.companyId,
+            sessionId: sessionId,
+            tableId: table.id,
+            tableName: table.tableNumber,
+            billedBy: user?.id ?? '',
+            covers: sub.selectedCovers,
+            splitMode: sub.splitMode,
+            discountKind: sub.discountKind,
+            discountValue: sub.discountValue,
+            gstType: settings.gstType,
+            roundOffMode: settings.roundOff,
+            paymentMode: sub.paymentMode,
+            printOnly: sub.printOnly,
+            serviceChargePercent: settings.serviceChargePercent,
+            waiterId: resolved.id,
+            waiterName: resolved.name,
+          ),
+          timeout: const Duration(seconds: 25),
         );
         savedBillNo = res.billNumber;
         return res;
@@ -828,7 +850,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     setState(() => _busy = true);
     try {
       if (cover.billId != null) {
-        await Backend.reprintBill(cover.billId!);
+        await safeApiCall(
+          () => Backend.reprintBill(cover.billId!),
+          timeout: const Duration(seconds: 15),
+        );
       }
       if (!mounted) return;
       final group = computeBillGroups(

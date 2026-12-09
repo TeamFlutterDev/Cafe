@@ -95,18 +95,26 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       final before = {for (final l in _saved) l.id: l.qtyPerUnit};
       final kept = {for (final l in draft) l.id};
       for (final id in before.keys.where((id) => !kept.contains(id))) {
-        await Backend.deleteRecipeLine(id);
+        await safeApiCall(
+          () => Backend.deleteRecipeLine(id),
+          timeout: const Duration(seconds: 20),
+        );
       }
       for (final l in draft.where((l) => before[l.id] != l.qtyPerUnit)) {
-        await Backend.upsertRecipeLine(l.toJson());
+        await safeApiCall(
+          () => Backend.upsertRecipeLine(l.toJson()),
+          timeout: const Duration(seconds: 20),
+        );
       }
       ref.invalidate(variantRecipeProvider(widget.itemVariantId));
-      await ref.read(variantRecipeProvider(widget.itemVariantId).future);
+      await ref
+          .read(variantRecipeProvider(widget.itemVariantId).future)
+          .timeout(const Duration(seconds: 20));
       if (mounted) setState(() => _draft = null);
       _snack('Recipe saved');
     } catch (e) {
       // The draft is kept, so pressing Save again retries safely.
-      _snack('Error: $e', isError: true);
+      _snack('Error: ${friendlyApiError(e)}', isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

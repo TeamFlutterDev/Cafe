@@ -10,6 +10,8 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../local/local_db.dart';
@@ -30,6 +32,10 @@ class SyncedLocalBackend implements PosBackend {
   final OfflineStore store;
   final SyncEngine sync;
 
+  static const _lanReadTimeout = Duration(seconds: 4);
+  static const _lanQuickCheckTimeout = Duration(seconds: 3);
+  static const _loginTimeout = Duration(seconds: 6);
+
   /// SQLite-first master read: serves instantaneously from the local SQLite
   /// mirror once synced (or when already populated), falling back to MySQL
   /// only before the first sync or if SQLite has no data yet.
@@ -49,7 +55,7 @@ class SyncedLocalBackend implements PosBackend {
     }
     if (sync.isOffline) return local;
     try {
-      return await online();
+      return await online().timeout(_lanReadTimeout);
     } on Object catch (e) {
       if (!isOfflineError(e)) rethrow;
       sync.markOffline();
@@ -66,7 +72,7 @@ class SyncedLocalBackend implements PosBackend {
       return offline();
     }
     try {
-      return await online();
+      return await online().timeout(_lanReadTimeout);
     } on Object catch (e) {
       if (!isOfflineError(e)) rethrow;
       sync.markOffline();
@@ -81,9 +87,9 @@ class SyncedLocalBackend implements PosBackend {
       );
     }
     try {
-      final res = await action();
+      final res = await action().timeout(const Duration(seconds: 12));
       try {
-        await sync.pullMastersNow();
+        await sync.pullMastersNow().timeout(const Duration(seconds: 6));
       } on Object {
         unawaited(sync.syncNow());
       }
@@ -101,19 +107,31 @@ class SyncedLocalBackend implements PosBackend {
 
   OnlineSeriesAllocator? get _onlineCommon => sync.isOffline
       ? null
-      : ({required seriesKey, required periodKey}) =>
-          sync.remote.allocateCommonSeries(
-            companyId: store.companyId,
-            seriesKey: seriesKey,
-            periodKey: periodKey,
-          );
+      : ({required seriesKey, required periodKey}) async {
+          try {
+            return await sync.remote
+                .allocateCommonSeries(
+                  companyId: store.companyId,
+                  seriesKey: seriesKey,
+                  periodKey: periodKey,
+                )
+                .timeout(_lanQuickCheckTimeout);
+          } on Object catch (e) {
+            if (isOfflineError(e)) sync.markOffline();
+            rethrow;
+          }
+        };
 
   Future<void> _pushAfterWrite() async {
-    if (sync.isOffline) {
-      await sync.refreshSnapshot();
-      return;
-    }
-    await sync.pushNow();
+    await sync.refreshSnapshot();
+    if (sync.isOffline) return;
+    // SQLite + outbox already committed locally; push to LAN MySQL in the
+    // background so POS/KOT/Bill buttons never freeze on slow Wi-Fi or sync.
+    unawaited(
+      sync.pushNow().catchError((Object e) {
+        debugPrint('Background push failed: $e');
+      }),
+    );
   }
 
   @override
@@ -132,15 +150,25 @@ class SyncedLocalBackend implements PosBackend {
     bool forceLogin = false,
   }) async {
     try {
-      final profile = await remote.signInWithUserMaster(
-        input: input,
-        password: password,
-        forceLogin: forceLogin,
-      );
+      final profile = await remote
+          .signInWithUserMaster(
+            input: input,
+            password: password,
+            forceLogin: forceLogin,
+          )
+          .timeout(_loginTimeout);
       sync.markOnline();
       // Pull users (including password hashes), roles, settings & menu so
-      // offline login and offline POS work right after the first online login.
-      await sync.syncNow();
+      // offline login and offline POS work right after the first online login,
+      // without blocking login indefinitely if sync is slow.
+      if (await store.lastSuccessfulSyncAt() == null) {
+        await sync.syncNow().timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {},
+        );
+      } else {
+        unawaited(sync.syncNow());
+      }
       return profile;
     } on Object catch (e) {
       if (!isOfflineError(e)) rethrow;
@@ -166,7 +194,7 @@ class SyncedLocalBackend implements PosBackend {
       throw const LocalDbException('Offline');
     }
     try {
-      return await remote.getUserSessionStatus(userId);
+      return await remote.getUserSessionStatus(userId).timeout(_lanReadTimeout);
     } on Object catch (e) {
       if (isOfflineError(e)) sync.markOffline();
       rethrow;
@@ -265,11 +293,13 @@ class SyncedLocalBackend implements PosBackend {
       );
     }
     try {
-      return await remote.verifyPassword(
-        companyId: companyId,
-        username: username,
-        password: password,
-      );
+      return await remote
+          .verifyPassword(
+            companyId: companyId,
+            username: username,
+            password: password,
+          )
+          .timeout(_lanReadTimeout);
     } on Object catch (e) {
       if (!isOfflineError(e)) rethrow;
       sync.markOffline();

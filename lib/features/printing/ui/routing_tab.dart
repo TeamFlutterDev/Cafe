@@ -41,21 +41,27 @@ class _RoutingTabState extends ConsumerState<RoutingTab> {
     setState(() => _saving = true);
     try {
       if (!await ensureAccess(context, 'prn.layout') || !mounted) return;
-      await Backend.savePrintConfig({
-        'company_id': widget.companyId,
-        'kot_route_mode': _r.mode.wire,
-        'default_kot_printer_id': _r.defaultPrinterId,
-      });
-      await Backend.replacePrinterRoutes(
-        companyId: widget.companyId,
-        routes: _r.categoryPrinters,
+      await safeApiCall(
+        () => Backend.savePrintConfig({
+          'company_id': widget.companyId,
+          'kot_route_mode': _r.mode.wire,
+          'default_kot_printer_id': _r.defaultPrinterId,
+        }),
+        timeout: const Duration(seconds: 20),
+      );
+      await safeApiCall(
+        () => Backend.replacePrinterRoutes(
+          companyId: widget.companyId,
+          routes: _r.categoryPrinters,
+        ),
+        timeout: const Duration(seconds: 20),
       );
       ref.invalidate(printSetupProvider(widget.companyId));
       if (mounted) {
         setState(() => _dirty = false);
         AppFeedback.success(context, 'KOT routing saved');
       }
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (mounted) AppFeedback.error(context, e);
     } finally {
       if (mounted) setState(() => _saving = false);

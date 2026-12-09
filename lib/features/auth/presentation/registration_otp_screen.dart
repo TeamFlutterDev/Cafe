@@ -38,6 +38,7 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
   }
 
   Future<void> _verify() async {
+    if (_isLoading) return;
     final code = _otp.text.trim();
     if (code.length != 6) {
       AppFeedback.toast(context, 'Enter the 6-digit OTP', isError: true);
@@ -45,9 +46,12 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      final res = await Backend.verifyCompanyRegistrationOtp(
-        registrationId: widget.registrationId,
-        code: code,
+      final res = await safeApiCall(
+        () => Backend.verifyCompanyRegistrationOtp(
+          registrationId: widget.registrationId,
+          code: code,
+        ),
+        timeout: const Duration(seconds: 20),
       );
       if (res['ok'] == true) {
         if (!mounted) return;
@@ -153,12 +157,13 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
           const SizedBox(height: 24),
           TextField(
             controller: _otp,
+            enabled: !_isLoading,
             keyboardType: TextInputType.number,
             textAlign: TextAlign.center,
             maxLength: 6,
             autofocus: true,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onSubmitted: (_) => _verify(),
+            onSubmitted: _isLoading ? null : (_) => _verify(),
             style: GoogleFonts.outfit(
               fontSize: 30,
               fontWeight: FontWeight.w800,
@@ -200,6 +205,7 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
           ScaleButton(
             onTap: _verify,
             isLoading: _isLoading,
+            loadingText: 'Verifying...',
             child: Text(
               'Verify & Continue',
               style: GoogleFonts.outfit(

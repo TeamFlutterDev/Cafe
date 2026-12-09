@@ -45,6 +45,8 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
   /// Null = all sections.
   String? _section;
   final Set<String> _hidden = {};
+  bool _printing = false;
+  bool _exporting = false;
 
   ReportRange get _range => reportRange(
     _preset,
@@ -170,19 +172,46 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           if (!_showRegisterReport) ...[
             IconButton(
               tooltip: 'Print',
-              icon: const Icon(Icons.print_rounded),
-              onPressed: hasData
+              icon: _printing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.print_rounded),
+              onPressed: (hasData && !_printing)
                   ? () async {
-                      if (!await ensureAccess(context, 'rep.export')) return;
-                      if (!mounted) return;
-                      await showReportPrintDialog(this.context, printData());
+                      setState(() => _printing = true);
+                      try {
+                        if (!await ensureAccess(this.context, 'rep.export') ||
+                            !mounted) {
+                          return;
+                        }
+                        await showReportPrintDialog(
+                          this.context,
+                          printData(),
+                        ).timeout(const Duration(seconds: 30));
+                      } catch (e) {
+                        if (mounted) {
+                          AppFeedback.error(this.context, e);
+                        }
+                      } finally {
+                        if (mounted) setState(() => _printing = false);
+                      }
                     }
                   : null,
             ),
             IconButton(
               tooltip: 'Excel',
-              icon: const Icon(Icons.file_download_rounded),
-              onPressed: hasData ? () => _exportExcel(printData()) : null,
+              icon: _exporting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.file_download_rounded),
+              onPressed:
+                  (hasData && !_exporting) ? () => _exportExcel(printData()) : null,
             ),
           ],
           const SizedBox(width: 8),
@@ -294,19 +323,21 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
 
   /// One sheet matching the on-screen table.
   Future<void> _exportExcel(ReportPrintData data) async {
-    if (!await ensureAccess(context, 'rep.export') || !mounted) return;
-    final rows = data.tab == ReportTab.waiter
-        ? groupByWaiter(data.bills)
-        : groupByTable(data.bills);
-    final columns = data.tab == ReportTab.waiter
-        ? waiterColumns(summarise(data.bills).sales)
-        : tableColumns(data.meta);
-    final day = DateFormat('yyyy-MM-dd');
-    final name =
-        '${data.tab.name}-report-${day.format(data.range.from)}'
-        '-to-${day.format(data.range.lastDay)}.xlsx';
+    if (_exporting) return;
+    setState(() => _exporting = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
+      if (!await ensureAccess(context, 'rep.export') || !mounted) return;
+      final rows = data.tab == ReportTab.waiter
+          ? groupByWaiter(data.bills)
+          : groupByTable(data.bills);
+      final columns = data.tab == ReportTab.waiter
+          ? waiterColumns(summarise(data.bills).sales)
+          : tableColumns(data.meta);
+      final day = DateFormat('yyyy-MM-dd');
+      final name =
+          '${data.tab.name}-report-${day.format(data.range.from)}'
+          '-to-${day.format(data.range.lastDay)}.xlsx';
       final message = await saveReportFile(
         name,
         buildXlsx(data.tab.title, [
@@ -314,12 +345,14 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           for (final r in [...rows, totalRow(data.bills)])
             [for (final c in columns) c.value(r)],
         ]),
-      );
+      ).timeout(const Duration(seconds: 25));
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text('Could not export: ${friendlyApiError(e)}')),
       );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 }

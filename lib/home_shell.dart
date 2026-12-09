@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
+import 'core/utils/api_helper.dart';
 import 'core/local/app_bootstrap.dart';
 import 'core/local/local_media_store.dart';
 import 'core/local/offline_sync_models.dart';
@@ -74,6 +75,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   // choice is remembered across reloads.
   bool _navCollapsed = false;
   bool _navChangedLocally = false;
+  bool _signingOut = false;
   static const _navCollapsedKey = 'nav_collapsed';
   static const double _navExpandedWidth = 300;
   static const double _navCollapsedWidth = 88;
@@ -1357,17 +1359,39 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         color: AppColors.error.withValues(alpha: isDark ? 0.18 : 0.10),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          onTap: () => ref.read(authStateProvider.notifier).signOut(),
+          onTap: _signingOut
+              ? null
+              : () async {
+                  setState(() => _signingOut = true);
+                  try {
+                    await ref.read(authStateProvider.notifier).signOut();
+                  } catch (e) {
+                    if (mounted) AppFeedback.error(context, e);
+                  } finally {
+                    if (mounted) setState(() => _signingOut = false);
+                  }
+                },
           borderRadius: BorderRadius.circular(12),
           hoverColor: AppColors.error.withValues(alpha: 0.16),
-          child: const SizedBox(
+          child: SizedBox(
             width: 38,
             height: 38,
-            child: Icon(
-              Icons.logout_rounded,
-              size: 18,
-              color: AppColors.error,
-            ),
+            child: _signingOut
+                ? const Center(
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  )
+                : const Icon(
+                    Icons.logout_rounded,
+                    size: 18,
+                    color: AppColors.error,
+                  ),
           ),
         ),
       ),

@@ -58,18 +58,21 @@ class _CompanyRegistrationScreenState extends State<CompanyRegistrationScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      final res = await Backend.requestCompanyRegistration(
-        company: {
-          'company_name': _companyName.text.trim(),
-          'company_code': _companyCode.text.trim(),
-          'email': _ownerEmail.text.trim(),
-          'phone': _ownerPhone.text.trim(),
-        },
-        owner: {
-          'owner_name': _ownerName.text.trim(),
-          'owner_email': _ownerEmail.text.trim(),
-          'owner_phone': _ownerPhone.text.trim(),
-        },
+      final res = await safeApiCall(
+        () => Backend.requestCompanyRegistration(
+          company: {
+            'company_name': _companyName.text.trim(),
+            'company_code': _companyCode.text.trim(),
+            'email': _ownerEmail.text.trim(),
+            'phone': _ownerPhone.text.trim(),
+          },
+          owner: {
+            'owner_name': _ownerName.text.trim(),
+            'owner_email': _ownerEmail.text.trim(),
+            'owner_phone': _ownerPhone.text.trim(),
+          },
+        ),
+        timeout: const Duration(seconds: 20),
       );
       final registrationId = res['registration_id'] as String;
       final companyId = res['company_id'] as String;
@@ -200,12 +203,13 @@ class _CompanyRegistrationScreenState extends State<CompanyRegistrationScreen> {
             prefixIcon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
+            onSubmitted: _isLoading ? null : (_) => _submit(),
           ),
           const SizedBox(height: 28),
           ScaleButton(
             onTap: _submit,
             isLoading: _isLoading,
+            loadingText: 'Sending OTP...',
             child: Text(
               'Send OTP & Continue',
               style: GoogleFonts.outfit(

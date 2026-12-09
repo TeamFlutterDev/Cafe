@@ -133,6 +133,7 @@ class _ShiftHandoverScreenState extends ConsumerState<ShiftHandoverScreen> {
   }
 
   Future<void> _saveStartOfShift(List<CurrentStockRow> stock) async {
+    if (_busy) return;
     if (_staffId == null || _materialId == null) {
       _snack('Pick staff and material', AppColors.warning);
       return;
@@ -146,13 +147,15 @@ class _ShiftHandoverScreenState extends ConsumerState<ShiftHandoverScreen> {
     try {
       await _saveStart(start);
       _snack('Start of shift recorded', AppColors.success);
+    } catch (e) {
+      _snack('Error: ${friendlyApiError(e)}', AppColors.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _submitEndOfShift(double theoretical) async {
-    if (!await ensureAccess(context, 'stk.count') || !mounted) return;
+    if (_busy) return;
     if (_staffId == null || _materialId == null) {
       _snack('Pick staff and material', AppColors.warning);
       return;
@@ -172,16 +175,20 @@ class _ShiftHandoverScreenState extends ConsumerState<ShiftHandoverScreen> {
     setState(() => _busy = true);
     final user = ref.read(authStateProvider).value!;
     try {
+      if (!await ensureAccess(context, 'stk.count') || !mounted) return;
       if (netAdjustment != 0) {
-        await Backend.submitStockAdjustment(
-          companyId: user.companyId,
-          rawMaterialId: _materialId!,
-          qty: netAdjustment,
-          movementType: 'handover_variance',
-          note:
-              'shift handover (actual ${_fmt(actualConsumption)} vs theo ${_fmt(theoretical)})',
-          shiftLabel: _shift,
-          staffId: _staffId,
+        await safeApiCall(
+          () => Backend.submitStockAdjustment(
+            companyId: user.companyId,
+            rawMaterialId: _materialId!,
+            qty: netAdjustment,
+            movementType: 'handover_variance',
+            note:
+                'shift handover (actual ${_fmt(actualConsumption)} vs theo ${_fmt(theoretical)})',
+            shiftLabel: _shift,
+            staffId: _staffId,
+          ),
+          timeout: const Duration(seconds: 20),
         );
       }
       await _clearStart();
@@ -199,7 +206,7 @@ class _ShiftHandoverScreenState extends ConsumerState<ShiftHandoverScreen> {
         });
       }
     } catch (e) {
-      _snack('Error: $e', AppColors.error);
+      _snack('Error: ${friendlyApiError(e)}', AppColors.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

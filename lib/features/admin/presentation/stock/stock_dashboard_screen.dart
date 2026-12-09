@@ -100,7 +100,10 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
           await ref
               .read(inventoryMetaCacheProvider.notifier)
               .saveForMaterial(mat);
-          await Backend.upsertRawMaterial(mat.toExtendedJson());
+          await safeApiCall(
+            () => Backend.upsertRawMaterial(mat.toExtendedJson()),
+            timeout: const Duration(seconds: 20),
+          );
           _invalidateAll(companyId);
         },
         onDeactivate: existing == null
@@ -112,7 +115,10 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                       .deactivateDemoMaterial(mat.id);
                   return;
                 }
-                await Backend.deleteRawMaterial(mat.id);
+                await safeApiCall(
+                  () => Backend.deleteRawMaterial(mat.id),
+                  timeout: const Duration(seconds: 20),
+                );
                 _invalidateAll(companyId);
               },
       ),
@@ -168,16 +174,22 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
         await ref
             .read(inventoryMetaCacheProvider.notifier)
             .saveForMaterial(updatedMat);
-        await Backend.upsertRawMaterial(updatedMat.toExtendedJson());
-        await Backend.submitStockAdjustment(
-          companyId: companyId,
-          rawMaterialId: m.id,
-          qty: addedBase,
-          movementType: StockMovementType.purchase,
-          unitCost: addedBase > 0 ? totalCost / addedBase : m.costPerUnit,
-          note: note,
-          shiftLabel: zone,
-          staffId: staffId,
+        await safeApiCall(
+          () => Backend.upsertRawMaterial(updatedMat.toExtendedJson()),
+          timeout: const Duration(seconds: 20),
+        );
+        await safeApiCall(
+          () => Backend.submitStockAdjustment(
+            companyId: companyId,
+            rawMaterialId: m.id,
+            qty: addedBase,
+            movementType: StockMovementType.purchase,
+            unitCost: addedBase > 0 ? totalCost / addedBase : m.costPerUnit,
+            note: note,
+            shiftLabel: zone,
+            staffId: staffId,
+          ),
+          timeout: const Duration(seconds: 20),
         );
         _invalidateAll(companyId);
       } catch (e) {
@@ -217,15 +229,18 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
           );
     } else {
       try {
-        await Backend.submitStockAdjustment(
-          companyId: companyId,
-          rawMaterialId: m.id,
-          qty: -qty,
-          movementType: StockMovementType.wastage,
-          unitCost: m.costPerUnit,
-          note: fullNote,
-          shiftLabel: station,
-          staffId: staffId,
+        await safeApiCall(
+          () => Backend.submitStockAdjustment(
+            companyId: companyId,
+            rawMaterialId: m.id,
+            qty: -qty,
+            movementType: StockMovementType.wastage,
+            unitCost: m.costPerUnit,
+            note: fullNote,
+            shiftLabel: station,
+            staffId: staffId,
+          ),
+          timeout: const Duration(seconds: 20),
         );
         _invalidateAll(companyId);
       } catch (e) {
@@ -257,39 +272,46 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
   }) async {
     if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     final demo = ref.read(inventoryDemoProvider);
-    for (final v in variances) {
-      final note =
-          '$shiftLabel • Net variance (Actual ${fmtStockNum(v.actual)} vs Expected ${fmtStockNum(v.expected)})';
-      if (demo.enabled) {
-        ref.read(inventoryDemoProvider.notifier).applyMovement(
+    try {
+      for (final v in variances) {
+        final note =
+            '$shiftLabel • Net variance (Actual ${fmtStockNum(v.actual)} vs Expected ${fmtStockNum(v.expected)})';
+        if (demo.enabled) {
+          ref.read(inventoryDemoProvider.notifier).applyMovement(
+                companyId: companyId,
+                rawMaterialId: v.item.material.id,
+                qty: v.variance,
+                movementType: StockMovementType.handoverVariance,
+                note: note,
+                shiftLabel: '$station Handover',
+              );
+        } else {
+          await safeApiCall(
+            () => Backend.submitStockAdjustment(
               companyId: companyId,
               rawMaterialId: v.item.material.id,
               qty: v.variance,
               movementType: StockMovementType.handoverVariance,
+              unitCost: v.item.material.costPerUnit,
               note: note,
-              shiftLabel: '$station Handover',
-            );
-      } else {
-        await Backend.submitStockAdjustment(
-          companyId: companyId,
-          rawMaterialId: v.item.material.id,
-          qty: v.variance,
-          movementType: StockMovementType.handoverVariance,
-          unitCost: v.item.material.costPerUnit,
-          note: note,
-          shiftLabel: '$station • $shiftLabel',
-          staffId: staffId,
+              shiftLabel: '$station • $shiftLabel',
+              staffId: staffId,
+            ),
+            timeout: const Duration(seconds: 20),
+          );
+        }
+      }
+      if (!demo.enabled) _invalidateAll(companyId);
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          variances.isEmpty
+              ? 'Handover confirmed with zero variance'
+              : 'Posted ${variances.length} net handover variance(s) (no double deduction)',
         );
       }
-    }
-    if (!demo.enabled) _invalidateAll(companyId);
-    if (mounted) {
-      AppFeedback.toast(
-        context,
-        variances.isEmpty
-            ? 'Handover confirmed with zero variance'
-            : 'Posted ${variances.length} net handover variance(s) (no double deduction)',
-      );
+    } catch (e) {
+      if (mounted) AppFeedback.toastError(context, e);
     }
   }
 
@@ -308,37 +330,44 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
   ) async {
     if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     final demo = ref.read(inventoryDemoProvider);
-    for (final v in variances) {
-      final note =
-          '${v.reason} (Counted ${fmtStockNum(v.actual)} vs ${fmtStockNum(v.theoretical)})';
-      if (demo.enabled) {
-        ref.read(inventoryDemoProvider.notifier).applyMovement(
+    try {
+      for (final v in variances) {
+        final note =
+            '${v.reason} (Counted ${fmtStockNum(v.actual)} vs ${fmtStockNum(v.theoretical)})';
+        if (demo.enabled) {
+          ref.read(inventoryDemoProvider.notifier).applyMovement(
+                companyId: companyId,
+                rawMaterialId: v.item.material.id,
+                qty: v.variance,
+                movementType: StockMovementType.dayEndAudit,
+                note: note,
+                shiftLabel: 'Day-End Audit',
+              );
+        } else {
+          await safeApiCall(
+            () => Backend.submitStockAdjustment(
               companyId: companyId,
               rawMaterialId: v.item.material.id,
               qty: v.variance,
               movementType: StockMovementType.dayEndAudit,
+              unitCost: v.item.material.costPerUnit,
               note: note,
               shiftLabel: 'Day-End Audit',
-            );
-      } else {
-        await Backend.submitStockAdjustment(
-          companyId: companyId,
-          rawMaterialId: v.item.material.id,
-          qty: v.variance,
-          movementType: StockMovementType.dayEndAudit,
-          unitCost: v.item.material.costPerUnit,
-          note: note,
-          shiftLabel: 'Day-End Audit',
-          staffId: staffId,
+              staffId: staffId,
+            ),
+            timeout: const Duration(seconds: 20),
+          );
+        }
+      }
+      if (!demo.enabled) _invalidateAll(companyId);
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Reconciled ${variances.length} day-end audit variances',
         );
       }
-    }
-    if (!demo.enabled) _invalidateAll(companyId);
-    if (mounted) {
-      AppFeedback.toast(
-        context,
-        'Reconciled ${variances.length} day-end audit variances',
-      );
+    } catch (e) {
+      if (mounted) AppFeedback.toastError(context, e);
     }
   }
 
@@ -720,25 +749,39 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
           initialVariantId: _recipePresetVariantId,
           onUpsertLine: (line) async {
             if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
-            if (isDemo) {
-              ref.read(inventoryDemoProvider.notifier).upsertDemoRecipeLine(line);
-            } else {
-              await Backend.upsertRecipeLine(line.toJson());
-              _invalidateAll(companyId);
+            try {
+              if (isDemo) {
+                ref.read(inventoryDemoProvider.notifier).upsertDemoRecipeLine(line);
+              } else {
+                await safeApiCall(
+                  () => Backend.upsertRecipeLine(line.toJson()),
+                  timeout: const Duration(seconds: 20),
+                );
+                _invalidateAll(companyId);
+              }
+              if (mounted) AppFeedback.toast(context, 'Recipe updated');
+            } catch (e) {
+              if (mounted) AppFeedback.toastError(context, e);
             }
-            if (mounted) AppFeedback.toast(context, 'Recipe updated');
           },
           onDeleteLine: (variantId, lineId) async {
             if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
-            if (isDemo) {
-              ref
-                  .read(inventoryDemoProvider.notifier)
-                  .deleteDemoRecipeLine(variantId, lineId);
-            } else {
-              await Backend.deleteRecipeLine(lineId);
-              _invalidateAll(companyId);
+            try {
+              if (isDemo) {
+                ref
+                    .read(inventoryDemoProvider.notifier)
+                    .deleteDemoRecipeLine(variantId, lineId);
+              } else {
+                await safeApiCall(
+                  () => Backend.deleteRecipeLine(lineId),
+                  timeout: const Duration(seconds: 20),
+                );
+                _invalidateAll(companyId);
+              }
+              if (mounted) AppFeedback.toast(context, 'Ingredient removed');
+            } catch (e) {
+              if (mounted) AppFeedback.toastError(context, e);
             }
-            if (mounted) AppFeedback.toast(context, 'Ingredient removed');
           },
         );
       case 3:

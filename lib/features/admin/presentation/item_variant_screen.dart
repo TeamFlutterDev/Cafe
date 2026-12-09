@@ -236,7 +236,11 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
       if (pickedImage != null) {
         final bytes = await pickedImage.readAsBytes();
         final ext = pickedImage.name.split('.').last;
-        finalImageUrl = await Backend.uploadItemImage(id, bytes, ext);
+        finalImageUrl = await Backend.uploadItemImage(
+          id,
+          bytes,
+          ext,
+        ).timeout(const Duration(seconds: 30));
       }
 
       // Empty override => inherit (store 0); otherwise the variant overrides.
@@ -244,35 +248,41 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
           ? 0.0
           : (double.tryParse(overrideRateRaw) ?? 0);
 
-      await Backend.upsertVariant({
-        'id': id,
-        'item_id': _selectedGroupId,
-        'variant_name': name,
-        'base_rate': overrideRate,
-        'hsn_id': hsnId,
-        'description': description.isEmpty ? null : description,
-        'image_url': finalImageUrl,
-        'display_order': displayOrder,
-        'is_available': isAvailable,
-        'is_active': isActive,
-        'is_default': isDefault,
-        'food_type': foodType,
-        'updated_by': user.id,
-      });
+      await safeApiCall(
+        () => Backend.upsertVariant({
+          'id': id,
+          'item_id': _selectedGroupId,
+          'variant_name': name,
+          'base_rate': overrideRate,
+          'hsn_id': hsnId,
+          'description': description.isEmpty ? null : description,
+          'image_url': finalImageUrl,
+          'display_order': displayOrder,
+          'is_available': isAvailable,
+          'is_active': isActive,
+          'is_default': isDefault,
+          'food_type': foodType,
+          'updated_by': user.id,
+        }),
+        timeout: const Duration(seconds: 20),
+      );
 
       // Enforce a single default per group + sync the group pointer.
       if (isDefault) {
-        await Backend.setDefaultVariant(
-          itemId: _selectedGroupId!,
-          variantId: id,
+        await safeApiCall(
+          () => Backend.setDefaultVariant(
+            itemId: _selectedGroupId!,
+            variantId: id,
+          ),
+          timeout: const Duration(seconds: 20),
         );
       }
 
-      await _loadVariants();
+      await _loadVariants().timeout(const Duration(seconds: 20));
       _invalidateGroup();
       return true;
     } catch (e) {
-      _showError('Save failed: $e');
+      _showError('Save failed: ${friendlyApiError(e)}');
       return false;
     }
   }
@@ -872,22 +882,28 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
 
     if (confirm == true) {
       try {
-        await Backend.deleteVariant(v.id);
+        await safeApiCall(
+          () => Backend.deleteVariant(v.id),
+          timeout: const Duration(seconds: 20),
+        );
         // If we removed the default, promote the next sellable item.
         if (v.isDefault) {
-          await _loadVariants();
+          await _loadVariants().timeout(const Duration(seconds: 20));
           final next = _variants.where((x) => x.isActive).toList();
           if (next.isNotEmpty) {
-            await Backend.setDefaultVariant(
-              itemId: _selectedGroupId!,
-              variantId: next.first.id,
+            await safeApiCall(
+              () => Backend.setDefaultVariant(
+                itemId: _selectedGroupId!,
+                variantId: next.first.id,
+              ),
+              timeout: const Duration(seconds: 20),
             );
           }
         }
-        await _loadVariants();
+        await _loadVariants().timeout(const Duration(seconds: 20));
         _invalidateGroup();
       } catch (e) {
-        _showError('Delete failed: $e');
+        _showError('Delete failed: ${friendlyApiError(e)}');
       }
     }
   }
@@ -1081,7 +1097,7 @@ class _VariantEditorState extends State<_VariantEditor> {
                 children: [
                   AdminButton(
                     label: 'Cancel',
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _saving ? null : () => Navigator.pop(context),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1113,7 +1129,7 @@ class _VariantEditorState extends State<_VariantEditor> {
           message: 'Change image',
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: _pickImage,
+            onTap: _saving ? null : _pickImage,
             child: Container(
               width: 56,
               height: 56,
@@ -1155,7 +1171,7 @@ class _VariantEditorState extends State<_VariantEditor> {
         ),
         IconButton(
           tooltip: 'Close',
-          onPressed: () => Navigator.pop(context),
+          onPressed: _saving ? null : () => Navigator.pop(context),
           icon: Icon(Icons.close_rounded, color: t.muted),
         ),
       ],

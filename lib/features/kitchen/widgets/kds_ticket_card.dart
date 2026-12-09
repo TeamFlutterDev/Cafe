@@ -17,6 +17,8 @@ class KdsTicketCard extends StatelessWidget {
     required this.onStepBackKot,
     required this.onBumpKot,
     required this.onCycleItem,
+    this.isBusy = false,
+    this.busyItemIds = const {},
     this.lateMinutes = 10,
     this.onSeen,
   });
@@ -30,6 +32,8 @@ class KdsTicketCard extends StatelessWidget {
   final VoidCallback onStepBackKot;
   final VoidCallback onBumpKot;
   final ValueChanged<KotItem> onCycleItem;
+  final bool isBusy;
+  final Set<String> busyItemIds;
 
   /// Minutes after which a waiting ticket turns red ("Mark KOT late after").
   final int lateMinutes;
@@ -318,6 +322,7 @@ class KdsTicketCard extends StatelessWidget {
     final isDone = item.status == KotItemStatus.done;
     final isVoid = item.status == KotItemStatus.voided;
     final isFire = item.status == KotItemStatus.inProgress;
+    final itemBusy = isBusy || busyItemIds.contains(item.id);
     final dishMatch = highlightedDish != null &&
         item.itemNameSnapshot.trim() == highlightedDish &&
         !isDone &&
@@ -360,7 +365,7 @@ class KdsTicketCard extends StatelessWidget {
           ),
         ),
         child: InkWell(
-          onTap: isVoid ? null : () => onCycleItem(item),
+          onTap: (isVoid || itemBusy) ? null : () => onCycleItem(item),
           borderRadius: BorderRadius.circular(11),
           child: Padding(
             padding: EdgeInsets.symmetric(
@@ -411,11 +416,20 @@ class KdsTicketCard extends StatelessWidget {
                         color: stateBg,
                         borderRadius: BorderRadius.circular(7),
                       ),
-                      child: Text(
-                        stateLabel,
-                        style: t.body(10.5, weight: FontWeight.w800, color: stateColor)
-                            .copyWith(letterSpacing: 0.4),
-                      ),
+                      child: busyItemIds.contains(item.id)
+                          ? SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.8,
+                                color: stateColor,
+                              ),
+                            )
+                          : Text(
+                              stateLabel,
+                              style: t.body(10.5, weight: FontWeight.w800, color: stateColor)
+                                  .copyWith(letterSpacing: 0.4),
+                            ),
                     ),
                   ],
                 ),
@@ -508,23 +522,34 @@ class KdsTicketCard extends StatelessWidget {
       child: SizedBox(
         height: 40,
         child: ElevatedButton(
-          onPressed: acknowledged ? onBumpKot : () => onAdvanceKot(KotStatus.done),
+          onPressed: isBusy
+              ? null
+              : (acknowledged ? onBumpKot : () => onAdvanceKot(KotStatus.done)),
           style: ElevatedButton.styleFrom(
             backgroundColor: acknowledged ? t.ready : t.urgent,
             foregroundColor: acknowledged ? const Color(0xFF052E16) : Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          child: Text(
-            acknowledged ? 'Clear' : 'Got it — stop making this',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.body(
-              13,
-              weight: FontWeight.w800,
-              color: acknowledged ? const Color(0xFF052E16) : Colors.white,
-            ),
-          ),
+          child: isBusy
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: acknowledged ? const Color(0xFF052E16) : Colors.white,
+                  ),
+                )
+              : Text(
+                  acknowledged ? 'Clear' : 'Got it — stop making this',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.body(
+                    13,
+                    weight: FontWeight.w800,
+                    color: acknowledged ? const Color(0xFF052E16) : Colors.white,
+                  ),
+                ),
         ),
       ),
     );
@@ -565,7 +590,7 @@ class KdsTicketCard extends StatelessWidget {
               width: 40,
               height: 40,
               child: OutlinedButton(
-                onPressed: onStepBackKot,
+                onPressed: isBusy ? null : onStepBackKot,
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.zero,
                   backgroundColor: t.surface,
@@ -585,19 +610,25 @@ class KdsTicketCard extends StatelessWidget {
             child: SizedBox(
               height: 40,
               child: ElevatedButton(
-                onPressed: onCta,
+                onPressed: isBusy ? null : onCta,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: ctaBg,
                   foregroundColor: ctaFg,
                   elevation: 0,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: Text(
-                  ctaLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.body(13, weight: FontWeight.w800, color: ctaFg),
-                ),
+                child: isBusy
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: ctaFg),
+                      )
+                    : Text(
+                        ctaLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.body(13, weight: FontWeight.w800, color: ctaFg),
+                      ),
               ),
             ),
           ),

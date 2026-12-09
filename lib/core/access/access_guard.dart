@@ -19,14 +19,20 @@ final approverCheckProvider = Provider<ApproverCheck>(
   (ref) => (username, password, key) async {
     final companyId = ref.read(authStateProvider).value?.companyId;
     if (companyId == null) return 'Sign in again.';
-    final row = await Backend.verifyPassword(
-      companyId: companyId,
-      username: username,
-      password: password,
+    final row = await safeApiCall(
+      () => Backend.verifyPassword(
+        companyId: companyId,
+        username: username,
+        password: password,
+      ),
+      timeout: const Duration(seconds: 15),
     );
     if (row == null) return 'Wrong username or password.';
     final approver = UserProfile.fromJson(row);
-    final access = await loadAccess(approver);
+    final access = await safeApiCall(
+      () => loadAccess(approver),
+      timeout: const Duration(seconds: 15),
+    );
     return access.allows(key) ? null : 'This user cannot approve this.';
   },
 );
@@ -145,7 +151,16 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
       ),
       FilledButton(
         onPressed: _busy ? null : _approve,
-        child: const Text('Approve'),
+        child: _busy
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Approve'),
       ),
     ],
   );
