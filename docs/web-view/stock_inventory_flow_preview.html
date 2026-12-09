@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Stock &amp; Inventory Flow Explained (Interactive HTML Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F3EE;
+      --surface: #FFFFFF;
+      --surface-soft: #EFEAE2;
+      --surface-tint: #FFF7ED;
+      --surface-elevated: #FAF8F5;
+      --border: #E6DFD5;
+      --border-strong: #D4C9BA;
+      --ink: #1A1715;
+      --ink-muted: #6C655E;
+      --ink-subtle: #9E968D;
+
+      --brand: #EA580C;
+      --brand-2: #FF8F00;
+      --brand-soft: #FFF0E5;
+      --brand-ink: #9A3412;
+
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --info: #0284C7;
+      --info-bg: #E0F2FE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --purple: #7C3AED;
+      --purple-bg: #EDE9FE;
+
+      --shadow-sm: 0 1px 2px rgba(26, 23, 21, 0.05);
+      --shadow-md: 0 10px 28px -8px rgba(26, 23, 21, 0.09);
+    }
+
+    body.dark {
+      --bg: #0C0D12;
+      --surface: #14161F;
+      --surface-soft: #1C1F2B;
+      --surface-tint: #231B14;
+      --surface-elevated: #191C27;
+      --border: #272B3B;
+      --border-strong: #373D54;
+      --ink: #F5F5F7;
+      --ink-muted: #9FA4B8;
+      --ink-subtle: #6A7088;
+
+      --brand: #FF8F00;
+      --brand-2: #F97316;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-ink: #FDBA74;
+
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --info: #38BDF8;
+      --info-bg: rgba(56, 189, 248, 0.14);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.14);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --purple: #A78BFA;
+      --purple-bg: rgba(167, 139, 250, 0.15);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 12px 30px -8px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .heading { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      background: #12100E; color: #F5F5F4;
+      padding: 10px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid #2A2521;
+      flex-wrap: wrap;
+    }
+    .tb-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .tb-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .tb-title { font-size: 13px; font-weight: 700; }
+    .tb-badge {
+      font-size: 11px; font-weight: 700;
+      padding: 2px 9px; border-radius: 999px;
+      background: rgba(255, 143, 0, 0.16); color: #FDBA74;
+      border: 1px solid rgba(255, 143, 0, 0.32);
+    }
+    .tb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tb-btn {
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 12px; border-radius: 8px; cursor: pointer;
+      border: 1px solid #35302B; background: #1E1B18; color: #F5F5F4;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+      transition: background 0.15s;
+    }
+    .tb-btn:hover { background: #2B2622; }
+    .tb-btn.primary { background: #EA580C; border-color: #EA580C; color: #FFFFFF; }
+    .tb-btn.primary:hover { background: #C44500; }
+
+    /* Container */
+    .container { max-width: 1280px; margin: 0 auto; padding: 26px 20px 64px; display: flex; flex-direction: column; gap: 22px; }
+
+    /* Hero */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow-sm);
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 22px;
+      align-items: center;
+    }
+    @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--brand); background: var(--brand-soft);
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+    }
+    .hero h1 { font-size: 26px; line-height: 1.2; margin-bottom: 8px; }
+    .hero p { font-size: 14px; color: var(--ink-muted); }
+
+    .core-rule-box {
+      background: var(--surface-tint);
+      border: 1px solid rgba(234, 88, 12, 0.28);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .core-rule-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand-ink); }
+    .core-rule-formula {
+      font-size: 12.5px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 10px 12px; border-radius: 10px; color: var(--ink);
+    }
+    .core-rule-note { font-size: 12px; color: var(--ink-muted); }
+
+    /* Section Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .card-head h2 { font-size: 17px; }
+    .card-head p { font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; }
+    .card-body { padding: 20px 22px; }
+
+    /* Pills */
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill.ok { background: var(--success-bg); color: var(--success); }
+    .pill.info { background: var(--info-bg); color: var(--info); }
+    .pill.warn { background: var(--warning-bg); color: var(--warning); }
+    .pill.danger { background: var(--danger-bg); color: var(--danger); }
+    .pill.purple { background: var(--purple-bg); color: var(--purple); }
+    .pill.brand { background: var(--brand-soft); color: var(--brand-ink); }
+
+    /* 7-Stage Pipeline Flowchart */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(150px, 1fr));
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    @media (max-width: 1180px) {
+      .pipeline-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    }
+    .stage-box {
+      background: var(--surface-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex; flex-direction: column; gap: 7px;
+      position: relative;
+    }
+    .stage-box:hover { border-color: var(--brand); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .stage-box.active {
+      background: var(--surface-tint);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+    }
+    .stage-top { display: flex; align-items: center; justify-content: space-between; }
+    .stage-num {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: var(--brand); color: #FFFFFF;
+      font-size: 12px; font-weight: 800;
+      display: grid; place-items: center;
+    }
+    .stage-sign { font-size: 11px; font-weight: 800; }
+    .stage-title { font-size: 13.5px; font-weight: 700; }
+    .stage-desc { font-size: 11.5px; color: var(--ink-muted); flex: 1; }
+    .stage-table {
+      font-size: 10.5px; padding: 3px 7px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--ink-muted); align-self: flex-start;
+    }
+
+    /* Stage Detail Drawer Panel */
+    .stage-detail {
+      margin-top: 16px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 860px) { .stage-detail { grid-template-columns: 1fr; } }
+    .sd-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .sd-list li {
+      font-size: 13px; color: var(--ink);
+      display: flex; align-items: flex-start; gap: 8px;
+    }
+    .sd-bullet {
+      width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+      background: var(--brand-soft); color: var(--brand);
+      font-size: 11px; font-weight: 800; display: grid; place-items: center; margin-top: 2px;
+    }
+    .sd-meta {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sd-kv { display: flex; flex-direction: column; gap: 2px; }
+    .sd-k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-subtle); }
+    .sd-v { font-size: 12.5px; font-weight: 600; color: var(--ink); word-break: break-word; }
+
+    /* Interactive Walkthrough Simulator */
+    .sim-layout {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) { .sim-layout { grid-template-columns: 1fr; } }
+
+    .sim-steps { display: flex; flex-direction: column; gap: 8px; }
+    .sim-step-btn {
+      width: 100%; text-align: left; font-family: inherit;
+      background: var(--surface-elevated); border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 11px 14px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      transition: all 0.15s ease; color: var(--ink);
+    }
+    .sim-step-btn:hover { border-color: var(--brand); background: var(--surface-tint); }
+    .sim-step-btn.done { border-color: var(--success); background: var(--success-bg); }
+    .sim-step-btn.current { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14); }
+    .sim-step-left { display: flex; align-items: center; gap: 10px; }
+    .sim-idx {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      font-size: 11.5px; font-weight: 800; display: grid; place-items: center;
+    }
+    .sim-step-btn.done .sim-idx { background: var(--success); border-color: var(--success); color: #FFF; }
+    .sim-step-name { font-size: 13px; font-weight: 700; }
+    .sim-step-sub { font-size: 11.5px; color: var(--ink-muted); }
+
+    .sim-state-panel { display: flex; flex-direction: column; gap: 14px; }
+    .eq-bar {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+    }
+    @media (max-width: 680px) { .eq-bar { grid-template-columns: repeat(2, 1fr); } }
+    .eq-cell {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 10px;
+    }
+    .eq-cell.result { background: var(--surface-tint); border-color: var(--brand); }
+    .eq-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--ink-subtle); }
+    .eq-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
+
+    .tank-wrap {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .tank-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+    .tank-track {
+      height: 14px; background: var(--surface-soft); border-radius: 999px;
+      overflow: hidden; position: relative; border: 1px solid var(--border);
+    }
+    .tank-fill { height: 100%; background: var(--success); transition: width 0.35s ease, background 0.25s ease; }
+    .tank-markers { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-muted); margin-top: 6px; }
+
+    .ledger-box {
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .ledger-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .ledger-table th {
+      text-align: left; padding: 8px 10px; background: var(--surface-elevated);
+      border-bottom: 1px solid var(--border); font-size: 10.5px;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-subtle);
+    }
+    .ledger-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .ledger-table tr:last-child td { border-bottom: none; }
+
+    /* Two-Path POS KOT Diagram */
+    .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 820px) { .split-2 { grid-template-columns: 1fr; } }
+    .path-card {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .flow-chain { display: flex; flex-direction: column; gap: 8px; }
+    .flow-row {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 12.5px;
+    }
+    .flow-arrow { text-align: center; font-size: 13px; color: var(--ink-subtle); font-weight: 800; line-height: 1; }
+
+    /* Architecture / DB Map */
+    .arch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 900px) { .arch-grid { grid-template-columns: 1fr; } }
+    .arch-col {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .arch-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .arch-item-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .arch-item-desc { font-size: 11.5px; color: var(--ink-muted); margin-top: 4px; }
+
+    /* Bug vs Fix table */
+    .fix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 820px) { .fix-grid { grid-template-columns: 1fr; } }
+    .fix-card {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 14px; padding: 15px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .fix-old { font-size: 12px; color: var(--ink-muted); padding: 8px 10px; border-radius: 8px; background: var(--danger-bg); }
+    .fix-new { font-size: 12px; color: var(--ink); padding: 8px 10px; border-radius: 8px; background: var(--success-bg); font-weight: 600; }
+
+    .btn-sm {
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      padding: 6px 11px; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
+    }
+    .btn-sm:hover { border-color: var(--brand); color: var(--brand); }
+  </style>
+</head>
+<body>
+  <!-- Sticky Header -->
+  <header class="topbar">
+    <div class="tb-left">
+      <span class="tb-dot"></span>
+      <span class="tb-title">RasaBhojan POS • Stock &amp; Inventory Architecture Guide</span>
+      <span class="tb-badge">Closed-Loop 7-Stage Flow</span>
+    </div>
+    <div class="tb-actions">
+      <a class="tb-btn" href="stock_inventory_preview.html">📊 Open Full UI Preview</a>
+      <button class="tb-btn" onclick="toggleTheme()" id="theme-btn">🌙 Dark Mode</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero + Core Equation -->
+    <section class="hero">
+      <div>
+        <div class="hero-eyebrow">How Stock &amp; Inventory Actually Works</div>
+        <h1 class="heading">Every Gram &amp; Rupee Tracked in One Closed Loop</h1>
+        <p>
+          Instead of manually editing stock numbers (which causes double-deductions and missing items),
+          RasaBhojan uses an <strong>append-only ledger</strong> (<span class="mono">stock_ledger</span>).
+          Every purchase, POS order (KOT), order cancellation, waste log, shift handover, and day-end
+          count writes a positive or negative row — and <strong>current stock is always the live sum</strong>.
+        </p>
+      </div>
+      <div class="core-rule-box">
+        <div class="core-rule-title">Golden Formula (<span class="mono">v_current_stock</span>)</div>
+        <div class="core-rule-formula mono">
+          Current Stock = opening_stock + SUM(stock_ledger.qty)<br/>
+          <span style="color:var(--ink-muted); font-weight:500;">
+            = Opening + GRN(+) − POS KOT(−) + Void(+) − Waste(−) ± Variance
+          </span>
+        </div>
+        <div class="core-rule-note">
+          You <strong>never overwrite</strong> <span class="mono">current_stock</span> directly.
+          Every action appends a traceable row in <span class="mono">stock_ledger</span> with staff ID, timestamp, cost, and note.
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 7-Stage Interactive Flowchart -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="heading">1. The 7-Stage Closed-Loop Flow (Click Any Stage)</h2>
+          <p>Follow an ingredient from supplier delivery → kitchen/bar sale → end-of-day audit → reorder.</p>
+        </div>
+        <span class="pill brand">Click cards 1–7 to inspect details</span>
+      </div>
+      <div class="card-body">
+        <div class="pipeline-grid" id="pipeline-grid"></div>
+        <div class="stage-detail" id="stage-detail"></div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Live Walkthrough Simulator -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="heading">2. Interactive Walkthrough: Watch “Full Cream Milk” Move Through a Real Day</h2>
+          <p>Click steps 1 to 7 in order (or jump around) to see how <span class="mono">stock_ledger</span> and the math update live.</p>
+        </div>
+        <button class="btn-sm" onclick="resetSim()">↺ Reset Simulation</button>
+      </div>
+      <div class="card-body">
+        <div class="sim-layout">
+          <div class="sim-steps" id="sim-steps"></div>
+          <div class="sim-state-panel">
+            <div class="eq-bar" id="sim-eq-bar"></div>
+            <div class="tank-wrap" id="sim-tank"></div>
+            <div class="ledger-box">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Movement Type</th>
+                    <th>Qty</th>
+                    <th>Unit Cost</th>
+                    <th>Note / Trigger</th>
+                  </tr>
+                </thead>
+                <tbody id="sim-ledger-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: How POS Orders Auto-Deduct & Reverse Stock -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="heading">3. Behind the Scenes: How POS Orders &amp; Kitchen KOTs Touch Stock</h2>
+          <p>Works identically in both <strong>Supabase (PostgreSQL Triggers)</strong> and <strong>Local Mode (MySQL / SQLite Transactions)</strong>.</p>
+        </div>
+        <span class="pill info">Zero manual stock entry needed during billing</span>
+      </div>
+      <div class="card-body">
+        <div class="split-2">
+          <div class="path-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">☕ Path A: Order Sent to Kitchen (Auto-Deduct)</strong>
+              <span class="pill info">movement_type = 'consumed'</span>
+            </div>
+            <div class="flow-chain">
+              <div class="flow-row"><strong>1. POS / Waiter</strong> places order (e.g., 5 × Cappuccino Regular)</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-row"><strong>2. <span class="mono">bill_item</span> &amp; <span class="mono">kot_item</span></strong> rows inserted</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-row">
+                <strong>3. Lookup Recipe (<span class="mono">variant_recipe</span>)</strong> via <span class="mono">bill_item.variant_id</span><br/>
+              </div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-row" style="border-color:var(--info);">
+                <strong>4. Auto-Insert into <span class="mono">stock_ledger</span>:</strong><br/>
+                <span class="mono" style="margin-left:auto; color:var(--info); font-weight:700;">-(qty_per_unit × kot_qty)</span>
+              </div>
+            </div>
+            <p style="font-size:12px; color:var(--ink-muted);">
+              <strong>Supabase:</strong> Trigger <span class="mono">trg_deduct_stock</span> (<span class="mono">AFTER INSERT ON kot_item</span>).<br/>
+              <strong>Local Mode:</strong> <span class="mono">LocalOrdersApi.deductStock()</span> inside <span class="mono">placeOrder</span> &amp; <span class="mono">editCounterOrder</span>.
+            </p>
+          </div>
+
+          <div class="path-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">↩ Path B: KOT Item Cancelled / Voided (Auto-Return)</strong>
+              <span class="pill purple">movement_type = 'void_reversal'</span>
+            </div>
+            <div class="flow-chain">
+              <div class="flow-row"><strong>1. Kitchen / Counter</strong> cancels item before preparation</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-row"><strong>2. <span class="mono">kot_item.status</span></strong> updated to <span class="mono">'cancelled'</span> (or qty reduced in Counter Edit)</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-row"><strong>3. Lookup Recipe (<span class="mono">variant_recipe</span>)</strong> for that variant</div>
+              <div class="flow-arrow">↓</div>
+              <div class="flow-row" style="border-color:var(--purple);">
+                <strong>4. Auto-Insert Reversal into <span class="mono">stock_ledger</span>:</strong><br/>
+                <span class="mono" style="margin-left:auto; color:var(--purple); font-weight:700;">+(qty_per_unit × cancelled_qty)</span>
+              </div>
+            </div>
+            <p style="font-size:12px; color:var(--ink-muted);">
+              <strong>Supabase:</strong> Trigger <span class="mono">trg_reverse_stock_on_kot_void</span>.<br/>
+              <strong>Local Mode:</strong> <span class="mono">LocalOrdersApi.returnStock()</span> in <span class="mono">updateKotItemStatus</span> &amp; <span class="mono">editCounterOrder</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Critical Logic Fixes -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="heading">4. Why the Flow Works This Way (4 Real-World Safeguards)</h2>
+          <p>Important math rules built into <span class="mono">InventoryMath</span> and the 8 Command Center tabs.</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="fix-grid">
+          <div class="fix-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>1. Shift Handover Never Double-Deducts</strong>
+              <span class="pill ok">handover_variance</span>
+            </div>
+            <div class="fix-old">❌ Wrong way: Subtracting <em>(Shift Start − Shift End)</em> again even though POS KOTs already subtracted sales.</div>
+            <div class="fix-new">✅ Actual code: Posts ONLY <code>actualClosing − expectedClosing</code>, where <code>expectedClosing</code> already includes KOT deductions and logged waste.</div>
+          </div>
+
+          <div class="fix-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>2. Dual-Unit Packs + Weighted Avg Cost</strong>
+              <span class="pill ok">GRN Stock-In</span>
+            </div>
+            <div class="fix-old">❌ Wrong way: Buying in 1 L packs while recipes deduct in ml, or overwriting cost without blending old stock value.</div>
+            <div class="fix-new">✅ Actual code: Multiplies <code>packs × packSize</code> to base units and computes <code>((oldQty × oldCost) + addedTotal) / (oldQty + addedQty)</code>.</div>
+          </div>
+
+          <div class="fix-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>3. Blind Day-End Count</strong>
+              <span class="pill warn">day_end_audit</span>
+            </div>
+            <div class="fix-old">❌ Wrong way: Showing expected system qty in the input box so staff blindly press Save without counting shelves.</div>
+            <div class="fix-new">✅ Actual code: Blind Mode hides expected numbers until staff types actual physical counts, then reveals shrinkage in ₹.</div>
+          </div>
+
+          <div class="fix-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>4. Unmapped Recipe Leak Detection</strong>
+              <span class="pill danger">Recipes &amp; COGS</span>
+            </div>
+            <div class="fix-old">❌ Wrong way: Selling menu variants that have zero rows in <code>variant_recipe</code> — stock never drops when sold!</div>
+            <div class="fix-new">✅ Actual code: Control Tower &amp; Recipes Studio count every unmapped variant as a “Recipe Leak” and calculate COGS % &amp; Max Makeable Portions.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Codebase & Database Map -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="heading">5. Codebase &amp; Database Map (Where Everything Lives)</h2>
+          <p>Exact mapping from Flutter UI tabs → Riverpod providers → Database tables, views &amp; permissions.</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="arch-grid">
+          <div class="arch-col">
+            <strong style="font-size:13.5px;">🗄️ Database Tables &amp; Views</strong>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">raw_material</span> <span class="pill brand">Master</span></div>
+              <div class="arch-item-desc">Stores name, base <span class="mono">unit</span>, <span class="mono">pack_unit</span>, <span class="mono">pack_size</span>, <span class="mono">opening_stock</span>, <span class="mono">reorder_level</span>, <span class="mono">par_level</span>, <span class="mono">cost_per_unit</span>, <span class="mono">storage_zone</span>, <span class="mono">supplier_name</span>.</div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">variant_recipe</span> <span class="pill info">BOM</span></div>
+              <div class="arch-item-desc">Links <span class="mono">item_variant_id</span> → <span class="mono">raw_material_id</span> with <span class="mono">qty_per_unit</span>.</div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">stock_ledger</span> <span class="pill ok">Append-Only</span></div>
+              <div class="arch-item-desc">Every movement: <span class="mono">purchase</span>, <span class="mono">consumed</span>, <span class="mono">void_reversal</span>, <span class="mono">wastage</span>, <span class="mono">handover_variance</span>, <span class="mono">day_end_audit</span>, <span class="mono">adjustment</span>.</div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">v_current_stock</span> &amp; <span class="mono">v_staff_consumption</span></div>
+              <div class="arch-item-desc">Read-only SQL views computing live stock, low-stock flag, and consumption grouped by staff member.</div>
+            </div>
+          </div>
+
+          <div class="arch-col">
+            <strong style="font-size:13.5px;">⚙️ Flutter State &amp; Backend API</strong>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">inventoryItemsProvider</span></div>
+              <div class="arch-item-desc">Combines <span class="mono">rawMaterialsProvider</span>, <span class="mono">currentStockProvider</span>, and <span class="mono">stockLedgerProvider</span> to compute 7-day burn rate, days-of-runway, health (<span class="mono">critical / low / healthy</span>), and suggested reorder packs.</div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">InventoryMath</span></div>
+              <div class="arch-item-desc">Pure math helpers in <span class="mono">inventory_models.dart</span>: <span class="mono">weightedAverageCost()</span>, <span class="mono">shiftHandoverVariance()</span>, <span class="mono">recipeMetrics()</span>.</div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">Backend / LocalInventoryApi</span></div>
+              <div class="arch-item-desc">Unified calls across Supabase, REST, MySQL, and SQLite (<span class="mono">submitStockAdjustment</span>, <span class="mono">upsertRawMaterial</span>, <span class="mono">upsertRecipeLine</span>).</div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">inventoryDemoProvider</span></div>
+              <div class="arch-item-desc">In-memory Demo Cafe sandbox so you can test KOT sales, voids, GRNs, and audits safely without modifying live DB data.</div>
+            </div>
+          </div>
+
+          <div class="arch-col">
+            <strong style="font-size:13.5px;">🖥️ UI Tabs &amp; RBAC Permissions</strong>
+            <div class="arch-item">
+              <div class="arch-item-title"><span class="mono">StockSectionScreen</span> (8 Tabs)</div>
+              <div class="arch-item-desc">
+                1. Control Tower • 2. Stock-In (GRN) • 3. Recipes &amp; COGS • 4. Waste &amp; Prep Loss • 5. Shift Handover • 6. Day-End Audit • 7. Stock Ledger • 8. Flow Blueprint.
+              </div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title">RBAC Permission Keys</div>
+              <div class="arch-item-desc">
+                <span class="mono">stk.view</span> (open Stock),
+                <span class="mono">stk.material</span> (edit materials),
+                <span class="mono">stk.grn</span> (receive stock),
+                <span class="mono">stk.recipe</span> (edit recipes),
+                <span class="mono">stk.waste</span> (log waste),
+                <span class="mono">stk.count</span> (shift &amp; day-end counts).
+              </div>
+            </div>
+            <div class="arch-item">
+              <div class="arch-item-title">Standalone Screens</div>
+              <div class="arch-item-desc"><span class="mono">RawMaterialScreen</span>, <span class="mono">RecipeEditorScreen</span> (from Item Variant), <span class="mono">ShiftHandoverScreen</span>, <span class="mono">DayEndCountScreen</span>, <span class="mono">StaffConsumptionScreen</span>.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ── Theme Toggle ─────────────────────────────────────────
+    function toggleTheme() {
+      const dark = document.body.classList.toggle('dark');
+      document.getElementById('theme-btn').textContent = dark ? '☀️ Light Mode' : '🌙 Dark Mode';
+    }
+
+    // ── Stage Data (7-Stage Closed Loop) ─────────────────────
+    const STAGES = [
+      {
+        num: '1',
+        title: 'Dual-Unit Master',
+        sign: 'SETUP',
+        pillClass: 'brand',
+        short: 'Define ingredients with Pack unit (1 L) + Base unit (ml), Reorder & Par levels.',
+        table: 'raw_material',
+        bullets: [
+          'Create each raw material once (e.g., Full Cream Milk, Espresso Beans, Cups).',
+          'Buy unit (pack_unit = "1 L Pack", pack_size = 1000) auto-converts to recipe unit (unit = "ml").',
+          'Set Reorder Level (when to alert) and Par Level (target stock level to refill up to).',
+          'Assign Storage Zone (Bar Fridge, Dry Store, etc.) and Default Supplier.'
+        ],
+        ui: 'Control Tower → "+ Add Material" / MaterialInspectorDrawer',
+        perm: 'stk.material',
+        db: 'Table: raw_material (opening_stock, pack_size, reorder_level, par_level, cost_per_unit)'
+      },
+      {
+        num: '2',
+        title: 'Stock-In (GRN)',
+        sign: '+ ADD',
+        pillClass: 'ok',
+        short: 'Receive supplier bills in packs; auto-updates base qty & Weighted Avg Cost.',
+        table: 'stock_ledger',
+        bullets: [
+          'Manager selects material, enters supplier invoice #, number of packs, and price per pack.',
+          'App converts packs × pack_size into base units (e.g., 6 × 1L = +6,000 ml).',
+          'App recalculates cost_per_unit using Moving Weighted Average Cost.',
+          'Inserts a positive row (movement_type = "purchase") into stock_ledger.'
+        ],
+        ui: 'Tab 2: Stock-In (GRN) & Reorder (GrnReorderTab)',
+        perm: 'stk.grn',
+        db: 'Table: stock_ledger (movement_type = "purchase", qty > 0) + updates raw_material.cost_per_unit'
+      },
+      {
+        num: '3',
+        title: 'Recipes & COGS',
+        sign: 'MAP BOM',
+        pillClass: 'info',
+        short: 'Link every selling Item Variant to raw materials, check COGS % & recipe leaks.',
+        table: 'variant_recipe',
+        bullets: [
+          'For each menu variant (e.g., Cappuccino Regular), add ingredient lines in base units (18g Beans + 180ml Milk).',
+          'System calculates Unit COGS, Gross Margin %, and Max Makeable Portions from live stock.',
+          'Any menu variant without a recipe triggers a "Recipe Leak" warning banner.',
+          'Without a recipe, POS sales cannot auto-deduct ingredients.'
+        ],
+        ui: 'Tab 3: Recipes & COGS Studio (or Item Variant → Recipe)',
+        perm: 'stk.recipe',
+        db: 'Table: variant_recipe (item_variant_id, raw_material_id, qty_per_unit)'
+      },
+      {
+        num: '4',
+        title: 'POS KOT & Voids',
+        sign: '− / + AUTO',
+        pillClass: 'info',
+        short: 'Kitchen orders auto-deduct ingredients; cancelled KOTs reverse them automatically.',
+        table: 'kot_item → stock_ledger',
+        bullets: [
+          'When cashier/waiter sends an order, kot_item is created for each item.',
+          'DB trigger (or LocalOrdersApi.deductStock) multiplies recipe qty × ordered qty and logs −qty ("consumed").',
+          'If an item is cancelled before prep, kot_item.status = "cancelled" logs +qty ("void_reversal").',
+          'Waiter/Staff ID is saved on each ledger row for v_staff_consumption reporting.'
+        ],
+        ui: 'Automatic during POS / Counter / Table Order & KDS Cancel',
+        perm: 'Automatic (POS order flow)',
+        db: 'Triggers: trg_deduct_stock, trg_reverse_stock_on_kot_void | LocalOrdersApi'
+      },
+      {
+        num: '5',
+        title: 'Waste & Staff Meal',
+        sign: '− LOG',
+        pillClass: 'warn',
+        short: 'Log spoiled milk, spills, remakes, or staff meals separately from theft.',
+        table: 'stock_ledger',
+        bullets: [
+          'Staff logs waste in 10 seconds with reason (Spoiled, Spilled, Wrong Drink, Expired, Staff Meal).',
+          'Inserts negative qty (movement_type = "wastage") with station label and note.',
+          'Separates known kitchen/bar waste from unexplained shrinkage at day-end.'
+        ],
+        ui: 'Tab 4: Waste & Prep Loss (WasteLossTab)',
+        perm: 'stk.waste',
+        db: 'Table: stock_ledger (movement_type = "wastage", qty < 0)'
+      },
+      {
+        num: '6',
+        title: 'Shift Handover',
+        sign: '± NET VAR',
+        pillClass: 'purple',
+        short: 'Bar/Kitchen shift count posts ONLY (Actual − Expected), never double-deducting.',
+        table: 'stock_ledger',
+        bullets: [
+          'Incoming & outgoing shift leads count physical stock at their station (Espresso Bar / Hot Kitchen).',
+          'Expected Closing already includes opening + GRN − POS KOT sales − logged waste.',
+          'System posts ONLY variance = Actual − Expected (movement_type = "handover_variance").',
+          'If physical count matches expected, zero ledger rows are posted.'
+        ],
+        ui: 'Tab 5: Shift Handover (ShiftHandoverTab)',
+        perm: 'stk.count',
+        db: 'Table: stock_ledger (movement_type = "handover_variance", qty = actual - expected)'
+      },
+      {
+        num: '7',
+        title: 'Blind Audit & PO',
+        sign: '± AUDIT',
+        pillClass: 'danger',
+        short: 'Blind shelf count locks daily shrinkage, calculates Runway & loops back to GRN.',
+        table: 'v_current_stock',
+        bullets: [
+          'Blind Mode hides system theoretical stock until staff types the physical shelf count.',
+          'Reveals exact discrepancy and ₹ cost loss, posting "day_end_audit" adjustments.',
+          'Updates Days-of-Runway (currentStock / 7-day avg burn) & flags Critical/Low items for Stage 2 GRN.'
+        ],
+        ui: 'Tab 6: Day-End Audit & Tab 1: Control Tower',
+        perm: 'stk.count',
+        db: 'Table: stock_ledger (movement_type = "day_end_audit") → View: v_current_stock'
+      }
+    ];
+
+    let activeStage = 0;
+
+    function renderStages() {
+      const grid = document.getElementById('pipeline-grid');
+      grid.innerHTML = STAGES.map((s, i) => `
+        <div class="stage-box ${i === activeStage ? 'active' : ''}" onclick="selectStage(${i})">
+          <div class="stage-top">
+            <span class="stage-num">${s.num}</span>
+            <span class="pill ${s.pillClass} stage-sign">${s.sign}</span>
+          </div>
+          <div class="stage-title">${s.title}</div>
+          <div class="stage-desc">${s.short}</div>
+          <div class="stage-table mono">${s.table}</div>
+        </div>
+      `).join('');
+
+      const st = STAGES[activeStage];
+      document.getElementById('stage-detail').innerHTML = `
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="pill ${st.pillClass}">Stage ${st.num} • ${st.sign}</span>
+            <strong class="heading" style="font-size:17px;">${st.title}</strong>
+          </div>
+          <ul class="sd-list">
+            ${st.bullets.map((b, idx) => `
+              <li><span class="sd-bullet">${idx + 1}</span><span>${b}</span></li>
+            `).join('')}
+          </ul>
+        </div>
+        <div class="sd-meta">
+          <div class="sd-kv">
+            <span class="sd-k">Where in App UI</span>
+            <span class="sd-v">${st.ui}</span>
+          </div>
+          <div class="sd-kv">
+            <span class="sd-k">Required RBAC Permission</span>
+            <span class="sd-v mono">${st.perm}</span>
+          </div>
+          <div class="sd-kv">
+            <span class="sd-k">Database / Code Layer</span>
+            <span class="sd-v mono">${st.db}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectStage(idx) {
+      activeStage = idx;
+      renderStages();
+    }
+
+    // ── Interactive Walkthrough Simulator ────────────────────
+    // Follows "Full Cream Milk" (ml), packSize = 1000 ml (1 L Pack), reorder = 5000 ml, par = 12000 ml
+    const SIM_ACTIONS = [
+      {
+        title: '1. Opening Stock (Start of Day)',
+        sub: 'Master raw_material starts at 4,000 ml @ ₹0.060/ml',
+        badge: 'Opening',
+        badgeClass: 'brand',
+        apply: null
+      },
+      {
+        title: '2. Receive GRN Delivery (+6 × 1 L Packs)',
+        sub: 'Supplier bill ₹420 for 6 L → +6,000 ml, Weighted Avg Cost → ₹0.066/ml',
+        badge: '+6,000 ml',
+        badgeClass: 'ok',
+        entry: { type: 'GRN Stock-In', typeCode: 'purchase', qty: 6000, cost: 0.070, note: 'GRN #INV-8842 • 6 × 1 L Pack' }
+      },
+      {
+        title: '3. POS Sale: 10 × Cappuccino Regular',
+        sub: 'Recipe uses 180 ml/cup → KOT auto-deducts −1,800 ml',
+        badge: '−1,800 ml',
+        badgeClass: 'info',
+        entry: { type: 'POS KOT', typeCode: 'consumed', qty: -1800, cost: 0.066, note: 'Auto KOT deduction (10 × 180 ml)' }
+      },
+      {
+        title: '4. Cancel 2 × Cappuccino on KDS',
+        sub: 'Item voided before prep → void_reversal returns +360 ml',
+        badge: '+360 ml',
+        badgeClass: 'purple',
+        entry: { type: 'Void Reversal', typeCode: 'void_reversal', qty: 360, cost: 0.066, note: 'KOT void reversal (2 × 180 ml)' }
+      },
+      {
+        title: '5. Log Spoiled / Curdled Milk',
+        sub: 'Barista logs pitcher spill/spoilage → −260 ml',
+        badge: '−260 ml',
+        badgeClass: 'warn',
+        entry: { type: 'Waste', typeCode: 'wastage', qty: -260, cost: 0.066, note: 'Spoiled / Curdled • Espresso Bar' }
+      },
+      {
+        title: '6. Shift Handover (Actual = 8,200 ml)',
+        sub: 'Expected is 8,300 ml → posts ONLY net variance −100 ml',
+        badge: '−100 ml',
+        badgeClass: 'purple',
+        entry: { type: 'Handover Var.', typeCode: 'handover_variance', qty: -100, cost: 0.066, note: 'Morning→Evening (Actual 8,200 vs Expected 8,300)' }
+      },
+      {
+        title: '7. Day-End Blind Audit (Count = 8,150 ml)',
+        sub: 'Blind shelf count finds 50 ml free-pour loss → −50 ml',
+        badge: '−50 ml',
+        badgeClass: 'danger',
+        entry: { type: 'Day Audit', typeCode: 'day_end_audit', qty: -50, cost: 0.066, note: 'Free-pour variance (Counted 8,150 vs 8,200)' }
+      }
+    ];
+
+    let simStepReached = 0; // index 0..6
+
+    function runSimUpTo(stepIdx) {
+      simStepReached = stepIdx;
+      renderSim();
+    }
+
+    function resetSim() {
+      simStepReached = 0;
+      renderSim();
+    }
+
+    function renderSim() {
+      const opening = 4000;
+      let grn = 0, kot = 0, waste = 0, variance = 0;
+      let unitCost = 0.060;
+      const entries = [];
+
+      for (let i = 1; i <= simStepReached; i++) {
+        const act = SIM_ACTIONS[i];
+        const e = act.entry;
+        entries.unshift(e);
+        if (e.typeCode === 'purchase') {
+          const currentBefore = opening + grn - kot - waste + variance;
+          unitCost = ((currentBefore * unitCost) + (e.qty * e.cost)) / (currentBefore + e.qty);
+          grn += e.qty;
+        } else if (e.typeCode === 'consumed') {
+          kot += (-e.qty);
+        } else if (e.typeCode === 'void_reversal') {
+          kot -= e.qty;
+        } else if (e.typeCode === 'wastage') {
+          waste += (-e.qty);
+        } else {
+          variance += e.qty;
+        }
+      }
+
+      const currentStock = opening + grn - kot - waste + variance;
+      const par = 12000;
+      const reorder = 5000;
+      const pct = Math.max(0, Math.min(100, (currentStock / par) * 100));
+      const status = currentStock <= reorder * 0.5 ? 'CRITICAL' : (currentStock <= reorder ? 'LOW STOCK' : 'HEALTHY');
+      const statusClass = status === 'CRITICAL' ? 'danger' : (status === 'LOW STOCK' ? 'warn' : 'ok');
+
+      // Step buttons
+      document.getElementById('sim-steps').innerHTML = SIM_ACTIONS.map((s, idx) => {
+        const done = idx <= simStepReached;
+        const current = idx === simStepReached;
+        return `
+          <button class="sim-step-btn ${done ? 'done' : ''} ${current ? 'current' : ''}" onclick="runSimUpTo(${idx})">
+            <div class="sim-step-left">
+              <span class="sim-idx">${done ? '✓' : idx + 1}</span>
+              <div>
+                <div class="sim-step-name">${s.title}</div>
+                <div class="sim-step-sub">${s.sub}</div>
+              </div>
+            </div>
+            <span class="pill ${s.badgeClass} mono">${s.badge}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Equation strip
+      document.getElementById('sim-eq-bar').innerHTML = `
+        <div class="eq-cell"><div class="eq-lbl">Opening</div><div class="eq-val mono">${opening.toLocaleString()} ml</div></div>
+        <div class="eq-cell"><div class="eq-lbl">+ GRN</div><div class="eq-val mono" style="color:var(--success)">+${grn.toLocaleString()} ml</div></div>
+        <div class="eq-cell"><div class="eq-lbl">− Net KOT</div><div class="eq-val mono" style="color:var(--info)">−${kot.toLocaleString()} ml</div></div>
+        <div class="eq-cell"><div class="eq-lbl">− Waste</div><div class="eq-val mono" style="color:var(--warning)">−${waste.toLocaleString()} ml</div></div>
+        <div class="eq-cell"><div class="eq-lbl">± Variance</div><div class="eq-val mono" style="color:var(--danger)">${variance >= 0 ? '+' : '−'}${Math.abs(variance).toLocaleString()} ml</div></div>
+        <div class="eq-cell result"><div class="eq-lbl">= Current Stock</div><div class="eq-val mono" style="color:var(--brand)">${currentStock.toLocaleString()} ml</div></div>
+      `;
+
+      // Tank
+      document.getElementById('sim-tank').innerHTML = `
+        <div class="tank-head">
+          <span>🥛 Full Cream Milk • <span class="mono">${(currentStock / 1000).toFixed(2)} L</span> (${currentStock.toLocaleString()} ml)</span>
+          <span class="pill ${statusClass}">${status} • Avg Cost ₹${unitCost.toFixed(3)}/ml (Val: ₹${(currentStock * unitCost).toFixed(0)})</span>
+        </div>
+        <div class="tank-track">
+          <div class="tank-fill" style="width:${pct}%; background:${status === 'HEALTHY' ? 'var(--success)' : status === 'LOW STOCK' ? 'var(--warning)' : 'var(--danger)'}"></div>
+        </div>
+        <div class="tank-markers">
+          <span>0 ml</span>
+          <span>Reorder Level: ${reorder.toLocaleString()} ml (5 L)</span>
+          <span>Par Level: ${par.toLocaleString()} ml (12 L)</span>
+        </div>
+      `;
+
+      // Ledger table
+      const tbody = document.getElementById('sim-ledger-body');
+      if (entries.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" style="text-align:center; color:var(--ink-muted); padding:18px;">
+              No ledger movements yet — starting purely from <span class="mono">raw_material.opening_stock = 4,000 ml</span>. Click Step 2 on the left!
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = entries.map(e => {
+          const pos = e.qty >= 0;
+          return `
+            <tr>
+              <td><strong>${e.type}</strong> <span class="mono" style="font-size:10.5px; color:var(--ink-subtle);">(${e.typeCode})</span></td>
+              <td class="mono" style="font-weight:700; color:${pos ? 'var(--success)' : 'var(--danger)'};">${pos ? '+' : ''}${e.qty.toLocaleString()} ml</td>
+              <td class="mono">₹${e.cost.toFixed(3)}</td>
+              <td style="color:var(--ink-muted);">${e.note}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    renderStages();
+    renderSim();
+  </script>
+</body>
+</html>
