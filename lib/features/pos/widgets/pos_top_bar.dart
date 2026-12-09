@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/window_class.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
+import '../../sync/sync_widgets.dart';
 import '../models/pos_terminal_state.dart';
 import 'menu_timing_chip.dart';
 
@@ -142,6 +143,7 @@ class PosTopBar extends StatelessWidget {
         final actionsCluster = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const LocalSyncStatusChip(margin: EdgeInsets.only(right: 5)),
             if (heldCount > 0) ...[
               _TopActionPill(
                 isDark: isDark,

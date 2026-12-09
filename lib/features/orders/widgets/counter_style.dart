@@ -5,6 +5,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../sync/sync_widgets.dart';
+
 import 'tables_style.dart';
 
 class CounterStyle {
@@ -249,6 +251,7 @@ class CounterAppBar extends StatelessWidget {
             color: s.brandInk,
           ),
           const Spacer(),
+          const LocalSyncStatusChip(margin: EdgeInsets.only(right: 8)),
           if (onRefresh != null)
             IconButton(
               onPressed: onRefresh,

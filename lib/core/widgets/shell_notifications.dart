@@ -5,3 +5,10 @@ import 'package:flutter/widgets.dart';
 class CollapseLeftNavNotification extends Notification {
   const CollapseLeftNavNotification();
 }
+
+/// Dispatched by workspace headers (e.g. POS or Tables top bar) when the user
+/// taps the Local sync status pill so the shell navigates in-place to the
+/// `Sync & Offline` screen while keeping the navigation rail visible.
+class OpenSyncNotification extends Notification {
+  const OpenSyncNotification();
+}
