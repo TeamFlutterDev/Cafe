@@ -43,10 +43,14 @@ final cashRegisterBillsFetcherProvider =
             } on Object catch (e) {
               if (!isOfflineError(e) || offlineDb == null) rethrow;
               sync?.markOffline();
-              rows = await offlineDb.rows(sql, {'c': companyId, 'a': from, 'b': to});
+              rows = await offlineDb
+                  .rows(sql, {'c': companyId, 'a': from, 'b': to})
+                  .timeout(const Duration(seconds: 10));
             }
           } else if (offlineDb != null) {
-            rows = await offlineDb.rows(sql, {'c': companyId, 'a': from, 'b': to});
+            rows = await offlineDb
+                .rows(sql, {'c': companyId, 'a': from, 'b': to})
+                .timeout(const Duration(seconds: 10));
           } else {
             rows = await Backend.getBills(
               companyId,

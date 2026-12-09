@@ -1559,7 +1559,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
     } finally {
-      _processingPayment.value = null;
+      if (mounted) _processingPayment.value = null;
     }
   }
 
@@ -1717,7 +1717,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
     } finally {
-      _processingPayment.value = null;
+      if (mounted) _processingPayment.value = null;
     }
   }
 

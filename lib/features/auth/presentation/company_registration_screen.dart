@@ -77,16 +77,19 @@ class _CompanyRegistrationScreenState
     }
     setState(() => _isLoading = true);
     try {
-      final res = await Backend.requestCompanyRegistration(
-        company: {
-          'company_name': _companyName.text.trim(),
-          'company_code': _companyCode.text.trim(),
-          'email': _adminEmail.text.trim(),
-        },
-        owner: {
-          'owner_name': _adminName.text.trim(),
-          'owner_email': _adminEmail.text.trim(),
-        },
+      final res = await safeApiCall(
+        () => Backend.requestCompanyRegistration(
+          company: {
+            'company_name': _companyName.text.trim(),
+            'company_code': _companyCode.text.trim(),
+            'email': _adminEmail.text.trim(),
+          },
+          owner: {
+            'owner_name': _adminName.text.trim(),
+            'owner_email': _adminEmail.text.trim(),
+          },
+        ),
+        timeout: const Duration(seconds: 20),
       );
       final registrationId = res['registration_id'] as String;
       final companyId = res['company_id'] as String;
@@ -273,7 +276,7 @@ class _CompanyRegistrationScreenState
             prefixIcon: Icons.lock_outline_rounded,
             obscureText: _obscureConfirm,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
+            onSubmitted: _isLoading ? null : (_) => _submit(),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscureConfirm
@@ -289,6 +292,7 @@ class _CompanyRegistrationScreenState
           ScaleButton(
             onTap: _submit,
             isLoading: _isLoading,
+            loadingText: 'Sending OTP...',
             child: Text(
               'Send OTP & Continue',
               style: GoogleFonts.outfit(

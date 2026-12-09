@@ -98,6 +98,21 @@ void main() {
       expect(runner.log.any((s) => s.startsWith('UPDATE `company_master` SET')), isTrue);
       await db.close();
     });
+
+    test('LocalDb exposes queryTimeout and fails fast on unreachable host', () async {
+      final db = LocalDb(
+        const LocalDbConfig(host: '127.0.0.1', port: 1, database: 'cafe', user: 'u', password: 'p'),
+        poolSize: 1,
+        connectTimeout: const Duration(seconds: 1),
+        queryTimeout: const Duration(seconds: 2),
+      );
+      expect(db.queryTimeout, const Duration(seconds: 2));
+      await expectLater(
+        db.one('SELECT 1').timeout(const Duration(seconds: 3)),
+        throwsA(isA<LocalDbException>()),
+      );
+      await db.close();
+    });
   });
 
   group('against a real MySQL', skip: mysqlSkipReason, () {

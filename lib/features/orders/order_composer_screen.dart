@@ -108,6 +108,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   String? _category;
   bool _saving = false;
+  bool _changingWaiter = false;
+  bool _leaving = false;
   late bool _cartOpen = widget.startInEditSent && widget.sent.isNotEmpty;
   bool _listening = false;
   String _heard = '';
@@ -144,7 +146,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   }
 
   Future<void> _send({required bool bill}) async {
-    if (_saving) return;
+    if (_saving || _leaving) return;
     final cart = ref.read(cartProvider(_tableId));
     final diff = _sentDiff;
 
@@ -157,7 +159,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         if (bill && coverId != null && sessionId != null) {
           if (_pax != widget.initialPax) {
             try {
-              await Backend.updateCoverPax(coverId, _pax);
+              await safeApiCall(
+                () => Backend.updateCoverPax(coverId, _pax),
+                timeout: const Duration(seconds: 10),
+              );
             } catch (_) {}
           }
           if (!mounted) return;
@@ -277,11 +282,14 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       if (cart.isNotEmpty) {
         final newSession = widget.newCoverSessionId;
         if (coverId == null && newSession != null) {
-          final data = await Backend.createCover(
-            sessionId: newSession,
-            companyId: widget.companyId,
-            coverNumber: widget.coverNumber,
-            pax: _pax,
+          final data = await safeApiCall(
+            () => Backend.createCover(
+              sessionId: newSession,
+              companyId: widget.companyId,
+              coverNumber: widget.coverNumber,
+              pax: _pax,
+            ),
+            timeout: const Duration(seconds: 15),
           );
           coverId = _createdCoverId = data['id'] as String;
         }
@@ -324,8 +332,12 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       }
 
       if (coverId != null && _pax != widget.initialPax) {
+        final paxCoverId = coverId;
         try {
-          await Backend.updateCoverPax(coverId, _pax);
+          await safeApiCall(
+            () => Backend.updateCoverPax(paxCoverId, _pax),
+            timeout: const Duration(seconds: 10),
+          );
         } catch (_) {}
       }
 
@@ -348,7 +360,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   }
 
   Future<void> _leave() async {
-    if (_saving) return;
+    if (_saving || _leaving) return;
     if (_cartOpen && !context.isWideWindow) {
       setState(() => _cartOpen = false);
       return;
@@ -359,11 +371,17 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     }
     final orphan = _createdCoverId;
     if (orphan != null) {
+      setState(() => _leaving = true);
       try {
-        await Backend.deleteCover(orphan);
+        await safeApiCall(
+          () => Backend.deleteCover(orphan),
+          timeout: const Duration(seconds: 5),
+        );
       } catch (e) {
         // Harmless if it stays: covers without orders are never shown.
         debugPrint('Could not remove empty cover: $e');
+      } finally {
+        if (mounted) setState(() => _leaving = false);
       }
     }
     if (mounted) Navigator.of(context).pop();
@@ -778,7 +796,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   waiterColor: waiter != null
                       ? effectiveWaiterColor(waiter, widget.waiters)
                       : kNoWaiterColor,
-                  canChangeWaiter: widget.canChangeWaiter,
+                  canChangeWaiter: widget.canChangeWaiter && !_changingWaiter,
                   onChangeWaiter: _changeWaiter,
                   pax: _pax,
                   seatingCapacity: widget.table.seatingCapacity,
@@ -792,7 +810,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   editingSent: _editingSent,
                   editedSentQty: _editedSentQty,
                   diff: _sentDiff,
-                  saving: _saving,
+                  saving: _saving || _leaving,
                   onChangeQty: (ci, qty) =>
                       notifier.updateQty(ci.item.id, qty, ci.variant?.id),
                   onEditSent: widget.canEditSent
@@ -813,6 +831,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   }
 
   Future<void> _changeWaiter() async {
+    if (_changingWaiter || _saving) return;
     if (!await ensureAccess(context, 'tab.waiter') || !mounted) return;
     final res = await WaiterPickerDialog.show(
       context,
@@ -822,13 +841,17 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
     if (res == null || !res.picked || !mounted) return;
     final picked = res.waiter;
+    setState(() => _changingWaiter = true);
     try {
-      await Backend.assignTableWaiter(
-        companyId: widget.companyId,
-        tableId: widget.table.id,
-        waiterId: picked?.id,
-        waiterName: picked?.fullName,
-        sessionId: widget.sessionId,
+      await safeApiCall(
+        () => Backend.assignTableWaiter(
+          companyId: widget.companyId,
+          tableId: widget.table.id,
+          waiterId: picked?.id,
+          waiterName: picked?.fullName,
+          sessionId: widget.sessionId,
+        ),
+        timeout: const Duration(seconds: 15),
       );
       ref.invalidate(tablesProvider(widget.companyId));
       if (!mounted) return;
@@ -841,6 +864,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       );
     } catch (e) {
       if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _changingWaiter = false);
     }
   }
 
@@ -864,7 +889,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       outOfTimeItemIds: outOfTimeIds,
       sent: widget.sent,
       sentTotal: widget.sentTotal,
-      saving: _saving,
+      saving: _saving || _leaving,
       onChangeQty: (ci, qty) =>
           notifier.updateQty(ci.item.id, qty, ci.variant?.id),
       onClear: notifier.clear,
@@ -874,7 +899,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       showWaiterControls: widget.isMainSystem,
       waiterName: waiter?.fullName,
       waiterColor: waiterColor,
-      canChangeWaiter: widget.canChangeWaiter,
+      canChangeWaiter: widget.canChangeWaiter && !_changingWaiter,
       onChangeWaiter: _changeWaiter,
       showPaxControl: widget.isMainSystem && widget.askPax,
       pax: _pax,

@@ -25,24 +25,22 @@ class _SchemaWarningBannerState extends State<SchemaWarningBanner> {
   @override
   Widget build(BuildContext context) {
     final localWarnings = activeLocalDb?.unknownColumns;
-    final listenable = localWarnings != null
-        ? Listenable.merge([SupabaseService.schemaWarnings, localWarnings])
-        : SupabaseService.schemaWarnings;
+    final listenable = localWarnings ?? SupabaseService.schemaWarnings;
 
     return AnimatedBuilder(
       animation: listenable,
       builder: (context, child) {
-        final missing = {
-          ...SupabaseService.schemaWarnings.value,
-          ...?localWarnings?.value,
-        };
+        final isLocal = localWarnings != null;
+        final missing = isLocal
+            ? localWarnings.value
+            : SupabaseService.schemaWarnings.value;
         final show = missing.length > _dismissedCount;
         return Column(
           children: [
             if (show)
               _Banner(
                 missing: missing,
-                isLocal: (localWarnings?.value.isNotEmpty ?? false),
+                isLocal: isLocal,
                 onDismiss: () =>
                     setState(() => _dismissedCount = missing.length),
               ),

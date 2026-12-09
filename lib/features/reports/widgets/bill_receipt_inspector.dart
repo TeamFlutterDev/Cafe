@@ -12,7 +12,7 @@ import '../../../core/access/access_guard.dart';
 import '../../printing/receipt_rasterizer.dart';
 
 /// Right-hand sticky receipt inspector (or modal sheet on narrow screens).
-class BillReceiptInspector extends StatelessWidget {
+class BillReceiptInspector extends StatefulWidget {
   const BillReceiptInspector({
     super.key,
     required this.bill,
@@ -33,9 +33,26 @@ class BillReceiptInspector extends StatelessWidget {
   final bool showCloseButton;
 
   @override
+  State<BillReceiptInspector> createState() => _BillReceiptInspectorState();
+}
+
+class _BillReceiptInspectorState extends State<BillReceiptInspector> {
+  String? _busyAction;
+
+  Future<void> _runAction(String action, Future<void> Function() task) async {
+    if (_busyAction != null) return;
+    setState(() => _busyAction = action);
+    try {
+      await task();
+    } finally {
+      if (mounted) setState(() => _busyAction = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = BillsTokens.of(context);
-    final b = bill;
+    final b = widget.bill;
     if (b == null) {
       return Container(
         padding: const EdgeInsets.all(28),
@@ -117,7 +134,7 @@ class BillReceiptInspector extends StatelessWidget {
                   ),
                 ),
                 BillStatusPill(bill: b),
-                if (showCloseButton) ...[
+                if (widget.showCloseButton) ...[
                   const SizedBox(width: 6),
                   IconButton(
                     icon: Icon(Icons.close_rounded, size: 18, color: t.muted),
@@ -250,7 +267,17 @@ class BillReceiptInspector extends StatelessWidget {
                         t,
                         icon: Icons.print_outlined,
                         label: 'Print Receipt',
-                        onTap: () => showThermalReceiptPreview(context, b, companyName),
+                        loading: _busyAction == 'print',
+                        onTap: _busyAction != null
+                            ? null
+                            : () => _runAction(
+                                  'print',
+                                  () => showThermalReceiptPreview(
+                                    context,
+                                    b,
+                                    widget.companyName,
+                                  ),
+                                ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -259,16 +286,26 @@ class BillReceiptInspector extends StatelessWidget {
                         t,
                         icon: Icons.download_rounded,
                         label: 'Download PDF',
-                        onTap: () => shareSingleBillPdf(context, b, companyName),
+                        loading: _busyAction == 'pdf',
+                        onTap: _busyAction != null
+                            ? null
+                            : () => _runAction(
+                                  'pdf',
+                                  () => shareSingleBillPdf(
+                                    context,
+                                    b,
+                                    widget.companyName,
+                                  ),
+                                ),
                       ),
                     ),
                   ],
                 ),
-                if (!isVoid && (canEdit || canCancel)) ...[
+                if (!isVoid && (widget.canEdit || widget.canCancel)) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      if (canEdit)
+                      if (widget.canEdit)
                         Expanded(
                           child: _actionButton(
                             t,
@@ -276,11 +313,11 @@ class BillReceiptInspector extends StatelessWidget {
                             label: 'Edit Bill',
                             foreground: t.brand,
                             borderColor: t.brand.withValues(alpha: 0.4),
-                            onTap: onEdit,
+                            onTap: _busyAction != null ? null : widget.onEdit,
                           ),
                         ),
-                      if (canEdit && canCancel) const SizedBox(width: 8),
-                      if (canCancel)
+                      if (widget.canEdit && widget.canCancel) const SizedBox(width: 8),
+                      if (widget.canCancel)
                         Expanded(
                           child: _actionButton(
                             t,
@@ -289,7 +326,7 @@ class BillReceiptInspector extends StatelessWidget {
                             foreground: t.danger,
                             background: t.dangerBg,
                             borderColor: t.danger.withValues(alpha: 0.3),
-                            onTap: onCancel,
+                            onTap: _busyAction != null ? null : widget.onCancel,
                           ),
                         ),
                     ],
@@ -408,7 +445,8 @@ class BillReceiptInspector extends StatelessWidget {
     BillsTokens t, {
     required IconData icon,
     required String label,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
+    bool loading = false,
     Color? foreground,
     Color? background,
     Color? borderColor,
@@ -423,7 +461,16 @@ class BillReceiptInspector extends StatelessWidget {
         side: BorderSide(color: borderColor ?? t.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       ),
-      icon: Icon(icon, size: 16),
+      icon: loading
+          ? SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: foreground ?? t.ink,
+              ),
+            )
+          : Icon(icon, size: 16),
       label: Text(
         label,
         maxLines: 1,
@@ -602,13 +649,23 @@ Future<void> shareSingleBillPdf(
 ) async {
   if (!await ensureAccess(context, 'bill.print') || !context.mounted) return;
   try {
-    final bytes = await _buildSingleBillPdf(bill, companyName);
+    final bytes = await _buildSingleBillPdf(
+      bill,
+      companyName,
+    ).timeout(const Duration(seconds: 25));
     final label = (bill.billNumber ?? bill.id.substring(0, 8))
         .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    await Printing.sharePdf(bytes: bytes, filename: 'Invoice_$label.pdf');
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'Invoice_$label.pdf',
+    ).timeout(const Duration(seconds: 30));
   } catch (e) {
     if (context.mounted) {
-      AppFeedback.toast(context, 'Failed to export invoice PDF: $e', isError: true);
+      AppFeedback.toast(
+        context,
+        'Failed to export invoice PDF: ${friendlyApiError(e)}',
+        isError: true,
+      );
     }
   }
 }
@@ -651,7 +708,7 @@ Future<void> showThermalReceiptPreview(
                       ),
                       IconButton(
                         icon: Icon(Icons.close_rounded, color: t.muted, size: 18),
-                        onPressed: () => Navigator.pop(ctx),
+                        onPressed: printing ? null : () => Navigator.pop(ctx),
                       ),
                     ],
                   ),
@@ -769,7 +826,7 @@ Future<void> showThermalReceiptPreview(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
+                        onPressed: printing ? null : () => Navigator.pop(ctx),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 38),
                           side: BorderSide(color: t.border),
@@ -789,10 +846,14 @@ Future<void> showThermalReceiptPreview(
                                     name: 'Bill_$billNo',
                                     format: PdfPageFormat.roll80,
                                     onLayout: (_) => _buildSingleBillPdf(bill, companyName),
-                                  );
+                                  ).timeout(const Duration(seconds: 30));
                                 } catch (e) {
                                   if (context.mounted) {
-                                    AppFeedback.toast(context, 'Print failed: $e', isError: true);
+                                    AppFeedback.toast(
+                                      context,
+                                      'Print failed: ${friendlyApiError(e)}',
+                                      isError: true,
+                                    );
                                   }
                                 } finally {
                                   if (ctx.mounted) setLocal(() => printing = false);
@@ -834,59 +895,108 @@ Future<void> confirmAndCancelBill(
 }) async {
   final t = BillsTokens.of(context);
   final billNo = bill.billNumber ?? bill.id.substring(0, 8);
-  final confirmed = await showDialog<bool>(
+  final cancelled = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: t.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: t.dangerBg,
-              borderRadius: BorderRadius.circular(10),
+    builder: (ctx) {
+      var cancelling = false;
+      String? dialogError;
+      return StatefulBuilder(
+        builder: (ctx, setLocal) => PopScope(
+          canPop: !cancelling,
+          child: AlertDialog(
+            backgroundColor: t.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: t.dangerBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(Icons.cancel_rounded, color: t.danger, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Text('Cancel Bill?', style: t.body(17, weight: FontWeight.w800)),
+              ],
             ),
-            child: Icon(Icons.cancel_rounded, color: t.danger, size: 20),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Bill #$billNo (${formatInr(bill.totalAmount, decimals: 2)}) will be marked CANCELLED and excluded from revenue totals. It stays visible in the audit ledger.',
+                  style: t.body(13, color: t.muted),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: t.body(12.5, weight: FontWeight.w600, color: t.danger),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: cancelling ? null : () => Navigator.pop(ctx, false),
+                child: Text(
+                  'Keep Bill',
+                  style: t.body(13, weight: FontWeight.w600, color: t.muted),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: t.danger,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: cancelling
+                    ? null
+                    : () async {
+                        setLocal(() {
+                          cancelling = true;
+                          dialogError = null;
+                        });
+                        try {
+                          await safeApiCall(
+                            () => Backend.cancelBill(billId: bill.id),
+                            timeout: const Duration(seconds: 20),
+                          );
+                          await onSuccess().timeout(const Duration(seconds: 20));
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setLocal(() => dialogError = friendlyApiError(e));
+                          }
+                        } finally {
+                          if (ctx.mounted) setLocal(() => cancelling = false);
+                        }
+                      },
+                child: cancelling
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'Cancel Bill',
+                        style: t.body(13, weight: FontWeight.w700, color: Colors.white),
+                      ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Text('Cancel Bill?', style: t.body(17, weight: FontWeight.w800)),
-        ],
-      ),
-      content: Text(
-        'Bill #$billNo (${formatInr(bill.totalAmount, decimals: 2)}) will be marked CANCELLED and excluded from revenue totals. It stays visible in the audit ledger.',
-        style: t.body(13, color: t.muted),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text('Keep Bill', style: t.body(13, weight: FontWeight.w600, color: t.muted)),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: t.danger,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text('Cancel Bill', style: t.body(13, weight: FontWeight.w700, color: Colors.white)),
-        ),
-      ],
-    ),
+      );
+    },
   );
 
-  if (confirmed != true) return;
-  try {
-    await Backend.cancelBill(billId: bill.id);
-    await onSuccess();
-    if (context.mounted) {
-      AppFeedback.success(context, 'Bill #$billNo cancelled');
-    }
-  } catch (e) {
-    if (context.mounted) {
-      AppFeedback.toast(context, 'Failed to cancel bill: $e', isError: true);
-    }
+  if (cancelled == true && context.mounted) {
+    AppFeedback.success(context, 'Bill #$billNo cancelled');
   }
 }
 
@@ -962,13 +1072,16 @@ class _BillEditDialogBodyState extends State<_BillEditDialogBody> {
             },
           )
           .toList();
-      await Backend.updateBill(
-        billId: widget.bill.id,
-        items: items,
-        removedItemIds: _removed.toList(),
-        discountAmount: widget.bill.discountAmount,
+      await safeApiCall(
+        () => Backend.updateBill(
+          billId: widget.bill.id,
+          items: items,
+          removedItemIds: _removed.toList(),
+          discountAmount: widget.bill.discountAmount,
+        ),
+        timeout: const Duration(seconds: 20),
       );
-      await widget.onSaved();
+      await widget.onSaved().timeout(const Duration(seconds: 20));
       if (mounted) {
         Navigator.pop(context);
         AppFeedback.success(
@@ -978,7 +1091,11 @@ class _BillEditDialogBodyState extends State<_BillEditDialogBody> {
       }
     } catch (e) {
       if (mounted) {
-        AppFeedback.toast(context, 'Failed to update bill: $e', isError: true);
+        AppFeedback.toast(
+          context,
+          'Failed to update bill: ${friendlyApiError(e)}',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1016,7 +1133,7 @@ class _BillEditDialogBodyState extends State<_BillEditDialogBody> {
                 ),
                 IconButton(
                   icon: Icon(Icons.close_rounded, color: t.muted, size: 18),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _saving ? null : () => Navigator.pop(context),
                 ),
               ],
             ),
@@ -1080,7 +1197,7 @@ class _BillEditDialogBodyState extends State<_BillEditDialogBody> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _saving ? null : () => Navigator.pop(context),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 38),
                     side: BorderSide(color: t.border),

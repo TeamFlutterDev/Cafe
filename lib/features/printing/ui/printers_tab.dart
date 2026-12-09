@@ -93,15 +93,18 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
   }
 
   Future<bool> _save(PrinterConfig p) async {
-    if (!await ensureAccess(context, 'prn.printer') || !mounted) return false;
     try {
-      await Backend.savePrinter(p.toJson());
+      if (!await ensureAccess(context, 'prn.printer') || !mounted) return false;
+      await safeApiCall(
+        () => Backend.savePrinter(p.toJson()),
+        timeout: const Duration(seconds: 20),
+      );
       await PrintPrefs.setPrintLocalLanguage(p.id, p.printLocalLanguage);
       ref.invalidate(printersProvider(widget.companyId));
       if (mounted) AppFeedback.success(context, 'Printer “${p.name}” saved');
       setState(() => _newDraft = null);
       return true;
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (mounted) AppFeedback.error(context, e);
       return false;
     }
@@ -114,7 +117,10 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
     setState(() => _deleting = true);
     try {
       if (!await ensureAccess(context, 'prn.printer') || !mounted) return;
-      await Backend.deletePrinter(p.id);
+      await safeApiCall(
+        () => Backend.deletePrinter(p.id),
+        timeout: const Duration(seconds: 20),
+      );
       ref.invalidate(printersProvider(widget.companyId));
       ref.invalidate(printSetupProvider(widget.companyId));
       if (_device.billPrinterId == p.id) await _setBillPrinter(null);
@@ -125,7 +131,7 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
         });
         AppFeedback.success(context, 'Printer removed');
       }
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (mounted) AppFeedback.error(context, e);
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -191,6 +197,7 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
                   key: ValueKey(selected.id),
                   printer: selected,
                   isNew: isNew,
+                  deleting: _deleting,
                   onSave: _save,
                   onDelete: () => _delete(selected),
                   onTest: _test,
@@ -424,6 +431,7 @@ class PrinterEditor extends StatefulWidget {
     super.key,
     required this.printer,
     required this.isNew,
+    this.deleting = false,
     required this.onSave,
     required this.onDelete,
     required this.onTest,
@@ -432,6 +440,7 @@ class PrinterEditor extends StatefulWidget {
 
   final PrinterConfig printer;
   final bool isNew;
+  final bool deleting;
   final Future<bool> Function(PrinterConfig) onSave;
   final VoidCallback onDelete;
   final Future<void> Function(PrinterConfig) onTest;
@@ -455,6 +464,7 @@ class _PrinterEditorState extends State<PrinterEditor> {
   List<(String, String)> _found = const [];
   bool _searching = false;
   bool _busy = false;
+  bool _busyTest = false;
   String? _error;
 
   @override
@@ -512,29 +522,37 @@ class _PrinterEditorState extends State<PrinterEditor> {
   }
 
   Future<void> _find() async {
+    if (_searching) return;
     setState(() => _searching = true);
-    final found = _connection == PrinterConnection.bluetooth
-        ? await listPairedBluetoothPrinters()
-        : [for (final n in await listInstalledPrinters()) (n, n)];
-    if (!mounted) return;
-    setState(() {
-      _found = found;
-      _searching = false;
-    });
-    if (found.isEmpty) {
-      AppFeedback.warn(
-        context,
-        _connection == PrinterConnection.bluetooth
-            ? 'No paired Bluetooth printers found. Pair it in the phone’s '
-                  'Bluetooth settings first.'
-            : 'No installed printers found. This works on Windows, Mac or '
-                  'Linux computers.',
-      );
+    try {
+      final found = _connection == PrinterConnection.bluetooth
+          ? await listPairedBluetoothPrinters().timeout(const Duration(seconds: 15))
+          : [
+              for (final n
+                  in await listInstalledPrinters().timeout(const Duration(seconds: 15)))
+                (n, n),
+            ];
+      if (!mounted) return;
+      setState(() => _found = found);
+      if (found.isEmpty) {
+        AppFeedback.warn(
+          context,
+          _connection == PrinterConnection.bluetooth
+              ? 'No paired Bluetooth printers found. Pair it in the phone’s '
+                    'Bluetooth settings first.'
+              : 'No installed printers found. This works on Windows, Mac or '
+                    'Linux computers.',
+        );
+      }
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _searching = false);
     }
   }
 
   Future<void> _submit({bool test = false}) async {
-    if (_busy) return;
+    if (_busy || widget.deleting) return;
     final error = _validate();
     if (error != null) {
       setState(() => _error = error);
@@ -543,11 +561,22 @@ class _PrinterEditorState extends State<PrinterEditor> {
     setState(() {
       _error = null;
       _busy = true;
+      _busyTest = test;
     });
-    final p = _current;
-    final ok = await widget.onSave(p);
-    if (ok && test) await widget.onTest(p);
-    if (mounted) setState(() => _busy = false);
+    try {
+      final p = _current;
+      final ok = await widget.onSave(p);
+      if (ok && test) await widget.onTest(p).timeout(const Duration(seconds: 20));
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyTest = false;
+        });
+      }
+    }
   }
 
   @override
@@ -667,19 +696,24 @@ class _PrinterEditorState extends State<PrinterEditor> {
               AdminButton(
                 label: 'Remove',
                 foreground: AdminTokens.danger,
-                onPressed: _busy ? null : widget.onDelete,
+                loading: widget.deleting,
+                onPressed: (_busy || widget.deleting) ? null : widget.onDelete,
               ),
-            AdminButton(label: 'Close', onPressed: _busy ? null : widget.onCancel),
+            AdminButton(
+              label: 'Close',
+              onPressed: (_busy || widget.deleting) ? null : widget.onCancel,
+            ),
             AdminButton(
               label: 'Save & test print',
               icon: Icons.science_rounded,
-              loading: _busy,
-              onPressed: _busy ? null : () => _submit(test: true),
+              loading: _busy && _busyTest,
+              onPressed: (_busy || widget.deleting) ? null : () => _submit(test: true),
             ),
             AdminButton(
               label: 'Save',
               primary: true,
-              onPressed: _busy ? null : _submit,
+              loading: _busy && !_busyTest,
+              onPressed: (_busy || widget.deleting) ? null : _submit,
             ),
           ],
         ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/api_helper.dart';
 import '../../core/widgets/shell_menu_button.dart';
 import '../../models/cash_register.dart';
 import '../../models/models.dart';
@@ -59,6 +60,11 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
   final _retainCtrl = TextEditingController(text: '2500');
   final _closeNoteCtrl = TextEditingController();
 
+  bool _openingBusy = false;
+  bool _closingPrevBusy = false;
+  bool _closingBusy = false;
+  bool _printingZReport = false;
+
   @override
   void dispose() {
     _openingCtrl.dispose();
@@ -111,141 +117,93 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
       return;
     }
 
-    var kind = initialKind;
-    final amtCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-
-    final saved = await showDialog<bool>(
+    final result = await showDialog<({CashMovementKind kind, double amount})>(
       context: context,
-      builder: (ctx) {
-        final t = BillsTokens.of(ctx);
-        return StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            backgroundColor: t.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            title: Text(
-              kind == CashMovementKind.cashIn
-                  ? 'Add Cash In (Float Top-Up)'
-                  : 'Add Petty Expense / Safe Drop',
-              style: t.heading(17, weight: FontWeight.w800),
-            ),
-            content: SizedBox(
-              width: 380,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Updates Expected Drawer Cash without affecting Sales or GST reports.',
-                    style: t.body(12.5, color: t.muted),
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<CashMovementKind>(
-                    initialValue: kind,
-                    decoration: _inputDec(t, 'Movement Type'),
-                    items: [
-                      for (final k in CashMovementKind.values)
-                        DropdownMenuItem(value: k, child: Text(k.label)),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setLocal(() => kind = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amtCtrl,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                    ],
-                    decoration: _inputDec(t, 'Amount (₹)', hint: 'e.g. 250'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: noteCtrl,
-                    decoration: _inputDec(
-                      t,
-                      'Reason / Voucher Note',
-                      hint: 'e.g. Milk & ice cubes purchase',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: t.brand,
-                  foregroundColor: Colors.white,
+      builder: (ctx) => _CashMovementDialog(
+        initialKind: initialKind,
+        onSave: (kind, amount, note) {
+          final user = ref.read(authStateProvider).value;
+          return safeApiCall(
+            () => ref
+                .read(cashRegisterProvider(widget.companyId).notifier)
+                .addMovement(
+                  kind: kind,
+                  amount: amount,
+                  note: note,
+                  staffName: user?.fullName ?? 'Staff',
                 ),
-                child: const Text('Save Entry'),
-              ),
-            ],
-          ),
-        );
-      },
+            timeout: const Duration(seconds: 20),
+          );
+        },
+        inputDecorationBuilder: (label, {hint}) =>
+            _inputDec(BillsTokens.of(context), label, hint: hint),
+      ),
     );
 
-    if (saved == true && mounted) {
-      final amt = double.tryParse(amtCtrl.text.trim()) ?? 0;
-      if (amt <= 0) {
-        _snack('Enter a valid amount greater than ₹0.', error: true);
-        return;
-      }
-      final user = ref.read(authStateProvider).value;
-      await ref
-          .read(cashRegisterProvider(widget.companyId).notifier)
-          .addMovement(
-            kind: kind,
-            amount: amt,
-            note: noteCtrl.text,
-            staffName: user?.fullName ?? 'Staff',
-          );
+    if (result != null && mounted) {
       _closePrefilled = false;
-      _snack('${kind.label} of ${formatInr(amt)} logged!');
+      _snack('${result.kind.label} of ${formatInr(result.amount)} logged!');
     }
   }
 
   Future<void> _confirmOpenRegister() async {
-    final user = ref.read(authStateProvider).value;
-    final amount = _openingFloatInput;
-    await ref
-        .read(cashRegisterProvider(widget.companyId).notifier)
-        .openRegister(
-          openingFloat: amount,
-          shiftLabel: _shiftLabel,
-          denoms: _openDenoms,
-          staffName: user?.fullName ?? 'Staff',
-          note: _openNoteCtrl.text,
-        );
-    _closePrefilled = false;
-    _snack('Register opened with ${formatInr(amount)} float!');
+    if (_openingBusy) return;
+    setState(() => _openingBusy = true);
+    try {
+      final user = ref.read(authStateProvider).value;
+      final amount = _openingFloatInput;
+      await safeApiCall(
+        () => ref
+            .read(cashRegisterProvider(widget.companyId).notifier)
+            .openRegister(
+              openingFloat: amount,
+              shiftLabel: _shiftLabel,
+              denoms: _openDenoms,
+              staffName: user?.fullName ?? 'Staff',
+              note: _openNoteCtrl.text,
+            ),
+        timeout: const Duration(seconds: 20),
+      );
+      if (!mounted) return;
+      _closePrefilled = false;
+      _snack('Register opened with ${formatInr(amount)} float!');
+    } catch (e) {
+      if (mounted) _snack(friendlyApiError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _openingBusy = false);
+    }
   }
 
   Future<void> _closePreviousDaySession(CashRegisterSession stale) async {
-    final user = ref.read(authStateProvider).value;
-    await ref
-        .read(cashRegisterProvider(widget.companyId).notifier)
-        .closeRegister(
-          actualCounted: stale.expectedDrawerCash,
-          retainedNext: stale.openingFloat,
-          denoms: breakdownToDenominations(stale.expectedDrawerCash),
-          staffName: user?.fullName ?? 'Staff',
-          note: 'Auto-closed previous day register before today\'s opening',
-          targetSessionId: stale.id,
-        );
-    _openingPrefilled = false;
-    _snack('Closed ${stale.registerNo} cleanly. Ready to open today!');
+    if (_closingPrevBusy) return;
+    setState(() => _closingPrevBusy = true);
+    try {
+      final user = ref.read(authStateProvider).value;
+      await safeApiCall(
+        () => ref
+            .read(cashRegisterProvider(widget.companyId).notifier)
+            .closeRegister(
+              actualCounted: stale.expectedDrawerCash,
+              retainedNext: stale.openingFloat,
+              denoms: breakdownToDenominations(stale.expectedDrawerCash),
+              staffName: user?.fullName ?? 'Staff',
+              note: 'Auto-closed previous day register before today\'s opening',
+              targetSessionId: stale.id,
+            ),
+        timeout: const Duration(seconds: 20),
+      );
+      if (!mounted) return;
+      _openingPrefilled = false;
+      _snack('Closed ${stale.registerNo} cleanly. Ready to open today!');
+    } catch (e) {
+      if (mounted) _snack(friendlyApiError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _closingPrevBusy = false);
+    }
   }
 
   Future<void> _completeDayClose(CashRegisterSession live) async {
+    if (_closingBusy) return;
     final actual = sumDenominationCounts(_closeDenoms);
     final variance = actual - live.expectedDrawerCash;
     if (variance.abs() >= 0.01 && _closeNoteCtrl.text.trim().isEmpty) {
@@ -256,25 +214,59 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
       return;
     }
 
-    final user = ref.read(authStateProvider).value;
-    final retain = math.max(0.0, _retainInput);
-    final closed = await ref
-        .read(cashRegisterProvider(widget.companyId).notifier)
-        .closeRegister(
-          actualCounted: actual,
-          retainedNext: retain,
-          denoms: _closeDenoms,
-          staffName: user?.fullName ?? 'Staff',
-          note: _closeNoteCtrl.text,
-        );
-    if (closed == null || !mounted) return;
-    _openingPrefilled = false;
-    _closePrefilled = false;
-    _closeNoteCtrl.clear();
-    setState(() => _tab = _RegisterTab.reports);
-    _snack(
-      '${closed.registerNo} closed! Next shift carries forward ${formatInr(retain)}.',
-    );
+    setState(() => _closingBusy = true);
+    try {
+      final user = ref.read(authStateProvider).value;
+      final retain = math.max(0.0, _retainInput);
+      final closed = await safeApiCall(
+        () => ref
+            .read(cashRegisterProvider(widget.companyId).notifier)
+            .closeRegister(
+              actualCounted: actual,
+              retainedNext: retain,
+              denoms: _closeDenoms,
+              staffName: user?.fullName ?? 'Staff',
+              note: _closeNoteCtrl.text,
+            ),
+        timeout: const Duration(seconds: 20),
+      );
+      if (closed == null || !mounted) return;
+      _openingPrefilled = false;
+      _closePrefilled = false;
+      _closeNoteCtrl.clear();
+      setState(() => _tab = _RegisterTab.reports);
+      _snack(
+        '${closed.registerNo} closed! Next shift carries forward ${formatInr(retain)}.',
+      );
+    } catch (e) {
+      if (mounted) _snack(friendlyApiError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _closingBusy = false);
+    }
+  }
+
+  Future<void> _printZReport({
+    required CashRegisterSession session,
+    required String companyName,
+    double? overrideActual,
+    double? overrideRetain,
+  }) async {
+    if (_printingZReport) return;
+    setState(() => _printingZReport = true);
+    try {
+      await printOrShareZReport(
+        session: session,
+        companyName: companyName,
+        overrideActual: overrideActual,
+        overrideRetain: overrideRetain,
+      ).timeout(const Duration(seconds: 30));
+    } catch (e) {
+      if (mounted) {
+        _snack('Could not print Z-Report: ${friendlyApiError(e)}', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _printingZReport = false);
+    }
   }
 
   InputDecoration _inputDec(BillsTokens t, String label, {String? hint}) =>
@@ -662,14 +654,24 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
           title: 'Previous Day Register Still Open (${stale.registerNo})',
           body:
               '${DateFormat('dd MMM').format(stale.openedAt.toLocal())} shift opened by ${stale.openedBy} was not closed. Close it first so yesterday and today\'s cash never mix.',
-          action: ElevatedButton(
-            onPressed: () => _closePreviousDaySession(stale),
+          action: ElevatedButton.icon(
+            onPressed: _closingPrevBusy ? null : () => _closePreviousDaySession(stale),
+            icon: _closingPrevBusy
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const SizedBox.shrink(),
             style: ElevatedButton.styleFrom(
               backgroundColor: t.warning,
               foregroundColor: Colors.white,
               visualDensity: VisualDensity.compact,
             ),
-            child: const Text('Close Previous Day'),
+            label: Text(_closingPrevBusy ? 'Closing...' : 'Close Previous Day'),
           ),
         );
       case InitialOpeningCase.carryForward:
@@ -874,9 +876,22 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: _confirmOpenRegister,
-                    icon: const Icon(Icons.check_rounded, size: 18),
-                    label: const Text('Confirm Opening & Start Shift'),
+                    onPressed: _openingBusy ? null : _confirmOpenRegister,
+                    icon: _openingBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 18),
+                    label: Text(
+                      _openingBusy
+                          ? 'Opening Shift...'
+                          : 'Confirm Opening & Start Shift',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: t.brand,
                       foregroundColor: Colors.white,
@@ -1354,9 +1369,20 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
             runSpacing: 10,
             children: [
               ElevatedButton.icon(
-                onPressed: () => _completeDayClose(openSession),
-                icon: const Icon(Icons.lock_rounded, size: 18),
-                label: const Text('Lock & Close Register'),
+                onPressed: _closingBusy ? null : () => _completeDayClose(openSession),
+                icon: _closingBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.lock_rounded, size: 18),
+                label: Text(
+                  _closingBusy ? 'Closing...' : 'Lock & Close Register',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: t.brand,
                   foregroundColor: Colors.white,
@@ -1367,14 +1393,25 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () => printOrShareZReport(
-                  session: openSession,
-                  companyName: companyName,
-                  overrideActual: actualCounted,
-                  overrideRetain: retain,
-                ),
-                icon: const Icon(Icons.print_rounded, size: 18),
-                label: const Text('Print Z-Report'),
+                onPressed: _printingZReport
+                    ? null
+                    : () => _printZReport(
+                          session: openSession,
+                          companyName: companyName,
+                          overrideActual: actualCounted,
+                          overrideRetain: retain,
+                        ),
+                icon: _printingZReport
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: t.ink,
+                        ),
+                      )
+                    : const Icon(Icons.print_rounded, size: 18),
+                label: Text(_printingZReport ? 'Preparing...' : 'Print Z-Report'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: t.ink,
                   side: BorderSide(color: t.borderStrong),
@@ -1553,6 +1590,162 @@ class _BannerBox extends StatelessWidget {
             const SizedBox(width: 12),
             action!,
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CashMovementDialog extends StatefulWidget {
+  const _CashMovementDialog({
+    required this.initialKind,
+    required this.onSave,
+    required this.inputDecorationBuilder,
+  });
+
+  final CashMovementKind initialKind;
+  final Future<void> Function(CashMovementKind kind, double amount, String note)
+  onSave;
+  final InputDecoration Function(String label, {String? hint})
+  inputDecorationBuilder;
+
+  @override
+  State<_CashMovementDialog> createState() => _CashMovementDialogState();
+}
+
+class _CashMovementDialogState extends State<_CashMovementDialog> {
+  late CashMovementKind _kind = widget.initialKind;
+  final _amtCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amtCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final amt = double.tryParse(_amtCtrl.text.trim()) ?? 0;
+    if (amt <= 0) {
+      setState(() => _error = 'Enter a valid amount greater than ₹0.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(_kind, amt, _noteCtrl.text);
+      if (mounted) Navigator.pop(context, (kind: _kind, amount: amt));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = friendlyApiError(e));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BillsTokens.of(context);
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        backgroundColor: t.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          _kind == CashMovementKind.cashIn
+              ? 'Add Cash In (Float Top-Up)'
+              : 'Add Petty Expense / Safe Drop',
+          style: t.heading(17, weight: FontWeight.w800),
+        ),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Updates Expected Drawer Cash without affecting Sales or GST reports.',
+                style: t.body(12.5, color: t.muted),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<CashMovementKind>(
+                initialValue: _kind,
+                decoration: widget.inputDecorationBuilder('Movement Type'),
+                items: [
+                  for (final k in CashMovementKind.values)
+                    DropdownMenuItem(value: k, child: Text(k.label)),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (v) {
+                        if (v != null) setState(() => _kind = v);
+                      },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _amtCtrl,
+                enabled: !_saving,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                decoration: widget.inputDecorationBuilder(
+                  'Amount (₹)',
+                  hint: 'e.g. 250',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _noteCtrl,
+                enabled: !_saving,
+                decoration: widget.inputDecorationBuilder(
+                  'Reason / Voucher Note',
+                  hint: 'e.g. Milk & ice cubes purchase',
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: t.body(
+                    12.5,
+                    weight: FontWeight.w600,
+                    color: AppColors.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: _saving ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: t.brand,
+              foregroundColor: Colors.white,
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Save Entry'),
+          ),
         ],
       ),
     );

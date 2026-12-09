@@ -55,17 +55,20 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
     setState(() => _saving = true);
     try {
       if (!await ensureAccess(context, 'prn.layout') || !mounted) return;
-      await Backend.savePrintConfig({
-        'company_id': widget.companyId,
-        ..._f.toJson(),
-      });
+      await safeApiCall(
+        () => Backend.savePrintConfig({
+          'company_id': widget.companyId,
+          ..._f.toJson(),
+        }),
+        timeout: const Duration(seconds: 20),
+      );
       await PrintPrefs.setShowLogo(widget.companyId, _f.showLogo);
       ref.invalidate(printSetupProvider(widget.companyId));
       if (mounted) {
         setState(() => _dirty = false);
         AppFeedback.success(context, 'Print layout saved');
       }
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (mounted) AppFeedback.error(context, e);
     } finally {
       if (mounted) setState(() => _saving = false);

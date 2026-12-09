@@ -47,6 +47,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
   bool _sortAsc = false;
   int _page = 1;
   int _pageSize = 8;
+  bool _exportingCsv = false;
+  bool _exportingPdf = false;
 
   @override
   void initState() {
@@ -359,7 +361,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
               ),
             ),
             OutlinedButton.icon(
-              onPressed: () => _exportCsv(filteredBills),
+              onPressed: _exportingCsv ? null : () => _exportCsv(filteredBills),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -368,22 +370,45 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                 foregroundColor: t.ink,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
               ),
-              icon: const Icon(Icons.download_rounded, size: 16),
+              icon: _exportingCsv
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
+                    )
+                  : const Icon(Icons.download_rounded, size: 16),
               label: Text('Export CSV', style: t.body(13, weight: FontWeight.w600)),
             ),
             ElevatedButton.icon(
-              onPressed: () async {
-                if (!await ensureAccess(context, 'bill.print') || !mounted) {
-                  return;
-                }
-                await exportSalesReportPdf(
-                  this.context,
-                  reportState: state,
-                  companyName: companyName,
-                  itemToCategory: itemToCategory,
-                  logoUrl: logoUrl,
-                );
-              },
+              onPressed: _exportingPdf
+                  ? null
+                  : () async {
+                      if (_exportingPdf) return;
+                      setState(() => _exportingPdf = true);
+                      try {
+                        if (!await ensureAccess(this.context, 'bill.print') ||
+                            !mounted) {
+                          return;
+                        }
+                        await exportSalesReportPdf(
+                          this.context,
+                          reportState: state,
+                          companyName: companyName,
+                          itemToCategory: itemToCategory,
+                          logoUrl: logoUrl,
+                        ).timeout(const Duration(seconds: 30));
+                      } catch (e) {
+                        if (mounted) {
+                          AppFeedback.toast(
+                            this.context,
+                            'Failed to export PDF: ${friendlyApiError(e)}',
+                            isError: true,
+                          );
+                        }
+                      } finally {
+                        if (mounted) setState(() => _exportingPdf = false);
+                      }
+                    },
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -392,7 +417,16 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
               ),
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+              icon: _exportingPdf
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: t.isDark ? Colors.black : Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.picture_as_pdf_outlined, size: 16),
               label: Text(
                 'Export PDF',
                 style: t.body(
@@ -763,32 +797,37 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
   }
 
   Future<void> _exportCsv(List<Bill> bills) async {
-    if (!await ensureAccess(context, 'bill.print') || !mounted) return;
-    String q(String v) => '"${v.replaceAll('"', '""')}"';
-    final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
-    final buf = StringBuffer()
-      ..writeln('Bill #,Date & Time,Source,Items,Payment Mode,Status,Subtotal,Tax,Discount,Total');
-    for (final b in bills) {
-      final itemCount = b.items.fold<int>(0, (s, i) => s + i.qty.round());
-      final dt = b.createdAt != null ? dateFmt.format(b.createdAt!.toLocal()) : '';
-      buf.writeln([
-        q(b.billNumber ?? b.id),
-        q(dt),
-        q(billSourceLabel(b)),
-        itemCount.toString(),
-        q(b.paymentMode.toUpperCase()),
-        q(b.isCancelled ? 'CANCELLED' : b.status.toUpperCase()),
-        b.subtotal.toStringAsFixed(2),
-        b.taxAmount.toStringAsFixed(2),
-        b.discountAmount.toStringAsFixed(2),
-        b.totalAmount.toStringAsFixed(2),
-      ].join(','));
-    }
-
-    final filename =
-        'RasaBhojan_Bills_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.csv';
+    if (_exportingCsv) return;
+    setState(() => _exportingCsv = true);
     try {
-      final downloaded = await exportCsvText(filename, buf.toString());
+      if (!await ensureAccess(context, 'bill.print') || !mounted) return;
+      String q(String v) => '"${v.replaceAll('"', '""')}"';
+      final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
+      final buf = StringBuffer()
+        ..writeln('Bill #,Date & Time,Source,Items,Payment Mode,Status,Subtotal,Tax,Discount,Total');
+      for (final b in bills) {
+        final itemCount = b.items.fold<int>(0, (s, i) => s + i.qty.round());
+        final dt = b.createdAt != null ? dateFmt.format(b.createdAt!.toLocal()) : '';
+        buf.writeln([
+          q(b.billNumber ?? b.id),
+          q(dt),
+          q(billSourceLabel(b)),
+          itemCount.toString(),
+          q(b.paymentMode.toUpperCase()),
+          q(b.isCancelled ? 'CANCELLED' : b.status.toUpperCase()),
+          b.subtotal.toStringAsFixed(2),
+          b.taxAmount.toStringAsFixed(2),
+          b.discountAmount.toStringAsFixed(2),
+          b.totalAmount.toStringAsFixed(2),
+        ].join(','));
+      }
+
+      final filename =
+          'RasaBhojan_Bills_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.csv';
+      final downloaded = await exportCsvText(
+        filename,
+        buf.toString(),
+      ).timeout(const Duration(seconds: 20));
       if (!mounted) return;
       AppFeedback.success(
         context,
@@ -798,8 +837,14 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
       );
     } catch (e) {
       if (mounted) {
-        AppFeedback.toast(context, 'Failed to export CSV: $e', isError: true);
+        AppFeedback.toast(
+          context,
+          'Failed to export CSV: ${friendlyApiError(e)}',
+          isError: true,
+        );
       }
+    } finally {
+      if (mounted) setState(() => _exportingCsv = false);
     }
   }
 

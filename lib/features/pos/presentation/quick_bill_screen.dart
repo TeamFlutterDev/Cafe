@@ -24,7 +24,20 @@ class QuickBillScreen extends ConsumerStatefulWidget {
 }
 
 class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
-  bool _paying = false;
+  String? _payingMode;
+  bool _signingOut = false;
+
+  bool get _paying => _payingMode != null;
+
+  Future<void> _signOut() async {
+    if (_signingOut || _paying) return;
+    setState(() => _signingOut = true);
+    try {
+      await ref.read(authStateProvider.notifier).signOut();
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,9 +142,14 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.logout_rounded, size: 20),
-                    onPressed: () =>
-                        ref.read(authStateProvider.notifier).signOut(),
+                    icon: _signingOut
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.logout_rounded, size: 20),
+                    onPressed: _signingOut || _paying ? null : _signOut,
                   ),
                 ],
               ),
@@ -280,11 +298,13 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                         const Spacer(),
                         _quickPayBtn(
                           'Cash',
+                          'CASH',
                           AppColors.success,
                           () => _pay(context, ref, 'CASH', total, cart, user),
                         ),
                         const SizedBox(width: 8),
                         _quickPayBtn(
+                          'UPI',
                           'UPI',
                           AppColors.info,
                           () => _pay(context, ref, 'UPI', total, cart, user),
@@ -292,6 +312,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                         const SizedBox(width: 8),
                         _quickPayBtn(
                           'Card',
+                          'CARD',
                           AppColors.warning,
                           () => _pay(context, ref, 'CARD', total, cart, user),
                         ),
@@ -306,7 +327,13 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
     );
   }
 
-  Widget _quickPayBtn(String label, Color color, VoidCallback onTap) {
+  Widget _quickPayBtn(
+    String label,
+    String mode,
+    Color color,
+    VoidCallback onTap,
+  ) {
+    final isThisBusy = _payingMode == mode;
     return ElevatedButton(
       onPressed: _paying ? null : onTap,
       style: ElevatedButton.styleFrom(
@@ -315,10 +342,19 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
-      ),
+      child: isThisBusy
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(
+              label,
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
     );
   }
 
@@ -331,7 +367,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
     UserProfile user,
   ) async {
     if (_paying) return;
-    setState(() => _paying = true);
+    setState(() => _payingMode = mode);
     try {
       if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
       const discountAmount = 0.0;
@@ -339,30 +375,33 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
       final settings =
           ref.read(companySettingsProvider(user.companyId)).value ??
           CompanySettings(companyId: user.companyId);
-      final created = await Backend.createBill(
-        companyId: user.companyId,
-        billedBy: user.id,
-        subtotal: subtotal,
-        discountAmount: discountAmount,
-        discountType: 'percent',
-        totalAmount: total,
-        paymentMode: mode,
-        billItems: cart
-            .map(
-              (ci) => {
-                'item_id': ci.item.id,
-                'variant_id': ci.variant?.id,
-                'qty': ci.qty,
-                'rate': ci.rate,
-                'item_name': ci.itemName,
-                'hsn_code': ci.variant?.hsnCode ?? ci.item.hsnCode,
-                'gst_rate': ci.variant?.gstRate ?? ci.item.gstRate,
-                'is_taxable': ci.item.isTaxable,
-                'discount_item': 0,
-                'notes': ci.notes,
-              },
-            )
-            .toList(),
+      final created = await safeApiCall(
+        () => Backend.createBill(
+          companyId: user.companyId,
+          billedBy: user.id,
+          subtotal: subtotal,
+          discountAmount: discountAmount,
+          discountType: 'percent',
+          totalAmount: total,
+          paymentMode: mode,
+          billItems: cart
+              .map(
+                (ci) => {
+                  'item_id': ci.item.id,
+                  'variant_id': ci.variant?.id,
+                  'qty': ci.qty,
+                  'rate': ci.rate,
+                  'item_name': ci.itemName,
+                  'hsn_code': ci.variant?.hsnCode ?? ci.item.hsnCode,
+                  'gst_rate': ci.variant?.gstRate ?? ci.item.gstRate,
+                  'is_taxable': ci.item.isTaxable,
+                  'discount_item': 0,
+                  'notes': ci.notes,
+                },
+              )
+              .toList(),
+        ),
+        timeout: const Duration(seconds: 20),
       );
       final billNo = (created['bill_number'] as String?) ?? 'BILL';
       final totalTax = (created['tax_amount'] as num?)?.toDouble() ?? 0.0;
@@ -397,7 +436,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
     } catch (e) {
       if (context.mounted) AppFeedback.toastError(context, e);
     } finally {
-      if (mounted) setState(() => _paying = false);
+      if (mounted) setState(() => _payingMode = null);
     }
   }
 

@@ -82,10 +82,13 @@ class _RegisterAdminScreenState extends State<RegisterAdminScreen> {
       final permissions = UserPermission.all(userId).toJson();
       permissions['user_id'] = userId;
 
-      await Backend.upsertUserWithPermissions(
-        userData: userData,
-        permissionData: permissions,
-        isNew: true,
+      await safeApiCall(
+        () => Backend.upsertUserWithPermissions(
+          userData: userData,
+          permissionData: permissions,
+          isNew: true,
+        ),
+        timeout: const Duration(seconds: 20),
       );
 
       if (!mounted) return;
@@ -232,12 +235,13 @@ class _RegisterAdminScreenState extends State<RegisterAdminScreen> {
             prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
+            onSubmitted: _isLoading ? null : (_) => _submit(),
           ),
           const SizedBox(height: 28),
           ScaleButton(
             onTap: _submit,
             isLoading: _isLoading,
+            loadingText: 'Creating admin...',
             child: Text(
               'Create Admin & Finish',
               style: GoogleFonts.outfit(

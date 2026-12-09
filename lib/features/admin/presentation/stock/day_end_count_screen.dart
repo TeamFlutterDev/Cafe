@@ -98,14 +98,17 @@ class _DayEndCountScreenState extends ConsumerState<DayEndCountScreen> {
     try {
       if (!await ensureAccess(context, 'stk.count') || !mounted) return;
       for (final v in pending) {
-        await Backend.submitStockAdjustment(
-          companyId: user.companyId,
-          rawMaterialId: v.rawMaterialId,
-          qty: v.variance,
-          movementType: 'adjustment',
-          note: 'day-end count $dateStr',
-          shiftLabel: null,
-          staffId: user.id,
+        await safeApiCall(
+          () => Backend.submitStockAdjustment(
+            companyId: user.companyId,
+            rawMaterialId: v.rawMaterialId,
+            qty: v.variance,
+            movementType: 'adjustment',
+            note: 'day-end count $dateStr',
+            shiftLabel: null,
+            staffId: user.id,
+          ),
+          timeout: const Duration(seconds: 20),
         );
       }
       ref.invalidate(currentStockProvider(user.companyId));

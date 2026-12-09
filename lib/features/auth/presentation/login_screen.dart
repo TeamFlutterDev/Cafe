@@ -43,6 +43,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _switchingServer = false;
   bool _triggerShake = false;
   bool _showFieldErrors = false;
   Timer? _shakeTimer;
@@ -73,6 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _signIn({bool force = false}) async {
+    if (_isLoading) return;
     if (!force &&
         (_emailController.text.trim().isEmpty ||
             _passwordController.text.isEmpty)) {
@@ -519,7 +521,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         prefixIcon: Icons.lock_outline_rounded,
         obscureText: _obscurePassword,
         textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _signIn(),
+        onSubmitted: _isLoading ? null : (_) => _signIn(),
         hasError: passEmptyError || authErrorHighlight,
         suffixIcon: IconButton(
           onPressed: () =>
@@ -610,16 +612,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           if (!kIsWeb)
             TextButton(
-              onPressed: () async {
-                if (widget.onSwitchServer != null) {
-                  await widget.onSwitchServer!();
-                  return;
-                }
-                final ok = await showSetupPinDialog(context);
-                if (ok) AppBootstrap.requestServerChange();
-              },
-              child: Text(
-                'Change server',
+              onPressed: _switchingServer || _isLoading
+                  ? null
+                  : () async {
+                      setState(() => _switchingServer = true);
+                      try {
+                        if (widget.onSwitchServer != null) {
+                          await widget.onSwitchServer!();
+                          return;
+                        }
+                        final ok = await showSetupPinDialog(context);
+                        if (ok && mounted) AppBootstrap.requestServerChange();
+                      } catch (e) {
+                        if (mounted) AppFeedback.error(context, e);
+                      } finally {
+                        if (mounted) setState(() => _switchingServer = false);
+                      }
+                    },
+              child: _switchingServer
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8,
+                        color: p.brand,
+                      ),
+                    )
+                  : Text(
+                      'Change server',
                 style: GoogleFonts.outfit(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,

@@ -26,6 +26,8 @@ class OwnerDashboardScreen extends ConsumerStatefulWidget {
 
 class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
   bool _loading = true;
+  bool _loadingInFlight = false;
+  bool _signingOut = false;
   String? _approvingId;
   List<Map<String, dynamic>> _items = [];
   StreamSubscription? _otpSub;
@@ -156,22 +158,30 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (_loadingInFlight) return;
+    _loadingInFlight = true;
+    if (mounted) setState(() => _loading = true);
     try {
-      final rows = await Backend.listCompanyRegistrations();
+      final rows = await safeApiCall(
+        () => Backend.listCompanyRegistrations(),
+        timeout: const Duration(seconds: 20),
+      );
       if (mounted) setState(() => _items = rows);
     } catch (e) {
       if (mounted) AppFeedback.error(context, e);
     } finally {
+      _loadingInFlight = false;
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _approve(Map<String, dynamic> reg) async {
+    if (_approvingId != null) return;
     setState(() => _approvingId = reg['id'] as String);
     try {
-      final res = await Backend.approveCompanyRegistration(
-        reg['id'] as String,
+      final res = await safeApiCall(
+        () => Backend.approveCompanyRegistration(reg['id'] as String),
+        timeout: const Duration(seconds: 20),
       );
       if (!mounted) return;
       if (res['ok'] == true) {
@@ -179,6 +189,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
           context,
           '${reg['company_name'] ?? 'Company'} approved & activated.',
         );
+        _loadingInFlight = false;
         await _load();
       } else {
         AppFeedback.toast(context, 'Approval failed.', isError: true);
@@ -191,7 +202,15 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
   }
 
   Future<void> _logout() async {
-    await ref.read(authStateProvider.notifier).signOut();
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await ref.read(authStateProvider.notifier).signOut();
+    } catch (e) {
+      if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
   }
 
   Future<void> _showChangePasswordSheet() async {
@@ -215,6 +234,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
         return StatefulBuilder(
           builder: (ctx, setSheet) {
             Future<void> submit() async {
+              if (saving) return;
               if (next.text.length < 6) {
                 AppFeedback.toast(
                   ctx,
@@ -229,17 +249,19 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               }
               setSheet(() => saving = true);
               try {
-                final ok = await Backend.changePassword(
-                  userId: widget.owner.id,
-                  currentPassword: current.text,
-                  newPassword: next.text,
+                final ok = await safeApiCall(
+                  () => Backend.changePassword(
+                    userId: widget.owner.id,
+                    currentPassword: current.text,
+                    newPassword: next.text,
+                  ),
+                  timeout: const Duration(seconds: 20),
                 );
                 if (!ctx.mounted) return;
                 if (ok) {
                   Navigator.pop(ctx);
                   if (mounted) AppFeedback.success(context, 'Password updated.');
                 } else {
-                  setSheet(() => saving = false);
                   AppFeedback.toast(
                     ctx,
                     'Current password is incorrect.',
@@ -248,9 +270,10 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                 }
               } catch (e) {
                 if (ctx.mounted) {
-                  setSheet(() => saving = false);
                   AppFeedback.error(ctx, e);
                 }
+              } finally {
+                if (ctx.mounted) setSheet(() => saving = false);
               }
             }
 
@@ -399,8 +422,14 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               tooltip: 'Change password',
             ),
             IconButton(
-              icon: const Icon(Icons.logout_rounded),
-              onPressed: _logout,
+              icon: _signingOut
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.logout_rounded),
+              onPressed: _signingOut ? null : _logout,
               tooltip: 'Sign out',
             ),
           ],
@@ -633,9 +662,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: _approvingId == reg['id']
-                      ? null
-                      : () => _approve(reg),
+                  onPressed: _approvingId != null ? null : () => _approve(reg),
                   icon: _approvingId == reg['id']
                       ? const SizedBox(
                           width: 16,

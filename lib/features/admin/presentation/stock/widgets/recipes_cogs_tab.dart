@@ -524,6 +524,7 @@ class _RecipeIngredientRow extends StatefulWidget {
 
 class _RecipeIngredientRowState extends State<_RecipeIngredientRow> {
   late final TextEditingController _ctrl;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -574,16 +575,25 @@ class _RecipeIngredientRowState extends State<_RecipeIngredientRow> {
             width: 82,
             child: TextField(
               controller: _ctrl,
+              enabled: !_busy,
               textAlign: TextAlign.right,
               style: t.mono(13, weight: FontWeight.w600),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,3}')),
               ],
-              onSubmitted: (v) {
-                final q = double.tryParse(v.trim()) ?? 0;
-                if (q > 0) widget.onUpdateQty(q);
-              },
+              onSubmitted: _busy
+                  ? null
+                  : (v) async {
+                      final q = double.tryParse(v.trim()) ?? 0;
+                      if (q <= 0 || _busy) return;
+                      setState(() => _busy = true);
+                      try {
+                        await widget.onUpdateQty(q);
+                      } finally {
+                        if (mounted) setState(() => _busy = false);
+                      }
+                    },
               decoration: t.inputDecoration(),
             ),
           ),
@@ -602,10 +612,19 @@ class _RecipeIngredientRowState extends State<_RecipeIngredientRow> {
           ),
           const SizedBox(width: 8),
           StockButton(
-            label: 'Remove',
+            label: _busy ? 'Removing…' : 'Remove',
             compact: true,
             variant: StockButtonVariant.dangerSoft,
-            onPressed: widget.onDelete,
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    try {
+                      await widget.onDelete();
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  },
           ),
         ],
       ),

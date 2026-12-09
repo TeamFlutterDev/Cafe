@@ -735,12 +735,14 @@ class _FocusableTextFieldState extends State<FocusableTextField> {
 class ScaleButton extends StatefulWidget {
   final VoidCallback? onTap;
   final bool isLoading;
+  final String loadingText;
   final Widget child;
 
   const ScaleButton({
     super.key,
     required this.onTap,
     required this.isLoading,
+    this.loadingText = 'Signing in...',
     required this.child,
   });
 
@@ -869,7 +871,7 @@ class _ScaleButtonState extends State<ScaleButton>
                             ),
                             const SizedBox(width: 12),
                             Text(
-                              'Signing in...',
+                              widget.loadingText,
                               style: GoogleFonts.outfit(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,

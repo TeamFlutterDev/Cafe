@@ -291,7 +291,11 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       if (_pickedImage != null) {
         final bytes = await _pickedImage!.readAsBytes();
         final ext = _pickedImage!.name.split('.').last;
-        currentImageUrl = await Backend.uploadItemImage(id, bytes, ext);
+        currentImageUrl = await Backend.uploadItemImage(
+          id,
+          bytes,
+          ext,
+        ).timeout(const Duration(seconds: 30));
       }
 
       final baseRate = double.tryParse(_rateController.text.trim()) ?? 0;
@@ -323,15 +327,21 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         'updated_by': user.id,
       };
 
-      await Backend.saveItemGroup(itemData);
+      await safeApiCall(
+        () => Backend.saveItemGroup(itemData),
+        timeout: const Duration(seconds: 20),
+      );
 
       // Timings are only editable once at least one exists; saving the
       // choice (even "All day" = none) keeps the links in step with the form.
       if (_timing.sessions.isNotEmpty) {
-        await Backend.setItemMenuSessions(
-          companyId: user.companyId,
-          itemId: id,
-          sessionIds: _selectedSessionIds.toList(),
+        await safeApiCall(
+          () => Backend.setItemMenuSessions(
+            companyId: user.companyId,
+            itemId: id,
+            sessionIds: _selectedSessionIds.toList(),
+          ),
+          timeout: const Duration(seconds: 20),
         );
         ref.invalidate(menuTimingProvider(user.companyId));
       }
@@ -341,19 +351,25 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       // usable in the POS (base_rate 0 ⇒ inherits the group rate).
       if (_selectedItem == null && !_createdDefaultVariant) {
         final variantId = const Uuid().v4();
-        await Backend.upsertVariant({
-          'id': variantId,
-          'item_id': id,
-          'variant_name': 'Default',
-          'base_rate': 0,
-          'is_active': true,
-          'is_available': true,
-          'is_default': true,
-          'display_order': 0,
-        });
-        await Backend.setGroupDefaultVariantPointer(
-          itemId: id,
-          variantId: variantId,
+        await safeApiCall(
+          () => Backend.upsertVariant({
+            'id': variantId,
+            'item_id': id,
+            'variant_name': 'Default',
+            'base_rate': 0,
+            'is_active': true,
+            'is_available': true,
+            'is_default': true,
+            'display_order': 0,
+          }),
+          timeout: const Duration(seconds: 20),
+        );
+        await safeApiCall(
+          () => Backend.setGroupDefaultVariantPointer(
+            itemId: id,
+            variantId: variantId,
+          ),
+          timeout: const Duration(seconds: 20),
         );
         _createdDefaultVariant = true;
       }
@@ -366,40 +382,87 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       _loadData();
     } catch (e) {
       debugPrint('Error saving item group: $e');
-      _showSnackBar('Error saving: $e', AppColors.error);
+      _showSnackBar('Error saving: ${friendlyApiError(e)}', AppColors.error);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
   Future<void> _confirmDelete(Item item) async {
+    if (_isLoading) return;
     if (!await ensureAccess(context, 'itm.delete') || !mounted) return;
-    final confirm = await showDialog<bool>(
+    final deleted = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Item Group?'),
-        content: Text(
-          'Delete "${item.itemName}" and all of its selling items? '
-          'This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: AppColors.error),
+      builder: (dialogCtx) {
+        var deleting = false;
+        String? dialogError;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => PopScope(
+            canPop: !deleting,
+            child: AlertDialog(
+              title: const Text('Delete Item Group?'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Delete "${item.itemName}" and all of its selling items? '
+                    'This cannot be undone.',
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      dialogError!,
+                      style: const TextStyle(color: AppColors.error, fontSize: 13),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: deleting ? null : () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: deleting
+                      ? null
+                      : () async {
+                          setLocal(() {
+                            deleting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await safeApiCall(
+                              () => Backend.deleteItemMaster(item.id),
+                              timeout: const Duration(seconds: 20),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setLocal(() => dialogError = friendlyApiError(e));
+                            }
+                          } finally {
+                            if (ctx.mounted) setLocal(() => deleting = false);
+                          }
+                        },
+                  child: deleting
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Delete',
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
-    if (confirm != true) return;
-    try {
-      await Backend.deleteItemMaster(item.id);
+    if (deleted == true && mounted) {
       final user = ref.read(authStateProvider).value;
       if (user != null) {
         ref.invalidate(itemGroupsProvider(user.companyId));
@@ -407,8 +470,6 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       }
       _showSnackBar('Item Group deleted', AppColors.success);
       _loadData();
-    } catch (e) {
-      _showSnackBar('Error deleting: $e', AppColors.error);
     }
   }
 
@@ -1070,7 +1131,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           message: 'Change image',
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: _pickImage,
+            onTap: _isLoading ? null : _pickImage,
             child: Stack(
               clipBehavior: Clip.none,
               children: [

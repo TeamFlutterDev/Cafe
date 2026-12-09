@@ -58,6 +58,8 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
   Map<String, double> _coverTotals = {};
   bool _loading = true;
   bool _saving = false;
+  String? _billingCoverId;
+  Object? _loadError;
   String? _sessionId;
 
   @override
@@ -69,14 +71,24 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
 
   Future<void> _load() async {
     if (_sessionId == null) {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
       return;
     }
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
     try {
-      final results = await Future.wait([
-        Backend.getCoversForSession(_sessionId!),
-        Backend.getCoverTotals(_sessionId!),
-      ]);
+      final results = await safeApiCall(
+        () => Future.wait([
+          Backend.getCoversForSession(_sessionId!),
+          Backend.getCoverTotals(_sessionId!),
+        ]),
+        timeout: const Duration(seconds: 15),
+      );
+      if (!mounted) return;
       setState(() {
         _covers = (results[0] as List<Map<String, dynamic>>)
             .map((e) => TableCover.fromJson(e))
@@ -84,8 +96,12 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
         _coverTotals = results[1] as Map<String, double>;
         _loading = false;
       });
-    } catch (_) {
-      setState(() => _loading = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e;
+        _loading = false;
+      });
     }
   }
 
@@ -95,10 +111,13 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
     try {
       if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
       final nextNumber = _covers.isEmpty ? 1 : _covers.last.coverNumber + 1;
-      final data = await Backend.createCover(
-        sessionId: _sessionId!,
-        companyId: widget.companyId,
-        coverNumber: nextNumber,
+      final data = await safeApiCall(
+        () => Backend.createCover(
+          sessionId: _sessionId!,
+          companyId: widget.companyId,
+          coverNumber: nextNumber,
+        ),
+        timeout: const Duration(seconds: 15),
       );
       if (mounted) {
         Navigator.of(context).pop(CoverSelectionResult(
@@ -122,7 +141,10 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
 
   Future<void> _billCover(TableCover cover) async {
     if (_saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _billingCoverId = cover.id;
+    });
     try {
       if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
       final total = _coverTotals[cover.id] ?? 0;
@@ -136,10 +158,13 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
       );
       if (mode == null || !mounted) return;
 
-      await Backend.checkoutCover(
-        coverId: cover.id,
-        sessionId: _sessionId!,
-        paymentMode: mode,
+      await safeApiCall(
+        () => Backend.checkoutCover(
+          coverId: cover.id,
+          sessionId: _sessionId!,
+          paymentMode: mode,
+        ),
+        timeout: const Duration(seconds: 20),
       );
       widget.parentRef.invalidate(tablesProvider(widget.companyId));
       await _load();
@@ -152,7 +177,12 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _billingCoverId = null;
+        });
+      }
     }
   }
 
@@ -239,6 +269,30 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
               padding: EdgeInsets.all(40),
               child: CircularProgressIndicator(),
             )
+          else if (_loadError != null)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    friendlyApiError(_loadError!),
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      color: AppColors.error,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
           else ...[
             ConstrainedBox(
               constraints: BoxConstraints(
@@ -266,6 +320,7 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
                           cover: cover,
                           total: _coverTotals[cover.id] ?? 0,
                           isDark: isDark,
+                          billing: _billingCoverId == cover.id,
                           onOrder: _saving ? null : () => _selectCover(cover),
                           onBill: _saving ? null : () => _billCover(cover),
                         )),
@@ -345,6 +400,7 @@ class _CoverCard extends StatelessWidget {
   final double total;
   final bool isDark;
   final bool isBilled;
+  final bool billing;
   final VoidCallback? onOrder;
   final VoidCallback? onBill;
 
@@ -353,6 +409,7 @@ class _CoverCard extends StatelessWidget {
     required this.total,
     required this.isDark,
     this.isBilled = false,
+    this.billing = false,
     this.onOrder,
     this.onBill,
   });
@@ -457,14 +514,23 @@ class _CoverCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text(
-                  'Bill',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.success,
-                  ),
-                ),
+                child: billing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.success,
+                        ),
+                      )
+                    : Text(
+                        'Bill',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.success,
+                        ),
+                      ),
               ),
           ],
         ],

@@ -67,7 +67,7 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
       final results = await Future.wait([
         Backend.getMenuSessions(companyId),
         Backend.getItemMenuSessions(companyId),
-      ]);
+      ]).timeout(const Duration(seconds: 20));
       final links = <String, Set<String>>{};
       for (final r in results[1]) {
         (links[r['item_id'] as String] ??= {}).add(
@@ -83,7 +83,7 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
         ).sessions;
         _links = links;
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         if (isMissingTableError(e)) {
@@ -107,11 +107,14 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
       if (!await ensureAccess(context, 'mt.edit') || !mounted) return false;
       final companyId = _companyId;
       if (companyId == null) return false;
-      await Backend.saveMenuSession(s.toJson());
+      await safeApiCall(
+        () => Backend.saveMenuSession(s.toJson()),
+        timeout: const Duration(seconds: 20),
+      );
       ref.invalidate(menuTimingProvider(companyId));
       if (mounted) AppFeedback.success(context, 'Timing “${s.name}” saved');
       return true;
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (mounted) AppFeedback.error(context, e);
       return false;
     } finally {

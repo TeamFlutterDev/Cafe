@@ -143,11 +143,12 @@ Future<List<Map<String, dynamic>>> _run(
   MySQLConnection c,
   String sql,
   Map<String, dynamic>? params,
+  Duration timeout,
 ) async {
   final p = params == null
       ? null
       : {for (final e in params.entries) e.key: normalizeParam(e.value)};
-  final result = await c.execute(sql, p);
+  final result = await c.execute(sql, p).timeout(timeout);
   return _toMaps(result);
 }
 
@@ -155,31 +156,33 @@ Future<int> _runExec(
   MySQLConnection c,
   String sql,
   Map<String, dynamic>? params,
+  Duration timeout,
 ) async {
   final p = params == null
       ? null
       : {for (final e in params.entries) e.key: normalizeParam(e.value)};
-  final result = await c.execute(sql, p);
+  final result = await c.execute(sql, p).timeout(timeout);
   return result.affectedRows.toInt();
 }
 
 class _TxRunner implements SqlRunner {
-  _TxRunner(this._c);
+  _TxRunner(this._c, this._timeout);
   final MySQLConnection _c;
+  final Duration _timeout;
 
   @override
   Future<List<Map<String, dynamic>>> rows(String sql, [Map<String, dynamic>? params]) =>
-      _run(_c, sql, params);
+      _run(_c, sql, params, _timeout);
 
   @override
   Future<Map<String, dynamic>?> one(String sql, [Map<String, dynamic>? params]) async {
-    final r = await _run(_c, sql, params);
+    final r = await _run(_c, sql, params, _timeout);
     return r.isEmpty ? null : r.first;
   }
 
   @override
   Future<int> exec(String sql, [Map<String, dynamic>? params]) =>
-      _runExec(_c, sql, params);
+      _runExec(_c, sql, params, _timeout);
 }
 
 class LocalDb implements SqlRunner {
@@ -187,11 +190,13 @@ class LocalDb implements SqlRunner {
     this.config, {
     this.poolSize = 6,
     this.connectTimeout = const Duration(seconds: 8),
+    this.queryTimeout = const Duration(seconds: 15),
   });
 
   final LocalDbConfig config;
   final int poolSize;
   final Duration connectTimeout;
+  final Duration queryTimeout;
 
   final List<MySQLConnection> _idle = [];
   final Queue<Completer<MySQLConnection>> _waiters = Queue();
@@ -199,8 +204,9 @@ class LocalDb implements SqlRunner {
   bool _closed = false;
 
   Future<MySQLConnection> _connect() async {
+    MySQLConnection? c;
     try {
-      final c = await MySQLConnection.createConnection(
+      c = await MySQLConnection.createConnection(
         host: config.host,
         port: config.port,
         userName: config.user,
@@ -210,12 +216,14 @@ class LocalDb implements SqlRunner {
       );
       await c.connect(timeoutMs: connectTimeout.inMilliseconds);
       // All times are stored and read as UTC.
-      await c.execute("SET time_zone = '+00:00'");
-      await c.execute('SET NAMES utf8mb4');
+      await c.execute("SET time_zone = '+00:00'").timeout(connectTimeout);
+      await c.execute('SET NAMES utf8mb4').timeout(connectTimeout);
       return c;
     } on MySQLServerException catch (e) {
+      if (c != null) unawaited(c.close().catchError((Object _) {}));
       throw LocalDbException(_serverMessage(e), cause: e);
     } on Object catch (e) {
+      if (c != null) unawaited(c.close().catchError((Object _) {}));
       throw LocalDbException(_friendly(e), cause: e);
     }
   }
@@ -238,7 +246,20 @@ class LocalDb implements SqlRunner {
     }
     final waiter = Completer<MySQLConnection>();
     _waiters.add(waiter);
-    return waiter.future;
+    try {
+      return await waiter.future.timeout(queryTimeout);
+    } on TimeoutException catch (e) {
+      _waiters.remove(waiter);
+      throw LocalDbException(_friendly(e), cause: e);
+    }
+  }
+
+  Completer<MySQLConnection>? _nextActiveWaiter() {
+    while (_waiters.isNotEmpty) {
+      final w = _waiters.removeFirst();
+      if (!w.isCompleted) return w;
+    }
+    return null;
   }
 
   void _release(MySQLConnection c, {bool broken = false}) {
@@ -246,18 +267,31 @@ class LocalDb implements SqlRunner {
       _open--;
       unawaited(c.close().catchError((Object _) {}));
       // Let a waiter try again with a fresh connection.
-      if (_waiters.isNotEmpty) {
-        final w = _waiters.removeFirst();
+      final w = _nextActiveWaiter();
+      if (w != null) {
         _open++;
-        _connect().then(w.complete, onError: (Object e) {
+        _connect().then((fresh) {
+          if (w.isCompleted) {
+            // Waiter timed out while connecting; keep or discard cleanly.
+            if (!_closed && fresh.connected && _idle.length < poolSize) {
+              _idle.add(fresh);
+            } else {
+              _open--;
+              unawaited(fresh.close().catchError((Object _) {}));
+            }
+          } else {
+            w.complete(fresh);
+          }
+        }, onError: (Object e) {
           _open--;
-          w.completeError(e);
+          if (!w.isCompleted) w.completeError(e);
         });
       }
       return;
     }
-    if (_waiters.isNotEmpty) {
-      _waiters.removeFirst().complete(c);
+    final w = _nextActiveWaiter();
+    if (w != null) {
+      w.complete(c);
     } else {
       _idle.add(c);
     }
@@ -290,7 +324,7 @@ class LocalDb implements SqlRunner {
 
   @override
   Future<List<Map<String, dynamic>>> rows(String sql, [Map<String, dynamic>? params]) =>
-      _with((c) => _run(c, sql, params));
+      _with((c) => _run(c, sql, params, queryTimeout));
 
   @override
   Future<Map<String, dynamic>?> one(String sql, [Map<String, dynamic>? params]) async {
@@ -300,7 +334,7 @@ class LocalDb implements SqlRunner {
 
   @override
   Future<int> exec(String sql, [Map<String, dynamic>? params]) =>
-      _with((c) => _runExec(c, sql, params));
+      _with((c) => _runExec(c, sql, params, queryTimeout));
 
   /// Runs [action] as one transaction: everything inside is saved together,
   /// or — if anything throws — none of it is.
@@ -309,11 +343,21 @@ class LocalDb implements SqlRunner {
   /// break a deadlock. That one was fully undone, so [action] is simply run
   /// again: it must not change anything outside the database.
   Future<T> transaction<T>(Future<T> Function(SqlRunner tx) action) async {
+    final txTimeout = queryTimeout * 2;
+    final elapsed = Stopwatch()..start();
     for (var attempt = 1; ; attempt++) {
       try {
-        return await _with((c) => c.transactional((conn) => action(_TxRunner(conn))));
+        return await _with(
+          (c) => c
+              .transactional((conn) => action(_TxRunner(conn, queryTimeout)))
+              .timeout(txTimeout),
+        );
       } on LocalDbException catch (e) {
-        if (attempt >= _maxAttempts || !_isLockConflict(e.cause)) rethrow;
+        if (attempt >= _maxAttempts ||
+            elapsed.elapsed >= _maxRetryWindow ||
+            !_isLockConflict(e.cause)) {
+          rethrow;
+        }
         // Wait a little, differently each time, so they don't collide again.
         await Future<void>.delayed(
           Duration(milliseconds: 20 * attempt + _jitter.nextInt(30)),
@@ -323,6 +367,7 @@ class LocalDb implements SqlRunner {
   }
 
   static const _maxAttempts = 8;
+  static const _maxRetryWindow = Duration(seconds: 20);
   static final _jitter = Random();
 
   /// 1213 = deadlock, 1205 = waited too long for a lock.

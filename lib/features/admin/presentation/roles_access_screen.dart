@@ -168,8 +168,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
     setState(() => _saving = true);
     try {
       if (!await ensureAccess(context, 'usr.access') || !mounted) return false;
-      await write();
-      await write();
+      await safeApiCall(write, timeout: const Duration(seconds: 20));
       if (mounted) _say(done);
       return true;
     } catch (e) {

@@ -455,9 +455,11 @@ class SyncEngine {
   bool _schemaCheckedOnline = false;
   int? _serverSchemaVersion;
   bool _disposed = false;
+  Object? _lastSyncError;
 
   bool get isOffline => _offline;
   bool get hasSchemaMismatch => _schemaMismatch;
+  Object? get lastSyncError => _lastSyncError;
 
   void startPeriodic({Duration interval = const Duration(seconds: 45)}) {
     _timer?.cancel();
@@ -578,6 +580,8 @@ class SyncEngine {
     await syncNow();
   }
 
+  static const _preWriteCheckTimeout = Duration(seconds: 3);
+
   /// Pulls any open session (plus its active covers, open bills & items) for
   /// [tableId] directly into SQLite when SQLite does not yet see one.
   Future<bool> ensureOpenTableSynced(String companyId, String tableId) async {
@@ -588,7 +592,9 @@ class SyncEngine {
     if (localOpen != null) return true;
     if (_offline) return false;
     try {
-      final bundle = await remote.fetchOpenTableBundle(companyId, tableId);
+      final bundle = await remote
+          .fetchOpenTableBundle(companyId, tableId)
+          .timeout(_preWriteCheckTimeout);
       if (bundle == null) return false;
       await _saveOpenTableBundle(bundle);
       return true;
@@ -610,7 +616,9 @@ class SyncEngine {
     if (local != null) return true;
     if (_offline) return false;
     try {
-      final cov = await remote.fetchCoverByNumber(sessionId, coverNumber);
+      final cov = await remote
+          .fetchCoverByNumber(sessionId, coverNumber)
+          .timeout(_preWriteCheckTimeout);
       if (cov == null) return false;
       final protectedIds = await store.lockedOutboxRecordIds();
       final id = cov['id'];
@@ -641,7 +649,9 @@ class SyncEngine {
       }
       if (protectedIds.contains(cid)) continue;
       try {
-        final bundle = await remote.fetchOpenBillBundleForCover(cid);
+        final bundle = await remote
+            .fetchOpenBillBundleForCover(cid)
+            .timeout(_preWriteCheckTimeout);
         if (bundle == null) {
           throw Exception('Bill already settled on another device.');
         }
@@ -751,6 +761,7 @@ class SyncEngine {
   }
 
   Future<void> _runSync() async {
+    _lastSyncError = null;
     await refreshSnapshot(syncing: true);
     try {
       if (!await _checkSchemaVersion(force: true)) return;
@@ -774,6 +785,7 @@ class SyncEngine {
         _offline = true;
         _schemaCheckedOnline = false;
       } else {
+        _lastSyncError = e;
         debugPrint('Sync error: $e');
       }
     } finally {
