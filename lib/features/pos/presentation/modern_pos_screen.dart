@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +86,18 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   final ValueNotifier<String?> _processingPayment = ValueNotifier<String?>(
     null,
   );
+
+  // Memoized catalog & visible-grid cache so cart +/- taps don't re-sort 400+ items.
+  List<Item>? _cachedSourceItems;
+  List<ItemCategory>? _cachedCategories;
+  List<Item>? _cachedAllGroups;
+  Map<String, Color>? _cachedAllGroupColors;
+  String? _cachedFilterKey;
+  List<Item>? _cachedTimingGroups;
+  Map<String, Color>? _cachedTimingGroupColors;
+  List<PosSellableEntry>? _cachedVisibleEntries;
+  Map<String, int>? _cachedGroupCounts;
+  int _cachedTotalDietCount = 0;
 
   // Voice AI state
   final SpeechToText _speechToText = SpeechToText();
@@ -464,24 +477,80 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             final masterCategories =
                 ref.watch(itemCategoriesProvider(user.companyId)).value ??
                 const <ItemCategory>[];
-            final allGroups = itemGroupsAsync.value == null
-                ? const <Item>[]
-                : _activeGroups(
-                    itemGroupsAsync.value!,
-                    categories: masterCategories,
-                  );
-            final timingGroups = (timing.isConfigured && _searchQuery.isEmpty)
-                ? allGroups.where((g) => timing.showsInGrid(g.id)).toList()
-                : allGroups;
-            final groupColors = _groupCategoryColors(
-              timingGroups,
-              masterCategories,
-            );
-            final visibleEntries = _visibleEntries(
-              timingGroups,
-              allGroups,
-              timing,
-            );
+            final sourceItems = itemGroupsAsync.value;
+            final List<Item> allGroups;
+            if (sourceItems == null) {
+              allGroups = const <Item>[];
+            } else if (identical(sourceItems, _cachedSourceItems) &&
+                identical(masterCategories, _cachedCategories)) {
+              allGroups = _cachedAllGroups!;
+            } else {
+              _cachedSourceItems = sourceItems;
+              _cachedCategories = masterCategories;
+              allGroups = _cachedAllGroups = _activeGroups(
+                sourceItems,
+                categories: masterCategories,
+              );
+              _cachedAllGroupColors = _groupCategoryColors(
+                allGroups,
+                masterCategories,
+              );
+              _cachedFilterKey = null;
+            }
+
+            final activeTimingIds = timing.isConfigured
+                ? timing.timing.activeAt(timing.now).map((s) => s.id).join(',')
+                : '';
+            final filterKey =
+                '${_searchQuery.trim()}|$_groupView|$_selectedGroupId|$_dietFilter|'
+                '${timing.isConfigured}|${timing.isShowingAll}|${timing.pickedSessionId}|$activeTimingIds';
+            final List<Item> timingGroups;
+            final Map<String, Color> groupColors;
+            final List<PosSellableEntry> visibleEntries;
+            final Map<String, int> groupCounts;
+            final int totalDietCount;
+
+            if (sourceItems != null && _cachedFilterKey == filterKey) {
+              timingGroups = _cachedTimingGroups!;
+              groupColors = _cachedTimingGroupColors!;
+              visibleEntries = _cachedVisibleEntries!;
+              groupCounts = _cachedGroupCounts!;
+              totalDietCount = _cachedTotalDietCount;
+            } else {
+              timingGroups = (timing.isConfigured && _searchQuery.isEmpty)
+                  ? allGroups.where((g) => timing.showsInGrid(g.id)).toList()
+                  : allGroups;
+              final allColors = _cachedAllGroupColors ?? const <String, Color>{};
+              groupColors = {
+                for (final g in timingGroups)
+                  if (allColors.containsKey(g.id)) g.id: allColors[g.id]!,
+              };
+              visibleEntries = _visibleEntries(
+                timingGroups,
+                allGroups,
+                timing,
+              );
+              final counts = <String, int>{};
+              var dietTotal = 0;
+              for (final g in timingGroups) {
+                final count = _entriesForGroup(
+                  g,
+                  timing,
+                ).where((e) => _matchesDiet(e.foodType)).length;
+                counts[g.id] = count;
+                dietTotal += count;
+              }
+              groupCounts = counts;
+              totalDietCount = dietTotal;
+              if (sourceItems != null) {
+                _cachedFilterKey = filterKey;
+                _cachedTimingGroups = timingGroups;
+                _cachedTimingGroupColors = groupColors;
+                _cachedVisibleEntries = visibleEntries;
+                _cachedGroupCounts = groupCounts;
+                _cachedTotalDietCount = totalDietCount;
+              }
+            }
 
             return Scaffold(
               key: _scaffoldKey,
@@ -522,6 +591,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   allGroups: allGroups,
                   timingGroups: timingGroups,
                   groupColors: groupColors,
+                  groupCounts: groupCounts,
+                  totalDietCount: totalDietCount,
                   visibleEntries: visibleEntries,
                   timing: timing,
                   cart: cart,
@@ -574,6 +645,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required List<Item> allGroups,
     required List<Item> timingGroups,
     required Map<String, Color> groupColors,
+    required Map<String, int> groupCounts,
+    required int totalDietCount,
     required List<PosSellableEntry> visibleEntries,
     required MenuTimingView timing,
     required List<CartItem> cart,
@@ -582,17 +655,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required bool isTablet,
     required bool desktopCart,
   }) {
-    final groupCounts = <String, int>{};
-    var totalDietCount = 0;
-    for (final g in timingGroups) {
-      final count = _entriesForGroup(
-        g,
-        timing,
-      ).where((e) => _matchesDiet(e.foodType)).length;
-      groupCounts[g.id] = count;
-      totalDietCount += count;
-    }
-
     // Reset selected group if switching timing hid it
     if (_selectedGroupId != null &&
         !timingGroups.any((g) => g.id == _selectedGroupId)) {
@@ -844,6 +906,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     PosGridDensity density,
   ) {
     final searching = _searchQuery.trim().isNotEmpty;
+    final cartQtyByKey = <String, int>{};
+    for (final ci in cart) {
+      final key = '${ci.item.id}:${ci.variant?.id ?? 'default'}';
+      cartQtyByKey[key] = (cartQtyByKey[key] ?? 0) + ci.qty;
+    }
     final delegate = switch (density) {
       PosGridDensity.photo => const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 175,
@@ -868,18 +935,13 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
 
     return GridView.builder(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       padding: _gridPadding(cart),
       gridDelegate: delegate,
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
-        final qty = cart
-            .where(
-              (ci) =>
-                  ci.item.id == entry.item.id &&
-                  ci.variant?.id == entry.variant?.id,
-            )
-            .fold<int>(0, (s, ci) => s + ci.qty);
+        final qty = cartQtyByKey[entry.key] ?? 0;
         final isEnterTarget = searching && index == 0;
 
         if (density == PosGridDensity.textOnly) {

@@ -1291,5 +1291,62 @@ void main() {
         );
       },
     );
+
+    test(
+      'SQLite secondary indexes exist, upserts update cleanly, and SyncEngine skips unchanged full-replace tables',
+      () async {
+        final indexes = await offlineDb.rows(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'ix_%'",
+        );
+        final idxNames = {for (final r in indexes) r['name'] as String};
+        expect(
+          idxNames,
+          containsAll([
+            'ix_item_company_order',
+            'ix_variant_item_order',
+            'ix_bill_company_date',
+            'ix_bi_bill',
+            'ix_media_owner',
+          ]),
+        );
+
+        // Single-statement ON CONFLICT upsert updates existing row cleanly.
+        await offlineDb.save('item_master', {
+          'id': 'itm-upsert',
+          'company_id': 'comp-1',
+          'item_code': 'U1',
+          'item_name': 'Old Name',
+          'base_rate': 50.0,
+        }, upsert: true);
+        await offlineDb.save('item_master', {
+          'id': 'itm-upsert',
+          'company_id': 'comp-1',
+          'item_code': 'U1',
+          'item_name': 'New Name',
+          'base_rate': 60.0,
+        }, upsert: true);
+        final updated = await offlineDb.one(
+          'SELECT item_name, base_rate FROM item_master WHERE id = :id',
+          {'id': 'itm-upsert'},
+        );
+        expect(updated!['item_name'], 'New Name');
+        expect(updated['base_rate'], 60.0);
+
+        // SyncEngine bumps masterVersion when a master row arrives, and does
+        // NOT bump it again on unchanged full-replace tables (printer_route).
+        remote.putServerRow('printer_route', 'k1', {
+          'company_id': 'comp-1',
+          'category_key': 'beverages',
+          'printer_id': 'p1',
+        });
+        await engine.syncNow();
+        final vAfterFirst = engine.masterVersion.value;
+        expect(vAfterFirst, greaterThan(0));
+
+        remote.advanceClock(const Duration(seconds: 10));
+        await engine.syncNow();
+        expect(engine.masterVersion.value, vAfterFirst);
+      },
+    );
   });
 }

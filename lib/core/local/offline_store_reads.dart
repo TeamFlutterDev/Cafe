@@ -159,12 +159,16 @@ mixin OfflineStoreReads on OfflineStoreBase {
       'SELECT * FROM item_master WHERE company_id = :c ORDER BY $orderBy',
       {'c': cid},
     );
+    if (items.isEmpty) return const [];
     final hsns = {
       for (final h in await getCompanyHsns(cid)) h['id'] as String: h,
     };
-    final variants = await rowsIn(
-      'SELECT * FROM item_variant WHERE item_id IN ({in}) ORDER BY display_order, variant_name',
-      [for (final i in items) i['id'] as String],
+    final variants = await db.rows(
+      'SELECT v.* FROM item_variant v '
+      'JOIN item_master i ON i.id = v.item_id '
+      'WHERE i.company_id = :c '
+      'ORDER BY v.display_order, v.variant_name',
+      {'c': cid},
     );
     final byItem = <String, List<Map<String, dynamic>>>{};
     for (final v in variants) {
@@ -434,32 +438,36 @@ mixin OfflineStoreReads on OfflineStoreBase {
       {'c': cid, 'a': ?startDate, 'b': ?endDate},
     );
     if (bills.isEmpty) return const [];
+    final billIds = [for (final b in bills) b['id'] as String];
+    final sessionIds = [
+      for (final b in bills)
+        if (b['table_session_id'] != null) b['table_session_id'] as String,
+    ];
+    final coverIds = [
+      for (final b in bills)
+        if (b['cover_id'] != null) b['cover_id'] as String,
+    ];
+    final fetched = await Future.wait([
+      rowsIn('SELECT * FROM bill_item WHERE bill_id IN ({in})', billIds),
+      rowsIn(
+        'SELECT s.id, t.table_number FROM table_session s '
+        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
+        sessionIds,
+      ),
+      rowsIn(
+        'SELECT id, cover_number, label FROM table_cover WHERE id IN ({in})',
+        coverIds,
+      ),
+    ]);
     final items = <String, List<Map<String, dynamic>>>{};
-    for (final i in await rowsIn(
-      'SELECT * FROM bill_item WHERE bill_id IN ({in})',
-      [for (final b in bills) b['id'] as String],
-    )) {
+    for (final i in fetched[0]) {
       (items[i['bill_id'] as String] ??= []).add(i);
     }
     final tables = {
-      for (final r in await rowsIn(
-        'SELECT s.id, t.table_number FROM table_session s '
-        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
-        [
-          for (final b in bills)
-            if (b['table_session_id'] != null) b['table_session_id'] as String,
-        ],
-      ))
-        r['id'] as String: r['table_number'],
+      for (final r in fetched[1]) r['id'] as String: r['table_number'],
     };
     final covers = {
-      for (final r in await rowsIn(
-        'SELECT id, cover_number, label FROM table_cover WHERE id IN ({in})',
-        [
-          for (final b in bills)
-            if (b['cover_id'] != null) b['cover_id'] as String,
-        ],
-      ))
+      for (final r in fetched[2])
         r['id'] as String: {'cover_number': r['cover_number'], 'label': r['label']},
     };
     return [
@@ -523,10 +531,20 @@ mixin OfflineStoreReads on OfflineStoreBase {
   Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
     String cid, {
     List<String> variantIds = const [],
-  }) => rowsIn(
-    'SELECT * FROM variant_recipe WHERE item_variant_id IN ({in})',
-    variantIds,
-  );
+  }) {
+    if (variantIds.isNotEmpty) {
+      return rowsIn(
+        'SELECT * FROM variant_recipe WHERE item_variant_id IN ({in})',
+        variantIds,
+      );
+    }
+    return db.rows(
+      'SELECT vr.* FROM variant_recipe vr '
+      'JOIN raw_material rm ON rm.id = vr.raw_material_id '
+      'WHERE rm.company_id = :c',
+      {'c': cid},
+    );
+  }
 
   Future<int> countRecipeLinesUsingMaterial(String rawMaterialId) async {
     final row = await db.one(

@@ -185,7 +185,7 @@ class _TxRunner implements SqlRunner {
 class LocalDb implements SqlRunner {
   LocalDb(
     this.config, {
-    this.poolSize = 3,
+    this.poolSize = 6,
     this.connectTimeout = const Duration(seconds: 8),
   });
 
@@ -368,32 +368,32 @@ class LocalDb implements SqlRunner {
     if (unknown.isNotEmpty) noteUnknown(table, unknown);
     if (known.isEmpty) return;
 
+    final keys = known.keys.toList();
+    final colsSql = keys.map((k) => '`$k`').join(', ');
+    final valsSql = keys.map((k) => ':$k').join(', ');
+
     if (upsert) {
       final pk = await primaryKey(table, via: runner);
       if (pk.isNotEmpty && pk.every(known.containsKey)) {
-        final exists = await runner.one(
-          'SELECT 1 AS x FROM `$table` WHERE ${pk.map((k) => '`$k` = :pk_$k').join(' AND ')} LIMIT 1',
-          {for (final k in pk) 'pk_$k': known[k]},
-        );
-        if (exists != null) {
-          final changing = known.keys.where((k) => !pk.contains(k)).toList();
-          if (changing.isEmpty) return;
+        final changing = keys.where((k) => !pk.contains(k)).toList();
+        if (changing.isEmpty) {
           await runner.exec(
-            'UPDATE `$table` SET ${changing.map((k) => '`$k` = :set_$k').join(', ')} '
-            'WHERE ${pk.map((k) => '`$k` = :pk_$k').join(' AND ')}',
-            {
-              for (final k in changing) 'set_$k': known[k],
-              for (final k in pk) 'pk_$k': known[k],
-            },
+            'INSERT IGNORE INTO `$table` ($colsSql) VALUES ($valsSql)',
+            known,
           );
           return;
         }
+        final updates = changing.map((k) => '`$k` = VALUES(`$k`)').join(', ');
+        await runner.exec(
+          'INSERT INTO `$table` ($colsSql) VALUES ($valsSql) '
+          'ON DUPLICATE KEY UPDATE $updates',
+          known,
+        );
+        return;
       }
     }
-    final keys = known.keys.toList();
     await runner.exec(
-      'INSERT INTO `$table` (${keys.map((k) => '`$k`').join(', ')}) '
-      'VALUES (${keys.map((k) => ':$k').join(', ')})',
+      'INSERT INTO `$table` ($colsSql) VALUES ($valsSql)',
       known,
     );
   }

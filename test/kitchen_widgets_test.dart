@@ -128,6 +128,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kitchen Pass & KOT Monitor'), findsOneWidget);
+
+    // Defaults to Queued tab (only KOT-102 is pending), with Queued first and All Tickets last.
+    expect(find.text('KOT-102'), findsOneWidget);
+    expect(find.text('KOT-101'), findsNothing);
+    expect(find.text('KOT-103'), findsNothing);
+    final queuedX = tester.getTopLeft(find.text('Queued')).dx;
+    final onFireX = tester.getTopLeft(find.text('On Fire')).dx;
+    final readyX = tester.getTopLeft(find.text('Ready / Pass')).dx;
+    final allX = tester.getTopLeft(find.text('All Tickets')).dx;
+    expect(queuedX, lessThan(onFireX));
+    expect(onFireX, lessThan(readyX));
+    expect(readyX, lessThan(allX));
+
+    // Tap All Tickets to view all active KOTs
+    await tester.tap(find.text('All Tickets'));
+    await tester.pumpAndSettle();
+
     expect(find.text('KOT-101'), findsOneWidget);
     expect(find.text('KOT-102'), findsOneWidget);
     expect(find.text('KOT-103'), findsOneWidget);
@@ -223,7 +240,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kitchen Pass & KOT Monitor'), findsOneWidget);
-    expect(find.text('KOT-101'), findsOneWidget);
+    expect(find.text('KOT-102'), findsOneWidget);
+    expect(find.text('KOT-101'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

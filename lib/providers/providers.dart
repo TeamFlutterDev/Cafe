@@ -21,6 +21,8 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
   // The last_login this device recorded at sign-in. If the server's last_login
   // later differs, someone signed in elsewhere and this device is stale.
   static const _lastLoginKey = 'session_last_login';
+  DateTime? _lastPermissionSyncAt;
+  static const _permissionSyncInterval = Duration(minutes: 2);
 
   @override
   AsyncValue<UserProfile?> build() {
@@ -76,6 +78,7 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
 
       await ref.read(accessProvider.notifier).clear();
       await _syncPermissions(profile);
+      _lastPermissionSyncAt = DateTime.now();
       state = AsyncValue.data(profile);
     } catch (e, st) {
       state = AsyncValue.error(e.toString(), st);
@@ -152,8 +155,14 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
       await signOut(clearRemote: clearRemote);
       ref.read(sessionKickProvider.notifier).set(reason);
     } else {
-      // Role or access changes made by an admin apply without a new sign-in.
-      await _syncPermissions(user);
+      // Role or access changes made by an admin apply without a new sign-in,
+      // throttled so we don't re-fetch roles + overrides every 20 seconds.
+      final now = DateTime.now();
+      if (_lastPermissionSyncAt == null ||
+          now.difference(_lastPermissionSyncAt!) >= _permissionSyncInterval) {
+        _lastPermissionSyncAt = now;
+        await _syncPermissions(user);
+      }
     }
   }
 
@@ -319,13 +328,17 @@ final itemGroupsProvider = FutureProvider.family<List<Item>, String>((
   return res.map((e) => Item.fromJson(e)).toList();
 });
 
-// ─── ALL ITEMS ───────────────────────────────────────────
+// ─── ALL ITEMS (derived from itemGroupsProvider) ─────────
+// Shares the single catalog fetch from [itemGroupsProvider] so POS, Tables,
+// Bills, Inventory and Voice AI never download the 400+ item catalog twice.
 final allItemsProvider = FutureProvider.family<List<Item>, String>((
   ref,
   companyId,
 ) async {
-  final res = await Backend.getAllItems(companyId);
-  return res.map((e) => Item.fromJson(e)).toList();
+  final groups = await ref.watch(itemGroupsProvider(companyId).future);
+  final sorted = [...groups]
+    ..sort((a, b) => a.itemName.toLowerCase().compareTo(b.itemName.toLowerCase()));
+  return sorted;
 });
 
 // ─── MENU TIMINGS (Morning / Afternoon / Night) ──────────

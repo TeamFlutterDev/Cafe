@@ -23,7 +23,17 @@ mixin LocalInventoryApi on LocalBackendBase {
   Future<List<Map<String, dynamic>>> getAllRecipesForCompany(
     String companyId, {
     List<String> variantIds = const [],
-  }) => rowsIn('SELECT * FROM variant_recipe WHERE item_variant_id IN ({in})', variantIds);
+  }) {
+    if (variantIds.isNotEmpty) {
+      return rowsIn('SELECT * FROM variant_recipe WHERE item_variant_id IN ({in})', variantIds);
+    }
+    return db.rows(
+      'SELECT vr.* FROM variant_recipe vr '
+      'JOIN raw_material rm ON rm.id = vr.raw_material_id '
+      'WHERE rm.company_id = :c',
+      {'c': companyId},
+    );
+  }
 
   Future<void> upsertRecipeLine(Map<String, dynamic> data) =>
       db.transaction((tx) async {

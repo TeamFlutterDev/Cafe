@@ -102,6 +102,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
   Future<void> _pickImage() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
       imageQuality: 80,
     );
     if (picked == null) return;

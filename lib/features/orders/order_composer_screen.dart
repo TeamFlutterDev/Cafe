@@ -18,6 +18,7 @@ import 'package:cafe/features/printing/receipt_layouts.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -118,6 +119,17 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   late bool _editingSent =
       widget.startInEditSent && widget.sent.isNotEmpty && widget.canEditSent;
   final Map<String, int> _editedSentQty = {};
+
+  // Memoized flattened menu & category counts so tapping a dish doesn't
+  // re-flatten and re-filter 400+ items/variants on every cart update.
+  List<Item>? _cachedMenuItems;
+  List<ItemCategory>? _cachedMasterCategories;
+  List<String>? _cachedCatNames;
+  Map<String, Color>? _cachedCatColors;
+  List<(Item, ItemVariant?)>? _cachedAllEntries;
+  Map<String?, int>? _cachedCatCounts;
+  String? _cachedVisibleKey;
+  List<(Item, ItemVariant?)>? _cachedVisibleEntries;
 
   SentItemDiff get _sentDiff => diffSentLines(widget.sent, _editedSentQty);
 
@@ -445,8 +457,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => NetworkErrorView(
                   error: e,
-                  onRetry: () =>
-                      ref.invalidate(allItemsProvider(widget.companyId)),
+                  onRetry: () {
+                    ref.invalidate(itemGroupsProvider(widget.companyId));
+                    ref.invalidate(allItemsProvider(widget.companyId));
+                  },
                 ),
               ),
             ),
@@ -461,64 +475,106 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final masterCategories =
         ref.watch(itemCategoriesProvider(widget.companyId)).value ??
         const <ItemCategory>[];
-    final orderedCats = orderMenuCategories(
-      masterCategories: masterCategories,
-      items: [
-        for (final i in items)
-          (categoryId: i.categoryId, sectionLabel: i.sectionLabel),
-      ],
-    );
-    final categories = orderedCats.names;
-    final categoryColors = <String, Color>{
-      for (final e in orderedCats.colors.entries)
-        if (parseMasterHexColor(e.value) != null)
-          e.key: Color(parseMasterHexColor(e.value)!),
-    };
-    final masterById = {for (final c in masterCategories) c.id: c};
-    final masterByKey = {
-      for (final c in masterCategories) c.name.trim().toLowerCase(): c,
-    };
-    String? categoryOf(Item item) {
-      final master =
-          (item.categoryId != null ? masterById[item.categoryId!] : null) ??
-          (item.sectionLabel != null
-              ? masterByKey[item.sectionLabel!.trim().toLowerCase()]
-              : null);
-      if (master != null) return master.name;
-      final label = item.sectionLabel?.trim();
-      return (label == null || label.isEmpty) ? null : label;
+
+    if (!identical(items, _cachedMenuItems) ||
+        !identical(masterCategories, _cachedMasterCategories)) {
+      _cachedMenuItems = items;
+      _cachedMasterCategories = masterCategories;
+      final orderedCats = orderMenuCategories(
+        masterCategories: masterCategories,
+        items: [
+          for (final i in items)
+            (categoryId: i.categoryId, sectionLabel: i.sectionLabel),
+        ],
+      );
+      _cachedCatNames = orderedCats.names;
+      _cachedCatColors = {
+        for (final e in orderedCats.colors.entries)
+          if (parseMasterHexColor(e.value) != null)
+            e.key: Color(parseMasterHexColor(e.value)!),
+      };
+      final masterById = {for (final c in masterCategories) c.id: c};
+      final masterByKey = {
+        for (final c in masterCategories) c.name.trim().toLowerCase(): c,
+      };
+      String? categoryOf(Item item) {
+        final master =
+            (item.categoryId != null ? masterById[item.categoryId!] : null) ??
+            (item.sectionLabel != null
+                ? masterByKey[item.sectionLabel!.trim().toLowerCase()]
+                : null);
+        if (master != null) return master.name;
+        final label = item.sectionLabel?.trim();
+        return (label == null || label.isEmpty) ? null : label;
+      }
+
+      // Each variant is its own tile.
+      final all = <(Item, ItemVariant?)>[
+        for (final item in items)
+          if (!item.hasVariants || item.variants.isEmpty)
+            (item, null)
+          else
+            for (final v in item.variants) (item, v),
+      ];
+      final counts = <String?, int>{null: all.length};
+      for (final (item, _) in all) {
+        final label = categoryOf(item);
+        if (label != null) counts[label] = (counts[label] ?? 0) + 1;
+      }
+      _cachedAllEntries = all;
+      _cachedCatCounts = counts;
+      _cachedVisibleKey = null;
     }
 
-    // Each variant is its own tile.
-    final all = <(Item, ItemVariant?)>[
-      for (final item in items)
-        if (!item.hasVariants || item.variants.isEmpty)
-          (item, null)
-        else
-          for (final v in item.variants) (item, v),
-    ];
+    final categories = _cachedCatNames!;
+    final categoryColors = _cachedCatColors!;
+    final all = _cachedAllEntries!;
+    final counts = _cachedCatCounts!;
     final query = _search.text.trim().toLowerCase();
-    final visible = all.where((e) {
-      final (item, variant) = e;
-      // A search looks in every category.
-      if (query.isEmpty && _category != null) {
-        final itemCat = categoryOf(item);
-        if (itemCat?.toLowerCase() != _category!.toLowerCase()) {
-          return false;
-        }
-      }
-      // Menu timings: list only the running timing's items plus all-day
-      // items; search still finds everything.
-      if (query.isEmpty && !timing.showsInGrid(item.id)) return false;
-      return query.isEmpty ||
-          item.itemName.toLowerCase().contains(query) ||
-          (variant?.variantName.toLowerCase().contains(query) ?? false);
-    }).toList();
+    final activeTimingIds = timing.isConfigured
+        ? timing.timing.activeAt(timing.now).map((s) => s.id).join(',')
+        : '';
+    final visibleKey =
+        '$query|$_category|${timing.isConfigured}|${timing.isShowingAll}|'
+        '${timing.pickedSessionId}|$activeTimingIds';
 
-    final counts = <String?, int>{null: all.length};
-    for (final (item, _) in all) {
-      final label = categoryOf(item);
-      if (label != null) counts[label] = (counts[label] ?? 0) + 1;
+    final List<(Item, ItemVariant?)> visible;
+    if (_cachedVisibleKey == visibleKey && _cachedVisibleEntries != null) {
+      visible = _cachedVisibleEntries!;
+    } else {
+      final masterById = {for (final c in masterCategories) c.id: c};
+      final masterByKey = {
+        for (final c in masterCategories) c.name.trim().toLowerCase(): c,
+      };
+      String? categoryOf(Item item) {
+        final master =
+            (item.categoryId != null ? masterById[item.categoryId!] : null) ??
+            (item.sectionLabel != null
+                ? masterByKey[item.sectionLabel!.trim().toLowerCase()]
+                : null);
+        if (master != null) return master.name;
+        final label = item.sectionLabel?.trim();
+        return (label == null || label.isEmpty) ? null : label;
+      }
+
+      visible = all.where((e) {
+        final (item, variant) = e;
+        // A search looks in every category.
+        if (query.isEmpty && _category != null) {
+          final itemCat = categoryOf(item);
+          if (itemCat?.toLowerCase() != _category!.toLowerCase()) {
+            return false;
+          }
+        }
+        // Menu timings: list only the running timing's items plus all-day
+        // items; search still finds everything.
+        if (query.isEmpty && !timing.showsInGrid(item.id)) return false;
+        return query.isEmpty ||
+            item.itemName.toLowerCase().contains(query) ||
+            (variant?.variantName.toLowerCase().contains(query) ?? false);
+      }).toList();
+      _cachedVisibleKey = visibleKey;
+      _cachedVisibleEntries = visible;
     }
 
     return LayoutBuilder(
@@ -669,6 +725,11 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       for (final ci in cart)
         if (timing.isOutOfTime(ci.item.id)) ci.item.id,
     };
+    final cartQtyByKey = <String, int>{};
+    for (final ci in cart) {
+      final k = '${ci.item.id}_${ci.variant?.id ?? ''}';
+      cartQtyByKey[k] = (cartQtyByKey[k] ?? 0) + ci.qty;
+    }
     return Column(
       children: [
         CounterAppBar(
@@ -693,13 +754,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     _search.clear();
                   }),
                   items: visible,
-                  quantityOf: (item, variant) => cart
-                      .where(
-                        (ci) =>
-                            ci.item.id == item.id &&
-                            ci.variant?.id == variant?.id,
-                      )
-                      .fold(0, (a, ci) => a + ci.qty),
+                  quantityOf: (item, variant) =>
+                      cartQtyByKey['${item.id}_${variant?.id ?? ''}'] ?? 0,
                   onAdd: (item, variant) {
                     if (!_saving) notifier.addItem(item, variant);
                   },
@@ -999,40 +1055,44 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     style: s.text(14, color: s.mute),
                   ),
                 )
-              : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 180,
-                    mainAxisExtent: showImages ? 160 : 82,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: visible.length,
-                  itemBuilder: (context, i) {
-                    final (item, variant) = visible[i];
-                    final inCart = cart.where(
-                      (ci) =>
-                          ci.item.id == item.id &&
-                          ci.variant?.id == variant?.id,
-                    );
-                    return OutOfTimeMark(
-                      key: ValueKey('${item.id}_${variant?.id ?? ''}'),
-                      outOfTime: timing.isOutOfTime(item.id),
-                      child: MenuTile(
-                      item: item,
-                      variant: variant,
-                      showImage: showImages,
-                      quantity: inCart.fold(0, (a, ci) => a + ci.qty),
-                      onTap: () {
-                        if (_saving) return;
-                        ref
-                            .read(cartProvider(_tableId).notifier)
-                            .addItem(item, variant);
-                      },
+              : () {
+                  final cartQtyByKey = <String, int>{};
+                  for (final ci in cart) {
+                    final k = '${ci.item.id}_${ci.variant?.id ?? ''}';
+                    cartQtyByKey[k] = (cartQtyByKey[k] ?? 0) + ci.qty;
+                  }
+                  return GridView.builder(
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 180,
+                      mainAxisExtent: showImages ? 160 : 82,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
                     ),
-                    );
-                  },
-                ),
+                    itemCount: visible.length,
+                    itemBuilder: (context, i) {
+                      final (item, variant) = visible[i];
+                      final key = '${item.id}_${variant?.id ?? ''}';
+                      return OutOfTimeMark(
+                        key: ValueKey(key),
+                        outOfTime: timing.isOutOfTime(item.id),
+                        child: MenuTile(
+                          item: item,
+                          variant: variant,
+                          showImage: showImages,
+                          quantity: cartQtyByKey[key] ?? 0,
+                          onTap: () {
+                            if (_saving) return;
+                            ref
+                                .read(cartProvider(_tableId).notifier)
+                                .addItem(item, variant);
+                          },
+                        ),
+                      );
+                    },
+                  );
+                }(),
         ),
       ],
     );

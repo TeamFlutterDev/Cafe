@@ -197,17 +197,20 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
       // bill_date is stamped at payment time, so "bills dated within
       // visibleWindow" are the covers that should still be shown as paid.
+      // Use the session's own bills already fetched in `results[3]` instead of
+      // scanning all company bills + bill_items.
       var recent = <String>{};
       if (covers.any((c) => c.isBilled)) {
-        final cutoff = DateTime.now().subtract(visibleWindow);
-        final bills = await Backend.getBills(
-          widget.companyId,
-          startDate: cutoff,
-        );
+        final cutoffUtc = DateTime.now().toUtc().subtract(visibleWindow);
         recent = {
-          for (final b in bills)
+          for (final b in sessionBillsRaw)
             if (b['status'] == 'paid' && b['cover_id'] != null)
-              b['cover_id'] as String,
+              if (() {
+                final rawDate = b['bill_date']?.toString();
+                final parsed = rawDate == null ? null : DateTime.tryParse(rawDate);
+                return parsed != null && !parsed.toUtc().isBefore(cutoffUtc);
+              }())
+                b['cover_id'] as String,
         };
       }
 

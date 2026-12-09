@@ -125,11 +125,17 @@ class AppImage extends StatelessWidget {
     }
 
     if (LocalMediaStore.isLocalMediaUrl(trimmed)) {
+      final provider = ResizeImage.resizeIfNeeded(
+        memCacheWidth,
+        null,
+        LocalMediaImageProvider(trimmed),
+      );
       return Image(
-        image: LocalMediaImageProvider(trimmed),
+        image: provider,
         width: width,
         height: height,
         fit: fit,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => fallback,
       );
     }
