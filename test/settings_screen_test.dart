@@ -1,3 +1,5 @@
+import 'package:cafe/core/local/local_db.dart';
+import 'package:cafe/core/local/local_setup.dart';
 import 'package:cafe/core/services/device_settings_service.dart';
 import 'package:cafe/features/admin/presentation/settings_screen.dart';
 import 'package:cafe/models/company_settings.dart';
@@ -52,6 +54,10 @@ Future<void> _pumpSettings(
   Future<List<Map<String, dynamic>>> Function(String)? loadNumberSeries,
   Future<DeviceSettings> Function()? loadDeviceSettings,
   Future<void> Function(DeviceSettings)? saveDeviceSettings,
+  ValueNotifier<bool>? openSchemaUpdateRequest,
+  Future<LocalSchemaStatus> Function()? loadLocalSchemaStatus,
+  Future<LocalSchemaStatus> Function(LocalDbConfig? adminOverride)?
+  applyLocalSchemaUpdate,
   ThemeData? theme,
 }) async {
   await tester.pumpWidget(
@@ -75,6 +81,9 @@ Future<void> _pumpSettings(
           loadDeviceSettings:
               loadDeviceSettings ?? () async => const DeviceSettings(deviceCode: 'P1'),
           saveDeviceSettings: saveDeviceSettings ?? (_) async {},
+          openSchemaUpdateRequest: openSchemaUpdateRequest,
+          loadLocalSchemaStatus: loadLocalSchemaStatus,
+          applyLocalSchemaUpdate: applyLocalSchemaUpdate,
         ),
       ),
     ),
@@ -246,5 +255,122 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tax & charges'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Updates outdated local schema in place with one-time admin credentials', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(1280, 900));
+    LocalDbConfig? receivedOverride;
+
+    await _pumpSettings(
+      tester,
+      loadLocalSchemaStatus: () async => const LocalSchemaStatus(
+        installedVersion: 2,
+        requiredVersion: 4,
+        canAlterInPlace: false,
+        unknownColumns: {'kot_item.item_name_snapshot'},
+      ),
+      applyLocalSchemaUpdate: (override) async {
+        receivedOverride = override;
+        return const LocalSchemaStatus(
+          installedVersion: 4,
+          requiredVersion: 4,
+          canAlterInPlace: false,
+        );
+      },
+    );
+
+    expect(find.text('DB update'), findsOneWidget);
+    await tester.tap(find.text('Tax & other settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Database schema'), findsOneWidget);
+    expect(find.textContaining('Installed v2 · App needs v4'), findsOneWidget);
+    expect(find.text('Update database'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Update database'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update database'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Update local database tables'), findsOneWidget);
+    expect(
+      find.text('Missing fields detected: kot_item.item_name_snapshot'),
+      findsOneWidget,
+    );
+    expect(find.text('MYSQL ADMIN USER'), findsOneWidget);
+
+    // Enter MySQL admin password and run update in place
+    final passwordField = find.byType(TextField).last;
+    await tester.enterText(passwordField, 'root-pass');
+    await tester.tap(find.text('Run update'));
+    await tester.pumpAndSettle();
+
+    expect(receivedOverride?.user, 'root');
+    expect(receivedOverride?.password, 'root-pass');
+    expect(find.text('DB update'), findsNothing);
+    expect(find.textContaining('Up to date (v4)'), findsOneWidget);
+    expect(find.text('Check status'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Falls back to admin credentials if fast-path hits privilege error and supports openSchemaUpdateRequest', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(1280, 900));
+    final openRequest = ValueNotifier<bool>(true);
+    var calls = 0;
+
+    await _pumpSettings(
+      tester,
+      openSchemaUpdateRequest: openRequest,
+      loadLocalSchemaStatus: () async => const LocalSchemaStatus(
+        installedVersion: 3,
+        requiredVersion: 4,
+        canAlterInPlace: true,
+      ),
+      applyLocalSchemaUpdate: (override) async {
+        calls++;
+        if (override == null) {
+          throw const LocalDbException(
+            "CREATE command denied to user 'pos_app'@'%'",
+          );
+        }
+        return const LocalSchemaStatus(
+          installedVersion: 4,
+          requiredVersion: 4,
+          canAlterInPlace: false,
+        );
+      },
+    );
+
+    // openSchemaUpdateRequest automatically switches to Tab 1 and opens dialog
+    expect(openRequest.value, isFalse);
+    expect(find.text('Update local database tables'), findsOneWidget);
+    expect(find.text('MYSQL ADMIN USER'), findsNothing);
+
+    await tester.tap(find.text('Run update'));
+    await tester.pumpAndSettle();
+
+    // Privilege error switches dialog to ask for admin credentials in place
+    expect(calls, 1);
+    expect(find.text('MYSQL ADMIN USER'), findsOneWidget);
+    expect(
+      find.textContaining('Enter a MySQL account with ALTER / CREATE privileges'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField).last, 'secret');
+    await tester.tap(find.text('Run update'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(find.textContaining('Up to date (v4)'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 }

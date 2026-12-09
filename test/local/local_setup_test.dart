@@ -43,6 +43,63 @@ void main() {
     });
   });
 
+  group('in-app schema privileges & cache', () {
+    test('grantsAllowSchemaChanges recognizes ALL PRIVILEGES and CREATE+ALTER', () {
+      expect(
+        LocalSetup.grantsAllowSchemaChanges([
+          "GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION",
+        ], 'cafe'),
+        isTrue,
+      );
+      expect(
+        LocalSetup.grantsAllowSchemaChanges([
+          "GRANT SELECT, INSERT, UPDATE, CREATE, ALTER ON `my\\_cafe`.* TO 'admin'@'%'",
+        ], 'my_cafe'),
+        isTrue,
+      );
+      expect(
+        LocalSetup.grantsAllowSchemaChanges([
+          "GRANT SELECT, INSERT, UPDATE ON `cafe`.* TO 'pos_app'@'%'",
+          "GRANT DELETE ON `cafe`.`item_master` TO 'pos_app'@'%'",
+        ], 'cafe'),
+        isFalse,
+      );
+      expect(
+        LocalSetup.grantsAllowSchemaChanges([
+          "GRANT ALL PRIVILEGES ON `other_db`.* TO 'user'@'%'",
+        ], 'cafe'),
+        isFalse,
+      );
+    });
+
+    test('isSchemaPrivilegeError detects MySQL DDL permission errors', () {
+      expect(
+        LocalSetup.isSchemaPrivilegeError(
+          const LocalDbException(
+            "CREATE command denied to user 'pos_app'@'%' for table 'kot_item'",
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        LocalSetup.isSchemaPrivilegeError(
+          const LocalDbException('Can’t reach the database server.'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('LocalDb.clearSchemaCache clears unknownColumns', () {
+      final db = LocalDb(
+        const LocalDbConfig(host: '127.0.0.1', database: 'cafe', user: 'u', password: 'p'),
+      );
+      db.noteUnknown('kot_item', ['item_name_snapshot']);
+      expect(db.unknownColumns.value, contains('kot_item.item_name_snapshot'));
+      db.clearSchemaCache();
+      expect(db.unknownColumns.value, isEmpty);
+    });
+  });
+
   group('against a real MySQL', skip: mysqlSkipReason, () {
     late LocalDb db;
 
