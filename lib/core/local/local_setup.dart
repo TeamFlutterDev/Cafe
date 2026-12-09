@@ -359,6 +359,36 @@ class LocalSetup {
     return restrictedConfig;
   }
 
+  /// Updates this device's [deviceCode] in MySQL after verifying no other
+  /// registered device in the same restaurant already uses it.
+  static Future<void> updateDeviceCodeIfUnique(
+    LocalDb db, {
+    required String companyId,
+    required String deviceId,
+    required String deviceCode,
+  }) async {
+    final code = sanitizePrefix(deviceCode, maxLength: 6);
+    if (code.isEmpty) {
+      throw const LocalDbException('Enter a valid device code (e.g. D1, P1).');
+    }
+    final clash = await db.one(
+      'SELECT id, name FROM devices '
+      'WHERE company_id = :c AND device_code = :d AND id <> :id LIMIT 1',
+      {'c': companyId, 'd': code, 'id': deviceId},
+    );
+    if (clash != null) {
+      throw LocalDbException(
+        'Device code "$code" is already used by "${clash['name']}". Choose another code.',
+      );
+    }
+    await db.updateWhere(
+      'devices',
+      {'device_code': code},
+      'id = :id',
+      {'id': deviceId},
+    );
+  }
+
   /// Marks the device as seen (shown on the devices list).
   static Future<void> touchDevice(LocalDb db, String deviceId, {String? appVersion}) =>
       db.updateWhere(

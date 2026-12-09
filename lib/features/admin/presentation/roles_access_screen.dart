@@ -164,9 +164,11 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
   ).showSnackBar(SnackBar(content: Text(message)));
 
   Future<bool> _runSave(Future<void> Function() write, String done) async {
-    if (!await ensureAccess(context, 'usr.access') || !mounted) return false;
+    if (_saving) return false;
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'usr.access') || !mounted) return false;
+      await write();
       await write();
       if (mounted) _say(done);
       return true;

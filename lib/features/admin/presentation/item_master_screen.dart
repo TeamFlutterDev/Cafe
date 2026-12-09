@@ -66,6 +66,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   XFile? _pickedImage;
   Uint8List? _pickedImageBytes;
   String? _imageUrl;
+  String? _draftItemId;
+  bool _createdDefaultVariant = false;
 
   @override
   void initState() {
@@ -172,6 +174,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     setState(() {
       _isEditing = true;
       _selectedItem = null;
+      _draftItemId = const Uuid().v4();
+      _createdDefaultVariant = false;
       _clearForm();
     });
   }
@@ -180,6 +184,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     setState(() {
       _isEditing = true;
       _selectedItem = item;
+      _draftItemId = null;
+      _createdDefaultVariant = false;
       _nameController.text = item.itemName;
       _codeController.text = item.itemCode;
       _descController.text = item.description ?? '';
@@ -265,18 +271,19 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   }
 
   Future<void> _save() async {
-    if (!await ensureAccess(context, 'itm.edit') || !mounted) return;
     if (_isLoading) return; // guard against double-taps
     if (!_formKey.currentState!.validate()) return;
-    final newRate = double.tryParse(_rateController.text.trim()) ?? 0;
-    if (newRate != (_selectedItem?.baseRate ?? 0)) {
-      if (!await ensureAccess(context, 'itm.price') || !mounted) return;
-    }
     setState(() => _isLoading = true);
 
     try {
+      if (!await ensureAccess(context, 'itm.edit') || !mounted) return;
+      final newRate = double.tryParse(_rateController.text.trim()) ?? 0;
+      if (newRate != (_selectedItem?.baseRate ?? 0)) {
+        if (!await ensureAccess(context, 'itm.price') || !mounted) return;
+      }
+
       final user = ref.read(authStateProvider).value!;
-      final id = _selectedItem?.id ?? const Uuid().v4();
+      final id = _selectedItem?.id ?? (_draftItemId ??= const Uuid().v4());
 
       String? currentImageUrl = _imageUrl;
       if (_pickedImage != null) {
@@ -330,7 +337,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
       // Every group needs at least one sellable item. For a brand-new group
       // create an inheriting "Default" selling item so it is immediately
       // usable in the POS (base_rate 0 ⇒ inherits the group rate).
-      if (_selectedItem == null) {
+      if (_selectedItem == null && !_createdDefaultVariant) {
         final variantId = const Uuid().v4();
         await Backend.upsertVariant({
           'id': variantId,
@@ -346,6 +353,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           itemId: id,
           variantId: variantId,
         );
+        _createdDefaultVariant = true;
       }
 
       _showSnackBar('Item Group saved', AppColors.success);

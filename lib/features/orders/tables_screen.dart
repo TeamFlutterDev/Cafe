@@ -47,6 +47,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   bool _loading = false;
   bool _busy = false;
+  bool _openingOrder = false;
+  bool _payingDialogOpen = false;
   List<TableCover> _covers = [];
   Map<String, double> _totals = {};
   List<Map<String, dynamic>> _items = [];
@@ -376,6 +378,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       if (mounted) AppFeedback.error(context, e);
       return (proceed: false, waiter: null);
     } finally {
+      _payingDialogOpen = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -385,64 +388,74 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     CoverSummary? existing,
     bool editSent = false,
   }) async {
+    if (_openingOrder) return;
     final table = forTable ?? _table;
     if (table == null) return;
+    _openingOrder = true;
+    OrderResult? result;
     final sid = forTable != null ? null : _sessionId;
     final settings = ref.read(companySettingsProvider(widget.companyId)).value;
     final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
     final waiters =
         ref.read(companyWaitersProvider(widget.companyId)).value ??
         const <UserProfile>[];
-    if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
-    // Another cover on a table that already has one.
-    if (existing == null && forTable == null) {
-      if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
-    }
-    final user = ref.read(authStateProvider).value;
-    final access = ref.read(currentAccessProvider);
-    final canChange = access.can('tab.waiter');
-    final canEditSent =
-        access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
+    final UserProfile? user;
+    final UserProfile? activeWaiter;
+    final int number;
+    try {
+      if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
+      // Another cover on a table that already has one.
+      if (existing == null && forTable == null) {
+        if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
+      }
+      user = ref.read(authStateProvider).value;
+      final access = ref.read(currentAccessProvider);
+      final canChange = access.can('tab.waiter');
+      final canEditSent =
+          access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
 
-    final resolved = resolveTableWaiter(table, waiters);
-    final activeWaiter = resolved.waiter;
+      final resolved = resolveTableWaiter(table, waiters);
+      activeWaiter = resolved.waiter;
 
-    if (!mounted) return;
-    final number = existing?.cover.coverNumber ??
-        (forTable != null
-            ? 1
-            : _covers.fold<int>(
-                    0,
-                    (a, c) => c.coverNumber > a ? c.coverNumber : a,
-                  ) +
-                1);
+      if (!mounted) return;
+      number = existing?.cover.coverNumber ??
+          (forTable != null
+              ? 1
+              : _covers.fold<int>(
+                      0,
+                      (a, c) => c.coverNumber > a ? c.coverNumber : a,
+                    ) +
+                  1);
 
-    ref.read(cartProvider(table.id).notifier).clear();
-    final result = await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<OrderResult>(
-        builder: (_) => OrderComposerScreen(
-          companyId: widget.companyId,
-          table: (forTable ?? _table) ?? table,
-          coverNumber: number,
-          coverLabel: existing?.cover.displayName ?? 'Cover $number',
-          coverId: existing?.cover.id,
-          newCoverSessionId: existing == null ? sid : null,
-          sessionId: sid,
-          sent: existing?.lines ?? const [],
-          rawSent: existing?.editableSourceLines ?? const [],
-          sentTotal: existing?.total ?? 0,
-          isMainSystem: isMainSystem,
-          initialWaiter: activeWaiter,
-          waiters: waiters,
-          canChangeWaiter: canChange,
-          initialPax: existing?.cover.pax ?? 1,
-          startInEditSent: editSent,
-          canEditSent: canEditSent,
-          askPax: settings?.askPax ?? true,
-          cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
+      ref.read(cartProvider(table.id).notifier).clear();
+      result = await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<OrderResult>(
+          builder: (_) => OrderComposerScreen(
+            companyId: widget.companyId,
+            table: (forTable ?? _table) ?? table,
+            coverNumber: number,
+            coverLabel: existing?.cover.displayName ?? 'Cover $number',
+            coverId: existing?.cover.id,
+            newCoverSessionId: existing == null ? sid : null,
+            sessionId: sid,
+            sent: existing?.lines ?? const [],
+            rawSent: existing?.editableSourceLines ?? const [],
+            sentTotal: existing?.total ?? 0,
+            isMainSystem: isMainSystem,
+            initialWaiter: activeWaiter,
+            waiters: waiters,
+            canChangeWaiter: canChange,
+            initialPax: existing?.cover.pax ?? 1,
+            startInEditSent: editSent,
+            canEditSent: canEditSent,
+            askPax: settings?.askPax ?? true,
+            cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _openingOrder = false;
+    }
     if (!mounted) return;
     if (isMainSystem) {
       if (_table == null) {
@@ -452,20 +465,21 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       }
     }
     if (forTable == null && _table?.id != table.id) return;
-    if (result == null) {
+    final orderResult = result;
+    if (orderResult == null) {
       if (sid != null) await _load(sid, quiet: true);
       return;
     }
 
     // Kitchen slips print in the background; the toast says how it went.
-    unawaited(_printSlips(result.prints));
+    unawaited(_printSlips(orderResult.prints));
     ref.invalidate(tablesProvider(widget.companyId));
     setState(() {
-      _sessionId = result.sessionId;
+      _sessionId = orderResult.sessionId;
       final base = _table?.id == table.id ? _table! : table;
       _table = base.copyWith(
         isOccupied: true,
-        activeSessionId: result.sessionId,
+        activeSessionId: orderResult.sessionId,
         occupiedSince: base.occupiedSince ?? DateTime.now(),
         hasPrintedBill: false,
         activeSessionWaiterId: isMainSystem
@@ -476,21 +490,21 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             : (user?.fullName ?? base.activeSessionWaiterName),
       );
     });
-    await _load(result.sessionId);
+    await _load(orderResult.sessionId);
     if (!mounted) return;
     if (_summaries.isEmpty && _table != null) {
       _close();
     }
-    if (!result.bill) {
+    if (!orderResult.bill) {
       final coverName = existing?.cover.displayName ?? 'Cover $number';
       if (isMainSystem) {
-        if (result.cancelKotNumber != null && result.sent.isEmpty) {
+        if (orderResult.cancelKotNumber != null && orderResult.sent.isEmpty) {
           AppFeedback.success(
             context,
-            'Cancel KOT ${result.cancelKotNumber} sent for Table ${table.tableName}',
+            'Cancel KOT ${orderResult.cancelKotNumber} sent for Table ${table.tableName}',
           );
         } else {
-          final count = result.sent.fold<int>(0, (a, l) => a + l.$2);
+          final count = orderResult.sent.fold<int>(0, (a, l) => a + l.$2);
           final msg = count > 0
               ? 'KOT sent ($count item${count == 1 ? '' : 's'}) · Table ${table.tableName} · $coverName'
               : 'Order updated · Table ${table.tableName}';
@@ -504,15 +518,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         slipTitle: 'Kitchen order (KOT)',
         table: [
           ['Item', 'Qty'],
-          for (final (name, qty) in result.sent) [name, '$qty'],
+          for (final (name, qty) in orderResult.sent) [name, '$qty'],
         ],
-        total: ('Items', '${result.sent.fold(0, (a, l) => a + l.$2)}'),
+        total: ('Items', '${orderResult.sent.fold(0, (a, l) => a + l.$2)}'),
         details: [('Table', table.tableName), ('Cover', coverName)],
       );
       return;
     }
     for (final c in _summaries) {
-      if (c.cover.id == result.coverId && !c.paid) {
+      if (c.cover.id == orderResult.coverId && !c.paid) {
         await _billCover(c);
         return;
       }
@@ -532,29 +546,37 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   ) async {
     final sessionId = _sessionId;
     final table = _table;
-    if (sessionId == null || table == null || total <= 0 || _busy) return;
-    final settings = ref.read(companySettingsProvider(widget.companyId)).value;
-    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
-
-    if (isMainSystem) {
-      await _openCounterBillDialog(
-        table: table,
-        sessionId: sessionId,
-        initialSelectedCovers: covers,
-        settings: settings ?? CompanySettings(companyId: widget.companyId),
-      );
+    if (sessionId == null ||
+        table == null ||
+        total <= 0 ||
+        _busy ||
+        _payingDialogOpen) {
       return;
     }
-
-    if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
-    final mode = await showDialog<String>(
-      context: context,
-      builder: (_) => PaymentDialog(total: total, coverName: title),
-    );
-    if (mode == null || !mounted) return;
-
-    setState(() => _busy = true);
+    _payingDialogOpen = true;
     try {
+      final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+      final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+
+      if (isMainSystem) {
+        await _openCounterBillDialog(
+          table: table,
+          sessionId: sessionId,
+          initialSelectedCovers: covers,
+          settings: settings ?? CompanySettings(companyId: widget.companyId),
+        );
+        return;
+      }
+
+      if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
+      final mode = await showDialog<String>(
+        context: context,
+        builder: (_) => PaymentDialog(total: total, coverName: title),
+      );
+      if (mode == null || !mounted) return;
+
+      setState(() => _busy = true);
+
       // The backend closes the table once no cover is active, so covers that
       // never ordered must go when the last real bill is being paid.
       final paying = covers.map((c) => c.cover.id).toSet();
@@ -671,6 +693,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       ref.invalidate(tablesProvider(widget.companyId));
       await _load(sessionId, quiet: true);
     } finally {
+      _payingDialogOpen = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -835,6 +858,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     } catch (e) {
       if (mounted) AppFeedback.error(context, e);
     } finally {
+      _payingDialogOpen = false;
       if (mounted) setState(() => _busy = false);
     }
   }

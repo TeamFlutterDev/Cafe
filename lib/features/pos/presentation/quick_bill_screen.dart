@@ -15,11 +15,18 @@ import '../../printing/bill_printing.dart';
 
 /// Quick Bill Screen — tea shops, fast billing
 /// Minimal UI — just a grid of items and instant billing
-class QuickBillScreen extends ConsumerWidget {
+class QuickBillScreen extends ConsumerStatefulWidget {
   const QuickBillScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QuickBillScreen> createState() => _QuickBillScreenState();
+}
+
+class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
+  bool _paying = false;
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final cart = ref.watch(cartProvider(null));
@@ -298,7 +305,7 @@ class QuickBillScreen extends ConsumerWidget {
 
   Widget _quickPayBtn(String label, Color color, VoidCallback onTap) {
     return ElevatedButton(
-      onPressed: onTap,
+      onPressed: _paying ? null : onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
         foregroundColor: Colors.white,
@@ -320,13 +327,15 @@ class QuickBillScreen extends ConsumerWidget {
     List<CartItem> cart,
     UserProfile user,
   ) async {
-    if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
-    const discountAmount = 0.0;
-    final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-    final settings =
-        ref.read(companySettingsProvider(user.companyId)).value ??
-        CompanySettings(companyId: user.companyId);
+    if (_paying) return;
+    setState(() => _paying = true);
     try {
+      if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
+      const discountAmount = 0.0;
+      final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
+      final settings =
+          ref.read(companySettingsProvider(user.companyId)).value ??
+          CompanySettings(companyId: user.companyId);
       final created = await Backend.createBill(
         companyId: user.companyId,
         billedBy: user.id,
@@ -384,6 +393,8 @@ class QuickBillScreen extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) AppFeedback.toastError(context, e);
+    } finally {
+      if (mounted) setState(() => _paying = false);
     }
   }
 

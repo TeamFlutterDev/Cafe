@@ -42,6 +42,7 @@ const _presets = [
 
 class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
   bool _loading = false;
+  bool _saving = false;
   bool _sqlMissing = false;
   Object? _loadError;
   List<MenuSession> _sessions = const [];
@@ -99,11 +100,13 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
   int _itemCount(String sessionId) =>
       _links.values.where((s) => s.contains(sessionId)).length;
 
-  Future<bool> _save(MenuSession s) async {
-    if (!await ensureAccess(context, 'mt.edit') || !mounted) return false;
-    final companyId = _companyId;
-    if (companyId == null) return false;
+  Future<bool> _save(MenuSession s, {bool skipLock = false}) async {
+    if (!skipLock && _saving) return false;
+    if (!skipLock) setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'mt.edit') || !mounted) return false;
+      final companyId = _companyId;
+      if (companyId == null) return false;
       await Backend.saveMenuSession(s.toJson());
       ref.invalidate(menuTimingProvider(companyId));
       if (mounted) AppFeedback.success(context, 'Timing “${s.name}” saved');
@@ -111,10 +114,13 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
     } on Exception catch (e) {
       if (mounted) AppFeedback.error(context, e);
       return false;
+    } finally {
+      if (!skipLock && mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _edit(MenuSession? existing) async {
+    if (_saving) return;
     final companyId = _companyId;
     if (companyId == null) return;
     final result = await showDialog<MenuSession>(
@@ -132,24 +138,31 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
   }
 
   Future<void> _addPresets() async {
+    if (_saving) return;
     final companyId = _companyId;
     if (companyId == null) return;
-    var ok = true;
-    for (var i = 0; i < _presets.length && ok; i++) {
-      final (name, start, end) = _presets[i];
-      ok = await _save(
-        MenuSession(
-          id: const Uuid().v4(),
-          companyId: companyId,
-          name: name,
-          startMinute: start,
-          endMinute: end,
-          color: _timingColors[i],
-          sortOrder: i + 1,
-        ),
-      );
+    setState(() => _saving = true);
+    try {
+      var ok = true;
+      for (var i = 0; i < _presets.length && ok; i++) {
+        final (name, start, end) = _presets[i];
+        ok = await _save(
+          MenuSession(
+            id: const Uuid().v4(),
+            companyId: companyId,
+            name: name,
+            startMinute: start,
+            endMinute: end,
+            color: _timingColors[i],
+            sortOrder: i + 1,
+          ),
+          skipLock: true,
+        );
+      }
+      await _load();
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    await _load();
   }
 
   @override
@@ -188,7 +201,7 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
                           label: 'Add timing',
                           icon: Icons.add_rounded,
                           primary: true,
-                          onPressed: () => _edit(null),
+                          onPressed: _saving ? null : () => _edit(null),
                         ),
                     ],
                   ),
@@ -267,6 +280,7 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
               child: AdminButton(
                 label: 'Add Morning, Afternoon, Night',
                 icon: Icons.schedule_rounded,
+                loading: _saving,
                 onPressed: _addPresets,
               ),
             ),
@@ -469,6 +483,7 @@ class _TimingDialogState extends State<_TimingDialog> {
   late int _days = widget.existing?.daysMask ?? kAllDays;
   late String _color = widget.existing?.color ?? widget.defaultColor;
   late bool _active = widget.existing?.isActive ?? true;
+  bool _submitted = false;
   String? _error;
 
   @override
@@ -508,6 +523,7 @@ class _TimingDialogState extends State<_TimingDialog> {
   }
 
   void _submit() {
+    if (_submitted) return;
     final nameError = validateMasterName(
       _name.text,
       widget.others.map((s) => s.name),
@@ -520,6 +536,7 @@ class _TimingDialogState extends State<_TimingDialog> {
       setState(() => _error = error);
       return;
     }
+    _submitted = true;
     final base = _candidate;
     Navigator.of(context).pop(
       widget.existing == null

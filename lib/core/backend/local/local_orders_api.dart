@@ -3,6 +3,7 @@ import '../../../models/counter_billing.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
 import '../../local/local_db.dart';
+import '../../local/offline_sync_models.dart';
 import '../../services/device_settings_service.dart';
 import 'local_backend_base.dart';
 import 'local_company_api.dart';
@@ -257,7 +258,12 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     required int coverNumber,
     String? label,
     int pax = 1,
-  }) async {
+  }) => db.transaction((tx) async {
+    final existing = await tx.one(
+      'SELECT * FROM table_cover WHERE table_session_id = :s AND cover_number = :n LIMIT 1 FOR UPDATE',
+      {'s': sessionId, 'n': coverNumber},
+    );
+    if (existing != null) return existing;
     final id = newId();
     await db.save('table_cover', {
       'id': id,
@@ -267,9 +273,9 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       'label': label,
       'pax': pax,
       'status': 'active',
-    });
-    return (await db.one('SELECT * FROM table_cover WHERE id = :id', {'id': id}))!;
-  }
+    }, via: tx);
+    return (await tx.one('SELECT * FROM table_cover WHERE id = :id', {'id': id}))!;
+  });
 
   Future<void> deleteCover(String coverId) async {
     await db.exec('DELETE FROM table_cover WHERE id = :id', {'id': coverId});
@@ -329,15 +335,22 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     if (tableId == null || openedBy == null) {
       throw Exception('A table and a user are needed to open an order.');
     }
-    final id = newId();
-    await db.save('table_session', {
-      'id': id,
-      'company_id': companyId,
-      'table_id': tableId,
-      'opened_by': openedBy,
-      'status': 'open',
+    return db.transaction((tx) async {
+      final existing = await tx.one(
+        "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1 FOR UPDATE",
+        {'c': companyId, 't': tableId},
+      );
+      if (existing != null) return existing;
+      final id = newId();
+      await db.save('table_session', {
+        'id': id,
+        'company_id': companyId,
+        'table_id': tableId,
+        'opened_by': openedBy,
+        'status': 'open',
+      }, via: tx);
+      return (await tx.one('SELECT * FROM table_session WHERE id = :id', {'id': id}))!;
     });
-    return (await db.one('SELECT * FROM table_session WHERE id = :id', {'id': id}))!;
   }
 
   // ─── Taking an order (KOT) ─────────────────────────────────────────────────
@@ -552,12 +565,24 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       {'c': companyId, 't': todayStart},
     );
     if (kots.isEmpty) return const [];
-    final items = await rowsIn(
-      'SELECT ki.*, COALESCE(ki.item_name_snapshot, bi.item_name_snapshot) AS _name '
-      'FROM kot_item ki LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id '
-      'WHERE ki.kot_id IN ({in})',
-      [for (final k in kots) k['id'] as String],
-    );
+    final kotIds = [for (final k in kots) k['id'] as String];
+    List<Map<String, dynamic>> items;
+    try {
+      items = await rowsIn(
+        'SELECT ki.*, COALESCE(ki.item_name_snapshot, bi.item_name_snapshot) AS _name '
+        'FROM kot_item ki LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id '
+        'WHERE ki.kot_id IN ({in})',
+        kotIds,
+      );
+    } on Object catch (e) {
+      if (!isUnknownMysqlColumnError(e)) rethrow;
+      items = await rowsIn(
+        'SELECT ki.*, bi.item_name_snapshot AS _name '
+        'FROM kot_item ki LEFT JOIN bill_item bi ON bi.id = ki.bill_item_id '
+        'WHERE ki.kot_id IN ({in})',
+        kotIds,
+      );
+    }
     final byKot = <String, List<Map<String, dynamic>>>{};
     for (final i in items) {
       final name = i.remove('_name');

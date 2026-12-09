@@ -381,6 +381,7 @@ class _ServerStepState extends State<_ServerStep> {
   );
 
   Future<void> _run(Future<void> Function() job) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -731,6 +732,7 @@ class _DeviceStepState extends State<_DeviceStep> {
   }
 
   Future<void> _register() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;

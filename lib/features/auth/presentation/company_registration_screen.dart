@@ -50,6 +50,7 @@ class _CompanyRegistrationScreenState extends State<CompanyRegistrationScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
     final err = _validate();
     if (err != null) {
       AppFeedback.toast(context, err, isError: true);

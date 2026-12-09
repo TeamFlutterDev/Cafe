@@ -51,9 +51,10 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
   });
 
   Future<void> _save() async {
-    if (!await ensureAccess(context, 'prn.layout') || !mounted) return;
+    if (_saving) return;
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'prn.layout') || !mounted) return;
       await Backend.savePrintConfig({
         'company_id': widget.companyId,
         ..._f.toJson(),

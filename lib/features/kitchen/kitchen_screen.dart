@@ -62,6 +62,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   final Set<String> _bumpedIds = {};
   final List<KotMaster> _bumpedHistory = [];
   Set<String>? _knownKotIds;
+  final Set<String> _busyKots = {};
+  final Set<String> _busyItems = {};
 
   @override
   void initState() {
@@ -198,9 +200,11 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   Future<void> _advanceKot(KotMaster kot, String newStatus) async {
-    if (!await ensureAccess(context, 'kit.status') || !mounted) return;
-    _markSeen(kot);
+    if (_busyKots.contains(kot.id)) return;
+    setState(() => _busyKots.add(kot.id));
     try {
+      if (!await ensureAccess(context, 'kit.status') || !mounted) return;
+      _markSeen(kot);
       final futures = <Future<void>>[
         Backend.updateKotStatus(kot.id, newStatus),
       ];
@@ -222,15 +226,19 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       ref.invalidate(activeKotsProvider(widget.companyId));
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
+    } finally {
+      if (mounted) setState(() => _busyKots.remove(kot.id));
     }
   }
 
   Future<void> _stepBackKot(KotMaster kot) async {
-    if (!await ensureAccess(context, 'kit.status') || !mounted) return;
+    if (_busyKots.contains(kot.id)) return;
+    setState(() => _busyKots.add(kot.id));
     final targetStatus = kot.status == KotStatus.done
         ? KotStatus.inProgress
         : KotStatus.pending;
     try {
+      if (!await ensureAccess(context, 'kit.status') || !mounted) return;
       final futures = <Future<void>>[
         Backend.updateKotStatus(kot.id, targetStatus),
       ];
@@ -246,21 +254,25 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       ref.invalidate(activeKotsProvider(widget.companyId));
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
+    } finally {
+      if (mounted) setState(() => _busyKots.remove(kot.id));
     }
   }
 
   Future<void> _cycleItem(KotMaster kot, KotItem item) async {
-    if (!await ensureAccess(context, 'kit.status') || !mounted) return;
-    _markSeen(kot);
-    final nextItemStatus = switch (item.status) {
-      KotItemStatus.pending => KotItemStatus.inProgress,
-      KotItemStatus.inProgress => KotItemStatus.done,
-      KotItemStatus.done => KotItemStatus.pending,
-      _ => null,
-    };
-    if (nextItemStatus == null) return;
-
+    if (_busyItems.contains(item.id) || _busyKots.contains(kot.id)) return;
+    setState(() => _busyItems.add(item.id));
     try {
+      if (!await ensureAccess(context, 'kit.status') || !mounted) return;
+      _markSeen(kot);
+      final nextItemStatus = switch (item.status) {
+        KotItemStatus.pending => KotItemStatus.inProgress,
+        KotItemStatus.inProgress => KotItemStatus.done,
+        KotItemStatus.done => KotItemStatus.pending,
+        _ => null,
+      };
+      if (nextItemStatus == null) return;
+
       final futures = <Future<void>>[
         Backend.updateKotItemStatus(item.id, nextItemStatus),
       ];
@@ -272,6 +284,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       ref.invalidate(activeKotsProvider(widget.companyId));
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
+    } finally {
+      if (mounted) setState(() => _busyItems.remove(item.id));
     }
   }
 
