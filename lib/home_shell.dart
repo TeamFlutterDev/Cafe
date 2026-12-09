@@ -289,7 +289,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       },
       child: NotificationListener<OpenSyncNotification>(
         onNotification: (_) {
-          _selectNavItem('sync', groupId: 'store-admin');
+          showSyncQueueDialog(context);
           return true;
         },
         child: Scaffold(

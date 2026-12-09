@@ -21,7 +21,8 @@ import '../../../core/widgets/app_image.dart';
 /// A selling item with an empty/zero Override Rate inherits the group rate.
 class ItemVariantScreen extends ConsumerStatefulWidget {
   final Item? item;
-  const ItemVariantScreen({super.key, this.item});
+  final VoidCallback? onClose;
+  const ItemVariantScreen({super.key, this.item, this.onClose});
 
   @override
   ConsumerState<ItemVariantScreen> createState() => _ItemVariantScreenState();
@@ -374,6 +375,12 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                             ? null
                             : () => _addOrEditVariant(),
                       ),
+                      if (widget.onClose != null)
+                        IconButton(
+                          onPressed: widget.onClose,
+                          tooltip: 'Close',
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 20),

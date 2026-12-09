@@ -474,9 +474,36 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
   }
 
   void _openVariants(Item group) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => ItemVariantScreen(item: group)),
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        final size = MediaQuery.sizeOf(dialogContext);
+        final isCompact = size.width < 600;
+        final t = AdminTokens.of(dialogContext);
+        return Dialog(
+          backgroundColor: t.bg,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 12 : 28,
+            vertical: isCompact ? 16 : 24,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 960,
+              maxHeight: (size.height * 0.88).clamp(480.0, 780.0),
+            ),
+            child: ItemVariantScreen(
+              item: group,
+              onClose: () => Navigator.of(dialogContext).pop(),
+            ),
+          ),
+        );
+      },
     ).then((_) {
       // Refresh after returning so variant counts / default stay in sync.
       final user = ref.read(authStateProvider).value;

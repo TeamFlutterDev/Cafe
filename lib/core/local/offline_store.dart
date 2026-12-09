@@ -346,12 +346,52 @@ abstract class OfflineStoreBase {
     return rows.map(SyncOutboxItem.fromRow).toList();
   }
 
-  Future<List<SyncOutboxItem>> failedOutbox({int limit = 200}) async {
+  Future<List<SyncOutboxItem>> failedOutbox({int? limit}) async {
+    final limitClause = limit == null ? '' : ' LIMIT ${limit.clamp(1, 1000)}';
     final rows = await db.rows(
       "SELECT * FROM sync_outbox WHERE status = 'failed' "
-      'ORDER BY created_at ASC, id ASC LIMIT ${limit.clamp(1, 1000)}',
+      'ORDER BY created_at DESC, id DESC$limitClause',
     );
     return rows.map(SyncOutboxItem.fromRow).toList();
+  }
+
+  Future<List<SyncOutboxItem>> recentSyncedOutbox({
+    Duration window = const Duration(minutes: 10),
+    DateTime? now,
+    int limit = 200,
+  }) async {
+    final cutoff = (now ?? DateTime.now().toUtc())
+        .subtract(window)
+        .toUtc()
+        .toIso8601String();
+    final rows = await db.rows(
+      "SELECT * FROM sync_outbox WHERE status = 'synced' AND synced_at >= :cutoff "
+      'ORDER BY synced_at DESC, id DESC LIMIT ${limit.clamp(1, 1000)}',
+      {'cutoff': cutoff},
+    );
+    return rows.map(SyncOutboxItem.fromRow).toList();
+  }
+
+  Future<void> markOutboxSynced(String id, {DateTime? now}) async {
+    final ts = (now ?? DateTime.now().toUtc()).toUtc().toIso8601String();
+    await db.exec(
+      "UPDATE sync_outbox SET status = 'synced', synced_at = :ts, last_error = NULL WHERE id = :id",
+      {'ts': ts, 'id': id},
+    );
+  }
+
+  Future<void> purgeOldSyncedOutbox({
+    Duration window = const Duration(minutes: 10),
+    DateTime? now,
+  }) async {
+    final cutoff = (now ?? DateTime.now().toUtc())
+        .subtract(window)
+        .toUtc()
+        .toIso8601String();
+    await db.exec(
+      "DELETE FROM sync_outbox WHERE status = 'synced' AND (synced_at IS NULL OR synced_at < :cutoff)",
+      {'cutoff': cutoff},
+    );
   }
 
   Future<({int pending, int failed})> outboxCounts() async {
