@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — End-to-End Local Exe Setup & Onboarding Flow (HTML Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-top: #16100d;
+      --bg-base: #0c0908;
+      --bg-bottom: #090706;
+      --shell-bg: #100d0b;
+      --sidebar-bg: #161210;
+      --card-bg: rgba(24, 19, 16, 0.88);
+      --card-solid: #181310;
+      --card-border: rgba(255, 183, 77, 0.18);
+      --chip-bg: rgba(30, 24, 21, 0.92);
+      --input-bg: rgba(15, 12, 11, 0.85);
+      --input-focus: #1a1411;
+      --input-border: rgba(255, 255, 255, 0.12);
+      --ink: #f7f3ee;
+      --ink-muted: #b2a69c;
+      --ink-subtle: #786d64;
+      --brand: #ff8f00;
+      --brand-secondary: #ea580c;
+      --brand-gold: #ffd180;
+      --brand-soft: rgba(255, 143, 0, 0.14);
+      --brand-glow: rgba(255, 143, 0, 0.28);
+      --success: #34c759;
+      --success-soft: rgba(52, 199, 89, 0.14);
+      --warning: #ff9500;
+      --warning-soft: rgba(255, 149, 0, 0.14);
+      --info: #38bdf8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+      --error: #ff453a;
+      --modal-bg: #17120f;
+      --shadow: 0 24px 56px rgba(0, 0, 0, 0.55);
+    }
+
+    body.light {
+      --bg-top: #fffaf3;
+      --bg-base: #f7f3ed;
+      --bg-bottom: #efe6da;
+      --shell-bg: #f6f2ec;
+      --sidebar-bg: #ffffff;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --card-solid: #ffffff;
+      --card-border: rgba(214, 199, 182, 0.85);
+      --chip-bg: #ffffff;
+      --input-bg: #f9f6f1;
+      --input-focus: #ffffff;
+      --input-border: rgba(209, 195, 178, 0.9);
+      --ink: #231812;
+      --ink-muted: #6e5f55;
+      --ink-subtle: #9a8b80;
+      --brand: #ea580c;
+      --brand-secondary: #ff8f00;
+      --brand-gold: #d97706;
+      --brand-soft: rgba(234, 88, 12, 0.10);
+      --brand-glow: rgba(234, 88, 12, 0.20);
+      --modal-bg: #ffffff;
+      --shadow: 0 24px 56px rgba(35, 24, 18, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at 20% 20%, var(--bg-top), var(--bg-base) 55%, var(--bg-bottom) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .ambient { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+    .orb { position: absolute; border-radius: 999px; filter: blur(95px); opacity: 0.20; }
+    .orb-1 { width: 460px; height: 460px; background: var(--brand); top: 8%; left: 10%; }
+    .orb-2 { width: 500px; height: 500px; background: var(--brand-secondary); bottom: 4%; right: 8%; }
+
+    /* Preview Control Toolbar */
+    .preview-bar {
+      position: sticky; top: 0; z-index: 90;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 18px;
+      background: rgba(12, 10, 9, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 183, 77, 0.20);
+      color: #f7f3ee; font-size: 12px;
+    }
+    .preview-bar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .preview-badge {
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(255, 143, 0, 0.18); border: 1px solid rgba(255, 183, 77, 0.38);
+      color: #ffd180; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .preview-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .mini-btn {
+      border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.06);
+      color: #f7f3ee; padding: 5px 11px; border-radius: 999px;
+      font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.16s;
+    }
+    .mini-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .mini-btn.active { background: linear-gradient(135deg, #ff8f00, #ea580c); border-color: transparent; color: #fff; }
+    .mini-select {
+      background: rgba(255, 255, 255, 0.08); color: #f7f3ee;
+      border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px;
+      padding: 4px 10px; font-family: inherit; font-size: 11.5px; font-weight: 600;
+    }
+    .mini-select option { background: #1a1512; color: #fff; }
+
+    /* Shared Buttons & Inputs */
+    .btn-primary {
+      background: linear-gradient(135deg, var(--brand), var(--brand-secondary));
+      color: #fff; border: none; padding: 10px 18px; border-radius: 12px;
+      font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 8px 20px var(--brand-glow); transition: transform 0.15s, opacity 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
+    .btn-secondary {
+      background: var(--chip-bg); color: var(--ink); border: 1px solid var(--card-border);
+      padding: 9px 15px; border-radius: 12px; font-family: inherit; font-size: 13px;
+      font-weight: 600; cursor: pointer; transition: border-color 0.15s;
+    }
+    .btn-secondary:hover { border-color: var(--brand); }
+    .btn-ghost {
+      background: transparent; color: var(--ink-muted); border: none;
+      padding: 7px 10px; border-radius: 10px; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn-ghost:hover { color: var(--ink); background: rgba(150,150,150,0.10); }
+
+    .field-group { margin-bottom: 13px; }
+    .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-muted); margin-bottom: 5px; }
+    .input-box {
+      display: flex; align-items: center; gap: 9px;
+      background: var(--input-bg); border: 1.5px solid var(--input-border);
+      border-radius: 12px; padding: 0 13px; height: 46px; transition: all 0.2s;
+    }
+    .input-box:focus-within { background: var(--input-focus); border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .input-box input, .input-box select {
+      width: 100%; border: none; outline: none; background: transparent;
+      color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 500;
+    }
+    .input-box input::placeholder { color: var(--ink-subtle); }
+
+    /* ====================================================================== */
+    /* PHASE 1: LOGIN PAGE + TOP LOCAL STORAGE SETUP                          */
+    /* ====================================================================== */
+    .stage-wrap {
+      position: relative; z-index: 1; max-width: 1260px; margin: 0 auto;
+      padding: 18px 24px 40px; min-height: calc(100vh - 46px);
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .stage-wrap.mobile-mode { max-width: 430px; padding: 14px; }
+    .stage-wrap.mobile-mode .desktop-grid { grid-template-columns: 1fr; }
+    .stage-wrap.mobile-mode .brand-panel { display: none; }
+    .stage-wrap.mobile-mode .mobile-hero { display: flex; }
+
+    /* LIVE FLOW MAP STRIP (Mentions exact flow right in the UI) */
+    .flow-roadmap {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 10px 14px; border-radius: 16px;
+      background: var(--card-bg); border: 1px dashed var(--card-border);
+      font-size: 11.5px;
+    }
+    .flow-roadmap-title {
+      font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--brand-gold); margin-right: 4px;
+    }
+    .flow-chip {
+      padding: 4px 10px; border-radius: 999px; font-weight: 600;
+      background: rgba(150, 150, 150, 0.12); color: var(--ink-muted);
+      border: 1px solid transparent;
+    }
+    .flow-chip.current {
+      background: var(--brand-soft); color: var(--brand);
+      border-color: rgba(255, 143, 0, 0.45);
+    }
+    .flow-chip.done {
+      background: var(--success-soft); color: var(--success);
+      border-color: rgba(52, 199, 89, 0.35);
+    }
+    .flow-arrow { color: var(--ink-subtle); font-weight: 700; }
+
+    .top-setup-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 14px 20px; border-radius: 20px;
+      background: var(--card-bg); backdrop-filter: blur(22px);
+      border: 1px solid var(--card-border); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+      transition: all 0.25s ease;
+    }
+    .top-setup-banner.unconfigured { border-color: rgba(255, 149, 0, 0.48); box-shadow: 0 12px 34px rgba(255, 149, 0, 0.14); }
+    .top-setup-banner.configured { border-color: rgba(52, 199, 89, 0.42); }
+    .top-setup-banner.pulse { animation: pulseWarn 0.6s ease; }
+    @keyframes pulseWarn {
+      0%, 100% { transform: scale(1); }
+      40% { transform: scale(1.012); box-shadow: 0 0 0 4px rgba(255, 149, 0, 0.35); }
+    }
+
+    .setup-status-left { display: flex; align-items: center; gap: 14px; min-width: 240px; flex: 1; }
+    .status-icon {
+      width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex-shrink: 0; font-size: 20px;
+    }
+    .unconfigured .status-icon { background: var(--warning-soft); color: var(--warning); border: 1px solid rgba(255, 149, 0, 0.32); }
+    .configured .status-icon { background: var(--success-soft); color: var(--success); border: 1px solid rgba(52, 199, 89, 0.32); }
+    .setup-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .setup-title { font-size: 15px; font-weight: 700; }
+    .status-pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+    .unconfigured .status-pill { background: var(--warning-soft); color: var(--warning); }
+    .configured .status-pill { background: var(--success-soft); color: var(--success); }
+    .cloud-commented-pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(150, 150, 150, 0.12); color: var(--ink-muted); border: 1px dashed rgba(150, 150, 150, 0.32);
+    }
+    .setup-sub { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
+
+    .desktop-grid { display: grid; grid-template-columns: 1.15fr 0.95fr; gap: 34px; align-items: center; flex: 1; }
+    .brand-panel { padding: 14px 10px; display: flex; flex-direction: column; gap: 18px; }
+    .brand-header { display: flex; align-items: center; gap: 14px; }
+    .crest {
+      width: 52px; height: 52px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(255, 143, 0, 0.24), rgba(234, 88, 12, 0.10));
+      border: 1.5px solid rgba(255, 209, 128, 0.36); display: grid; place-items: center;
+      box-shadow: 0 10px 26px var(--brand-glow); font-size: 25px;
+    }
+    .wordmark { font-family: 'Playfair Display', serif; font-size: 29px; font-weight: 700; }
+    .wordmark span { color: var(--brand); }
+    .hero-copy h1 { font-size: 36px; line-height: 1.12; font-weight: 800; letter-spacing: -0.7px; margin-bottom: 10px; }
+    .hero-copy p { font-size: 14.5px; line-height: 1.58; color: var(--ink-muted); max-width: 520px; }
+
+    .flow-steps-card {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 20px; padding: 18px 20px; max-width: 540px;
+    }
+    .flow-steps-card h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--brand-gold); margin-bottom: 10px; }
+    .step-item { display: flex; align-items: flex-start; gap: 11px; padding: 7px 0; }
+    .step-num {
+      width: 24px; height: 24px; border-radius: 999px; background: var(--brand-soft); color: var(--brand);
+      font-size: 12px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px;
+    }
+    .step-num.done { background: var(--success-soft); color: var(--success); }
+    .step-item strong { display: block; font-size: 13.5px; }
+    .step-item span { font-size: 12.5px; color: var(--ink-muted); line-height: 1.45; display: block; margin-top: 1px; }
+
+    .mobile-hero { display: none; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 8px 0; }
+    .login-card-wrap { display: flex; justify-content: center; }
+    .login-card {
+      width: 100%; max-width: 450px; border-radius: 28px;
+      background: var(--card-bg); backdrop-filter: blur(26px);
+      border: 1px solid var(--card-border); box-shadow: var(--shadow); overflow: hidden;
+    }
+    .card-sheen {
+      height: 2px; margin: 0 56px;
+      background: linear-gradient(90deg, transparent, var(--brand), var(--brand-gold), var(--brand-secondary), transparent);
+    }
+    .card-body { padding: 28px 32px; }
+    .card-header { text-align: center; margin-bottom: 22px; }
+    .card-header .crest { margin: 0 auto 12px; }
+    .card-header h2 { font-size: 24px; font-weight: 800; }
+    .card-header p { font-size: 13px; color: var(--ink-muted); margin-top: 3px; }
+
+    .lock-callout {
+      display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 14px;
+      background: var(--warning-soft); border: 1px solid rgba(255, 149, 0, 0.34);
+      font-size: 12.5px; margin-bottom: 16px;
+    }
+    .lock-callout button {
+      margin-left: auto; background: none; border: none; color: var(--brand);
+      font-family: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; text-decoration: underline; white-space: nowrap;
+    }
+    .ready-hint {
+      display: none; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 14px;
+      background: var(--success-soft); border: 1px solid rgba(52, 199, 89, 0.35);
+      font-size: 12.5px; margin-bottom: 16px;
+    }
+    .form-area { position: relative; transition: opacity 0.25s; }
+    .form-area.locked { opacity: 0.46; }
+    .form-area.locked .lock-shield { display: block; }
+    .lock-shield { display: none; position: absolute; inset: 0; z-index: 5; cursor: not-allowed; }
+    .signin-btn { width: 100%; height: 48px; font-size: 15px; margin-top: 6px; }
+    .card-footer {
+      margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--card-border);
+      display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+      font-size: 12.5px; color: var(--ink-muted);
+    }
+
+    /* ====================================================================== */
+    /* PHASE 2: POST-LOGIN WORKSPACE + MARKETING ONBOARDING BANNER            */
+    /* ====================================================================== */
+    .app-shell {
+      display: none; position: relative; z-index: 1; min-height: calc(100vh - 46px); background: var(--shell-bg);
+    }
+    .app-shell.active { display: grid; grid-template-columns: 270px 1fr; }
+    .app-shell.mobile-mode { max-width: 430px; margin: 0 auto; grid-template-columns: 1fr; border-left: 1px solid var(--card-border); border-right: 1px solid var(--card-border); }
+    .app-shell.mobile-mode .shell-sidebar { display: none; }
+
+    .shell-sidebar {
+      background: var(--sidebar-bg); border-right: 1px solid var(--card-border);
+      padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+    }
+    .side-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; border-bottom: 1px solid var(--card-border); margin-bottom: 8px; }
+    .side-brand .crest { width: 38px; height: 38px; font-size: 18px; border-radius: 11px; }
+    .side-company { font-weight: 800; font-size: 15px; line-height: 1.2; }
+    .side-sub { font-size: 11.5px; color: var(--ink-muted); }
+
+    .nav-section { font-size: 10.5px; font-weight: 700; letter-spacing: 0.8px; color: var(--ink-subtle); padding: 10px 10px 4px; text-transform: uppercase; }
+    .nav-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; border: none; background: transparent; color: var(--ink-muted);
+      padding: 9px 11px; border-radius: 12px; font-family: inherit; font-size: 13px; font-weight: 600;
+      cursor: pointer; text-align: left; transition: all 0.15s;
+    }
+    .nav-btn:hover { background: rgba(150,150,150,0.08); color: var(--ink); }
+    .nav-btn.active { background: var(--brand-soft); color: var(--brand); }
+    .nav-badge {
+      font-size: 10.5px; padding: 1px 7px; border-radius: 999px; font-weight: 700;
+      background: var(--warning-soft); color: var(--warning);
+    }
+    .nav-badge.ok { background: var(--success-soft); color: var(--success); }
+
+    .shell-main { display: flex; flex-direction: column; min-width: 0; }
+    .shell-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 12px 22px; background: var(--card-solid); border-bottom: 1px solid var(--card-border);
+    }
+    .sync-chip {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+      background: var(--success-soft); color: var(--success); font-size: 12px; font-weight: 700;
+    }
+    .user-chip { font-size: 12.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 10px; }
+
+    /* MARKETING / GUIDED ONBOARDING BANNER */
+    .onboarding-banner {
+      margin: 18px 22px 0; border-radius: 22px;
+      background: linear-gradient(135deg, rgba(255, 143, 0, 0.16), rgba(234, 88, 12, 0.08) 55%, rgba(52, 199, 89, 0.08));
+      border: 1.5px solid rgba(255, 171, 0, 0.38);
+      padding: 20px 22px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
+    }
+    .onboarding-banner.complete {
+      background: linear-gradient(135deg, rgba(52, 199, 89, 0.16), rgba(255, 143, 0, 0.08));
+      border-color: rgba(52, 199, 89, 0.45);
+    }
+    .ob-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .ob-kicker {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--brand-gold); background: rgba(255, 143, 0, 0.18);
+      padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    .onboarding-banner.complete .ob-kicker { color: var(--success); background: var(--success-soft); }
+    .ob-title { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+    .ob-sub { font-size: 13.5px; color: var(--ink-muted); margin-top: 3px; max-width: 700px; }
+
+    .ob-progress-wrap { min-width: 210px; text-align: right; }
+    .ob-pct { font-size: 13px; font-weight: 800; color: var(--brand-gold); margin-bottom: 6px; }
+    .onboarding-banner.complete .ob-pct { color: var(--success); }
+    .progress-track { width: 220px; height: 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-left: auto; }
+    .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--brand), var(--success)); transition: width 0.35s ease; }
+
+    .ob-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-top: 16px; }
+    .ob-card {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      transition: transform 0.16s, border-color 0.16s;
+    }
+    .ob-card:hover { transform: translateY(-2px); border-color: var(--brand); }
+    .ob-card.done { border-color: rgba(52, 199, 89, 0.45); opacity: 0.92; }
+    .ob-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ob-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .ob-tag.req { background: var(--warning-soft); color: var(--warning); }
+    .ob-tag.opt { background: var(--info-soft); color: var(--info); }
+    .ob-tag.ok { background: var(--success-soft); color: var(--success); }
+    .ob-card h5 { font-size: 14px; font-weight: 700; margin-top: 4px; }
+    .ob-card p { font-size: 12px; color: var(--ink-muted); line-height: 1.45; }
+    .ob-card-cta {
+      width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--card-border);
+      background: var(--brand-soft); color: var(--brand); font-family: inherit; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; text-align: center;
+    }
+    .ob-card.done .ob-card-cta { background: var(--success-soft); color: var(--success); border-color: transparent; }
+
+    .ob-footer {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--card-border);
+      font-size: 12px; color: var(--ink-muted);
+    }
+
+    .workspace-content { padding: 20px 22px 36px; flex: 1; }
+    .ws-card { background: var(--card-solid); border: 1px solid var(--card-border); border-radius: 20px; padding: 22px; max-width: 820px; }
+    .ws-card h3 { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+    .ws-card .sub { font-size: 13px; color: var(--ink-muted); margin-bottom: 18px; }
+    .pos-empty {
+      text-align: center; padding: 40px 24px; border-radius: 20px;
+      border: 1.5px dashed var(--card-border); background: var(--card-bg); max-width: 680px;
+    }
+    .pos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; margin-top: 14px; }
+    .menu-tile {
+      background: var(--card-solid); border: 1px solid var(--card-border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .menu-tile strong { font-size: 14px; }
+    .menu-tile span { font-size: 12px; color: var(--ink-muted); }
+    .menu-price { font-size: 15px; font-weight: 800; color: var(--brand); margin-top: 4px; }
+
+    /* Modal Wizard */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto;
+      background: var(--modal-bg); border: 1px solid var(--card-border);
+      border-radius: 26px; padding: 24px; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    }
+    .modal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .stepper { display: flex; gap: 6px; flex-wrap: wrap; }
+    .step-dot {
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(150, 150, 150, 0.14); color: var(--ink-muted);
+    }
+    .step-dot.active { background: var(--brand-soft); color: var(--brand); border: 1px solid rgba(255, 143, 0, 0.35); }
+    .step-dot.done { background: var(--success-soft); color: var(--success); }
+    .close-x {
+      width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--card-border);
+      background: transparent; color: var(--ink-muted); font-size: 17px; cursor: pointer;
+    }
+
+    .flow-explain-box {
+      padding: 10px 13px; border-radius: 12px; margin-bottom: 14px;
+      background: var(--info-soft); border: 1px solid rgba(56, 189, 248, 0.32);
+      font-size: 12px; line-height: 1.5; color: var(--ink);
+    }
+    .flow-explain-box strong { color: var(--info); }
+
+    .wizard-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+    .wizard-sub { font-size: 13px; color: var(--ink-muted); margin-bottom: 14px; }
+    .pin-dots { text-align: center; font-size: 30px; letter-spacing: 10px; min-height: 44px; margin-bottom: 12px; color: var(--brand); }
+    .pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; max-width: 270px; margin: 0 auto 12px; }
+    .pin-key {
+      height: 48px; border-radius: 13px; border: 1px solid var(--card-border);
+      background: var(--input-bg); color: var(--ink); font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+    }
+    .pin-key.confirm { background: linear-gradient(135deg, var(--brand), var(--brand-secondary)); color: #fff; border: none; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .msg-box { padding: 11px 13px; border-radius: 12px; font-size: 12.5px; margin: 11px 0; line-height: 1.5; }
+    .msg-box.ok { background: var(--success-soft); border: 1px solid rgba(52, 199, 89, 0.4); color: var(--success); }
+    .msg-box.warn { background: var(--warning-soft); border: 1px solid rgba(255, 149, 0, 0.4); color: var(--brand-gold); }
+    .msg-box.err { background: rgba(255, 59, 48, 0.14); border: 1px solid rgba(255, 59, 48, 0.4); color: #ff6b63; }
+
+    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .seg-btn {
+      padding: 10px; border-radius: 12px; border: 1px solid var(--card-border);
+      background: var(--input-bg); color: var(--ink-muted); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .seg-btn.active { background: var(--brand-soft); border-color: var(--brand); color: var(--ink); }
+    .prefix-card {
+      padding: 12px 14px; border-radius: 14px; background: var(--input-bg);
+      border: 1px solid var(--card-border); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .prefix-code { font-size: 20px; font-weight: 800; color: var(--brand); }
+    .wizard-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(18px);
+      background: #1e1815; color: #fff; border: 1px solid rgba(255, 183, 77, 0.35);
+      padding: 11px 18px; border-radius: 14px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; transition: all 0.22s; z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 860px) {
+      .desktop-grid { grid-template-columns: 1fr; }
+      .brand-panel { display: none; }
+      .mobile-hero { display: flex; }
+      .app-shell.active { grid-template-columns: 1fr; }
+      .shell-sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <!-- Interactive Preview Toolbar -->
+  <div class="preview-bar">
+    <div class="preview-bar-left">
+      <span class="preview-badge">HTML Flow Preview (No Code Changed)</span>
+      <select class="mini-select" id="scenarioSelect" onchange="changeScenario()">
+        <option value="blank_mysql">Scenario 1A: Brand-New PC (MySQL Installed, DB Not Created Yet → Error 1049 → Create DB &amp; Tables)</option>
+        <option value="empty_db">Scenario 1B: Empty DB Exists (0 Tables → Install Tables → Minimal Company/Admin)</option>
+        <option value="existing">Scenario 2: Existing Server (2nd Counter / Reuse Existing Restaurant)</option>
+      </select>
+    </div>
+    <div class="preview-actions">
+      <button class="mini-btn active" id="btnDesktop" onclick="setViewport('desktop')">Desktop</button>
+      <button class="mini-btn" id="btnMobile" onclick="setViewport('mobile')">Mobile</button>
+      <button class="mini-btn" id="btnTheme" onclick="toggleTheme()">Light Mode</button>
+      <button class="mini-btn" onclick="jumpToLogin()">1. Login Page</button>
+      <button class="mini-btn" onclick="jumpToWorkspace(true)">2. Post-Login (New Client)</button>
+      <button class="mini-btn" onclick="jumpToWorkspace(false)">3. Post-Login (Existing Cafe)</button>
+      <button class="mini-btn" onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- PHASE 1: LOGIN SCREEN + LIVE FLOW MAP + TOP LOCAL STORAGE SETUP BAR    -->
+  <!-- ====================================================================== -->
+  <main class="stage-wrap" id="phaseLogin">
+    <!-- EXPLICIT FLOW INDICATOR RIGHT IN THE UI -->
+    <div class="flow-roadmap" id="flowRoadmap">
+      <span class="flow-roadmap-title">Exact Flow:</span>
+      <span class="flow-chip done">1. Copy &amp; Open .exe &rarr; Login Page (Cloud Commented Out)</span>
+      <span class="flow-arrow">&rarr;</span>
+      <span class="flow-chip current" id="roadStep2">2. Top Bar: Local Storage Setup (PIN &rarr; MySQL &rarr; Create DB / Tables &rarr; Min Company/Admin &rarr; Auto Device Code)</span>
+      <span class="flow-arrow">&rarr;</span>
+      <span class="flow-chip" id="roadStep3">3. Login Form Unlocks &rarr; Sign In</span>
+      <span class="flow-arrow">&rarr;</span>
+      <span class="flow-chip" id="roadStep4">4. Post-Login Guide Banner (Company &amp; Menu Items First)</span>
+    </div>
+
+    <!-- TOP OF LOGIN PAGE: LOCAL STORAGE CONFIGURATION SETUP -->
+    <section class="top-setup-banner unconfigured" id="topSetupBanner">
+      <div class="setup-status-left">
+        <div class="status-icon" id="bannerIcon">&#9888;&#65039;</div>
+        <div>
+          <div class="setup-title-row">
+            <span class="setup-title" id="bannerTitle">Local Storage Configuration Required</span>
+            <span class="status-pill" id="bannerPill">Not Configured</span>
+            <span class="cloud-commented-pill">Cloud Server: Temporarily Commented Out</span>
+          </div>
+          <div class="setup-sub" id="bannerSub">
+            Click Configure Local Storage to connect MySQL, auto-create DB &amp; tables if needed, and unlock Login (device code D1/P1 is auto-assigned silently).
+          </div>
+        </div>
+      </div>
+      <button class="btn-primary" id="bannerActionBtn" onclick="openSetupModal()">
+        &#9881;&#65039; Configure Local Storage
+      </button>
+    </section>
+
+    <div class="mobile-hero">
+      <div class="crest">&#127835;</div>
+      <div class="wordmark">Rasa<span>Bhojan</span></div>
+    </div>
+
+    <div class="desktop-grid">
+      <section class="brand-panel">
+        <div class="brand-header">
+          <div class="crest">&#127835;</div>
+          <div class="wordmark">Rasa<span>Bhojan</span></div>
+        </div>
+        <div class="hero-copy">
+          <h1>Why MySQL Connection comes before Tables — and how a blank PC sets up in 1 click.</h1>
+          <p>
+            The `.exe` cannot install MySQL tables until it knows which MySQL server (IP, port, user, password) to connect to. Once you enter MySQL details at the top, the app auto-detects everything for the user.
+          </p>
+        </div>
+
+        <div class="flow-steps-card">
+          <h4>Complete End-to-End Flow (Mentioned in UI)</h4>
+          <div class="step-item">
+            <div class="step-num done">1</div>
+            <div>
+              <strong>Login Page Opens First (Cloud Temporarily Commented Out)</strong>
+              <span>Login form stays locked until Local Storage is configured from the top bar.</span>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num" id="step2Badge">2</div>
+            <div>
+              <strong>Top Bar &rarr; Connect MySQL &rarr; Create DB / Install Tables</strong>
+              <span>Enter MySQL IP/User/Pass &rarr; Click <em>Test Connection</em>:<br>
+              &bull; <b>No DB yet (Error 1049):</b> 1-click <em>"Create Database &amp; Install Tables"</em><br>
+              &bull; <b>Empty DB (0 tables):</b> 1-click <em>"Install Tables"</em><br>
+              &bull; <b>Existing cafe:</b> <em>"Use This Restaurant"</em> (preserves previous flow!)</span>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num" id="step3Badge">3</div>
+            <div>
+              <strong>Minimal Company &amp; Admin &rarr; Auto Device Code &amp; Unlock Login</strong>
+              <span>New installs ask only Restaurant Name, Code, GST toggle &amp; Admin login. Device code (<code>D1</code>/<code>P1</code> for readable bills/KOTs) + UUID are auto-assigned silently — no manual PC/Mobile step!</span>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num" id="step4Badge">4</div>
+            <div>
+              <strong>After Login: Marketing Onboarding Banner (New Cafes Only)</strong>
+              <span>Guides new clients step-by-step to fill Company Master &rarr; Menu Items &rarr; Tables &rarr; Staff/Printer. Existing cafes never see it.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="login-card-wrap">
+        <div class="login-card">
+          <div class="card-sheen"></div>
+          <div class="card-body">
+            <div class="card-header">
+              <div class="crest">&#127835;</div>
+              <h2>Welcome back</h2>
+              <p>Sign in to your RasaBhojan local workspace</p>
+            </div>
+
+            <div class="lock-callout" id="lockCallout">
+              <span>&#128274;</span>
+              <span>Login is locked until Local Storage setup at the top is completed.</span>
+              <button onclick="openSetupModal()">Setup now</button>
+            </div>
+
+            <div class="ready-hint" id="readyHint">
+              <span>&#9989;</span>
+              <span id="readyHintText">Setup complete! Sign in below to enter your workspace.</span>
+            </div>
+
+            <div class="form-area locked" id="formArea">
+              <div class="lock-shield" onclick="nudgeSetup()"></div>
+              <div class="field-group">
+                <label class="field-label">Username or Email</label>
+                <div class="input-box">
+                  <span>&#128100;</span>
+                  <input type="text" id="usernameInput" placeholder="e.g. admin" disabled />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Password</label>
+                <div class="input-box">
+                  <span>&#128273;</span>
+                  <input type="password" id="passwordInput" placeholder="Enter password" disabled />
+                </div>
+              </div>
+              <button class="btn-primary signin-btn" id="signInBtn" disabled onclick="handleSignIn()">
+                &#128274; Sign In (Setup Required)
+              </button>
+            </div>
+
+            <div class="card-footer">
+              <span>&#128190; Local Storage:</span>
+              <strong id="footerServerLabel">Not configured yet</strong>
+              <!-- Temporarily commented out: Cloud "Register your company" -->
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ====================================================================== -->
+  <!-- PHASE 2: POST-LOGIN WORKSPACE + MARKETING ONBOARDING BANNER            -->
+  <!-- ====================================================================== -->
+  <section class="app-shell" id="phaseWorkspace">
+    <aside class="shell-sidebar">
+      <div class="side-brand">
+        <div class="crest">&#127835;</div>
+        <div>
+          <div class="side-company" id="sideCompanyName">Spice Garden Cafe</div>
+          <div class="side-sub" id="sideDeviceInfo">Counter 1 (D1) &bull; Local MySQL</div>
+        </div>
+      </div>
+
+      <div class="nav-section">Billing &amp; Floor</div>
+      <button class="nav-btn active" id="navPos" onclick="switchTab('pos')">
+        <span>&#128179; POS Terminal</span>
+        <span class="nav-badge" id="badgePos">0 items</span>
+      </button>
+      <button class="nav-btn" id="navTables" onclick="switchTab('tables')">
+        <span>&#129681; Tables &amp; KOT</span>
+        <span class="nav-badge" id="badgeTables">0 tables</span>
+      </button>
+
+      <div class="nav-section">Admin Masters</div>
+      <button class="nav-btn" id="navCompany" onclick="switchTab('company')">
+        <span>&#127970; Company Master</span>
+        <span class="nav-badge" id="badgeCompany">Basic</span>
+      </button>
+      <button class="nav-btn" id="navItems" onclick="switchTab('items')">
+        <span>&#127869; Item Group &amp; Variants</span>
+        <span class="nav-badge" id="badgeItems">Required</span>
+      </button>
+      <button class="nav-btn" id="navTableMaster" onclick="switchTab('tableMaster')">
+        <span>&#129681; Table Master</span>
+        <span class="nav-badge" id="badgeTableMaster">Optional</span>
+      </button>
+      <button class="nav-btn" id="navStaff" onclick="switchTab('staff')">
+        <span>&#128101; Staff &amp; Printing</span>
+        <span class="nav-badge" id="badgeStaff">Optional</span>
+      </button>
+
+      <div style="margin-top:auto; padding-top:14px; border-top:1px solid var(--card-border);">
+        <button class="nav-btn" onclick="jumpToLogin()">&#128682; Sign Out to Login</button>
+      </div>
+    </aside>
+
+    <div class="shell-main">
+      <header class="shell-topbar">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <strong style="font-size:15px;" id="topbarTitle">POS Terminal</strong>
+          <span class="sync-chip">&#9679; Local Sync Active</span>
+        </div>
+        <div class="user-chip">
+          <span id="topbarUser">Admin (admin)</span>
+          <button class="mini-btn" style="color:var(--ink); border-color:var(--card-border);" onclick="jumpToLogin()">Sign Out</button>
+        </div>
+      </header>
+
+      <!-- MARKETING-STYLE ONBOARDING BANNER (Shown ONLY when masters are empty/incomplete!) -->
+      <div class="onboarding-banner" id="onboardingBanner">
+        <div class="ob-header">
+          <div>
+            <div class="ob-kicker" id="obKicker">&#10024; Quick Launch Guide &bull; First-Time Setup</div>
+            <div class="ob-title" id="obTitle">Welcome to RasaBhojan! Let's get your first bill ready in 3 minutes.</div>
+            <div class="ob-sub" id="obSub">
+              Your local database and admin login are ready. Before your staff can take orders on the POS screen, register your <strong>Company Details</strong> and <strong>Menu Items</strong> below — we'll guide you step by step.
+            </div>
+          </div>
+          <div class="ob-progress-wrap">
+            <div class="ob-pct" id="obPct">0 of 4 Completed (0%)</div>
+            <div class="progress-track"><div class="progress-fill" id="obFill" style="width:12%;"></div></div>
+          </div>
+        </div>
+
+        <div class="ob-cards">
+          <div class="ob-card" id="obCardCompany">
+            <div>
+              <div class="ob-card-top">
+                <span style="font-size:20px;">&#127970;</span>
+                <span class="ob-tag req" id="obTagCompany">Step 1 &bull; Recommended</span>
+              </div>
+              <h5>1. Complete Company Master</h5>
+              <p>Add your cafe address, phone, GSTIN &amp; bill header so printed customer receipts look polished and tax-compliant.</p>
+            </div>
+            <button class="ob-card-cta" onclick="switchTab('company')" id="obBtnCompany">Complete Company Profile &rarr;</button>
+          </div>
+
+          <div class="ob-card" id="obCardItems">
+            <div>
+              <div class="ob-card-top">
+                <span style="font-size:20px;">&#9749;</span>
+                <span class="ob-tag req" id="obTagItems">Step 2 &bull; Required to Bill</span>
+              </div>
+              <h5>2. Add Categories &amp; Menu Items</h5>
+              <p>Create your menu groups (Coffee, Snacks, Combos) and item prices so your POS terminal lights up and cashiers can start billing.</p>
+            </div>
+            <button class="ob-card-cta" onclick="switchTab('items')" id="obBtnItems">Add Your First Menu Items &rarr;</button>
+          </div>
+
+          <div class="ob-card" id="obCardTables">
+            <div>
+              <div class="ob-card-top">
+                <span style="font-size:20px;">&#129681;</span>
+                <span class="ob-tag opt" id="obTagTables">Step 3 &bull; Dine-In</span>
+              </div>
+              <h5>3. Set Up Dining Tables</h5>
+              <p>Skip if you only do quick counter takeaway, or add your floor tables (T1, T2...) to enable table orders &amp; KOT.</p>
+            </div>
+            <button class="ob-card-cta" onclick="switchTab('tableMaster')" id="obBtnTables">Configure Tables &rarr;</button>
+          </div>
+
+          <div class="ob-card" id="obCardStaff">
+            <div>
+              <div class="ob-card-top">
+                <span style="font-size:20px;">&#128424;</span>
+                <span class="ob-tag opt" id="obTagStaff">Step 4 &bull; Team &amp; Print</span>
+              </div>
+              <h5>4. Add Cashiers &amp; Printer</h5>
+              <p>Create staff logins for your counter/waiters and link your 80mm thermal printer for instant bill &amp; KOT printing.</p>
+            </div>
+            <button class="ob-card-cta" onclick="switchTab('staff')" id="obBtnStaff">Add Staff / Printer &rarr;</button>
+          </div>
+        </div>
+
+        <div class="ob-footer">
+          <span>&#128161; <strong>Flow Note:</strong> Existing restaurants that already have menu items never see this banner — previous workflows stay 100% untouched.</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-ghost" onclick="collapseBanner()">Minimize</button>
+            <button class="btn-ghost" onclick="dismissBanner()">Skip guide for now</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimized Banner Chip -->
+      <div id="onboardingMiniBar" style="display:none; margin:14px 22px 0; padding:10px 16px; border-radius:14px; background:var(--brand-soft); border:1px solid rgba(255,143,0,0.35); align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-size:13px; font-weight:700;">&#10024; Setup Checklist (<span id="miniPctText">0%</span>) — Finish Company Master &amp; Menu Items to start billing</span>
+        <button class="btn-primary" style="padding:6px 12px; font-size:12px;" onclick="expandBanner()">Show Setup Guide</button>
+      </div>
+
+      <div class="workspace-content" id="workspaceContent"></div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- LOCAL STORAGE SETUP MODAL                                              -->
+  <!-- ====================================================================== -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div class="stepper">
+          <span class="step-dot active" id="dotPin">1. PIN</span>
+          <span class="step-dot" id="dotServer">2. MySQL &amp; DB/Tables</span>
+          <span class="step-dot" id="dotCompany">3. Company &amp; Admin</span>
+        </div>
+        <button class="close-x" onclick="closeSetupModal()">&times;</button>
+      </div>
+
+      <!-- STEP 1: PIN -->
+      <div id="stepPinView">
+        <div class="flow-explain-box">
+          <strong>Flow (Step 1):</strong> Team PIN prevents staff from accidentally changing the local server IP or database. (Preview PIN: <b>1234</b>)
+        </div>
+        <div class="wizard-title">Team Setup PIN</div>
+        <div class="wizard-sub">Enter the team setup PIN to configure local MySQL storage.</div>
+        <div class="pin-dots" id="pinDots">&mdash;</div>
+        <div id="pinError"></div>
+        <div class="pin-grid">
+          <button class="pin-key" onclick="pressPin('1')">1</button>
+          <button class="pin-key" onclick="pressPin('2')">2</button>
+          <button class="pin-key" onclick="pressPin('3')">3</button>
+          <button class="pin-key" onclick="pressPin('4')">4</button>
+          <button class="pin-key" onclick="pressPin('5')">5</button>
+          <button class="pin-key" onclick="pressPin('6')">6</button>
+          <button class="pin-key" onclick="pressPin('7')">7</button>
+          <button class="pin-key" onclick="pressPin('8')">8</button>
+          <button class="pin-key" onclick="pressPin('9')">9</button>
+          <button class="pin-key" onclick="backspacePin()">&#9003;</button>
+          <button class="pin-key" onclick="pressPin('0')">0</button>
+          <button class="pin-key confirm" onclick="verifyPin()">&#10003;</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: MYSQL CONNECTION (IP + PORT + USER + PASS ONLY) -> AUTO-DISCOVER DB -->
+      <div id="stepServerView" style="display:none;">
+        <div class="flow-explain-box" id="serverFlowExplain">
+          <strong>Flow (Step 2 — Auto-Detect DB &amp; Auto-Assign Device Code):</strong> Connect using only <b>IP, Port, MySQL User &amp; Password</b>:
+          <br>&bull; <b>Existing client (2nd counter):</b> Auto-detects the existing restaurant &amp; DB, silently assigns next device code (<code>D2</code> / <code>P1</code>), and unlocks Login in 1 click!
+          <br>&bull; <b>Brand-new PC:</b> Finds no DB yet &rarr; asks for a new DB name &amp; installs tables &rarr; minimal Company &amp; Admin &rarr; unlocks Login.
+        </div>
+
+        <div class="wizard-title">Connect to Local MySQL</div>
+        <div class="wizard-sub">Enter the server IP, Port, and MySQL login (no database name needed to connect).</div>
+
+        <div class="grid-2" style="grid-template-columns: 1.8fr 1fr;">
+          <div class="field-group">
+            <label class="field-label">Server Address (IP)</label>
+            <div class="input-box"><input id="cfgHost" value="127.0.0.1" /></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Port</label>
+            <div class="input-box"><input id="cfgPort" value="3306" /></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label">MySQL User</label>
+            <div class="input-box"><input id="cfgUser" value="root" /></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">MySQL Password (Optional if none)</label>
+            <div class="input-box"><input id="cfgPass" type="password" placeholder="Blank only if MySQL has no pass" /></div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <button type="button" class="btn-ghost" style="padding:2px 0; font-size:12px;" onclick="toggleManualDb()">
+            &#9881;&#65039; Restricted MySQL user? Specify database name manually
+          </button>
+          <div id="manualDbWrap" style="display:none; margin-top:8px;">
+            <label class="field-label">Optional Manual Database Name</label>
+            <div class="input-box"><input id="cfgDbManual" value="" placeholder="Leave blank for auto-discovery" /></div>
+          </div>
+        </div>
+
+        <button class="btn-secondary" style="width:100%;" onclick="testConnection()">&#128225; Connect &amp; Auto-Detect Restaurant</button>
+        <div id="connStatusArea"></div>
+
+        <div class="wizard-actions">
+          <button class="btn-secondary" onclick="goStep('pin')">Back</button>
+          <div id="serverNextSlot"></div>
+        </div>
+      </div>
+
+      <!-- STEP 3: MINIMAL COMPANY & ADMIN CREATE (ONLY FOR BRAND-NEW DB) -->
+      <div id="stepCompanyView" style="display:none;">
+        <div class="flow-explain-box">
+          <strong>Flow (Step 3 — Minimal Pre-Login Setup):</strong> Since this is a brand-new database with 0 companies, collect only the restaurant name &amp; first admin login here. Device code (<code>D1</code>/<code>P1</code>) is auto-assigned silently in the background; detailed address, GSTIN &amp; menu items are guided <b>after login</b>.
+        </div>
+
+        <div class="wizard-title">Create Restaurant &amp; First Admin</div>
+        <div class="wizard-sub">Minimal details needed to unlock your first sign-in.</div>
+
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label">Restaurant / Cafe Name</label>
+            <div class="input-box"><input id="coName" value="Spice Garden Cafe" /></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Short Code</label>
+            <div class="input-box"><input id="coCode" value="SGC" /></div>
+          </div>
+        </div>
+
+        <div class="field-group" style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-radius:12px; background:var(--input-bg); border:1px solid var(--card-border);">
+          <div>
+            <div style="font-size:13.5px; font-weight:700;">Charges GST?</div>
+            <div style="font-size:11.5px; color:var(--ink-muted);">GSTIN &amp; tax slabs can be completed after login in Company Master</div>
+          </div>
+          <input type="checkbox" id="coGst" checked style="width:20px; height:20px; accent-color:var(--brand);" />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Admin Full Name</label>
+          <div class="input-box"><input id="admName" value="Rajesh Kumar" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label">Admin Username</label>
+            <div class="input-box"><input id="admUser" value="admin" /></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Admin Password (6+ chars)</label>
+            <div class="input-box"><input id="admPass" type="password" value="admin123" /></div>
+          </div>
+        </div>
+
+        <div id="companyError"></div>
+        <div class="wizard-actions">
+          <button class="btn-secondary" onclick="goStep('server')">Back</button>
+          <button class="btn-primary" onclick="createMinimalRestaurant()">Create &amp; Unlock Login &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // scenario: 'blank_mysql' | 'empty_db' | 'existing'
+    let scenario = 'blank_mysql';
+    let dbExists = false;
+    let schemaInstalled = false;
+    let pinBuffer = '';
+    let isDesktopDevice = true;
+    let isConfigured = false;
+    let activeTab = 'pos';
+    let bannerCollapsed = false;
+    let bannerDismissed = false;
+
+    const state = {
+      host: '127.0.0.1',
+      port: '3306',
+      db: '',
+      companyName: 'Spice Garden Cafe',
+      companyCode: 'SGC',
+      adminUser: 'admin',
+      adminName: 'Rajesh Kumar',
+      devName: 'Counter 1',
+      prefix: 'D1',
+      companyCompleted: false,
+      items: [],
+      tables: [],
+      staff: ['Rajesh Kumar (Admin)']
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function setViewport(mode) {
+      isDesktopDevice = mode === 'desktop';
+      document.getElementById('btnDesktop').classList.toggle('active', mode === 'desktop');
+      document.getElementById('btnMobile').classList.toggle('active', mode === 'mobile');
+      document.getElementById('phaseLogin').classList.toggle('mobile-mode', mode === 'mobile');
+      document.getElementById('phaseWorkspace').classList.toggle('mobile-mode', mode === 'mobile');
+    }
+
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle('light');
+      document.getElementById('btnTheme').textContent = isLight ? 'Dark Mode' : 'Light Mode';
+    }
+
+    function changeScenario() {
+      scenario = document.getElementById('scenarioSelect').value;
+      resetAll();
+      const labels = {
+        blank_mysql: 'Scenario 1A: Blank MySQL (DB not created yet → Error 1049 → 1-Click Create DB & Tables)',
+        empty_db: 'Scenario 1B: Empty DB exists (0 tables → 1-Click Install Tables)',
+        existing: 'Scenario 2: Existing Server (2nd Counter joining existing restaurant)'
+      };
+      showToast(labels[scenario]);
+    }
+
+    function nudgeSetup() {
+      const b = document.getElementById('topSetupBanner');
+      b.classList.remove('pulse');
+      void b.offsetWidth;
+      b.classList.add('pulse');
+      showToast('Complete Local Storage setup at the top before signing in.');
+    }
+
+    function openSetupModal() {
+      pinBuffer = '';
+      renderPin();
+      dbExists = scenario !== 'blank_mysql';
+      schemaInstalled = scenario === 'existing';
+      document.getElementById('pinError').innerHTML = '';
+      document.getElementById('connStatusArea').innerHTML = '';
+      document.getElementById('serverNextSlot').innerHTML = '';
+      document.getElementById('companyError').innerHTML = '';
+      goStep('pin');
+      document.getElementById('setupModal').classList.add('open');
+    }
+
+    function closeSetupModal() {
+      document.getElementById('setupModal').classList.remove('open');
+    }
+
+    function goStep(step) {
+      const views = { pin: 'stepPinView', server: 'stepServerView', company: 'stepCompanyView' };
+      Object.entries(views).forEach(([k, id]) => {
+        document.getElementById(id).style.display = k === step ? 'block' : 'none';
+      });
+      const order = ['pin', 'server', 'company'];
+      const idx = order.indexOf(step);
+      const dots = ['dotPin', 'dotServer', 'dotCompany'];
+      dots.forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (i === 2 && scenario === 'existing') el.style.display = 'none';
+        else el.style.display = 'inline-block';
+        el.className = 'step-dot ' + (i === idx ? 'active' : (i < idx ? 'done' : ''));
+      });
+    }
+
+    function pressPin(d) { if (pinBuffer.length < 6) { pinBuffer += d; document.getElementById('pinError').innerHTML = ''; renderPin(); } }
+    function backspacePin() { pinBuffer = pinBuffer.slice(0, -1); renderPin(); }
+    function renderPin() { document.getElementById('pinDots').textContent = pinBuffer ? '•'.repeat(pinBuffer.length) : '—'; }
+    function verifyPin() {
+      if (pinBuffer === '1234') goStep('server');
+      else {
+        pinBuffer = ''; renderPin();
+        document.getElementById('pinError').innerHTML = '<div class="msg-box err">Incorrect PIN. Use <strong>1234</strong> in preview.</div>';
+      }
+    }
+
+    function toggleManualDb() {
+      const w = document.getElementById('manualDbWrap');
+      w.style.display = w.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function testConnection() {
+      state.host = document.getElementById('cfgHost').value.trim();
+      state.port = document.getElementById('cfgPort').value.trim() || '3306';
+      const user = document.getElementById('cfgUser').value.trim();
+      const manualDb = (document.getElementById('cfgDbManual')?.value || '').trim();
+
+      if (!state.host || !user) {
+        document.getElementById('connStatusArea').innerHTML = `
+          <div class="msg-box err">Please enter Server Address (IP) and MySQL User to connect.</div>
+        `;
+        document.getElementById('serverNextSlot').innerHTML = '';
+        return;
+      }
+
+      // Scenario 2 (Existing Client / 2nd Counter): Auto-discovers existing DB without asking DB name!
+      if (scenario === 'existing') {
+        state.db = manualDb || 'flagship_pos';
+        state.companyName = 'RasaBhojan Flagship';
+        state.companyCode = 'RBF';
+        document.getElementById('connStatusArea').innerHTML = `
+          <div class="msg-box ok">
+            &#10003; Connected to MySQL 8.0 (${state.host}:${state.port}) in 12 ms.<br>
+            <strong>Auto-detected existing restaurant:</strong> <strong>RasaBhojan Flagship (RBF)</strong>
+            <span style="opacity:0.85;">(DB: <code>${state.db}</code>)</span> — no database name entry needed!
+          </div>
+        `;
+        document.getElementById('serverNextSlot').innerHTML =
+          `<button class="btn-primary" onclick="finishLocalSetup()">Use This Restaurant &amp; Unlock Login &rarr;</button>`;
+        return;
+      }
+
+      // Scenario 1A: Brand-new PC — connected to MySQL, no RasaBhojan DB exists yet
+      if (!dbExists) {
+        document.getElementById('connStatusArea').innerHTML = `
+          <div class="msg-box ok">&#10003; Connected to MySQL 8.0 at <strong>${state.host}:${state.port}</strong> (user: <code>${user}</code>).</div>
+          <div class="msg-box warn">
+            <strong>No existing RasaBhojan database found on this MySQL server.</strong><br>
+            Since this is a brand-new installation, choose a new Database Name below and click Create &amp; Install Tables:
+          </div>
+          <div class="field-group" style="margin-top:8px;">
+            <label class="field-label">New Database Name (Client / Technician chooses)</label>
+            <div class="input-box"><input id="newDbNameInput" value="${manualDb}" placeholder="e.g. spice_garden_pos" /></div>
+          </div>
+          <button class="btn-primary" style="width:100%;" onclick="createDbAndInstallTables()">
+            &#9889; Create Database &amp; Install All Tables (1-Click)
+          </button>
+        `;
+        document.getElementById('serverNextSlot').innerHTML = '';
+        return;
+      }
+
+      // Scenario 1B: Empty database already exists on MySQL (0 tables)
+      if (!schemaInstalled) {
+        state.db = manualDb || state.db || 'client_pos_db';
+        document.getElementById('connStatusArea').innerHTML = `
+          <div class="msg-box ok">&#10003; Connected to MySQL 8.0 (${state.host}:${state.port}). Found empty database: <strong><code>${state.db}</code></strong>.</div>
+          <div class="msg-box warn">
+            <strong>0 tables installed in <code>${state.db}</code>!</strong> Run the bundled <code>local_schema.sql</code> to install all tables.
+          </div>
+          <button class="btn-primary" style="width:100%;" onclick="installTablesOnly()">&#128230; Install Database Tables in "${state.db}" (1-Click)</button>
+        `;
+        document.getElementById('serverNextSlot').innerHTML = '';
+        return;
+      }
+
+      // Tables installed, ready for Minimal Company & Admin setup
+      document.getElementById('connStatusArea').innerHTML = `
+        <div class="msg-box ok">
+          &#10003; Database <strong><code>${state.db}</code></strong> created &amp; all tables installed (<code>schema_version = 3</code>).<br>
+          No restaurant registered yet (<code>company_master = 0</code>) &rarr; proceed to create your minimal Company &amp; Admin login.
+        </div>
+      `;
+      document.getElementById('serverNextSlot').innerHTML =
+        `<button class="btn-primary" onclick="goStep('company')">Next: Company &amp; Admin &rarr;</button>`;
+    }
+
+    function createDbAndInstallTables() {
+      const chosenDb = (document.getElementById('newDbNameInput')?.value || '').trim();
+      if (!chosenDb) {
+        showToast('Please enter a Database Name first (e.g. spice_garden_pos).');
+        return;
+      }
+      state.db = chosenDb;
+      dbExists = true;
+      schemaInstalled = true;
+      testConnection();
+      showToast(`Created database "${state.db}" and installed all tables!`);
+    }
+
+    function installTablesOnly() {
+      schemaInstalled = true;
+      testConnection();
+      showToast('All local MySQL tables installed successfully!');
+    }
+
+    function createMinimalRestaurant() {
+      const co = document.getElementById('coName').value.trim();
+      const code = document.getElementById('coCode').value.trim();
+      const admU = document.getElementById('admUser').value.trim();
+      const admP = document.getElementById('admPass').value;
+      const admN = document.getElementById('admName').value.trim() || 'Admin';
+
+      if (!co || !code || !admU || admP.length < 6) {
+        document.getElementById('companyError').innerHTML =
+          '<div class="msg-box err">Enter restaurant name, short code, admin username, and password (6+ chars).</div>';
+        return;
+      }
+      state.companyName = co;
+      state.companyCode = code.toUpperCase();
+      state.adminName = admN;
+      state.adminUser = admU;
+      state.staff = [`${admN} (Admin)`];
+      finishLocalSetup();
+    }
+
+    function finishLocalSetup() {
+      // Auto-detect OS/platform silently -> D1/D2 on PC, P1/P2 on Phone/Tablet (editable in Settings later)
+      if (isDesktopDevice) {
+        state.prefix = scenario === 'existing' ? 'D2' : 'D1';
+        state.devName = scenario === 'existing' ? 'Counter 2' : 'Counter 1';
+      } else {
+        state.prefix = 'P1';
+        state.devName = 'Waiter Phone';
+      }
+      isConfigured = true;
+
+      if (scenario !== 'existing') {
+        state.companyCompleted = false;
+        state.items = [];
+        state.tables = [];
+        document.getElementById('usernameInput').value = state.adminUser;
+        document.getElementById('passwordInput').value = document.getElementById('admPass').value || 'admin123';
+      } else {
+        state.companyCompleted = true;
+        state.items = [
+          { name: 'Filter Coffee', cat: 'Hot Beverages', price: 45 },
+          { name: 'Masala Dosa', cat: 'South Indian', price: 110 },
+          { name: 'Cold Coffee', cat: 'Cold Beverages', price: 130 }
+        ];
+        state.tables = ['T1 (Main Hall)', 'T2 (Main Hall)', 'T3 (Patio)'];
+      }
+
+      closeSetupModal();
+      applyLoginUI();
+      showToast('Local Storage configured! Login is now unlocked.');
+    }
+
+    function applyLoginUI() {
+      const banner = document.getElementById('topSetupBanner');
+      const formArea = document.getElementById('formArea');
+      const lockCallout = document.getElementById('lockCallout');
+      const readyHint = document.getElementById('readyHint');
+      const u = document.getElementById('usernameInput');
+      const p = document.getElementById('passwordInput');
+      const btn = document.getElementById('signInBtn');
+
+      const r2 = document.getElementById('roadStep2');
+      const r3 = document.getElementById('roadStep3');
+      const r4 = document.getElementById('roadStep4');
+
+      if (isConfigured) {
+        banner.classList.remove('unconfigured');
+        banner.classList.add('configured');
+        document.getElementById('bannerIcon').innerHTML = '&#9989;';
+        document.getElementById('bannerTitle').textContent = 'Local Storage Configured';
+        document.getElementById('bannerPill').textContent = 'Ready';
+        document.getElementById('bannerSub').textContent =
+          `${state.host}:${state.port} / ${state.db} • ${state.companyName} • ${state.devName} (${state.prefix})`;
+        document.getElementById('bannerActionBtn').innerHTML = '&#9881;&#65039; Change Local Setup';
+        document.getElementById('bannerActionBtn').className = 'btn-secondary';
+
+        lockCallout.style.display = 'none';
+        readyHint.style.display = 'flex';
+        document.getElementById('readyHintText').textContent = scenario !== 'existing'
+          ? `Company "${state.companyName}" & user "${state.adminUser}" created! Sign in to see the guided Master Setup banner.`
+          : `Connected to existing "${state.companyName}" on ${state.host}. Sign in with your staff account.`;
+
+        formArea.classList.remove('locked');
+        u.disabled = false; p.disabled = false;
+        btn.disabled = false; btn.innerHTML = 'Sign In to Workspace &rarr;';
+        document.getElementById('footerServerLabel').textContent = `${state.host}:${state.port} / ${state.db} (${state.prefix})`;
+
+        r2.className = 'flow-chip done';
+        r3.className = 'flow-chip current';
+        r4.className = 'flow-chip';
+        document.getElementById('step2Badge').classList.add('done');
+        document.getElementById('step2Badge').innerHTML = '&#10003;';
+        document.getElementById('step3Badge').classList.add('done');
+        document.getElementById('step3Badge').innerHTML = '&#10003;';
+      } else {
+        banner.classList.remove('configured');
+        banner.classList.add('unconfigured');
+        document.getElementById('bannerIcon').innerHTML = '&#9888;&#65039;';
+        document.getElementById('bannerTitle').textContent = 'Local Storage Configuration Required';
+        document.getElementById('bannerPill').textContent = 'Not Configured';
+        document.getElementById('bannerSub').textContent =
+          'Click Configure Local Storage to connect MySQL, auto-create DB & tables if needed, and unlock Login (device code D1/P1 is auto-assigned silently).';
+        document.getElementById('bannerActionBtn').innerHTML = '&#9881;&#65039; Configure Local Storage';
+        document.getElementById('bannerActionBtn').className = 'btn-primary';
+
+        lockCallout.style.display = 'flex';
+        readyHint.style.display = 'none';
+        formArea.classList.add('locked');
+        u.disabled = true; p.disabled = true; u.value = ''; p.value = '';
+        btn.disabled = true; btn.innerHTML = '&#128274; Sign In (Setup Required)';
+        document.getElementById('footerServerLabel').textContent = 'Not configured yet';
+
+        r2.className = 'flow-chip current';
+        r3.className = 'flow-chip';
+        r4.className = 'flow-chip';
+        document.getElementById('step2Badge').classList.remove('done');
+        document.getElementById('step2Badge').textContent = '2';
+        document.getElementById('step3Badge').classList.remove('done');
+        document.getElementById('step3Badge').textContent = '3';
+      }
+    }
+
+    function handleSignIn() {
+      const u = document.getElementById('usernameInput').value.trim();
+      const p = document.getElementById('passwordInput').value;
+      if (!u || !p) { showToast('Enter username and password.'); return; }
+      state.adminUser = u;
+      openWorkspace();
+    }
+
+    function jumpToLogin() {
+      document.getElementById('phaseWorkspace').classList.remove('active');
+      document.getElementById('phaseLogin').style.display = 'flex';
+    }
+
+    function jumpToWorkspace(isNewClient) {
+      isConfigured = true;
+      scenario = isNewClient ? 'blank_mysql' : 'existing';
+      document.getElementById('scenarioSelect').value = scenario;
+      state.db = state.db || (isNewClient ? 'spice_garden_pos' : 'flagship_pos');
+      if (isNewClient) {
+        state.companyName = 'Spice Garden Cafe';
+        state.companyCompleted = false;
+        state.items = [];
+        state.tables = [];
+        state.staff = ['Rajesh Kumar (Admin)'];
+      } else {
+        state.companyName = 'RasaBhojan Flagship';
+        state.companyCompleted = true;
+        state.items = [
+          { name: 'Filter Coffee', cat: 'Hot Beverages', price: 45 },
+          { name: 'Masala Dosa', cat: 'South Indian', price: 110 },
+          { name: 'Cold Coffee', cat: 'Cold Beverages', price: 130 }
+        ];
+        state.tables = ['T1 (Main Hall)', 'T2 (Main Hall)', 'T3 (Patio)'];
+        state.staff = ['Rajesh Kumar (Admin)', 'Ananya (Cashier)'];
+      }
+      bannerDismissed = false;
+      bannerCollapsed = false;
+      applyLoginUI();
+      openWorkspace();
+    }
+
+    function openWorkspace() {
+      document.getElementById('phaseLogin').style.display = 'none';
+      document.getElementById('phaseWorkspace').classList.add('active');
+      document.getElementById('sideCompanyName').textContent = state.companyName;
+      document.getElementById('sideDeviceInfo').textContent = `${state.devName} (${state.prefix}) • Local MySQL`;
+      document.getElementById('topbarUser').textContent = `${state.adminName} (${state.adminUser})`;
+      switchTab('pos');
+      updateOnboardingState();
+    }
+
+    function updateOnboardingState() {
+      const hasCompany = state.companyCompleted;
+      const hasItems = state.items.length > 0;
+      const hasTables = state.tables.length > 0;
+      const hasStaff = state.staff.length > 1;
+
+      document.getElementById('badgePos').textContent = `${state.items.length} items`;
+      document.getElementById('badgePos').className = 'nav-badge ' + (hasItems ? 'ok' : '');
+      document.getElementById('badgeTables').textContent = `${state.tables.length} tables`;
+      document.getElementById('badgeTables').className = 'nav-badge ' + (hasTables ? 'ok' : '');
+      document.getElementById('badgeCompany').textContent = hasCompany ? 'Done' : 'Basic';
+      document.getElementById('badgeCompany').className = 'nav-badge ' + (hasCompany ? 'ok' : '');
+      document.getElementById('badgeItems').textContent = hasItems ? `${state.items.length} added` : 'Required';
+      document.getElementById('badgeItems').className = 'nav-badge ' + (hasItems ? 'ok' : '');
+      document.getElementById('badgeTableMaster').textContent = hasTables ? 'Done' : 'Optional';
+      document.getElementById('badgeTableMaster').className = 'nav-badge ' + (hasTables ? 'ok' : '');
+      document.getElementById('badgeStaff').textContent = hasStaff ? 'Done' : 'Optional';
+      document.getElementById('badgeStaff').className = 'nav-badge ' + (hasStaff ? 'ok' : '');
+
+      const completedCount = [hasCompany, hasItems, hasTables, hasStaff].filter(Boolean).length;
+      const pct = Math.round((completedCount / 4) * 100);
+      const isExistingOrDone = (hasCompany && hasItems);
+
+      const banner = document.getElementById('onboardingBanner');
+      const mini = document.getElementById('onboardingMiniBar');
+
+      if (bannerDismissed || (scenario === 'existing' && hasItems && hasCompany)) {
+        banner.style.display = 'none';
+        mini.style.display = 'none';
+        return;
+      }
+
+      if (bannerCollapsed) {
+        banner.style.display = 'none';
+        mini.style.display = 'flex';
+        document.getElementById('miniPctText').textContent = `${pct}%`;
+      } else {
+        banner.style.display = 'block';
+        mini.style.display = 'none';
+      }
+
+      document.getElementById('obPct').textContent = `${completedCount} of 4 Completed (${pct}%)`;
+      document.getElementById('obFill').style.width = `${Math.max(12, pct)}%`;
+
+      setCardState('Company', hasCompany, 'Step 1 • Recommended', 'Completed ✓', 'Complete Company Profile →', 'Edit Company Master');
+      setCardState('Items', hasItems, 'Step 2 • Required to Bill', `${state.items.length} Items Ready ✓`, 'Add Your First Menu Items →', 'Manage Menu Items');
+      setCardState('Tables', hasTables, 'Step 3 • Dine-In', `${state.tables.length} Tables Ready ✓`, 'Configure Tables →', 'Manage Tables');
+      setCardState('Staff', hasStaff, 'Step 4 • Team & Print', 'Team Ready ✓', 'Add Staff / Printer →', 'Manage Staff & Printer');
+
+      if (isExistingOrDone) {
+        banner.classList.add('complete');
+        document.getElementById('obKicker').innerHTML = '&#127881; Ready to Take Orders!';
+        document.getElementById('obTitle').textContent = `${state.companyName} is ready for your first customer bill!`;
+        document.getElementById('obSub').textContent =
+          'Your Company Master and Menu Items are registered. Open POS Terminal to start billing, or finish optional Table & Staff setup anytime.';
+      } else {
+        banner.classList.remove('complete');
+        document.getElementById('obKicker').innerHTML = '&#10024; Quick Launch Guide &bull; First-Time Setup';
+        document.getElementById('obTitle').textContent = "Welcome to RasaBhojan! Let's get your first bill ready in 3 minutes.";
+        document.getElementById('obSub').innerHTML =
+          'Your local database and admin login are ready. Before your staff can take orders on the POS screen, register your <strong>Company Details</strong> and <strong>Menu Items</strong> below — we\'ll guide you step by step.';
+      }
+    }
+
+    function setCardState(key, done, todoTag, doneTag, todoBtn, doneBtn) {
+      document.getElementById('obCard' + key).classList.toggle('done', done);
+      const tag = document.getElementById('obTag' + key);
+      tag.textContent = done ? doneTag : todoTag;
+      tag.className = 'ob-tag ' + (done ? 'ok' : (key === 'Company' || key === 'Items' ? 'req' : 'opt'));
+      document.getElementById('obBtn' + key).textContent = done ? doneBtn : todoBtn;
+    }
+
+    function collapseBanner() { bannerCollapsed = true; updateOnboardingState(); }
+    function expandBanner() { bannerCollapsed = false; updateOnboardingState(); }
+    function dismissBanner() { bannerDismissed = true; updateOnboardingState(); showToast('Guide dismissed. Masters are always available in the left menu.'); }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      const map = { pos: 'navPos', tables: 'navTables', company: 'navCompany', items: 'navItems', tableMaster: 'navTableMaster', staff: 'navStaff' };
+      Object.values(map).forEach(id => document.getElementById(id).classList.remove('active'));
+      if (map[tab]) document.getElementById(map[tab]).classList.add('active');
+
+      const titles = {
+        pos: 'POS Terminal',
+        tables: 'Tables & KOT',
+        company: 'Company Master',
+        items: 'Item Group & Variants (Menu Master)',
+        tableMaster: 'Table Master',
+        staff: 'User Master & Printing'
+      };
+      document.getElementById('topbarTitle').textContent = titles[tab];
+      renderWorkspaceTab();
+    }
+
+    function renderWorkspaceTab() {
+      const root = document.getElementById('workspaceContent');
+
+      if (activeTab === 'pos') {
+        if (state.items.length === 0) {
+          root.innerHTML = `
+            <div class="pos-empty">
+              <div style="font-size:40px; margin-bottom:10px;">&#9749;</div>
+              <h3 style="font-size:20px; font-weight:800; margin-bottom:6px;">Your POS Menu is Empty</h3>
+              <p style="font-size:13.5px; color:var(--ink-muted); max-width:460px; margin:0 auto 18px;">
+                This is a fresh local installation. Add your first categories &amp; menu items in <strong>Item Master</strong> so cashiers can tap and create bills here.
+              </p>
+              <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <button class="btn-primary" onclick="switchTab('items')">+ Add Menu Items First</button>
+                <button class="btn-secondary" onclick="switchTab('company')">Complete Company Master</button>
+              </div>
+            </div>
+          `;
+        } else {
+          root.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+              <div>
+                <h3 style="font-size:18px; font-weight:800;">Live POS Menu (${state.items.length} items)</h3>
+                <p style="font-size:12.5px; color:var(--ink-muted);">Ready to tap &amp; generate bill #${state.prefix}-0001</p>
+              </div>
+              <button class="btn-secondary" onclick="switchTab('items')">+ Add More Items</button>
+            </div>
+            <div class="pos-grid">
+              ${state.items.map(it => `
+                <div class="menu-tile">
+                  <span>${it.cat}</span>
+                  <strong>${it.name}</strong>
+                  <div class="menu-price">&#8377;${it.price}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+        return;
+      }
+
+      if (activeTab === 'company') {
+        root.innerHTML = `
+          <div class="ws-card">
+            <h3>Company Master</h3>
+            <p class="sub">Complete your restaurant details for tax invoices, receipts, and store branding.</p>
+            <div class="grid-2">
+              <div class="field-group"><label class="field-label">Restaurant Name</label><div class="input-box"><input id="cmName" value="${state.companyName}" /></div></div>
+              <div class="field-group"><label class="field-label">Phone Number</label><div class="input-box"><input id="cmPhone" value="+91 98765 43210" /></div></div>
+            </div>
+            <div class="grid-2">
+              <div class="field-group"><label class="field-label">GSTIN (Optional)</label><div class="input-box"><input id="cmGst" value="29ABCDE1234F1Z5" /></div></div>
+              <div class="field-group"><label class="field-label">Receipt Footer Message</label><div class="input-box"><input id="cmFoot" value="Thank you! Visit again." /></div></div>
+            </div>
+            <div class="field-group"><label class="field-label">Store Address</label><div class="input-box"><input id="cmAddr" value="12 MG Road, Indiranagar, Bengaluru" /></div></div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn-primary" onclick="saveCompanyMaster()">&#10003; Save Company Details</button>
+              <button class="btn-secondary" onclick="switchTab('items')">Next: Add Menu Items &rarr;</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'items') {
+        root.innerHTML = `
+          <div class="ws-card">
+            <h3>Categories &amp; Menu Items Master</h3>
+            <p class="sub">Register your menu items once — they sync automatically to every counter &amp; waiter device on your LAN.</p>
+            <div class="grid-2">
+              <div class="field-group"><label class="field-label">Category</label><div class="input-box"><input id="newCat" value="Hot Beverages" /></div></div>
+              <div class="field-group"><label class="field-label">Item Name</label><div class="input-box"><input id="newItemName" placeholder="e.g. Cappuccino" value="Filter Coffee" /></div></div>
+            </div>
+            <div class="grid-2">
+              <div class="field-group"><label class="field-label">Selling Price (&#8377;)</label><div class="input-box"><input id="newItemPrice" type="number" value="60" /></div></div>
+              <div class="field-group" style="display:flex; align-items:flex-end;">
+                <button class="btn-primary" style="width:100%; height:46px;" onclick="addMenuItem()">+ Add Item</button>
+              </div>
+            </div>
+            <div style="margin:10px 0 16px;">
+              <button class="btn-secondary" onclick="quickSeedStarterMenu()">&#9889; Quick-Add 3 Sample Cafe Items</button>
+            </div>
+            ${state.items.length ? `
+              <div style="border-top:1px solid var(--card-border); padding-top:14px;">
+                <strong style="font-size:13px;">Registered Items (${state.items.length})</strong>
+                <div class="pos-grid">
+                  ${state.items.map(it => `<div class="menu-tile"><span>${it.cat}</span><strong>${it.name}</strong><div class="menu-price">&#8377;${it.price}</div></div>`).join('')}
+                </div>
+                <div style="margin-top:16px;">
+                  <button class="btn-primary" onclick="switchTab('pos')">Open POS Terminal &rarr;</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'tableMaster' || activeTab === 'tables') {
+        root.innerHTML = `
+          <div class="ws-card">
+            <h3>Table Master</h3>
+            <p class="sub">Create dining tables for floor service &amp; kitchen order tickets (KOT).</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+              <button class="btn-primary" onclick="addSampleTables()">+ Add Standard Tables (T1 - T4)</button>
+              <button class="btn-secondary" onclick="switchTab('pos')">Back to POS</button>
+            </div>
+            <p style="font-size:13px; color:var(--ink-muted);">Current tables: <strong>${state.tables.length ? state.tables.join(', ') : 'None yet (Takeaway / Quick Bill only)'}</strong></p>
+          </div>
+        `;
+        return;
+      }
+
+      if (activeTab === 'staff') {
+        root.innerHTML = `
+          <div class="ws-card">
+            <h3>User Master &amp; Thermal Printing</h3>
+            <p class="sub">Add cashiers/waiters and configure your receipt printer.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+              <button class="btn-primary" onclick="addSampleStaff()">+ Add Cashier &amp; Enable 80mm Printer</button>
+              <button class="btn-secondary" onclick="switchTab('pos')">Back to POS</button>
+            </div>
+            <p style="font-size:13px; color:var(--ink-muted);">Active team: <strong>${state.staff.join(', ')}</strong></p>
+          </div>
+        `;
+      }
+    }
+
+    function saveCompanyMaster() {
+      state.companyName = document.getElementById('cmName').value.trim() || state.companyName;
+      state.companyCompleted = true;
+      document.getElementById('sideCompanyName').textContent = state.companyName;
+      updateOnboardingState();
+      showToast('Company Master saved! Step 1 complete.');
+    }
+
+    function addMenuItem() {
+      const cat = document.getElementById('newCat').value.trim() || 'General';
+      const name = document.getElementById('newItemName').value.trim();
+      const price = Number(document.getElementById('newItemPrice').value) || 50;
+      if (!name) return;
+      state.items.push({ cat, name, price });
+      updateOnboardingState();
+      renderWorkspaceTab();
+      showToast(`Added "${name}" to menu!`);
+    }
+
+    function quickSeedStarterMenu() {
+      state.items.push(
+        { cat: 'Hot Beverages', name: 'Masala Chai', price: 35 },
+        { cat: 'Hot Beverages', name: 'Filter Coffee', price: 50 },
+        { cat: 'Snacks', name: 'Crispy Samosa (2 pcs)', price: 45 }
+      );
+      updateOnboardingState();
+      renderWorkspaceTab();
+      showToast('Added 3 starter menu items! POS Terminal is ready.');
+    }
+
+    function addSampleTables() {
+      state.tables = ['T1 (Main Hall)', 'T2 (Main Hall)', 'T3 (Window)', 'T4 (Patio)'];
+      updateOnboardingState();
+      renderWorkspaceTab();
+      showToast('Added 4 dining tables!');
+    }
+
+    function addSampleStaff() {
+      if (state.staff.length < 2) state.staff.push('Ananya (Cashier)');
+      updateOnboardingState();
+      renderWorkspaceTab();
+      showToast('Added Cashier account & saved printer setup!');
+    }
+
+    function resetAll() {
+      isConfigured = false;
+      dbExists = scenario !== 'blank_mysql';
+      schemaInstalled = scenario === 'existing';
+      bannerDismissed = false;
+      bannerCollapsed = false;
+      state.db = '';
+      if (document.getElementById('cfgDbManual')) document.getElementById('cfgDbManual').value = '';
+      state.companyCompleted = false;
+      state.items = [];
+      state.tables = [];
+      jumpToLogin();
+      applyLoginUI();
+    }
+  </script>
+</body>
+</html>

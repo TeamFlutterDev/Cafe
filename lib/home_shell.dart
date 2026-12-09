@@ -52,7 +52,10 @@ class AuthenticatedShell extends ConsumerStatefulWidget {
 
 class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     with WidgetsBindingObserver {
-  int _selectedNavIndex = 0;
+  String _selectedId = 'pos';
+  String? _expandedGroupId = 'pos-service';
+  String? _openFlyoutGroupId;
+  Timer? _flyoutCloseTimer;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   // Periodically re-validates the session against the server so a deactivated /
@@ -68,7 +71,6 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   static const double _navExpandedWidth = 300;
   static const double _navCollapsedWidth = 88;
   static const Duration _navAnimDuration = Duration(milliseconds: 300);
-
 
   @override
   void initState() {
@@ -95,7 +97,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
 
   void _setNavCollapsed(bool collapsed) {
     _navChangedLocally = true;
-    setState(() => _navCollapsed = collapsed);
+    _flyoutCloseTimer?.cancel();
+    setState(() {
+      _navCollapsed = collapsed;
+      _openFlyoutGroupId = null;
+    });
     unawaited(
       SharedPreferences.getInstance().then(
         (prefs) => prefs.setBool(_navCollapsedKey, collapsed),
@@ -119,6 +125,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   @override
   void dispose() {
     _sessionTimer?.cancel();
+    _flyoutCloseTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -128,6 +135,54 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     // Re-check the moment the app returns to the foreground.
     if (state == AppLifecycleState.resumed) {
       ref.read(authStateProvider.notifier).validateSession();
+    }
+  }
+
+  void _selectNavItem(String id, {String? groupId, VoidCallback? closeDrawer}) {
+    _flyoutCloseTimer?.cancel();
+    setState(() {
+      _selectedId = id;
+      if (groupId != null) {
+        _expandedGroupId = groupId;
+      }
+      _openFlyoutGroupId = null;
+    });
+    closeDrawer?.call();
+  }
+
+  void _toggleAccordionGroup(String groupId) {
+    setState(() {
+      _expandedGroupId = _expandedGroupId == groupId ? null : groupId;
+    });
+  }
+
+  void _openFlyout(String groupId) {
+    _flyoutCloseTimer?.cancel();
+    if (_openFlyoutGroupId != groupId) {
+      setState(() => _openFlyoutGroupId = groupId);
+    }
+  }
+
+  void _scheduleCloseFlyout() {
+    _flyoutCloseTimer?.cancel();
+    _flyoutCloseTimer = Timer(const Duration(milliseconds: 160), () {
+      if (mounted && _openFlyoutGroupId != null) {
+        setState(() => _openFlyoutGroupId = null);
+      }
+    });
+  }
+
+  void _toggleFlyoutTap(String groupId) {
+    _flyoutCloseTimer?.cancel();
+    setState(() {
+      _openFlyoutGroupId = _openFlyoutGroupId == groupId ? null : groupId;
+    });
+  }
+
+  void _dismissFlyout() {
+    _flyoutCloseTimer?.cancel();
+    if (_openFlyoutGroupId != null) {
+      setState(() => _openFlyoutGroupId = null);
     }
   }
 
@@ -151,65 +206,15 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       default:
         posScreen = const ModernPosScreen();
     }
-    final modules = <_NavModule>[
-      if (access.can('pos.view'))
-        _NavModule(Icons.point_of_sale_rounded, 'POS Terminal', posScreen),
-      if (access.can('tab.view'))
-        _NavModule(
-          Icons.table_restaurant_rounded,
-          'Tables & KOT',
-          TablesScreen(companyId: user.companyId),
-        ),
-      if (access.can('bill.view'))
-        _NavModule(
-          Icons.receipt_long_rounded,
-          'Bills & History',
-          BillsScreen(companyId: user.companyId),
-        ),
-      if (access.can('rep.view'))
-        _NavModule(
-          Icons.insights_rounded,
-          'Reports',
-          SalesReportsScreen(companyId: user.companyId),
-        ),
-      if (access.can('pos.view') ||
-          access.can('bill.view') ||
-          access.can('rep.view'))
-        _NavModule(
-          Icons.account_balance_wallet_rounded,
-          'Cash Register',
-          CashRegisterScreen(companyId: user.companyId),
-        ),
-      if (access.can('kit.view'))
-        _NavModule(
-          Icons.soup_kitchen_rounded,
-          'Kitchen Monitor',
-          KitchenScreen(companyId: user.companyId),
-        ),
-      ..._adminModules(access),
-    ];
-    if (AppBootstrap.isLocalMode) {
-      modules.add(
-        const _NavModule(
-          Icons.sync_rounded,
-          'Sync & Offline',
-          SyncScreen(),
-          section: 'ACCOUNT',
-        ),
-      );
-    }
-    // Admin masters and My Profile open inside the shell too, exactly like
-    // the main modules, instead of being pushed as separate screens.
-    modules.add(
-      _NavModule(
-        Icons.person_outline_rounded,
-        'My Profile',
-        MyProfileScreen(user: user),
-        section: 'ACCOUNT',
-      ),
-    );
 
-    final safeIndex = _selectedNavIndex.clamp(0, modules.length - 1);
+    final groups = _buildNavGroups(user, access, posScreen);
+    final profileItem = _NavItem(
+      id: 'profile',
+      icon: Icons.person_outline_rounded,
+      label: 'My Profile',
+      screen: MyProfileScreen(user: user),
+    );
+    final resolved = _resolveSelection(groups, profileItem);
 
     return NotificationListener<CollapseLeftNavNotification>(
       onNotification: (_) {
@@ -223,16 +228,23 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             : _buildNavPanel(
                 context,
                 isDark,
-                safeIndex,
-                modules,
+                resolved.item.id,
+                resolved.groupId,
+                groups,
                 isPermanent: false,
               ),
         body: isWide
-            ? _buildWideBody(context, isDark, safeIndex, modules)
+            ? _buildWideBody(
+                context,
+                isDark,
+                resolved.item,
+                resolved.groupId,
+                groups,
+              )
             : LocalSyncShellBar(
                 child: PrintQueueBanner(
                   child: SchemaWarningBanner(
-                    child: _wrapMasterOfflineBanner(modules[safeIndex]),
+                    child: _wrapMasterOfflineBanner(resolved.item),
                   ),
                 ),
               ),
@@ -246,8 +258,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   Widget _buildWideBody(
     BuildContext context,
     bool isDark,
-    int safeIndex,
-    List<_NavModule> modules,
+    _NavItem activeItem,
+    String? activeGroupId,
+    List<_NavGroup> groups,
   ) {
     final target = _navCollapsed ? _navCollapsedWidth : _navExpandedWidth;
     return Stack(
@@ -257,7 +270,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           child: LocalSyncShellBar(
             child: PrintQueueBanner(
               child: SchemaWarningBanner(
-                child: _wrapMasterOfflineBanner(modules[safeIndex]),
+                child: _wrapMasterOfflineBanner(activeItem),
               ),
             ),
           ),
@@ -275,8 +288,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             child: _buildNavPanel(
               context,
               isDark,
-              safeIndex,
-              modules,
+              activeItem.id,
+              activeGroupId,
+              groups,
               isPermanent: true,
             ),
           ),
@@ -285,8 +299,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     );
   }
 
-  Widget _wrapMasterOfflineBanner(_NavModule module) {
-    if (module.section != 'ADMIN MASTERS') return module.screen;
+  Widget _wrapMasterOfflineBanner(_NavItem item) {
+    if (!item.isMaster) return item.screen;
     return Column(
       children: [
         const LocalOfflineBanner(
@@ -294,93 +308,217 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           message:
               'Editing items, prices, users or tables needs the server connection.',
         ),
-        Expanded(child: module.screen),
+        Expanded(child: item.screen),
       ],
     );
   }
 
-  /// Back-office master destinations visible for these permissions.
-  List<_NavModule> _adminModules(Access access) {
-    const section = 'ADMIN MASTERS';
-    return [
-      if (access.can('com.view'))
-        const _NavModule(
-          Icons.business_rounded,
-          'Company Master',
-          CompanyMasterScreen(),
-          section: section,
-        ),
-      if (access.can('set.view'))
-        const _NavModule(
-          Icons.tune_rounded,
-          'Settings',
-          SettingsScreen(),
-          section: section,
-        ),
-      if (access.can('tm.view'))
-        const _NavModule(
-          Icons.table_restaurant_rounded,
-          'Table Master',
-          TableMasterScreen(),
-          section: section,
-        ),
-      if (access.can('cat.view'))
-        const _NavModule(
-          Icons.label_rounded,
-          'Categories & Sections',
-          CategorySectionMasterScreen(),
-          section: section,
-        ),
-      if (access.can('mt.view'))
-        const _NavModule(
-          Icons.schedule_rounded,
-          'Menu Timings',
-          MenuTimingScreen(),
-          section: section,
-        ),
-      if (access.can('prn.view'))
-        const _NavModule(
-          Icons.print_rounded,
-          'Printing',
-          PrintingScreen(),
-          section: section,
-        ),
-      if (access.can('usr.view'))
-        const _NavModule(
-          Icons.people_alt_rounded,
-          'User Master',
-          UserMasterScreen(),
-          section: section,
-        ),
-      if (access.can('usr.access'))
-        _NavModule(
-          Icons.admin_panel_settings_rounded,
-          'Roles & Access',
-          RolesAccessScreen(companyId: widget.user.companyId),
-          section: section,
-        ),
-      if (access.can('itm.view'))
-        const _NavModule(
-          Icons.category_rounded,
-          'Item Group',
-          ItemMasterScreen(),
-          section: section,
-        ),
-      if (access.can('itm.view'))
-        const _NavModule(
-          Icons.inventory_2_rounded,
-          'Item Variant',
-          ItemVariantScreen(),
-          section: section,
-        ),
-      if (access.can('stk.view'))
-        const _NavModule(
-          Icons.warehouse_rounded,
-          'Stock & Inventory',
-          StockSectionScreen(),
-          section: section,
-        ),
+  ({ _NavItem item, String? groupId }) _resolveSelection(
+    List<_NavGroup> groups,
+    _NavItem profileItem,
+  ) {
+    if (_selectedId == profileItem.id) {
+      return (item: profileItem, groupId: null);
+    }
+    for (final g in groups) {
+      for (final it in g.items) {
+        if (it.id == _selectedId) {
+          return (item: it, groupId: g.id);
+        }
+      }
+    }
+    if (groups.isNotEmpty) {
+      return (item: groups.first.items.first, groupId: groups.first.id);
+    }
+    return (item: profileItem, groupId: null);
+  }
+
+  /// Four domain-grouped navigation modules filtered by user permissions.
+  List<_NavGroup> _buildNavGroups(
+    UserProfile user,
+    Access access,
+    Widget posScreen,
+  ) {
+    final allGroups = <_NavGroup>[
+      _NavGroup(
+        id: 'pos-service',
+        name: 'POS & Service',
+        shortLabel: 'Service',
+        subtitle: 'Counter, Tables & KDS',
+        icon: Icons.point_of_sale_rounded,
+        items: [
+          if (access.can('pos.view'))
+            _NavItem(
+              id: 'pos',
+              icon: Icons.point_of_sale_rounded,
+              label: 'POS Terminal',
+              screen: posScreen,
+            ),
+          if (access.can('tab.view'))
+            _NavItem(
+              id: 'tables',
+              icon: Icons.table_restaurant_rounded,
+              label: 'Tables & KOT',
+              screen: TablesScreen(companyId: user.companyId),
+            ),
+          if (access.can('kit.view'))
+            _NavItem(
+              id: 'kitchen',
+              icon: Icons.soup_kitchen_rounded,
+              label: 'Kitchen Monitor',
+              screen: KitchenScreen(companyId: user.companyId),
+            ),
+        ],
+      ),
+      _NavGroup(
+        id: 'sales-accounts',
+        name: 'Sales & Accounts',
+        shortLabel: 'Accounts',
+        subtitle: 'Bills, Cash & Reports',
+        icon: Icons.receipt_long_rounded,
+        items: [
+          if (access.can('bill.view'))
+            _NavItem(
+              id: 'bills',
+              icon: Icons.receipt_long_rounded,
+              label: 'Bills & History',
+              screen: BillsScreen(companyId: user.companyId),
+            ),
+          if (access.can('pos.view') ||
+              access.can('bill.view') ||
+              access.can('rep.view'))
+            _NavItem(
+              id: 'cash',
+              icon: Icons.account_balance_wallet_rounded,
+              label: 'Cash Register',
+              screen: CashRegisterScreen(companyId: user.companyId),
+            ),
+          if (access.can('rep.view'))
+            _NavItem(
+              id: 'reports',
+              icon: Icons.insights_rounded,
+              label: 'Sales Reports',
+              screen: SalesReportsScreen(companyId: user.companyId),
+            ),
+        ],
+      ),
+      _NavGroup(
+        id: 'menu-stock',
+        name: 'Menu & Stock',
+        shortLabel: 'Catalog',
+        subtitle: 'Items, Timings & Inventory',
+        icon: Icons.inventory_2_rounded,
+        items: [
+          if (access.can('cat.view'))
+            const _NavItem(
+              id: 'categories',
+              icon: Icons.label_rounded,
+              label: 'Categories & Sections',
+              screen: CategorySectionMasterScreen(),
+              isMaster: true,
+            ),
+          if (access.can('itm.view'))
+            const _NavItem(
+              id: 'items',
+              icon: Icons.category_rounded,
+              label: 'Item Group',
+              screen: ItemMasterScreen(),
+              isMaster: true,
+            ),
+          if (access.can('itm.view'))
+            const _NavItem(
+              id: 'variants',
+              icon: Icons.inventory_2_rounded,
+              label: 'Item Variant',
+              screen: ItemVariantScreen(),
+              isMaster: true,
+            ),
+          if (access.can('mt.view'))
+            const _NavItem(
+              id: 'timings',
+              icon: Icons.schedule_rounded,
+              label: 'Menu Timings',
+              screen: MenuTimingScreen(),
+              isMaster: true,
+            ),
+          if (access.can('stk.view'))
+            const _NavItem(
+              id: 'stock',
+              icon: Icons.warehouse_rounded,
+              label: 'Stock & Inventory',
+              screen: StockSectionScreen(),
+              isMaster: true,
+            ),
+        ],
+      ),
+      _NavGroup(
+        id: 'store-admin',
+        name: 'Store & Admin',
+        shortLabel: 'Admin',
+        subtitle: 'Outlet, Staff & Printers',
+        icon: Icons.settings_rounded,
+        items: [
+          if (access.can('com.view'))
+            const _NavItem(
+              id: 'company',
+              icon: Icons.business_rounded,
+              label: 'Company Master',
+              screen: CompanyMasterScreen(),
+              isMaster: true,
+            ),
+          if (access.can('tm.view'))
+            const _NavItem(
+              id: 'table-master',
+              icon: Icons.table_restaurant_rounded,
+              label: 'Table Master',
+              screen: TableMasterScreen(),
+              isMaster: true,
+            ),
+          if (access.can('prn.view'))
+            const _NavItem(
+              id: 'printing',
+              icon: Icons.print_rounded,
+              label: 'Printing & Routing',
+              screen: PrintingScreen(),
+              isMaster: true,
+            ),
+          if (access.can('usr.view'))
+            const _NavItem(
+              id: 'users',
+              icon: Icons.people_alt_rounded,
+              label: 'User Master',
+              screen: UserMasterScreen(),
+              isMaster: true,
+            ),
+          if (access.can('usr.access'))
+            _NavItem(
+              id: 'roles',
+              icon: Icons.admin_panel_settings_rounded,
+              label: 'Roles & Access',
+              screen: RolesAccessScreen(companyId: user.companyId),
+              isMaster: true,
+            ),
+          if (access.can('set.view'))
+            const _NavItem(
+              id: 'settings',
+              icon: Icons.tune_rounded,
+              label: 'Settings',
+              screen: SettingsScreen(),
+              isMaster: true,
+            ),
+          if (AppBootstrap.isLocalMode)
+            const _NavItem(
+              id: 'sync',
+              icon: Icons.sync_rounded,
+              label: 'Sync & Offline',
+              screen: SyncScreen(),
+              isLocalOnly: true,
+            ),
+        ],
+      ),
     ];
+
+    return allGroups.where((g) => g.items.isNotEmpty).toList();
   }
 
   /// Renders the app's navigation as either a slide-out [Drawer] (phones —
@@ -390,8 +528,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   Widget _buildNavPanel(
     BuildContext context,
     bool isDark,
-    int selectedIndex,
-    List<_NavModule> modules, {
+    String selectedId,
+    String? activeGroupId,
+    List<_NavGroup> groups, {
     required bool isPermanent,
   }) {
     final mediaQuery = MediaQuery.of(context);
@@ -439,11 +578,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   end: Alignment.bottomRight,
                   colors: [
                     isDark
-                        ? const Color(0xFF1E1E1E).withValues(alpha: 0.8)
-                        : Colors.white.withValues(alpha: 0.85),
+                        ? const Color(0xFF1E1E1E).withValues(alpha: 0.85)
+                        : Colors.white.withValues(alpha: 0.88),
                     isDark
-                        ? const Color(0xFF121212).withValues(alpha: 0.9)
-                        : Colors.white.withValues(alpha: 0.95),
+                        ? const Color(0xFF121212).withValues(alpha: 0.94)
+                        : Colors.white.withValues(alpha: 0.96),
                   ],
                 ),
               ),
@@ -472,12 +611,18 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                                 : _navExpandedWidth) -
                             24,
                         child: _navCollapsed
-                            ? _buildNavRail(isDark, selectedIndex, modules)
+                            ? _buildNavRail(
+                                isDark,
+                                selectedId,
+                                activeGroupId,
+                                groups,
+                              )
                             : _buildNavList(
                                 context,
                                 isDark,
-                                selectedIndex,
-                                modules,
+                                selectedId,
+                                activeGroupId,
+                                groups,
                                 close,
                                 showToggle: true,
                               ),
@@ -486,8 +631,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   : _buildNavList(
                       context,
                       isDark,
-                      selectedIndex,
-                      modules,
+                      selectedId,
+                      activeGroupId,
+                      groups,
                       close,
                     ),
             ),
@@ -505,118 +651,470 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           elevation: 0,
         ),
       ),
-      child: Drawer(width: isMobile ? 260.0 : 280.0, child: content),
+      child: Drawer(width: isMobile ? 276.0 : 292.0, child: content),
     );
   }
 
-  /// Full nav: header + labelled, sectioned items.
+  /// Full nav: compact brand header + 4 single-open accordion modules + sticky footer.
   Widget _buildNavList(
     BuildContext context,
     bool isDark,
-    int selectedIndex,
-    List<_NavModule> modules,
+    String selectedId,
+    String? activeGroupId,
+    List<_NavGroup> groups,
     VoidCallback close, {
     bool showToggle = false,
   }) {
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
     return Column(
       children: [
-        _buildDrawerUserHeader(isDark, showToggle: showToggle),
+        _buildDrawerBrandHeader(isDark, showToggle: showToggle),
+        Divider(height: 1, thickness: 1, color: dividerColor),
         Expanded(
           child: ListView(
             physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.only(
-              top: 8,
-              bottom: MediaQuery.of(context).padding.bottom + 24,
-            ),
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
             children: [
-              for (final (i, m) in modules.indexed) ...[
-                if (i == 0 || modules[i - 1].section != m.section) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  _buildDrawerSection(m.section, isDark),
-                ],
-                _buildDrawerItem(
-                  m.icon,
-                  m.label,
-                  () {
-                    setState(() => _selectedNavIndex = i);
-                    close();
-                  },
-                  isDark,
-                  isSelected: selectedIndex == i,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                child: Text(
+                  'MODULES (${groups.length})',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: isDark
+                        ? AppColors.textWhiteMuted.withValues(alpha: 0.5)
+                        : AppColors.textDarkMuted.withValues(alpha: 0.55),
+                    letterSpacing: 1.4,
+                  ),
                 ),
-              ],
-              _buildDrawerItem(
-                Icons.logout_rounded,
-                'Logout',
-                () => ref.read(authStateProvider.notifier).signOut(),
-                isDark,
-                isError: true,
               ),
+              for (final g in groups) ...[
+                _buildAccordionGroup(
+                  group: g,
+                  isOpen: _expandedGroupId == g.id,
+                  hasActive: activeGroupId == g.id,
+                  selectedId: selectedId,
+                  isDark: isDark,
+                  close: close,
+                ),
+                const SizedBox(height: 6),
+              ],
             ],
           ),
+        ),
+        _buildDrawerFooter(
+          context,
+          isDark,
+          selectedId: selectedId,
+          close: close,
         ),
       ],
     );
   }
 
-  /// Collapsed nav: icon-only rail with tooltips; sections become dividers.
+  Widget _buildAccordionGroup({
+    required _NavGroup group,
+    required bool isOpen,
+    required bool hasActive,
+    required String selectedId,
+    required bool isDark,
+    required VoidCallback close,
+  }) {
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final surfaceSoft = isDark
+        ? Colors.white.withValues(alpha: 0.04)
+        : Colors.black.withValues(alpha: 0.03);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final highlighted = isOpen || hasActive;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: isOpen ? surfaceSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isOpen ? borderColor : Colors.transparent,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _toggleAccordionGroup(group.id),
+              borderRadius: BorderRadius.circular(16),
+              hoverColor: accent.withValues(alpha: 0.07),
+              splashColor: accent.withValues(alpha: 0.1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(11),
+                        color: highlighted
+                            ? accent.withValues(alpha: 0.12)
+                            : (isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : Colors.white),
+                        border: Border.all(
+                          color: highlighted
+                              ? accent.withValues(alpha: 0.3)
+                              : borderColor,
+                        ),
+                      ),
+                      child: Icon(
+                        group.icon,
+                        size: 19,
+                        color: highlighted
+                            ? accent
+                            : (isDark
+                                  ? AppColors.textWhiteMuted
+                                  : AppColors.textDarkMuted),
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  group.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.textDark,
+                                  ),
+                                ),
+                              ),
+                              if (hasActive && !isOpen) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: accent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            group.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: isDark
+                                  ? AppColors.textWhiteMuted
+                                  : AppColors.textDarkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Text(
+                        '${group.items.length}',
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? AppColors.textWhiteMuted
+                              : AppColors.textDarkMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: isOpen ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: isOpen
+                            ? accent
+                            : (isDark
+                                  ? AppColors.textWhiteMuted
+                                  : AppColors.textDarkMuted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          ClipRect(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: isOpen
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                      child: Column(
+                        children: [
+                          for (final item in group.items)
+                            _buildSubItem(
+                              item: item,
+                              isSelected: selectedId == item.id,
+                              isDark: isDark,
+                              onTap: () => _selectNavItem(
+                                item.id,
+                                groupId: group.id,
+                                closeDrawer: close,
+                              ),
+                            ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity, height: 0),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubItem({
+    required _NavItem item,
+    required bool isSelected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    final activeColor = isDark
+        ? AppColors.primaryAmber
+        : AppColors.primaryOrange;
+    final selectedBg = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.white;
+    final iconColor = isSelected
+        ? activeColor
+        : (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: activeColor.withValues(alpha: 0.06),
+          splashColor: activeColor.withValues(alpha: 0.1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: isSelected ? selectedBg : Colors.transparent,
+              boxShadow: isSelected && !isDark
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Stack(
+              children: [
+                if (isSelected)
+                  Positioned(
+                    left: 0,
+                    top: 8,
+                    bottom: 8,
+                    child: Container(
+                      width: 3,
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: const BorderRadius.horizontal(
+                          right: Radius.circular(4),
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 9,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(item.icon, size: 18, color: iconColor),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: isSelected
+                                ? activeColor
+                                : (isDark
+                                      ? AppColors.textWhiteMuted
+                                      : AppColors.textDarkMuted),
+                          ),
+                        ),
+                      ),
+                      if (item.isLocalOnly)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.info.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            'LOCAL',
+                            style: GoogleFonts.inter(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.info,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Collapsed nav ("diexpand"): 4 module icons with hover/tap flyout popovers,
+  /// plus pinned profile avatar and logout button at the bottom.
   Widget _buildNavRail(
     bool isDark,
-    int selectedIndex,
-    List<_NavModule> modules,
+    String selectedId,
+    String? activeGroupId,
+    List<_NavGroup> groups,
   ) {
-    final divider = Container(
-      height: 1,
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      color: isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.06),
-    );
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+
     return Column(
       children: [
         Padding(
           padding: EdgeInsets.only(
             top: MediaQuery.of(context).padding.top + 16,
-            bottom: 12,
+            bottom: 14,
           ),
           child: Column(
             children: [
               _buildLogoMark(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               _buildNavToggle(isDark),
-              const SizedBox(height: 14),
-              Tooltip(
-                message: widget.user.fullName,
-                child: _buildUserAvatar(40),
-              ),
             ],
           ),
         ),
+        Divider(height: 1, thickness: 1, color: dividerColor),
         Expanded(
           child: ListView(
             physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).padding.bottom + 24,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             children: [
-              for (final (i, m) in modules.indexed) ...[
-                if (i == 0 || modules[i - 1].section != m.section) divider,
-                _buildRailItem(
-                  m.icon,
-                  m.label,
-                  () => setState(() => _selectedNavIndex = i),
-                  isDark,
-                  isSelected: selectedIndex == i,
+              for (final g in groups)
+                _RailModuleButton(
+                  group: g,
+                  hasActive: activeGroupId == g.id,
+                  isFlyoutOpen: _openFlyoutGroupId == g.id,
+                  selectedId: selectedId,
+                  isDark: isDark,
+                  railWidth: _navCollapsedWidth,
+                  onHoverEnter: () => _openFlyout(g.id),
+                  onHoverExit: _scheduleCloseFlyout,
+                  onTap: () => _toggleFlyoutTap(g.id),
+                  onSelectItem: (itemId) =>
+                      _selectNavItem(itemId, groupId: g.id),
+                  onDismiss: _dismissFlyout,
                 ),
-              ],
-              divider,
-              _buildRailItem(
-                Icons.logout_rounded,
-                'Logout',
-                () => ref.read(authStateProvider.notifier).signOut(),
-                isDark,
-                isError: true,
+            ],
+          ),
+        ),
+        Container(
+          padding: EdgeInsets.fromLTRB(
+            8,
+            10,
+            8,
+            MediaQuery.of(context).padding.bottom + 12,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: dividerColor)),
+          ),
+          child: Column(
+            children: [
+              Tooltip(
+                message: '${widget.user.fullName} • My Profile',
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _selectNavItem('profile'),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selectedId == 'profile'
+                              ? accent
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: _buildUserAvatar(38),
+                    ),
+                  ),
+                ),
               ),
+              const SizedBox(height: 10),
+              _buildLogoutIconButton(isDark),
             ],
           ),
         ),
@@ -624,47 +1122,178 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     );
   }
 
-  Widget _buildRailItem(
-    IconData icon,
-    String title,
-    VoidCallback onTap,
-    bool isDark, {
-    bool isError = false,
-    bool isSelected = false,
-  }) {
-    final activeColor = isDark
-        ? AppColors.primaryAmber
-        : AppColors.primaryOrange;
-    final color = isError
-        ? AppColors.error
-        : (isSelected
-              ? activeColor
-              : (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted));
+  Widget _buildDrawerBrandHeader(bool isDark, {bool showToggle = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Center(
-        child: Tooltip(
-          message: title,
-          waitDuration: const Duration(milliseconds: 250),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(14),
-              hoverColor: activeColor.withValues(alpha: 0.08),
-              splashColor: activeColor.withValues(alpha: 0.12),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 48,
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  color: isSelected
-                      ? activeColor.withValues(alpha: 0.12)
-                      : Colors.transparent,
+      padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top + 16,
+        left: 18,
+        right: 16,
+        bottom: 14,
+      ),
+      child: Row(
+        children: [
+          _buildLogoMark(),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Rasabhojan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : AppColors.textDark,
+                    letterSpacing: -0.4,
+                    height: 1.1,
+                  ),
                 ),
-                child: Icon(icon, size: 20, color: color),
+                const SizedBox(height: 2),
+                Text(
+                  '4-Module Workspace',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: isDark
+                        ? AppColors.textWhiteMuted
+                        : AppColors.textDarkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showToggle) ...[
+            const SizedBox(width: 8),
+            _buildNavToggle(isDark),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDrawerFooter(
+    BuildContext context,
+    bool isDark, {
+    required String selectedId,
+    required VoidCallback close,
+  }) {
+    final user = widget.user;
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final isProfileActive = selectedId == 'profile';
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final pillBg = isProfileActive
+        ? accent.withValues(alpha: 0.12)
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.035));
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        10,
+        12,
+        MediaQuery.of(context).padding.bottom + 12,
+      ),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: dividerColor)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _selectNavItem('profile', closeDrawer: close),
+                borderRadius: BorderRadius.circular(14),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isProfileActive
+                          ? accent.withValues(alpha: 0.35)
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildUserAvatar(36),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              user.fullName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textDark,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              user.lastLogin != null
+                                  ? '${user.role.toUpperCase()} • ${_formatDateTime(user.lastLogin!)}'
+                                  : user.role.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildLogoutIconButton(isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogoutIconButton(bool isDark) {
+    return Tooltip(
+      message: 'Logout',
+      child: Material(
+        color: AppColors.error.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: () => ref.read(authStateProvider.notifier).signOut(),
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: AppColors.error.withValues(alpha: 0.16),
+          child: const SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(
+              Icons.logout_rounded,
+              size: 18,
+              color: AppColors.error,
             ),
           ),
         ),
@@ -783,104 +1412,6 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     return '${months[local.month - 1]} ${local.day}, ${local.year}  $h:$m $ampm';
   }
 
-  Widget _buildDrawerUserHeader(bool isDark, {bool showToggle = false}) {
-    final user = widget.user;
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 16,
-        left: 20,
-        right: 20,
-        bottom: 16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _buildLogoMark(),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Rasabhojan',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : AppColors.textDark,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ),
-              if (showToggle) ...[
-                const SizedBox(width: 8),
-                _buildNavToggle(isDark),
-              ],
-            ],
-          ),
-          const SizedBox(height: 24),
-          // User Profile Row
-          Row(
-            children: [
-              _buildUserAvatar(44),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user.fullName,
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : AppColors.textDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          user.role.toUpperCase(),
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primaryOrange,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        if (user.lastLogin != null) ...[
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _formatDateTime(user.lastLogin!),
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                color: isDark
-                                    ? AppColors.textWhiteMuted
-                                    : AppColors.textDarkMuted,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _initialsAvatar(String initials) => Container(
     decoration: const BoxDecoration(
       gradient: LinearGradient(
@@ -893,74 +1424,109 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       child: Text(
         initials,
         style: GoogleFonts.inter(
-          fontSize: 16,
+          fontSize: 14,
           fontWeight: FontWeight.w700,
           color: Colors.white,
         ),
       ),
     ),
   );
-  Widget _buildDrawerSection(String title, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      child: Text(
-        title.toUpperCase(),
-        style: GoogleFonts.inter(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: isDark
-              ? AppColors.textWhiteMuted.withValues(alpha: 0.5)
-              : AppColors.textDarkMuted.withValues(alpha: 0.5),
-          letterSpacing: 1.5,
-        ),
-      ),
-    );
+}
+
+class _RailModuleButton extends StatefulWidget {
+  const _RailModuleButton({
+    required this.group,
+    required this.hasActive,
+    required this.isFlyoutOpen,
+    required this.selectedId,
+    required this.isDark,
+    required this.railWidth,
+    required this.onHoverEnter,
+    required this.onHoverExit,
+    required this.onTap,
+    required this.onSelectItem,
+    required this.onDismiss,
+  });
+
+  final _NavGroup group;
+  final bool hasActive;
+  final bool isFlyoutOpen;
+  final String selectedId;
+  final bool isDark;
+  final double railWidth;
+  final VoidCallback onHoverEnter;
+  final VoidCallback onHoverExit;
+  final VoidCallback onTap;
+  final ValueChanged<String> onSelectItem;
+  final VoidCallback onDismiss;
+
+  @override
+  State<_RailModuleButton> createState() => _RailModuleButtonState();
+}
+
+class _RailModuleButtonState extends State<_RailModuleButton> {
+  final LayerLink _layerLink = LayerLink();
+  final OverlayPortalController _overlayController = OverlayPortalController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isFlyoutOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.isFlyoutOpen) {
+          _overlayController.show();
+        }
+      });
+    }
   }
 
-  Widget _buildDrawerItem(
-    IconData icon,
-    String title,
-    VoidCallback onTap,
-    bool isDark, {
-    bool isError = false,
-    bool isSelected = false,
-  }) {
-    final activeColor = isDark
+  @override
+  void didUpdateWidget(covariant _RailModuleButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isFlyoutOpen != oldWidget.isFlyoutOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.isFlyoutOpen && !_overlayController.isShowing) {
+          _overlayController.show();
+        } else if (!widget.isFlyoutOpen && _overlayController.isShowing) {
+          _overlayController.hide();
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = widget.isDark
         ? AppColors.primaryAmber
         : AppColors.primaryOrange;
-    final contentColor = isError
-        ? AppColors.error
-        : (isSelected
-              ? activeColor
-              : (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted));
+    final highlighted = widget.hasActive || widget.isFlyoutOpen;
+    final fg = highlighted
+        ? activeColor
+        : (widget.isDark
+              ? AppColors.textWhiteMuted
+              : AppColors.textDarkMuted);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          hoverColor: activeColor.withValues(alpha: 0.05),
-          splashColor: activeColor.withValues(alpha: 0.1),
-          highlightColor: activeColor.withValues(alpha: 0.05),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              color: isSelected
-                  ? activeColor.withValues(alpha: 0.08)
-                  : Colors.transparent,
-            ),
+    return OverlayPortal(
+      controller: _overlayController,
+      overlayChildBuilder: _buildFlyoutOverlay,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: MouseRegion(
+          onEnter: (_) => widget.onHoverEnter(),
+          onExit: (_) => widget.onHoverExit(),
+          child: CompositedTransformTarget(
+            link: _layerLink,
             child: Stack(
+              alignment: Alignment.center,
               children: [
-                if (isSelected)
+                if (widget.hasActive)
                   Positioned(
                     left: 0,
-                    top: 10,
-                    bottom: 10,
+                    top: 12,
+                    bottom: 12,
                     child: Container(
-                      width: 3,
+                      width: 3.5,
                       decoration: BoxDecoration(
                         color: activeColor,
                         borderRadius: const BorderRadius.horizontal(
@@ -969,36 +1535,49 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                       ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(icon, size: 20, color: contentColor),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: isError
-                                ? AppColors.error
-                                : (isSelected
-                                      ? (isDark
-                                            ? Colors.white
-                                            : AppColors.textDark)
-                                      : (isDark
-                                            ? AppColors.textWhiteMuted
-                                            : AppColors.textDarkMuted)),
+                Center(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: widget.onTap,
+                      borderRadius: BorderRadius.circular(15),
+                      hoverColor: activeColor.withValues(alpha: 0.08),
+                      splashColor: activeColor.withValues(alpha: 0.14),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 54,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(15),
+                          color: highlighted
+                              ? activeColor.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: widget.isFlyoutOpen
+                                ? activeColor.withValues(alpha: 0.35)
+                                : Colors.transparent,
                           ),
                         ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(widget.group.icon, size: 20, color: fg),
+                            const SizedBox(height: 3),
+                            Text(
+                              widget.group.shortLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: fg,
+                                height: 1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -1008,17 +1587,291 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       ),
     );
   }
+
+  Widget _buildFlyoutOverlay(BuildContext context) {
+    if (!widget.isFlyoutOpen) return const SizedBox.shrink();
+
+    final screenH = MediaQuery.sizeOf(context).height;
+    final box = this.context.findRenderObject() as RenderBox?;
+    final dy = box?.localToGlobal(Offset.zero).dy ?? 0;
+    final openUpward = dy > screenH * 0.55;
+
+    final accent = widget.isDark
+        ? AppColors.primaryAmber
+        : AppColors.primaryOrange;
+    final cardBg = widget.isDark ? const Color(0xFF1C1C26) : Colors.white;
+    final borderColor = widget.isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : Colors.black.withValues(alpha: 0.08);
+    final selectedBg = widget.isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : accent.withValues(alpha: 0.08);
+
+    return Stack(
+      children: [
+        // Dismiss when tapping anywhere outside the rail.
+        Positioned(
+          left: widget.railWidth,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: widget.onDismiss,
+          ),
+        ),
+        CompositedTransformFollower(
+          link: _layerLink,
+          showWhenUnlinked: false,
+          targetAnchor: openUpward ? Alignment.bottomRight : Alignment.topRight,
+          followerAnchor: openUpward
+              ? Alignment.bottomLeft
+              : Alignment.topLeft,
+          offset: Offset(0, openUpward ? 4 : -4),
+          child: MouseRegion(
+            onEnter: (_) => widget.onHoverEnter(),
+            onExit: (_) => widget.onHoverExit(),
+            // Left padding acts as an invisible hover bridge across the gap.
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Material(
+                color: Colors.transparent,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: 248,
+                    maxWidth: 248,
+                    maxHeight: screenH - 32,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: borderColor),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: widget.isDark ? 0.55 : 0.18,
+                          ),
+                          blurRadius: 34,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        widget.group.name,
+                                        style: GoogleFonts.outfit(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: widget.isDark
+                                              ? Colors.white
+                                              : AppColors.textDark,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        widget.group.subtitle,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          color: widget.isDark
+                                              ? AppColors.textWhiteMuted
+                                              : AppColors.textDarkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${widget.group.items.length}',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Divider(height: 1, thickness: 1, color: borderColor),
+                          const SizedBox(height: 6),
+                          for (final item in widget.group.items)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: InkWell(
+                                onTap: () => widget.onSelectItem(item.id),
+                                borderRadius: BorderRadius.circular(12),
+                                hoverColor: accent.withValues(alpha: 0.06),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: widget.selectedId == item.id
+                                        ? selectedBg
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Stack(
+                                    children: [
+                                      if (widget.selectedId == item.id)
+                                        Positioned(
+                                          left: 0,
+                                          top: 8,
+                                          bottom: 8,
+                                          child: Container(
+                                            width: 3,
+                                            decoration: BoxDecoration(
+                                              color: accent,
+                                              borderRadius:
+                                                  const BorderRadius.horizontal(
+                                                    right: Radius.circular(4),
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 9,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              item.icon,
+                                              size: 17,
+                                              color: widget.selectedId == item.id
+                                                  ? accent
+                                                  : (widget.isDark
+                                                        ? AppColors
+                                                              .textWhiteMuted
+                                                        : AppColors
+                                                              .textDarkMuted),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                item.label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 13,
+                                                  fontWeight:
+                                                      widget.selectedId ==
+                                                          item.id
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                  color:
+                                                      widget.selectedId ==
+                                                          item.id
+                                                      ? accent
+                                                      : (widget.isDark
+                                                            ? AppColors
+                                                                  .textWhiteMuted
+                                                            : AppColors
+                                                                  .textDarkMuted),
+                                                ),
+                                              ),
+                                            ),
+                                            if (item.isLocalOnly)
+                                              Container(
+                                                margin: const EdgeInsets.only(
+                                                  left: 6,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.info
+                                                      .withValues(alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
+                                                ),
+                                                child: Text(
+                                                  'LOCAL',
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.info,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _NavModule {
+class _NavGroup {
+  final String id;
+  final String name;
+  final String shortLabel;
+  final String subtitle;
+  final IconData icon;
+  final List<_NavItem> items;
+
+  const _NavGroup({
+    required this.id,
+    required this.name,
+    required this.shortLabel,
+    required this.subtitle,
+    required this.icon,
+    required this.items,
+  });
+}
+
+class _NavItem {
+  final String id;
   final IconData icon;
   final String label;
   final Widget screen;
-  final String section;
-  const _NavModule(
-    this.icon,
-    this.label,
-    this.screen, {
-    this.section = 'NAVIGATION',
+  final bool isMaster;
+  final bool isLocalOnly;
+
+  const _NavItem({
+    required this.id,
+    required this.icon,
+    required this.label,
+    required this.screen,
+    this.isMaster = false,
+    this.isLocalOnly = false,
   });
 }

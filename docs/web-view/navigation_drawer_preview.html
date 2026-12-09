@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — 4-Module Accordion Drawer &amp; Collapsed Rail Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --surface-soft: #F2EDE6;
+      --surface-card: #FFFDF9;
+      --border: rgba(28, 28, 30, 0.08);
+      --border-strong: #DDD3C6;
+
+      --ink: #1C1C1E;
+      --ink-muted: #6E6E73;
+      --ink-subtle: #9A9893;
+
+      --brand: #E65100;
+      --brand-2: #FF8F00;
+      --brand-soft: rgba(230, 81, 0, 0.09);
+      --brand-border: rgba(230, 81, 0, 0.28);
+
+      --panel-bg-1: rgba(255, 255, 255, 0.88);
+      --panel-bg-2: rgba(255, 255, 255, 0.96);
+      --flyout-bg: rgba(255, 255, 255, 0.98);
+      --panel-shadow: 0 18px 42px -12px rgba(28, 25, 23, 0.14);
+
+      --danger: #FF3B30;
+      --danger-soft: rgba(255, 59, 48, 0.10);
+      --success: #2E7D32;
+      --success-soft: rgba(46, 125, 50, 0.12);
+      --info: #007AFF;
+      --info-soft: rgba(0, 122, 255, 0.10);
+
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-soft: #222233;
+      --surface-card: #1F1F2B;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: #333350;
+
+      --ink: #F5F5F5;
+      --ink-muted: #B0B0C0;
+      --ink-subtle: #78788C;
+
+      --brand: #FF8F00;
+      --brand-2: #E65100;
+      --brand-soft: rgba(255, 143, 0, 0.12);
+      --brand-border: rgba(255, 143, 0, 0.34);
+
+      --panel-bg-1: rgba(30, 30, 34, 0.86);
+      --panel-bg-2: rgba(18, 18, 22, 0.94);
+      --flyout-bg: rgba(28, 28, 36, 0.98);
+      --panel-shadow: 0 22px 50px -10px rgba(0, 0, 0, 0.55);
+
+      --danger-soft: rgba(255, 59, 48, 0.16);
+      --success-soft: rgba(52, 199, 89, 0.16);
+      --info-soft: rgba(0, 122, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Top Preview Toolbar */
+    .preview-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 60;
+    }
+
+    .preview-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .preview-badge {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid var(--brand-border);
+    }
+
+    .preview-title h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .preview-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-soft);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--brand);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .ctrl-select, .ctrl-toggle {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .ctrl-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-toggle.on {
+      background: var(--brand-soft);
+      color: var(--brand);
+      border-color: var(--brand-border);
+    }
+
+    /* App Shell Stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      position: relative;
+      padding: 12px;
+      gap: 14px;
+      min-height: calc(100vh - 56px);
+      overflow-x: hidden;
+    }
+
+    /* Mobile Frame Mode */
+    .stage.mobile-mode {
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px 16px;
+      background: radial-gradient(circle at top center, rgba(230, 81, 0, 0.06), transparent 60%);
+    }
+
+    .mobile-device {
+      display: contents;
+    }
+
+    .stage.mobile-mode .mobile-device {
+      display: flex;
+      position: relative;
+      width: 390px;
+      height: 760px;
+      border-radius: 38px;
+      border: 8px solid #242429;
+      background: var(--bg);
+      overflow: hidden;
+      box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.35);
+      flex-direction: column;
+    }
+
+    .mobile-backdrop {
+      display: none;
+    }
+
+    .stage.mobile-mode .mobile-backdrop.open {
+      display: block;
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(2px);
+      z-index: 25;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Glassmorphic Nav Panel (mirrors home_shell.dart) */
+    .nav-panel {
+      width: 300px;
+      flex-shrink: 0;
+      border-radius: 28px;
+      border: 1px solid var(--border);
+      background: linear-gradient(145deg, var(--panel-bg-1), var(--panel-bg-2));
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: var(--panel-shadow);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: width 0.3s var(--ease), transform 0.28s var(--ease);
+      z-index: 30;
+      max-height: calc(100vh - 80px);
+    }
+
+    .nav-panel.collapsed {
+      width: 82px;
+    }
+
+    .stage.mobile-mode .nav-panel {
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      left: 10px;
+      width: 280px;
+      max-height: none;
+      transform: translateX(-115%);
+    }
+
+    .stage.mobile-mode .nav-panel.mobile-open {
+      transform: translateX(0);
+    }
+
+    /* Brand Header */
+    .nav-header {
+      padding: 18px 18px 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-panel.collapsed .nav-header {
+      flex-direction: column;
+      padding: 16px 10px 14px;
+      gap: 12px;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--brand-2), var(--brand));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(230, 81, 0, 0.30);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .brand-name {
+      font-family: 'Outfit', sans-serif;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 500;
+      margin-top: 2px;
+    }
+
+    .nav-panel.collapsed .brand-text {
+      display: none;
+    }
+
+    .collapse-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--brand-border);
+      background: var(--brand-soft);
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .collapse-btn:hover {
+      background: rgba(230, 81, 0, 0.16);
+      transform: scale(1.04);
+    }
+
+    .stage.mobile-mode .collapse-btn.desktop-only {
+      display: none;
+    }
+
+    .mobile-close-btn {
+      display: none;
+    }
+
+    .stage.mobile-mode .mobile-close-btn {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+
+    /* Scrollable Modules Body */
+    .nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-panel.collapsed .nav-scroll {
+      align-items: center;
+      padding: 14px 8px;
+      gap: 10px;
+      overflow: visible;
+    }
+
+    .nav-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .nav-scroll::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 99px;
+    }
+
+    .section-kicker {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      padding: 2px 12px 6px;
+    }
+
+    .nav-panel.collapsed .section-kicker {
+      display: none;
+    }
+
+    /* Accordion Group (Expanded Mode) */
+    .module-group {
+      border-radius: 18px;
+      border: 1px solid transparent;
+      transition: background 0.24s ease, border-color 0.24s ease;
+    }
+
+    .module-group.open {
+      background: var(--surface-soft);
+      border-color: var(--border);
+      padding-bottom: 6px;
+    }
+
+    .module-header {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      padding: 11px 12px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.18s ease;
+      position: relative;
+    }
+
+    .module-header:hover {
+      background: var(--brand-soft);
+    }
+
+    .module-group.open .module-header:hover {
+      background: transparent;
+    }
+
+    .mod-icon-wrap {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .module-group.has-active .mod-icon-wrap,
+    .module-group.open .mod-icon-wrap {
+      background: var(--brand-soft);
+      border-color: var(--brand-border);
+      color: var(--brand);
+    }
+
+    .mod-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mod-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .active-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--brand);
+      display: inline-block;
+      box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+
+    .mod-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .mod-count {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .mod-chevron {
+      color: var(--ink-subtle);
+      transition: transform 0.26s var(--ease), color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .module-group.open .mod-chevron {
+      transform: rotate(180deg);
+      color: var(--brand);
+    }
+
+    /* Smooth Single-Open Accordion Body */
+    .module-children-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s var(--ease);
+    }
+
+    .module-group.open .module-children-wrap {
+      grid-template-rows: 1fr;
+    }
+
+    .module-children {
+      overflow: hidden;
+      padding: 0 6px;
+    }
+
+    .sub-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 12px 9px 14px;
+      margin-top: 2px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      position: relative;
+      transition: all 0.16s ease;
+    }
+
+    .sub-item:hover {
+      background: rgba(230, 81, 0, 0.06);
+      color: var(--ink);
+    }
+
+    .sub-item.active {
+      background: var(--surface);
+      color: var(--brand);
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .sub-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: var(--brand);
+    }
+
+    .sub-item-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .sub-item-label {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .local-pill {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: var(--info-soft);
+      color: var(--info);
+    }
+
+    /* Collapsed Rail Mode (4 Icons + Flyout Popover) */
+    .rail-item-wrap {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .rail-btn {
+      width: 50px;
+      height: 48px;
+      border-radius: 15px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.18s ease;
+    }
+
+    .rail-btn:hover,
+    .rail-item-wrap.flyout-open .rail-btn {
+      background: var(--brand-soft);
+      color: var(--brand);
+      border-color: var(--brand-border);
+    }
+
+    .rail-btn.has-active {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .rail-btn.has-active::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 12px;
+      bottom: 12px;
+      width: 3.5px;
+      border-radius: 0 4px 4px 0;
+      background: var(--brand);
+    }
+
+    .rail-tiny-label {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: -0.1px;
+      line-height: 1;
+    }
+
+    /* Flyout Popover Card for Collapsed Rail */
+    .rail-flyout {
+      position: absolute;
+      left: calc(100% + 14px);
+      top: -6px;
+      width: 248px;
+      padding: 10px;
+      border-radius: 20px;
+      background: var(--flyout-bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(20px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-6px) scale(0.97);
+      transform-origin: left top;
+      transition: opacity 0.18s ease, transform 0.2s var(--ease);
+      z-index: 50;
+    }
+
+    /* Invisible hover bridge so cursor never drops the popover */
+    .rail-flyout::before {
+      content: "";
+      position: absolute;
+      left: -18px;
+      top: 0;
+      bottom: 0;
+      width: 18px;
+    }
+
+    .rail-item-wrap.flyout-open .rail-flyout {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+
+    .flyout-head {
+      padding: 6px 8px 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .flyout-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .flyout-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 1px;
+    }
+
+    .flyout-count {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    /* Bottom Sticky User & Logout Footer */
+    .nav-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-panel.collapsed .nav-footer {
+      flex-direction: column;
+      padding: 12px 8px;
+      gap: 8px;
+    }
+
+    .profile-pill {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid transparent;
+      background: var(--surface-soft);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--ink);
+      transition: all 0.18s ease;
+    }
+
+    .profile-pill:hover,
+    .profile-pill.active {
+      border-color: var(--brand-border);
+      background: var(--brand-soft);
+    }
+
+    .nav-panel.collapsed .profile-pill {
+      flex: none;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--brand-2), var(--brand));
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      border: 2px solid var(--surface);
+    }
+
+    .user-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .nav-panel.collapsed .user-info {
+      display: none;
+    }
+
+    .user-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-role {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--brand);
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .logout-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: var(--danger-soft);
+      color: var(--danger);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+
+    .logout-btn:hover {
+      transform: scale(1.05);
+      background: rgba(255, 59, 48, 0.18);
+    }
+
+    /* Main Workspace Content Preview */
+    .workspace {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 10px 10px 24px;
+    }
+
+    .stage.mobile-mode .workspace {
+      padding: 14px;
+      overflow-y: auto;
+    }
+
+    .mobile-topbar {
+      display: none;
+    }
+
+    .stage.mobile-mode .mobile-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hamburger-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    /* Active Screen Hero Card */
+    .screen-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+    }
+
+    .breadcrumb {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .hero-desc {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+      max-width: 620px;
+      line-height: 1.5;
+    }
+
+    .perm-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    /* Architecture Breakdown Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .stage.mobile-mode .grid-2 {
+      grid-template-columns: 1fr;
+    }
+
+    @media (max-width: 980px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .info-card.active-card {
+      border-color: var(--brand-border);
+      box-shadow: 0 8px 24px -10px rgba(230, 81, 0, 0.22);
+    }
+
+    .info-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .info-card-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sub-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .sub-chip:hover {
+      border-color: var(--brand-border);
+      color: var(--brand);
+    }
+
+    .sub-chip.active {
+      background: var(--brand-soft);
+      border-color: var(--brand-border);
+      color: var(--brand);
+    }
+
+    .ux-callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--brand);
+      border-radius: 18px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .ux-callout h3 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .ux-callout p {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+      max-width: 720px;
+    }
+
+    .event-log {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--success);
+      background: var(--success-soft);
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Interactive Preview Controls -->
+  <header class="preview-bar">
+    <div class="preview-title">
+      <span class="preview-badge">UI Architecture Preview</span>
+      <h1>RasaBhojan — 4-Module Accordion Drawer &amp; Collapsed Rail</h1>
+    </div>
+
+    <div class="preview-controls">
+      <div class="seg-group" aria-label="Navigation layout mode">
+        <button class="seg-btn active" data-mode="expanded" onclick="setLayoutMode('expanded')">Expanded Drawer</button>
+        <button class="seg-btn" data-mode="collapsed" onclick="setLayoutMode('collapsed')">Collapsed Rail (Diexpand)</button>
+        <button class="seg-btn" data-mode="mobile" onclick="setLayoutMode('mobile')">Mobile Drawer</button>
+      </div>
+
+      <select class="ctrl-select" id="roleSelect" onchange="setRole(this.value)" title="Simulate staff role permissions">
+        <option value="admin">Role: Admin (All 4 Modules)</option>
+        <option value="cashier">Role: Cashier (POS + Sales)</option>
+        <option value="waiter">Role: Waiter (POS &amp; Service)</option>
+        <option value="kitchen">Role: Kitchen (KDS + Stock)</option>
+      </select>
+
+      <button class="ctrl-toggle on" id="localToggle" onclick="toggleLocalMode()">
+        <span>Local Mode: ON</span>
+      </button>
+
+      <button class="ctrl-toggle" id="themeToggle" onclick="toggleTheme()">
+        <span>Dark Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Stage -->
+  <main class="stage" id="stage">
+    <div class="mobile-device">
+      <!-- Mobile Topbar (visible only in mobile mode) -->
+      <div class="mobile-topbar">
+        <button class="hamburger-btn" onclick="openMobileDrawer()" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <span style="font-family:'Outfit',sans-serif;font-weight:800;font-size:16px;" id="mobileScreenTitle">POS Terminal</span>
+        <div class="avatar" style="width:32px;height:32px;font-size:11px;">RB</div>
+      </div>
+
+      <div class="mobile-backdrop" id="mobileBackdrop" onclick="closeMobileDrawer()"></div>
+
+      <!-- Navigation Panel -->
+      <aside class="nav-panel" id="navPanel">
+        <div class="nav-header">
+          <div class="logo-mark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-name">Rasabhojan</div>
+            <div class="brand-sub">4-Module Workspace</div>
+          </div>
+          <button class="collapse-btn desktop-only" id="collapseBtn" onclick="toggleCollapse()" title="Expand / Collapse navigation">
+            <svg id="collapseIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+          </button>
+          <button class="mobile-close-btn" onclick="closeMobileDrawer()" aria-label="Close drawer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="nav-scroll" id="navScroll">
+          <!-- Dynamically populated either as Accordion List or Collapsed Rail -->
+        </div>
+
+        <div class="nav-footer">
+          <button class="profile-pill" id="profileBtn" onclick="selectSpecial('profile')" title="My Profile">
+            <div class="avatar">AK</div>
+            <div class="user-info">
+              <div class="user-name">Arjun Kumar</div>
+              <div class="user-role" id="userRoleLabel">ADMIN • 7:15 PM</div>
+            </div>
+          </button>
+          <button class="logout-btn" onclick="alertAction('Signed out cleanly')" title="Logout">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Screen Workspace -->
+      <section class="workspace">
+        <div class="screen-hero">
+          <div>
+            <div class="breadcrumb" id="heroBreadcrumb">POS &amp; Service &rsaquo; POS Terminal</div>
+            <h2 class="hero-title" id="heroTitle">POS Terminal</h2>
+            <p class="hero-desc" id="heroDesc">Fast counter checkout, Quick Bill &amp; takeaway order entry.</p>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+            <span class="perm-chip" id="heroPerm">perm: pos.view</span>
+            <span class="event-log" id="eventLog">Accordion ready: 1 module open at a time</span>
+          </div>
+        </div>
+
+        <div class="ux-callout">
+          <div>
+            <h3 id="calloutTitle">How the Collapsed Icon Rail ("Diexpand") Handles Sub-Modules</h3>
+            <p id="calloutDesc">
+              When collapsed to 82px, instead of squeezing 19 tiny icons vertically, the rail displays just the <strong>4 Module Icons</strong> (plus Profile &amp; Logout).
+              <strong>Hover or tap</strong> any of the 4 icons to open its floating <strong>Flyout Card</strong> with all sub-modules directly clickable. The active module icon carries a subtle indicator bar &amp; tint so you always know where you are.
+            </p>
+          </div>
+          <button class="seg-btn active" style="padding:8px 14px;border:1px solid var(--brand-border);" onclick="setLayoutMode(isCollapsed ? 'expanded' : 'collapsed')">
+            <span id="quickSwitchText">Try Collapsed Rail Now &rarr;</span>
+          </button>
+        </div>
+
+        <div class="grid-2" id="moduleCardsGrid">
+          <!-- Populated dynamically with the 4 modules -->
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const ICONS = {
+      posService: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+      salesAccounts: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>`,
+      menuStock: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`,
+      storeAdmin: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+      chevron: `<svg class="mod-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
+      dot: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/></svg>`,
+      terminal: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 20h12"/></svg>`,
+      table: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10h18"/><path d="M6 10v9"/><path d="M18 10v9"/><path d="M12 10v9"/><path d="M5 10l2-5h10l2 5"/></svg>`,
+      kitchen: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 11h16a1 1 0 0 1 1 1v2a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7v-2a1 1 0 0 1 1-1Z"/><path d="M8 7c0-1.5 1-2 1-3"/><path d="M12 7c0-1.5 1-2 1-3"/><path d="M16 7c0-1.5 1-2 1-3"/></svg>`,
+      bill: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
+      cash: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>`,
+      report: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+      tag: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
+      box: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+      layers: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+      clock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`,
+      warehouse: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/></svg>`,
+      building: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="9" y2="6.01"/><line x1="15" y1="6" x2="15" y2="6.01"/><line x1="9" y1="10" x2="9" y2="10.01"/><line x1="15" y1="10" x2="15" y2="10.01"/><path d="M9 22v-4h6v4"/></svg>`,
+      printer: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+      users: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+      shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+      sliders: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+      sync: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`
+    };
+
+    const MODULES = [
+      {
+        id: 'pos-service',
+        name: 'POS & Service',
+        shortLabel: 'Service',
+        subtitle: 'Counter, Tables & KDS',
+        icon: ICONS.posService,
+        items: [
+          { id: 'pos', label: 'POS Terminal', perm: 'pos.view', icon: ICONS.terminal, desc: 'Fast counter billing, Quick Bill & Classic POS order entry with instant checkout.' },
+          { id: 'tables', label: 'Tables & KOT', perm: 'tab.view', icon: ICONS.table, desc: 'Live floor map, cover counts, dine-in orders, KOT firing and table settlement.' },
+          { id: 'kitchen', label: 'Kitchen Monitor', perm: 'kit.view', icon: ICONS.kitchen, desc: 'Real-time KDS prep queue showing incoming tickets and dish readiness states.' }
+        ]
+      },
+      {
+        id: 'sales-accounts',
+        name: 'Sales & Accounts',
+        shortLabel: 'Accounts',
+        subtitle: 'Bills, Cash & Reports',
+        icon: ICONS.salesAccounts,
+        items: [
+          { id: 'bills', label: 'Bills & History', perm: 'bill.view', icon: ICONS.bill, desc: 'Complete invoice ledger with receipt inspector, bill edits, voids & reprints.' },
+          { id: 'cash', label: 'Cash Register', perm: 'pos.view | bill.view', icon: ICONS.cash, desc: 'Shift opening float, cash in/out tracking, denomination counter & Z-report.' },
+          { id: 'reports', label: 'Sales Reports', perm: 'rep.view', icon: ICONS.report, desc: 'Revenue analytics, waiter & table performance, and PDF / Excel / CSV exports.' }
+        ]
+      },
+      {
+        id: 'menu-stock',
+        name: 'Menu & Stock',
+        shortLabel: 'Catalog',
+        subtitle: 'Items, Timings & Inventory',
+        icon: ICONS.menuStock,
+        items: [
+          { id: 'categories', label: 'Categories & Sections', perm: 'cat.view', icon: ICONS.tag, desc: 'Organize menu categories and floor dining sections for clean POS browsing.' },
+          { id: 'items', label: 'Item Group', perm: 'itm.view', icon: ICONS.box, desc: 'Master dishes & beverages with images, tax class, dietary tags and base prices.' },
+          { id: 'variants', label: 'Item Variant', perm: 'itm.view', icon: ICONS.layers, desc: 'Portions, cup sizes, combos and add-on pricing linked to item groups.' },
+          { id: 'timings', label: 'Menu Timings', perm: 'mt.view', icon: ICONS.clock, desc: 'Schedule Breakfast, Lunch, Dinner & Happy Hour availability windows.' },
+          { id: 'stock', label: 'Stock & Inventory', perm: 'stk.view', icon: ICONS.warehouse, desc: 'Raw materials, GRN reorder, recipes & COGS, waste logs & day-end count.' }
+        ]
+      },
+      {
+        id: 'store-admin',
+        name: 'Store & Admin',
+        shortLabel: 'Admin',
+        subtitle: 'Outlet, Staff & Printers',
+        icon: ICONS.storeAdmin,
+        items: [
+          { id: 'company', label: 'Company Master', perm: 'com.view', icon: ICONS.building, desc: 'Cafe legal info, GSTIN, address, logo and outlet registration settings.' },
+          { id: 'table-master', label: 'Table Master', perm: 'tm.view', icon: ICONS.table, desc: 'Configure physical tables, seat capacities and default waiter allocation.' },
+          { id: 'printing', label: 'Printing & Routing', perm: 'prn.view', icon: ICONS.printer, desc: 'Manage thermal/ESC-POS printers, KOT station routing & receipt layout.' },
+          { id: 'users', label: 'User Master', perm: 'usr.view', icon: ICONS.users, desc: 'Create staff accounts, assign roles, reset PINs and manage active logins.' },
+          { id: 'roles', label: 'Roles & Access', perm: 'usr.access', icon: ICONS.shield, desc: 'Configure RBAC role templates and per-user permission overrides.' },
+          { id: 'settings', label: 'Settings', perm: 'set.view', icon: ICONS.sliders, desc: 'Tax percentages, bill & KOT numbering sequences and server connection.' },
+          { id: 'sync', label: 'Sync & Offline', perm: 'local.mode', icon: ICONS.sync, localOnly: true, desc: 'Offline SQLite sync queue, LAN host diagnostics and conflict status.' }
+        ]
+      }
+    ];
+
+    const ROLE_ALLOW = {
+      admin: null, // all
+      cashier: new Set(['pos', 'tables', 'bills', 'cash', 'reports', 'sync']),
+      waiter: new Set(['pos', 'tables']),
+      kitchen: new Set(['kitchen', 'stock'])
+    };
+
+    let layoutMode = 'expanded'; // 'expanded' | 'collapsed' | 'mobile'
+    let isCollapsed = false;
+    let expandedModuleId = 'pos-service'; // Only ONE module expanded at a time!
+    let activeItemId = 'pos';
+    let currentRole = 'admin';
+    let localMode = true;
+    let openFlyoutId = null;
+    let flyoutCloseTimer = null;
+
+    function getVisibleModules() {
+      const allow = ROLE_ALLOW[currentRole];
+      return MODULES.map(m => ({
+        ...m,
+        items: m.items.filter(it => {
+          if (it.localOnly && !localMode) return false;
+          if (!allow) return true;
+          return allow.has(it.id);
+        })
+      })).filter(m => m.items.length > 0);
+    }
+
+    function findActiveInfo(modules) {
+      if (activeItemId === 'profile') {
+        return {
+          module: null,
+          item: {
+            id: 'profile',
+            label: 'My Profile',
+            perm: 'always',
+            desc: 'Personal staff details, avatar, password / PIN update and active session info.'
+          }
+        };
+      }
+      for (const m of modules) {
+        const found = m.items.find(i => i.id === activeItemId);
+        if (found) return { module: m, item: found };
+      }
+      const firstMod = modules[0];
+      return { module: firstMod, item: firstMod.items[0] };
+    }
+
+    function toggleModule(modId) {
+      const prev = expandedModuleId;
+      if (expandedModuleId === modId) {
+        expandedModuleId = null;
+        logEvent(`Collapsed "${getModuleName(modId)}"`);
+      } else {
+        expandedModuleId = modId;
+        if (prev && prev !== modId) {
+          logEvent(`Opened "${getModuleName(modId)}" — auto-closed "${getModuleName(prev)}"`);
+        } else {
+          logEvent(`Opened "${getModuleName(modId)}"`);
+        }
+      }
+      renderNav();
+    }
+
+    function getModuleName(id) {
+      const m = MODULES.find(x => x.id === id);
+      return m ? m.name : id;
+    }
+
+    function selectSubItem(modId, itemId) {
+      activeItemId = itemId;
+      expandedModuleId = modId;
+      openFlyoutId = null;
+      if (layoutMode === 'mobile') closeMobileDrawer();
+      const mod = MODULES.find(m => m.id === modId);
+      const it = mod?.items.find(i => i.id === itemId);
+      logEvent(`Navigated to ${mod?.name} → ${it?.label}`);
+      renderAll();
+    }
+
+    function selectSpecial(id) {
+      activeItemId = id;
+      openFlyoutId = null;
+      if (layoutMode === 'mobile') closeMobileDrawer();
+      logEvent('Opened My Profile from bottom user bar');
+      renderAll();
+    }
+
+    function setLayoutMode(mode) {
+      layoutMode = mode;
+      const stage = document.getElementById('stage');
+      const panel = document.getElementById('navPanel');
+      document.querySelectorAll('.seg-btn[data-mode]').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+
+      stage.classList.toggle('mobile-mode', mode === 'mobile');
+      if (mode === 'collapsed') {
+        isCollapsed = true;
+        panel.classList.add('collapsed');
+        panel.classList.remove('mobile-open');
+      } else if (mode === 'expanded') {
+        isCollapsed = false;
+        panel.classList.remove('collapsed', 'mobile-open');
+        openFlyoutId = null;
+      } else {
+        isCollapsed = false;
+        panel.classList.remove('collapsed');
+        panel.classList.add('mobile-open');
+        document.getElementById('mobileBackdrop').classList.add('open');
+      }
+      updateCollapseButtonIcon();
+      renderNav();
+    }
+
+    function toggleCollapse() {
+      setLayoutMode(isCollapsed ? 'expanded' : 'collapsed');
+    }
+
+    function updateCollapseButtonIcon() {
+      const icon = document.getElementById('collapseIcon');
+      const quickText = document.getElementById('quickSwitchText');
+      if (isCollapsed) {
+        icon.innerHTML = `<polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/>`;
+        quickText.textContent = 'Expand Full Drawer →';
+      } else {
+        icon.innerHTML = `<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>`;
+        quickText.textContent = 'Try Collapsed Rail Now →';
+      }
+    }
+
+    function openMobileDrawer() {
+      document.getElementById('navPanel').classList.add('mobile-open');
+      document.getElementById('mobileBackdrop').classList.add('open');
+    }
+
+    function closeMobileDrawer() {
+      document.getElementById('navPanel').classList.remove('mobile-open');
+      document.getElementById('mobileBackdrop').classList.remove('open');
+    }
+
+    function setRole(role) {
+      currentRole = role;
+      const labels = {
+        admin: 'ADMIN • 7:15 PM',
+        cashier: 'CASHIER • 7:15 PM',
+        waiter: 'WAITER • 7:15 PM',
+        kitchen: 'KITCHEN • 7:15 PM'
+      };
+      document.getElementById('userRoleLabel').textContent = labels[role];
+      const visible = getVisibleModules();
+      const info = findActiveInfo(visible);
+      if (info.module) {
+        activeItemId = info.item.id;
+        expandedModuleId = info.module.id;
+      }
+      logEvent(`Switched role to ${role.toUpperCase()} (${visible.length} modules visible)`);
+      renderAll();
+    }
+
+    function toggleLocalMode() {
+      localMode = !localMode;
+      const btn = document.getElementById('localToggle');
+      btn.classList.toggle('on', localMode);
+      btn.querySelector('span').textContent = `Local Mode: ${localMode ? 'ON' : 'OFF'}`;
+      if (!localMode && activeItemId === 'sync') activeItemId = 'settings';
+      renderAll();
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle('dark');
+      const isDark = document.body.classList.contains('dark');
+      const btn = document.getElementById('themeToggle');
+      btn.classList.toggle('on', isDark);
+      btn.querySelector('span').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+    }
+
+    function logEvent(msg) {
+      document.getElementById('eventLog').textContent = msg;
+    }
+
+    function alertAction(msg) {
+      logEvent(msg);
+    }
+
+    // Flyout hover/click handling for Collapsed Rail
+    function openFlyout(modId) {
+      clearTimeout(flyoutCloseTimer);
+      openFlyoutId = modId;
+      document.querySelectorAll('.rail-item-wrap').forEach(el => {
+        el.classList.toggle('flyout-open', el.dataset.mod === modId);
+      });
+    }
+
+    function scheduleCloseFlyout() {
+      clearTimeout(flyoutCloseTimer);
+      flyoutCloseTimer = setTimeout(() => {
+        openFlyoutId = null;
+        document.querySelectorAll('.rail-item-wrap').forEach(el => {
+          el.classList.remove('flyout-open');
+        });
+      }, 160);
+    }
+
+    function toggleFlyoutClick(modId) {
+      if (openFlyoutId === modId) {
+        openFlyoutId = null;
+        document.querySelectorAll('.rail-item-wrap').forEach(el => el.classList.remove('flyout-open'));
+      } else {
+        openFlyout(modId);
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      if (isCollapsed && !e.target.closest('.rail-item-wrap')) {
+        openFlyoutId = null;
+        document.querySelectorAll('.rail-item-wrap').forEach(el => el.classList.remove('flyout-open'));
+      }
+    });
+
+    function renderNav() {
+      const container = document.getElementById('navScroll');
+      const modules = getVisibleModules();
+      const active = findActiveInfo(modules);
+      const activeModId = active.module ? active.module.id : null;
+
+      if (isCollapsed) {
+        container.innerHTML = modules.map(m => {
+          const hasActive = m.id === activeModId;
+          const isOpen = m.id === openFlyoutId;
+          return `
+            <div class="rail-item-wrap ${isOpen ? 'flyout-open' : ''}"
+                 data-mod="${m.id}"
+                 onmouseenter="openFlyout('${m.id}')"
+                 onmouseleave="scheduleCloseFlyout()">
+              <button class="rail-btn ${hasActive ? 'has-active' : ''}"
+                      onclick="toggleFlyoutClick('${m.id}')"
+                      aria-label="${m.name}">
+                ${m.icon}
+                <span class="rail-tiny-label">${m.shortLabel}</span>
+              </button>
+              <div class="rail-flyout"
+                   onmouseenter="openFlyout('${m.id}')"
+                   onmouseleave="scheduleCloseFlyout()">
+                <div class="flyout-head">
+                  <div>
+                    <div class="flyout-title">${m.name}</div>
+                    <div class="flyout-sub">${m.subtitle}</div>
+                  </div>
+                  <span class="flyout-count">${m.items.length}</span>
+                </div>
+                ${m.items.map(it => `
+                  <button class="sub-item ${activeItemId === it.id ? 'active' : ''}"
+                          onclick="selectSubItem('${m.id}', '${it.id}')">
+                    <span class="sub-item-icon">${it.icon}</span>
+                    <span class="sub-item-label">${it.label}</span>
+                    ${it.localOnly ? '<span class="local-pill">Local</span>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // Expanded Accordion List (only 1 open at a time)
+      container.innerHTML = `
+        <div class="section-kicker">Modules (${modules.length})</div>
+        ${modules.map(m => {
+          const isOpen = expandedModuleId === m.id;
+          const hasActive = m.id === activeModId;
+          return `
+            <div class="module-group ${isOpen ? 'open' : ''} ${hasActive ? 'has-active' : ''}">
+              <button class="module-header" onclick="toggleModule('${m.id}')">
+                <div class="mod-icon-wrap">${m.icon}</div>
+                <div class="mod-meta">
+                  <div class="mod-title">
+                    <span>${m.name}</span>
+                    ${hasActive && !isOpen ? '<span class="active-dot" title="Active screen inside"></span>' : ''}
+                  </div>
+                  <div class="mod-sub">${m.subtitle}</div>
+                </div>
+                <span class="mod-count">${m.items.length}</span>
+                ${ICONS.chevron}
+              </button>
+              <div class="module-children-wrap">
+                <div class="module-children">
+                  ${m.items.map(it => `
+                    <button class="sub-item ${activeItemId === it.id ? 'active' : ''}"
+                            onclick="selectSubItem('${m.id}', '${it.id}')">
+                      <span class="sub-item-icon">${it.icon}</span>
+                      <span class="sub-item-label">${it.label}</span>
+                      ${it.localOnly ? '<span class="local-pill">Local</span>' : ''}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function renderWorkspace() {
+      const modules = getVisibleModules();
+      const { module, item } = findActiveInfo(modules);
+
+      document.getElementById('profileBtn').classList.toggle('active', activeItemId === 'profile');
+      document.getElementById('mobileScreenTitle').textContent = item.label;
+      document.getElementById('heroBreadcrumb').innerHTML = module
+        ? `${module.name} &rsaquo; ${item.label}`
+        : `Account &rsaquo; ${item.label}`;
+      document.getElementById('heroTitle').textContent = item.label;
+      document.getElementById('heroDesc').textContent = item.desc;
+      document.getElementById('heroPerm').textContent = `perm: ${item.perm}`;
+
+      const grid = document.getElementById('moduleCardsGrid');
+      grid.innerHTML = modules.map(m => {
+        const isModActive = module && module.id === m.id;
+        return `
+          <div class="info-card ${isModActive ? 'active-card' : ''}">
+            <div class="info-card-head">
+              <div class="info-card-title">
+                <span class="mod-icon-wrap" style="width:32px;height:32px;border-radius:10px;">${m.icon}</span>
+                <div>
+                  <div>${m.name}</div>
+                  <div style="font-size:11.5px;font-weight:500;color:var(--ink-muted);">${m.subtitle}</div>
+                </div>
+              </div>
+              <span class="mod-count">${m.items.length} screens</span>
+            </div>
+            <div class="chip-list">
+              ${m.items.map(it => `
+                <button class="sub-chip ${activeItemId === it.id ? 'active' : ''}"
+                        onclick="selectSubItem('${m.id}', '${it.id}')">
+                  ${it.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderNav();
+      renderWorkspace();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
