@@ -23,6 +23,12 @@ class _FakeBackend implements PosBackend {
     if (call.memberName == #getSections) return Future.value(<Map<String, dynamic>>[]);
     if (call.memberName == #getBills) return Future.value(<Map<String, dynamic>>[]);
     if (call.memberName == #getCashRegisterSessions) return Future.value(<Map<String, dynamic>>[]);
+    if (call.memberName == #getItemGroups) return Future.value(<Map<String, dynamic>>[]);
+    if (call.memberName == #getCompanyHsns) return Future.value(<Map<String, dynamic>>[]);
+    if (call.memberName == #getItemCategories) return Future.value(<Map<String, dynamic>>[]);
+    if (call.memberName == #getMenuSessions) return Future.value(<Map<String, dynamic>>[]);
+    if (call.memberName == #getItemMenuSessions) return Future.value(<Map<String, dynamic>>[]);
+    if (call.memberName == #getVariantsByGroup) return Future.value(<Map<String, dynamic>>[]);
     return Future.value(null);
   }
 }
@@ -196,6 +202,47 @@ void main() {
     expect(find.text('Menu & Stock'), findsNothing);
     expect(find.text('Store & Admin'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+  });
+
+  testWidgets('Switching drawer items fades without grey intermediate background', (
+    tester,
+  ) async {
+    final container = await mountShell(tester);
+
+    await tester.tap(find.text('Menu & Stock'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Item Group'));
+    await tester.pumpAndSettle();
+
+    // Switch to Item Variant and inspect the deselected Item Group tile mid-fade.
+    await tester.tap(find.text('Item Variant'));
+    await tester.pump(const Duration(milliseconds: 80));
+
+    final groupTile = find.ancestor(
+      of: find.text('Item Group'),
+      matching: find.byType(AnimatedContainer),
+    );
+    final anim = tester.widget<AnimatedContainer>(groupTile.first);
+    final dec = anim.decoration! as BoxDecoration;
+    // Unselected color must be white-alpha (0x00FFFFFF), never transparent black
+    // (0x00000000), which would interpolate through grey during deselection.
+    expect(dec.color!.r, closeTo(1.0, 0.01));
+    expect(dec.color!.g, closeTo(1.0, 0.01));
+    expect(dec.color!.b, closeTo(1.0, 0.01));
+
+    final ink = tester.widget<InkWell>(
+      find.ancestor(
+        of: find.text('Item Group'),
+        matching: find.byType(InkWell),
+      ).first,
+    );
+    expect(ink.highlightColor, isNotNull);
+    expect(ink.focusColor, isNotNull);
+
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
   });

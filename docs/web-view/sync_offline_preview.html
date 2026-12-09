@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rasabhojan — Sync &amp; Offline UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --subtle: #FBF9F6;
+      --border: #EAE2D8;
+      --border-strong: #DCD1C4;
+      --ink: #1C1917;
+      --muted: #6B635B;
+      --subtle-ink: #9E948A;
+
+      --primary: #C44500;
+      --primary-hover: #A83A00;
+      --brand: #EA580C;
+      --brand-2: #FF8F00;
+      --accent-tint: #FFF3E0;
+      --accent-text: #8A3000;
+
+      --ok: #2E7D32;
+      --ok-bg: #E8F5E9;
+      --ok-fg: #1B5E20;
+
+      --warn: #B45309;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #92400E;
+
+      --danger: #B3261E;
+      --danger-bg: #FEE2E2;
+      --danger-fg: #991B1B;
+
+      --info: #1D4ED8;
+      --info-bg: #DBEAFE;
+
+      --sidebar-shadow: 0 10px 30px rgba(28, 25, 23, 0.08);
+      --card-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body.dark {
+      --bg: #141210;
+      --surface: #1D1B19;
+      --subtle: #25221F;
+      --border: #302B27;
+      --border-strong: #443E38;
+      --ink: #F5F2EE;
+      --muted: #A8A29E;
+      --subtle-ink: #78716C;
+
+      --primary: #EA580C;
+      --primary-hover: #F97316;
+      --accent-tint: #3A2410;
+      --accent-text: #FFB74D;
+
+      --ok: #4ADE80;
+      --ok-bg: rgba(22, 163, 74, 0.18);
+      --ok-fg: #86EFAC;
+
+      --warn: #FBBF24;
+      --warn-bg: rgba(217, 119, 6, 0.22);
+      --warn-fg: #FCD34D;
+
+      --danger: #F87171;
+      --danger-bg: rgba(220, 38, 38, 0.22);
+      --danger-fg: #FCA5A5;
+
+      --info: #60A5FA;
+      --info-bg: rgba(37, 99, 235, 0.2);
+
+      --sidebar-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      --card-shadow: none;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: #1C1917;
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Preview Switcher Toolbar (outside app shell) ── */
+    .pv-bar {
+      background: #141210;
+      color: #F5F2EE;
+      border-bottom: 1px solid #2E2925;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .pv-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pv-badge {
+      background: rgba(234, 88, 12, 0.2);
+      color: #FDBA74;
+      border: 1px solid rgba(234, 88, 12, 0.45);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .pv-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pv-seg {
+      display: inline-flex;
+      background: #24201D;
+      border: 1px solid #35302B;
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .pv-seg button {
+      border: 0;
+      background: transparent;
+      color: #A8A29E;
+      font: 600 11.5px/1 Inter, sans-serif;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .pv-seg button.active {
+      background: #EA580C;
+      color: #FFFFFF;
+    }
+    .pv-seg button:hover:not(.active) {
+      color: #FFFFFF;
+    }
+
+    /* ── App Viewport Frame ── */
+    .stage {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      background: var(--bg);
+      transition: background 0.2s ease;
+    }
+    .app-shell {
+      width: 100%;
+      min-height: calc(100vh - 51px);
+      display: flex;
+      background: var(--bg);
+      transition: max-width 0.25s var(--ease);
+    }
+    .app-shell.mobile {
+      max-width: 412px;
+      margin: 18px auto;
+      min-height: 820px;
+      border-radius: 28px;
+      border: 8px solid #292524;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ── Left Sidebar (matches AuthenticatedShell in home_shell.dart) ── */
+    .sidebar {
+      width: 288px;
+      flex-shrink: 0;
+      padding: 12px 0 12px 12px;
+      display: flex;
+    }
+    .app-shell.mobile .sidebar {
+      display: none;
+    }
+    .sidebar-panel {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--sidebar-shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .brand-head {
+      padding: 16px 16px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.28);
+    }
+    .brand-title {
+      font-family: Outfit, Inter, sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1.1;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .collapse-btn {
+      margin-left: auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--accent-tint);
+      color: var(--accent-text);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px;
+    }
+    .nav-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      color: var(--subtle-ink);
+      padding: 2px 10px 8px;
+    }
+    .nav-group {
+      margin-bottom: 6px;
+      border-radius: 14px;
+    }
+    .nav-group.open {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .nav-group-head {
+      padding: 10px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .nav-group-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: var(--subtle);
+      color: var(--muted);
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .nav-group.open .nav-group-icon {
+      background: #EA580C;
+      color: #FFFFFF;
+    }
+    .nav-group-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .nav-group-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nav-count {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--border);
+      color: var(--muted);
+    }
+    .nav-item {
+      margin: 2px 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .nav-item.active {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(28, 25, 23, 0.05);
+      position: relative;
+    }
+    .nav-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 99px;
+      background: #EA580C;
+    }
+    .nav-pill {
+      margin-left: auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .pill-err { background: var(--danger-bg); color: var(--danger-fg); }
+
+    .sidebar-foot {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .device-chip {
+      padding: 8px 10px;
+      border-radius: 11px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .user-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px;
+    }
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: #EA580C;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* ── Main Content Workspace (Matches AdminPageHeader & AdminTokens) ── */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .offline-banner {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      border-bottom: 1px solid rgba(220, 38, 38, 0.28);
+      padding: 10px 28px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .content {
+      flex: 1;
+      padding: 26px 32px 36px;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .app-shell.mobile .content {
+      padding: 16px 14px 28px;
+    }
+
+    /* ── Unified AdminPageHeader (Same as Settings, Company, Stock, Tables) ── */
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .header-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+    }
+    .mobile-menu-btn {
+      display: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+    .app-shell.mobile .mobile-menu-btn {
+      display: grid;
+    }
+    .eyebrow-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.85px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+    .page-title {
+      font-family: "Space Grotesk", Inter, sans-serif;
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      line-height: 1.15;
+      margin: 4px 0 4px;
+    }
+    .app-shell.mobile .page-title {
+      font-size: 24px;
+    }
+    .page-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 0;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ── AdminButtons ── */
+    .btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font: 600 13px/1 Inter, sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      transition: 0.15s ease;
+    }
+    .btn:hover { background: var(--subtle); }
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.danger-soft {
+      background: var(--danger-bg);
+      border-color: rgba(179, 38, 30, 0.22);
+      color: var(--danger-fg);
+    }
+    .btn.sm {
+      height: 32px;
+      padding: 0 11px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .spin {
+      animation: spin 0.9s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── KPI Strip (4 Full-Width Cards) ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .app-shell.mobile .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--card-shadow);
+    }
+    .kpi-card.alert {
+      border-color: rgba(179, 38, 30, 0.32);
+      background: linear-gradient(180deg, var(--danger-bg) 0%, var(--surface) 60%);
+    }
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.65px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-family: "Space Grotesk", Inter, sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 6px;
+      line-height: 1.1;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    /* ── Two-Column Workspace ── */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 18px;
+      align-items: start;
+    }
+    .app-shell.mobile .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--card-shadow);
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-family: "Space Grotesk", Inter, sans-serif;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .card-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Segmented Tabs (Matches Settings / Stock SubNav) ── */
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .tab-pills {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 600 12.5px/1 Inter, sans-serif;
+      padding: 8px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--ink);
+      color: var(--surface);
+    }
+    .tab-count {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--subtle);
+      color: var(--muted);
+    }
+    .tab-btn.active .tab-count {
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+    }
+    .tab-btn .tab-count.err {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+    }
+    .tab-btn.active .tab-count.err {
+      background: #EF4444;
+      color: #FFFFFF;
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font: 500 12.5px Inter, sans-serif;
+      width: 175px;
+    }
+    .toggle-chip {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font: 600 12px Inter, sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toggle-chip.active {
+      background: var(--accent-tint);
+      border-color: rgba(196, 69, 0, 0.35);
+      color: var(--accent-text);
+    }
+
+    /* ── Queue Rows (Grouped or Flat) ── */
+    .queue-list {
+      padding: 14px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .queue-row {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 13px;
+      padding: 12px 14px;
+      transition: border-color 0.15s ease;
+    }
+    .queue-row.failed {
+      border-color: rgba(179, 38, 30, 0.32);
+      background: linear-gradient(90deg, rgba(254, 226, 226, 0.35) 0%, var(--surface) 45%);
+    }
+    .row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .type-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      flex-shrink: 0;
+    }
+    .type-tag.err { background: var(--danger-bg); color: var(--danger-fg); }
+    .type-tag.ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .type-tag.info { background: var(--info-bg); color: var(--info); }
+
+    .row-title {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .row-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .time-text {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .expand-btn {
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--ink);
+      font: 600 11.5px Inter, sans-serif;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .sub-events {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sub-event {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--subtle);
+    }
+
+    .err-reason {
+      margin-top: 9px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ── Devices Table ── */
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 12px 16px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: 0; }
+    .mono { font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+
+    /* ── Right Column: Device Info + Rules ── */
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .side-body {
+      padding: 16px 18px;
+    }
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .kv-row:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+    .kv-k { color: var(--muted); }
+    .kv-v { font-weight: 700; text-align: right; }
+
+    .rule-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    .rule-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .rule-item:first-child { padding-top: 0; }
+    .rule-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: var(--accent-tint);
+      color: var(--accent-text);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .empty-state {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-icon {
+      width: 46px;
+      height: 46px;
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: #1C1917;
+      color: #FFFFFF;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      z-index: 99;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: 0.2s var(--ease);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .sidebar { display: none; }
+      .mobile-menu-btn { display: grid; }
+      .content { padding: 16px 14px 28px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Interactive Preview Controls -->
+  <div class="pv-bar">
+    <div class="pv-left">
+      <span class="pv-badge">HTML UI Preview</span>
+      <span>Sync &amp; Offline — Unified AdminPageHeader + Queue Studio</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-seg" id="stateControls">
+        <button class="active" data-state="waiting">14 Waiting (13 + 1 Failed)</button>
+        <button data-state="synced">All Synced</button>
+        <button data-state="offline">Server Offline</button>
+      </div>
+      <div class="pv-seg" id="viewportControls">
+        <button class="active" data-view="desktop">Desktop</button>
+        <button data-view="mobile">Mobile</button>
+      </div>
+      <div class="pv-seg" id="themeControls">
+        <button class="active" data-theme="light">Light</button>
+        <button data-theme="dark">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="app-shell" id="appShell">
+      <!-- Left Sidebar matching AuthenticatedShell -->
+      <aside class="sidebar">
+        <div class="sidebar-panel">
+          <div class="brand-head">
+            <div class="brand-logo">R</div>
+            <div>
+              <div class="brand-title">Rasabhojan</div>
+              <div class="brand-sub">4-Module Workspace</div>
+            </div>
+            <div class="collapse-btn">«</div>
+          </div>
+
+          <div class="nav-scroll">
+            <div class="nav-label">MODULES (4)</div>
+
+            <div class="nav-group">
+              <div class="nav-group-head">
+                <div class="nav-group-icon">🧾</div>
+                <div class="nav-group-meta">
+                  <div>POS &amp; Service</div>
+                  <div class="nav-group-sub">Counter, Tables &amp; KDS</div>
+                </div>
+                <span class="nav-count">3</span>
+              </div>
+            </div>
+
+            <div class="nav-group">
+              <div class="nav-group-head">
+                <div class="nav-group-icon">💳</div>
+                <div class="nav-group-meta">
+                  <div>Sales &amp; Accounts</div>
+                  <div class="nav-group-sub">Bills, Cash &amp; Reports</div>
+                </div>
+                <span class="nav-count">3</span>
+              </div>
+            </div>
+
+            <div class="nav-group">
+              <div class="nav-group-head">
+                <div class="nav-group-icon">📦</div>
+                <div class="nav-group-meta">
+                  <div>Menu &amp; Stock</div>
+                  <div class="nav-group-sub">Items, Timings &amp; Inventory</div>
+                </div>
+                <span class="nav-count">4</span>
+              </div>
+            </div>
+
+            <div class="nav-group open">
+              <div class="nav-group-head">
+                <div class="nav-group-icon">⚙</div>
+                <div class="nav-group-meta">
+                  <div>Store &amp; Admin</div>
+                  <div class="nav-group-sub">Outlet, Staff &amp; Printers</div>
+                </div>
+                <span class="nav-count">7</span>
+              </div>
+              <div class="nav-item">🏢 Company Master</div>
+              <div class="nav-item">🪑 Table Master</div>
+              <div class="nav-item">🖨 Printing &amp; Routing</div>
+              <div class="nav-item">👥 User Master</div>
+              <div class="nav-item">🛡 Roles &amp; Access</div>
+              <div class="nav-item">🎚 Settings</div>
+              <div class="nav-item active">
+                <span>🔄 Sync &amp; Offline</span>
+                <span class="nav-pill pill-warn" id="sideSyncBadge">14 waiting</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sidebar-foot">
+            <div class="device-chip">
+              <span>☰ Local · D1</span>
+              <span class="nav-pill pill-warn" id="footSyncBadge">● 14 waiting</span>
+            </div>
+            <div class="user-chip">
+              <div class="avatar">AM</div>
+              <div>
+                <div style="font-size:12.5px;font-weight:700;">Arjun Mehta</div>
+                <div style="font-size:10.5px;color:var(--muted);">ADMIN · Dec 9, 2026</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Screen -->
+      <main class="main">
+        <div class="offline-banner" id="offlineBanner" hidden>
+          <span>⚠</span>
+          <span>Offline — server is not reachable. Orders and bills continue working and are saved safely on this device.</span>
+        </div>
+
+        <div class="content">
+          <!-- Unified AdminPageHeader matching Company / Settings / Table Master / Stock -->
+          <header class="page-header">
+            <div class="header-left">
+              <button class="mobile-menu-btn" aria-label="Menu">☰</button>
+              <div>
+                <div class="eyebrow-row">
+                  <span class="eyebrow">STORE &amp; ADMIN • LOCAL SYNC</span>
+                  <span class="status-pill pill-warn" id="headerPill">
+                    <span class="dot"></span>
+                    <span id="headerPillText">14 waiting</span>
+                  </span>
+                </div>
+                <h1 class="page-title">Sync &amp; Offline</h1>
+                <p class="page-sub">Outbox queue, failed item recovery, connected terminals &amp; offline safety rules.</p>
+              </div>
+            </div>
+
+            <div class="header-actions">
+              <button class="btn" id="refreshBtn">↻ Refresh</button>
+              <button class="btn danger-soft" id="retryAllBtn">↺ Retry failed (1)</button>
+              <button class="btn primary" id="syncNowBtn">⟳ Sync now</button>
+            </div>
+          </header>
+
+          <!-- Full-Width 4-Card KPI Strip -->
+          <section class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Server Connection</div>
+              <div class="kpi-val" id="kpiConn">Connected</div>
+              <div class="kpi-sub" id="kpiConnSub">LAN MySQL · 192.168.1.10</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Last Synced</div>
+              <div class="kpi-val" id="kpiTime">10m / 36s</div>
+              <div class="kpi-sub" id="kpiTimeSub">Sent 10 min ago · Received 36 s ago</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Waiting to Send</div>
+              <div class="kpi-val" id="kpiWaiting">13 items</div>
+              <div class="kpi-sub" id="kpiWaitingSub">Grouped into 2 orders on D1</div>
+            </div>
+            <div class="kpi-card alert" id="kpiFailedCard">
+              <div class="kpi-label">Needs Attention</div>
+              <div class="kpi-val" id="kpiFailed">1 failed</div>
+              <div class="kpi-sub" id="kpiFailedSub">Never deleted — fix &amp; retry</div>
+            </div>
+          </section>
+
+          <!-- Balanced 2-Column Workspace -->
+          <section class="workspace">
+            <!-- Left: Outbox & Devices Studio -->
+            <div class="card">
+              <div class="tabs-bar">
+                <div class="tab-pills" id="tabPills">
+                  <button class="tab-btn active" data-tab="waiting">
+                    Waiting <span class="tab-count" id="tabCountWaiting">13</span>
+                  </button>
+                  <button class="tab-btn" data-tab="failed">
+                    Failed <span class="tab-count err" id="tabCountFailed">1</span>
+                  </button>
+                  <button class="tab-btn" data-tab="success">
+                    Success (10m) <span class="tab-count" id="tabCountSuccess">0</span>
+                  </button>
+                  <button class="tab-btn" data-tab="devices">
+                    Devices <span class="tab-count">2</span>
+                  </button>
+                </div>
+
+                <div class="toolbar-right" id="queueToolbar">
+                  <input class="search-input" id="searchInput" placeholder="Search KOT, bill, details…" />
+                  <button class="toggle-chip active" id="groupToggle" title="Collapse repeated updates for the same KOT or Bill">
+                    ⊞ Group by KOT/Bill
+                  </button>
+                </div>
+              </div>
+
+              <div id="tabBody"></div>
+            </div>
+
+            <!-- Right: Terminal Identity & Plain-English Rules -->
+            <aside class="side-stack">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <div class="card-title">This Terminal</div>
+                    <div class="card-sub">Local-first sync configuration</div>
+                  </div>
+                  <span class="status-pill pill-ok" id="terminalModePill">SQLite + LAN</span>
+                </div>
+                <div class="side-body">
+                  <div class="kv-list">
+                    <div class="kv-row">
+                      <span class="kv-k">Device prefix</span>
+                      <span class="kv-v mono">D1 · Counter Main</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-k">Server host</span>
+                      <span class="kv-v mono" id="serverHostVal">192.168.1.10:3306</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-k">Auto-sync interval</span>
+                      <span class="kv-v">Every 30–60 s + on KOT/Bill</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-k">Offline login window</span>
+                      <span class="kv-v">7 days since last sync</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <div class="card-title">How Sync &amp; Offline Works</div>
+                    <div class="card-sub">Always-safe billing guarantees</div>
+                  </div>
+                </div>
+                <div class="side-body">
+                  <div class="rule-item">
+                    <div class="rule-dot">1</div>
+                    <div><b>Waiting items:</b> Saved safely on this device and sent automatically after every KOT/bill and every 30–60 s.</div>
+                  </div>
+                  <div class="rule-item">
+                    <div class="rule-dot">2</div>
+                    <div><b>Offline billing:</b> POS orders, bills, and stock deductions continue locally in SQLite even if Wi-Fi drops.</div>
+                  </div>
+                  <div class="rule-item">
+                    <div class="rule-dot">3</div>
+                    <div><b>Master edits:</b> Changing items, recipes, prices, or users requires the main server connection.</div>
+                  </div>
+                  <div class="rule-item">
+                    <div class="rule-dot">4</div>
+                    <div><b>Failed rows:</b> Never auto-deleted. Check the exact server error and tap <b>Retry</b>.</div>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const INITIAL_WAITING = [
+      { id: "w1", type: "KOT", num: "K0002", detail: "Kitchen item → done", time: "5 h ago" },
+      { id: "w2", type: "KOT", num: "K0002", detail: "Kitchen item → done", time: "5 h ago" },
+      { id: "w3", type: "KOT", num: "K0002", detail: "Kitchen item → in_progress", time: "5 h ago" },
+      { id: "w4", type: "KOT", num: "K0002", detail: "Kitchen item → in_progress", time: "5 h ago" },
+      { id: "w5", type: "KOT", num: "K0002", detail: "Kitchen item → in_progress", time: "5 h ago" },
+      { id: "w6", type: "KOT", num: "K0002", detail: "Kitchen item → done", time: "5 h ago" },
+      { id: "w7", type: "KOT", num: "K0002", detail: "Kitchen item → done", time: "5 h ago" },
+      { id: "w8", type: "KOT", num: "K0002", detail: "Kitchen status → done", time: "5 h ago" },
+      { id: "w9", type: "KOT", num: "K0002", detail: "Kitchen item → in_progress", time: "5 h ago" },
+      { id: "w10", type: "KOT", num: "K0002", detail: "Kitchen status → in_progress", time: "5 h ago" },
+      { id: "w11", type: "KOT", num: "K0002", detail: "Kitchen item → in_progress", time: "5 h ago" },
+      { id: "w12", type: "KOT", num: "K0002", detail: "Kitchen acknowledged", time: "5 h ago" },
+      { id: "w13", type: "Stock", num: "consumed", detail: "Dosa Batter −360 g · 2× Masala Dosa", time: "10 min ago" },
+    ];
+
+    const INITIAL_FAILED = [
+      {
+        id: "f1",
+        type: "Bill",
+        num: "D1-B0042",
+        detail: "Dine-in · Table 4 · ₹540",
+        reason: "Duplicate bill number D1-B0042 — another terminal used prefix D1",
+        tries: 3,
+        time: "18 min ago",
+      },
+    ];
+
+    const DEVICES = [
+      { name: "Counter Main (this)", code: "D1", platform: "Windows", seen: "online", waiting: 14, app: "v2.4.1" },
+      { name: "Kitchen Monitor", code: "K1", platform: "Android", seen: "1 min ago", waiting: 0, app: "v2.4.1" },
+    ];
+
+    let state = {
+      mode: "waiting", // waiting | synced | offline
+      tab: "waiting",  // waiting | failed | success | devices
+      grouped: true,
+      expandedGroups: new Set(),
+      query: "",
+      waiting: structuredClone(INITIAL_WAITING),
+      failed: structuredClone(INITIAL_FAILED),
+      success: [],
+      syncing: false,
+      lastSent: "10 min ago",
+      lastRecv: "36 s ago",
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2500);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      if (mode === "synced") {
+        state.waiting = [];
+        state.failed = [];
+        state.success = [
+          { id: "s1", type: "KOT", num: "K0002", detail: "12 kitchen state updates synced", time: "just now" },
+          { id: "s2", type: "Stock", num: "consumed", detail: "Dosa Batter −360 g", time: "just now" },
+          { id: "s3", type: "Bill", num: "D1-B0042", detail: "Settled · ₹540", time: "just now" },
+        ];
+        state.lastSent = "just now";
+        state.lastRecv = "just now";
+      } else if (mode === "waiting") {
+        state.waiting = structuredClone(INITIAL_WAITING);
+        state.failed = structuredClone(INITIAL_FAILED);
+        state.success = [];
+        state.lastSent = "10 min ago";
+        state.lastRecv = "36 s ago";
+      } else {
+        state.waiting = structuredClone(INITIAL_WAITING);
+        state.failed = structuredClone(INITIAL_FAILED);
+        state.success = [];
+        state.lastSent = "24 min ago";
+        state.lastRecv = "24 min ago";
+      }
+      render();
+    }
+
+    function render() {
+      const total = state.waiting.length + state.failed.length;
+      const isOffline = state.mode === "offline";
+
+      $("offlineBanner").hidden = !isOffline;
+      $("tabCountWaiting").textContent = state.waiting.length;
+      $("tabCountFailed").textContent = state.failed.length;
+      $("tabCountSuccess").textContent = state.success.length;
+
+      // Pills across sidebar, footer, header
+      const pillClass = isOffline ? "pill-err" : (total > 0 ? "pill-warn" : "pill-ok");
+      const pillText = isOffline ? "Offline" : (total > 0 ? `${total} waiting` : "All synced");
+
+      for (const id of ["sideSyncBadge", "headerPill"]) {
+        const el = $(id);
+        el.className = id === "headerPill" ? `status-pill ${pillClass}` : `nav-pill ${pillClass}`;
+      }
+      $("sideSyncBadge").textContent = pillText;
+      $("headerPillText").textContent = pillText;
+      $("footSyncBadge").className = `nav-pill ${pillClass}`;
+      $("footSyncBadge").textContent = `● ${pillText}`;
+
+      // KPIs
+      $("kpiConn").textContent = isOffline ? "Offline" : "Connected";
+      $("kpiConn").style.color = isOffline ? "var(--danger)" : "var(--ok)";
+      $("kpiConnSub").textContent = isOffline ? "Saving locally on D1" : "LAN MySQL · 192.168.1.10";
+      $("kpiTime").textContent = `${state.lastSent} / ${state.lastRecv}`;
+      $("kpiTimeSub").textContent = `Sent ${state.lastSent} · Received ${state.lastRecv}`;
+      $("kpiWaiting").textContent = `${state.waiting.length} items`;
+      $("kpiWaitingSub").textContent = state.waiting.length === 0
+        ? "Everything sent to server"
+        : "Grouped across 2 entries on D1";
+      $("kpiFailed").textContent = `${state.failed.length} failed`;
+      $("kpiFailedCard").classList.toggle("alert", state.failed.length > 0);
+      $("kpiFailed").style.color = state.failed.length > 0 ? "var(--danger)" : "var(--ok)";
+      $("kpiFailedSub").textContent = state.failed.length > 0
+        ? "Never deleted — fix & retry"
+        : "Zero sync errors";
+
+      $("retryAllBtn").hidden = state.failed.length === 0;
+      $("retryAllBtn").textContent = `↺ Retry failed (${state.failed.length})`;
+      $("syncNowBtn").disabled = state.syncing;
+      $("syncNowBtn").innerHTML = state.syncing
+        ? '<span class="spin">⟳</span> Syncing…'
+        : "⟳ Sync now";
+
+      $("queueToolbar").hidden = state.tab === "devices";
+      $("groupToggle").hidden = state.tab !== "waiting";
+      $("groupToggle").classList.toggle("active", state.grouped);
+
+      document.querySelectorAll("#tabPills .tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === state.tab);
+      });
+
+      renderTabBody();
+    }
+
+    function filterItems(list) {
+      const q = state.query.trim().toLowerCase();
+      if (!q) return list;
+      return list.filter((i) =>
+        `${i.type} ${i.num} ${i.detail} ${i.reason || ""}`.toLowerCase().includes(q)
+      );
+    }
+
+    function renderTabBody() {
+      const body = $("tabBody");
+      if (state.tab === "waiting") {
+        const items = filterItems(state.waiting);
+        if (items.length === 0) {
+          body.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">✓</div>
+              <div style="font-weight:700;color:var(--ink);margin-bottom:4px;">Nothing waiting to send</div>
+              <div>All orders, bills, and stock movements are synced with the server.</div>
+            </div>`;
+          return;
+        }
+        if (state.grouped) {
+          const groups = new Map();
+          for (const item of items) {
+            const key = `${item.type}::${item.num}`;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(item);
+          }
+          body.innerHTML = `<div class="queue-list">${[...groups.entries()].map(([key, arr]) => {
+            const first = arr[0];
+            const expanded = state.expandedGroups.has(key);
+            const multi = arr.length > 1;
+            return `
+              <div class="queue-row">
+                <div class="row-top">
+                  <div class="row-left">
+                    <span class="type-tag">${first.type}</span>
+                    <div>
+                      <div class="row-title">
+                        <span class="mono">${first.num}</span>
+                        ${multi ? `<span class="nav-pill pill-warn" style="margin-left:6px;">${arr.length} updates</span>` : ""}
+                      </div>
+                      <div class="row-sub">${multi ? `Latest: ${first.detail} (grouped to keep queue clean)` : first.detail}</div>
+                    </div>
+                  </div>
+                  <div class="row-right">
+                    <span class="time-text">${first.time}</span>
+                    ${multi ? `<button class="expand-btn" data-toggle-group="${key}">${expanded ? "Hide ▲" : "Details ▼"}</button>` : ""}
+                  </div>
+                </div>
+                ${multi && expanded ? `
+                  <div class="sub-events">
+                    ${arr.map((x) => `<div class="sub-event"><span>${x.detail}</span><span>${x.time}</span></div>`).join("")}
+                  </div>` : ""}
+              </div>`;
+          }).join("")}</div>`;
+          return;
+        }
+
+        body.innerHTML = `<div class="queue-list">${items.map((item) => `
+          <div class="queue-row">
+            <div class="row-top">
+              <div class="row-left">
+                <span class="type-tag">${item.type}</span>
+                <div>
+                  <div class="row-title mono">${item.num}</div>
+                  <div class="row-sub">${item.detail}</div>
+                </div>
+              </div>
+              <span class="time-text">${item.time}</span>
+            </div>
+          </div>`).join("")}</div>`;
+      } else if (state.tab === "failed") {
+        const items = filterItems(state.failed);
+        if (items.length === 0) {
+          body.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">✓</div>
+              <div style="font-weight:700;color:var(--ink);margin-bottom:4px;">No failed items</div>
+              <div>Any item that hits a server error stays here safely until retried.</div>
+            </div>`;
+          return;
+        }
+        body.innerHTML = `<div class="queue-list">${items.map((item) => `
+          <div class="queue-row failed">
+            <div class="row-top">
+              <div class="row-left">
+                <span class="type-tag err">${item.type}</span>
+                <div>
+                  <div class="row-title"><span class="mono">${item.num}</span> · ${item.tries} attempts</div>
+                  <div class="row-sub">${item.detail}</div>
+                </div>
+              </div>
+              <div class="row-right">
+                <span class="time-text">${item.time}</span>
+                <button class="btn sm primary" data-retry="${item.id}">↺ Retry</button>
+              </div>
+            </div>
+            <div class="err-reason">
+              <span>⚠ ${item.reason}</span>
+            </div>
+          </div>`).join("")}</div>`;
+      } else if (state.tab === "success") {
+        const items = filterItems(state.success);
+        if (items.length === 0) {
+          body.innerHTML = `
+            <div class="empty-state">
+              <div style="font-weight:700;color:var(--ink);margin-bottom:4px;">No items synced in the last 10 minutes</div>
+              <div>Tap <b>Sync now</b> to push waiting items and see confirmed receipts here.</div>
+            </div>`;
+          return;
+        }
+        body.innerHTML = `<div class="queue-list">${items.map((item) => `
+          <div class="queue-row">
+            <div class="row-top">
+              <div class="row-left">
+                <span class="type-tag ok">${item.type}</span>
+                <div>
+                  <div class="row-title mono">${item.num}</div>
+                  <div class="row-sub">${item.detail}</div>
+                </div>
+              </div>
+              <span class="time-text">✓ ${item.time}</span>
+            </div>
+          </div>`).join("")}</div>`;
+      } else {
+        body.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Prefix</th>
+                  <th>Platform</th>
+                  <th>Last Seen</th>
+                  <th>Waiting</th>
+                  <th>App</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${DEVICES.map((d) => `
+                  <tr>
+                    <td><b>${d.name}</b></td>
+                    <td class="mono">${d.code}</td>
+                    <td>${d.platform}</td>
+                    <td><span class="status-pill ${d.seen === "online" ? "pill-ok" : "pill-warn"}">${d.seen}</span></td>
+                    <td class="mono">${d.code === "D1" ? (state.waiting.length + state.failed.length) : d.waiting}</td>
+                    <td class="mono">${d.app}</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      }
+    }
+
+    // Event bindings
+    $("stateControls").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-state]");
+      if (!btn) return;
+      document.querySelectorAll("#stateControls button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      setMode(btn.dataset.state);
+    });
+
+    $("viewportControls").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-view]");
+      if (!btn) return;
+      document.querySelectorAll("#viewportControls button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      $("appShell").classList.toggle("mobile", btn.dataset.view === "mobile");
+    });
+
+    $("themeControls").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-theme]");
+      if (!btn) return;
+      document.querySelectorAll("#themeControls button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.body.classList.toggle("dark", btn.dataset.theme === "dark");
+    });
+
+    $("tabPills").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-tab]");
+      if (!btn) return;
+      state.tab = btn.dataset.tab;
+      render();
+    });
+
+    $("groupToggle").addEventListener("click", () => {
+      state.grouped = !state.grouped;
+      render();
+    });
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.query = e.target.value;
+      renderTabBody();
+    });
+
+    $("tabBody").addEventListener("click", (e) => {
+      const gBtn = e.target.closest("[data-toggle-group]");
+      if (gBtn) {
+        const key = gBtn.dataset.toggleGroup;
+        if (state.expandedGroups.has(key)) state.expandedGroups.delete(key);
+        else state.expandedGroups.add(key);
+        renderTabBody();
+        return;
+      }
+      const rBtn = e.target.closest("[data-retry]");
+      if (rBtn) {
+        if (state.mode === "offline") {
+          showToast("Server offline — queued for automatic retry");
+          return;
+        }
+        const id = rBtn.dataset.retry;
+        const item = state.failed.find((x) => x.id === id);
+        if (item) {
+          state.failed = state.failed.filter((x) => x.id !== id);
+          state.success.unshift({ id: item.id, type: item.type, num: item.num, detail: item.detail, time: "just now" });
+          showToast(`Retried ${item.num} ✓`);
+          render();
+        }
+      }
+    });
+
+    $("syncNowBtn").addEventListener("click", () => {
+      if (state.syncing) return;
+      if (state.mode === "offline") {
+        showToast("Server not reachable — will retry automatically");
+        return;
+      }
+      state.syncing = true;
+      render();
+      setTimeout(() => {
+        state.syncing = false;
+        document.querySelectorAll("#stateControls button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.state === "synced");
+        });
+        setMode("synced");
+        showToast("Synced ✓ — queue pushed to server");
+      }, 750);
+    });
+
+    $("retryAllBtn").addEventListener("click", () => {
+      if (state.mode === "offline") {
+        showToast("Server offline — cannot retry yet");
+        return;
+      }
+      const count = state.failed.length;
+      for (const item of state.failed) {
+        state.success.unshift({ id: item.id, type: item.type, num: item.num, detail: item.detail, time: "just now" });
+      }
+      state.failed = [];
+      showToast(`Retried ${count} failed item(s) ✓`);
+      render();
+    });
+
+    $("refreshBtn").addEventListener("click", () => {
+      showToast("Snapshot refreshed");
+    });
+
+    render();
+  </script>
+</body>
+</html>

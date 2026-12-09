@@ -19,3 +19,13 @@ class OpenSyncNotification extends Notification {
 class OpenLocalSchemaUpdateNotification extends Notification {
   const OpenLocalSchemaUpdateNotification();
 }
+
+/// Dispatched by [ItemVariantScreen] when the user selects "Edit recipe" so
+/// the shell navigates in-place to Stock & Inventory → Recipes & COGS with
+/// [variantId] selected.
+class OpenStockRecipeNotification extends Notification {
+  OpenStockRecipeNotification(this.variantId);
+
+  final String variantId;
+  bool handled = false;
+}
