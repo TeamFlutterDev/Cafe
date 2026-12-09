@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cafe/core/local/offline_db.dart';
 import 'package:cafe/core/local/offline_store.dart';
 import 'package:cafe/core/local/offline_sync_models.dart';
@@ -7,10 +9,13 @@ import 'package:cafe/features/sync/sync_screen.dart';
 import 'package:cafe/features/sync/sync_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'offline_sync_test.dart';
 
 void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
   group('Sync UI (Step 11)', () {
     testWidgets('SyncStatusPill renders Synced, N waiting, Offline and Update app', (tester) async {
       await tester.pumpWidget(
@@ -104,24 +109,41 @@ void main() {
         await engine.refreshSnapshot();
       });
 
-      await tester.pumpWidget(
-        MaterialApp(home: SyncScreen(engine: engine)),
+      await runZonedGuarded(
+        () async {
+          await tester.pumpWidget(
+            MaterialApp(home: SyncScreen(engine: engine)),
+          );
+          await tester.pump();
+
+          expect(find.text('Waiting to send'), findsOneWidget);
+          expect(find.text('Failed'), findsWidgets);
+          expect(find.text('P2/2026-27/000011'), findsOneWidget);
+          expect(find.text('Bill number already used'), findsOneWidget);
+          expect(find.text('Retry'), findsOneWidget);
+          expect(find.text('Waiter Phone 1 (this)'), findsOneWidget);
+          expect(find.text('Sync now'), findsOneWidget);
+
+          await tester.runAsync(() => engine.syncNow());
+          await tester.pump();
+
+          expect(engine.status.value.waitingCount, 0);
+          expect(
+            find.text('Nothing waiting — everything is on the server.'),
+            findsOneWidget,
+          );
+        },
+        (error, stack) {
+          // OfflineDb uses tester.runAsync, which flushes google_fonts's
+          // unawaited asset-lookup future when no font files are bundled in tests.
+          if (error.toString().contains(
+                'GoogleFonts.config.allowRuntimeFetching is false',
+              )) {
+            return;
+          }
+          Zone.current.parent?.handleUncaughtError(error, stack);
+        },
       );
-      await tester.pump();
-
-      expect(find.text('Waiting to send'), findsOneWidget);
-      expect(find.text('Failed'), findsWidgets);
-      expect(find.text('P2/2026-27/000011'), findsOneWidget);
-      expect(find.text('Bill number already used'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Waiter Phone 1 (this)'), findsOneWidget);
-      expect(find.text('Sync now'), findsOneWidget);
-
-      await tester.runAsync(() => engine.syncNow());
-      await tester.pump();
-
-      expect(engine.status.value.waitingCount, 0);
-      expect(find.text('Nothing waiting — everything is on the server.'), findsOneWidget);
 
       engine.dispose();
       await tester.runAsync(() => db.close());
@@ -252,6 +274,58 @@ void main() {
       await tester.pump();
 
       expect(openedInShell, isTrue);
+
+      engine.dispose();
+      await tester.runAsync(() => db.close());
+    });
+
+    testWidgets('SyncScreen uses AdminPageHeader and groups repeated KOT updates by default', (tester) async {
+      tester.view.physicalSize = const Size(1280, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      late OfflineDb db;
+      late SyncEngine engine;
+      await tester.runAsync(() async {
+        db = await OfflineDb.openInMemory();
+        final store = OfflineStore(
+          db,
+          companyId: 'comp-1',
+          deviceId: 'dev-d1',
+          deviceCode: 'D1',
+        );
+        final now = DateTime.now().toUtc().toIso8601String();
+        for (var i = 1; i <= 3; i++) {
+          await db.save('sync_outbox', {
+            'id': 'ob-kot-$i',
+            'company_id': 'comp-1',
+            'entity_type': 'KOT',
+            'display_number': 'K0002',
+            'details': 'Kitchen item $i → done',
+            'payload_json': '[]',
+            'status': 'pending',
+            'attempts': 0,
+            'created_at': now,
+          });
+        }
+        engine = SyncEngine(store: store, remote: FakeSyncRemote());
+        await engine.refreshSnapshot();
+      });
+
+      await tester.pumpWidget(MaterialApp(home: SyncScreen(engine: engine)));
+      await tester.pump();
+
+      expect(find.text('STORE & ADMIN • LOCAL SYNC'), findsOneWidget);
+      expect(find.text('Sync & Offline'), findsOneWidget);
+      expect(find.text('K0002'), findsOneWidget);
+      expect(find.text('3 updates'), findsOneWidget);
+      expect(find.text('Details ▼'), findsOneWidget);
+
+      await tester.tap(find.text('Details ▼'));
+      await tester.pump();
+      expect(find.text('Hide ▲'), findsOneWidget);
+      expect(find.text('Kitchen item 2 → done'), findsOneWidget);
 
       engine.dispose();
       await tester.runAsync(() => db.close());

@@ -57,11 +57,15 @@ class AdminPageHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    this.eyebrow = 'ADMIN MASTERS',
+    this.statusBadge,
     this.actions = const [],
   });
 
   final String title;
   final String subtitle;
+  final String eyebrow;
+  final Widget? statusBadge;
   final List<Widget> actions;
 
   @override
@@ -75,13 +79,22 @@ class AdminPageHeader extends StatelessWidget {
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ShellMenuButton(color: t.text),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('ADMIN MASTERS', style: adminLabelStyle(t)),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(eyebrow, style: adminLabelStyle(t)),
+                      if (statusBadge != null) statusBadge!,
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     title,

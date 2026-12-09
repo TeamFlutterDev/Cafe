@@ -3,11 +3,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/local/app_bootstrap.dart';
 import '../../core/local/offline_sync_models.dart';
 import '../../core/local/sync_engine.dart';
 import '../../core/widgets/shell_notifications.dart';
+import '../admin/presentation/widgets/admin_ui.dart';
 
 String formatRelativeSyncTime(DateTime? dt, {DateTime? now}) {
   if (dt == null) return 'Never';
@@ -338,60 +340,61 @@ class DevicesTableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final border = isDark ? const Color(0xFF2D2B28) : const Color(0xFFE7E2DC);
-    final muted = isDark ? const Color(0xFFA8A29E) : const Color(0xFF78716C);
+    final t = AdminTokens.of(context);
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1F1D1B) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
-            children: [
-              Text(
-                'Devices',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (subtitle != null)
-                Text(
-                  subtitle!,
-                  style: TextStyle(fontSize: 13, color: muted),
-                ),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text('Devices', style: adminHeadingStyle(t, size: 17)),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          Divider(height: 1, color: t.border),
           if (devices.isEmpty)
-            Text(
-              'No devices registered yet.',
-              style: TextStyle(fontSize: 13, color: muted),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'No devices registered yet.',
+                style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+              ),
             )
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowHeight: 36,
-                dataRowMinHeight: 42,
-                dataRowMaxHeight: 48,
+                headingRowHeight: 38,
+                headingRowColor: WidgetStatePropertyAll(t.subtle),
+                dataRowMinHeight: 44,
+                dataRowMaxHeight: 50,
                 columnSpacing: 22,
+                headingTextStyle: adminLabelStyle(t),
                 columns: const [
-                  DataColumn(label: Text('Device')),
-                  DataColumn(label: Text('Prefix')),
-                  DataColumn(label: Text('Type')),
-                  DataColumn(label: Text('Last seen')),
-                  DataColumn(label: Text('Waiting')),
-                  DataColumn(label: Text('App')),
+                  DataColumn(label: Text('DEVICE')),
+                  DataColumn(label: Text('PREFIX')),
+                  DataColumn(label: Text('TYPE')),
+                  DataColumn(label: Text('LAST SEEN')),
+                  DataColumn(label: Text('WAITING')),
+                  DataColumn(label: Text('APP')),
                 ],
                 rows: [
                   for (final d in devices)
@@ -400,7 +403,11 @@ class DevicesTableCard extends StatelessWidget {
                         DataCell(
                           Text(
                             d.isCurrentDevice ? '${d.name} (this)' : d.name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: t.text,
+                            ),
                           ),
                         ),
                         DataCell(
@@ -412,7 +419,15 @@ class DevicesTableCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        DataCell(Text(d.platform)),
+                        DataCell(
+                          Text(
+                            d.platform,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              color: t.muted,
+                            ),
+                          ),
+                        ),
                         DataCell(_lastSeenBadge(d.lastSeenAt)),
                         DataCell(
                           Text(
