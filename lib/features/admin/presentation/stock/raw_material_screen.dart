@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/backend/backend.dart';
 import '../../../../core/utils/api_helper.dart';
+import '../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
@@ -477,6 +478,8 @@ class _RawMaterialEditorSheetState
               const SizedBox(height: 16),
               TextFormField(
                 controller: _name,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: _validateName,
                 style: GoogleFonts.inter(fontSize: 14),

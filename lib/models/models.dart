@@ -1063,6 +1063,31 @@ class CafeTable {
   );
 }
 
+/// Compares tables by explicit [CafeTable.sortOrder] (`> 0` first), then
+/// numeric-aware table number (`T2` before `T10`).
+int compareCafeTablesByOrder(CafeTable a, CafeTable b) {
+  final oa = a.sortOrder > 0 ? a.sortOrder : 999999;
+  final ob = b.sortOrder > 0 ? b.sortOrder : 999999;
+  if (oa != ob) return oa.compareTo(ob);
+  final na = int.tryParse(a.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
+  final nb = int.tryParse(b.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
+  if (na != null && nb != null && na != nb) return na.compareTo(nb);
+  return a.tableNumber.toLowerCase().compareTo(b.tableNumber.toLowerCase());
+}
+
+/// Compares tables by normalized section name, then [compareCafeTablesByOrder].
+int compareCafeTablesBySectionAndOrder(CafeTable a, CafeTable b) {
+  final secA =
+      ((a.section?.trim().isEmpty ?? true) ? 'Main' : a.section!.trim())
+          .toLowerCase();
+  final secB =
+      ((b.section?.trim().isEmpty ?? true) ? 'Main' : b.section!.trim())
+          .toLowerCase();
+  final bySection = secA.compareTo(secB);
+  if (bySection != 0) return bySection;
+  return compareCafeTablesByOrder(a, b);
+}
+
 /// Order model
 class Order {
   final String id;

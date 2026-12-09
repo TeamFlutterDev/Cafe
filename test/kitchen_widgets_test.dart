@@ -168,6 +168,12 @@ void main() {
     expect(find.text('ON THE FIRE'), findsOneWidget);
     expect(find.text('READY FOR PICKUP'), findsOneWidget);
 
+    for (final label in ['Start Preparing', 'Mark All Ready', 'Bump / Served']) {
+      final textWidget = tester.widget<Text>(find.text(label));
+      expect(textWidget.style?.color, Colors.white);
+      expect(textWidget.style?.fontSize, 14);
+    }
+
     // Bump KOT-103 off pass and Recall it back
     await tester.tap(find.text('Bump / Served'));
     await tester.pumpAndSettle();

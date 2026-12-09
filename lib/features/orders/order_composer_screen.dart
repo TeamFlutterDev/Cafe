@@ -1,6 +1,7 @@
 import 'package:cafe/core/backend/backend.dart';
 import 'package:cafe/core/services/local_parser_service.dart';
 import 'package:cafe/core/utils/api_helper.dart';
+import 'package:cafe/core/utils/first_letter_caps_formatter.dart';
 import 'package:cafe/core/widgets/network_error_view.dart';
 import 'package:cafe/features/orders/widgets/cancel_reason_dialog.dart';
 import 'package:cafe/features/orders/widgets/cart_pane.dart';
@@ -1023,6 +1024,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                 child: TextField(
                   controller: _search,
                   focusNode: _searchFocus,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: const [FirstLetterCapsFormatter()],
                   onChanged: (_) => setState(() {}),
                   // Keeps the cursor in the box after Enter.
                   onEditingComplete: () {},

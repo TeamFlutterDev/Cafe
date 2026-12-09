@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../../../../../models/models.dart';
@@ -229,6 +230,8 @@ class _ControlTowerTabState extends State<ControlTowerTab> {
                         SizedBox(
                           width: isCompact ? double.infinity : 220,
                           child: TextField(
+                            textCapitalization: TextCapitalization.sentences,
+                            inputFormatters: const [FirstLetterCapsFormatter()],
                             onChanged: (v) => setState(() => _searchQuery = v),
                             style: t.body(12.5),
                             decoration: t.inputDecoration(

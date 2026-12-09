@@ -11,6 +11,7 @@ import '../../core/local/app_bootstrap.dart';
 import '../../core/local/offline_sync_models.dart';
 import '../../core/local/sync_engine.dart';
 import '../../core/utils/api_helper.dart';
+import '../../core/utils/first_letter_caps_formatter.dart';
 import '../admin/presentation/widgets/admin_ui.dart';
 import 'sync_widgets.dart';
 
@@ -324,6 +325,8 @@ class _SyncScreenState extends State<SyncScreen> {
                       height: 36,
                       child: TextField(
                         controller: _searchCtrl,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: const [FirstLetterCapsFormatter()],
                         onChanged: (v) => setState(() => _query = v),
                         style: GoogleFonts.inter(fontSize: 12.5, color: t.text),
                         decoration: InputDecoration(

@@ -12,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../core/access/access_store.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/shell_menu_button.dart';
 import '../../../models/access.dart';
 import '../../../models/models.dart';
@@ -541,6 +542,8 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
               child: TextField(
                 controller: _searchController,
                 focusNode: _searchFocus,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
                 style: GoogleFonts.inter(fontSize: 12, color: t.text),
                 decoration: InputDecoration(

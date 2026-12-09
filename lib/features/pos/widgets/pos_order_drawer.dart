@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/pos_widgets.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
@@ -657,6 +658,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                 Expanded(
                   child: TextField(
                     controller: _custCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [FirstLetterCapsFormatter()],
                     onChanged: widget.onCustomerChanged,
                     style: GoogleFonts.inter(fontSize: 11.5),
                     decoration: InputDecoration(
@@ -676,6 +679,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                 Expanded(
                   child: TextField(
                     controller: _noteCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [FirstLetterCapsFormatter()],
                     onChanged: widget.onOrderNoteChanged,
                     style: GoogleFonts.inter(fontSize: 11.5),
                     decoration: InputDecoration(

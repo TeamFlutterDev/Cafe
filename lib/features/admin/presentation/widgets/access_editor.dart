@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../models/access.dart';
 import 'admin_ui.dart';
 
@@ -1020,6 +1021,8 @@ class _NewRoleDialogState extends State<NewRoleDialog> {
                 controller: _name,
                 autofocus: true,
                 maxLength: 40,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
                 textInputAction: TextInputAction.next,
                 onFieldSubmitted: (_) => _submit(),
                 style: GoogleFonts.inter(

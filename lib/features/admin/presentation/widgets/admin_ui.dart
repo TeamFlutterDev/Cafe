@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../core/widgets/shell_menu_button.dart';
 
 /// Colours shared by the admin master screens (light + dark).
@@ -37,16 +38,17 @@ class AdminTokens {
 }
 
 TextStyle adminLabelStyle(AdminTokens t) => GoogleFonts.inter(
-  fontSize: 11,
-  fontWeight: FontWeight.w600,
-  letterSpacing: 0.8,
+  fontSize: 11.5,
+  fontWeight: FontWeight.w700,
+  letterSpacing: 0.7,
   color: t.muted,
 );
 
 TextStyle adminHeadingStyle(AdminTokens t, {double size = 17}) =>
     GoogleFonts.spaceGrotesk(
       fontSize: size,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.25,
       color: t.text,
     );
 
@@ -99,9 +101,9 @@ class AdminPageHeader extends StatelessWidget {
                   Text(
                     title,
                     style: GoogleFonts.spaceGrotesk(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.3,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.35,
                       color: t.text,
                     ),
                   ),
@@ -234,6 +236,8 @@ class AdminTextField extends StatelessWidget {
     this.minLines,
     this.maxLines = 1,
     this.onChanged,
+    this.textCapitalization,
+    this.capitalizeFirst = true,
   });
 
   final String label;
@@ -251,10 +255,13 @@ class AdminTextField extends StatelessWidget {
   final int? minLines;
   final int maxLines;
   final ValueChanged<String>? onChanged;
+  final TextCapitalization? textCapitalization;
+  final bool capitalizeFirst;
 
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
+    final caps = capitalizeFirst && shouldCapitalizeFirstForKeyboard(keyboardType);
     return AdminField(
       label: label,
       compact: compact,
@@ -263,7 +270,10 @@ class AdminTextField extends StatelessWidget {
         focusNode: focusNode,
         validator: validator,
         keyboardType: keyboardType,
-        inputFormatters: formatters,
+        textCapitalization:
+            textCapitalization ??
+            (caps ? TextCapitalization.sentences : TextCapitalization.none),
+        inputFormatters: withFirstLetterCaps(formatters, enabled: caps),
         maxLength: maxLength,
         minLines: minLines,
         maxLines: maxLines,
@@ -437,7 +447,13 @@ class AdminButton extends StatelessWidget {
                 Icon(icon, size: 18),
                 const SizedBox(width: 8),
               ],
-              Text(label),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           );
     final style = ButtonStyle(

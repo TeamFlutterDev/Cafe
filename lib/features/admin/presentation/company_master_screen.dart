@@ -1094,7 +1094,7 @@ class _BillPreview extends StatelessWidget {
     final subtotal = _items.fold<double>(0, (s, i) => s + i.$2 * i.$3);
     final halfTax = hasGst ? subtotal * _gstRate : 0.0;
     final total = subtotal + halfTax * 2;
-    final mono = GoogleFonts.robotoMono(
+    final mono = GoogleFonts.jetBrainsMono(
       fontSize: 11.5,
       height: 1.45,
       color: const Color(0xFF1C1C1E),

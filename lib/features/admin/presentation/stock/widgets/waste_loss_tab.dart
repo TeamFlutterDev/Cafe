@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
@@ -261,6 +262,8 @@ class _WasteLossTabState extends State<WasteLossTab> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _noteCtrl,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: const [FirstLetterCapsFormatter()],
                   style: t.body(13),
                   decoration: t.inputDecoration(
                     label: 'Note (Optional)',
