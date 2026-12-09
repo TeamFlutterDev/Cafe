@@ -731,60 +731,6 @@ class InventoryDemoNotifier extends Notifier<InventoryDemoState> {
     state = state.copyWith(items: nextItems, ledger: [entry, ...state.ledger]);
   }
 
-  void simulateCappuccinoSale(String companyId, {int cups = 5}) {
-    applyMovement(
-      companyId: companyId,
-      rawMaterialId: 'm_milk',
-      qty: -180.0 * cups,
-      movementType: StockMovementType.consumed,
-      note: '$cups× Cappuccino Auto-Deduct • KOT #1049',
-      shiftLabel: 'Espresso Bar',
-    );
-    applyMovement(
-      companyId: companyId,
-      rawMaterialId: 'm_beans',
-      qty: -18.0 * cups,
-      movementType: StockMovementType.consumed,
-      note: '$cups× Cappuccino Auto-Deduct • KOT #1049',
-      shiftLabel: 'Espresso Bar',
-    );
-    applyMovement(
-      companyId: companyId,
-      rawMaterialId: 'm_cup',
-      qty: -1.0 * cups,
-      movementType: StockMovementType.consumed,
-      note: '$cups× Cappuccino Auto-Deduct • KOT #1049',
-      shiftLabel: 'Espresso Bar',
-    );
-  }
-
-  void simulateKotVoid(String companyId) {
-    applyMovement(
-      companyId: companyId,
-      rawMaterialId: 'm_milk',
-      qty: 180,
-      movementType: StockMovementType.voidReversal,
-      note: '1× Cappuccino cancelled before prep',
-      shiftLabel: 'KOT Void Reversal',
-    );
-    applyMovement(
-      companyId: companyId,
-      rawMaterialId: 'm_beans',
-      qty: 18,
-      movementType: StockMovementType.voidReversal,
-      note: '1× Cappuccino cancelled before prep',
-      shiftLabel: 'KOT Void Reversal',
-    );
-    applyMovement(
-      companyId: companyId,
-      rawMaterialId: 'm_cup',
-      qty: 1,
-      movementType: StockMovementType.voidReversal,
-      note: '1× Cappuccino cancelled before prep',
-      shiftLabel: 'KOT Void Reversal',
-    );
-  }
-
   void upsertDemoRecipeLine(VariantRecipe line) {
     final existing = [...(state.recipes[line.itemVariantId] ?? const <VariantRecipe>[])];
     final idx = existing.indexWhere((l) => l.rawMaterialId == line.rawMaterialId);
