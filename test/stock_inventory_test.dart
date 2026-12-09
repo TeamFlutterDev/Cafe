@@ -299,26 +299,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('CYCLE WATERFALL BREAKDOWN'), findsOneWidget);
 
-    // Close drawer and switch to Flow Fix Blueprint & simulate 5x Cappuccino
+    // Close drawer and verify Flow Fix Blueprint tab is absent, then check Stock Ledger
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
 
-    final bpTab = find.text('Flow Fix Blueprint');
-    await tester.ensureVisible(bpTab);
-    await tester.tap(bpTab);
-    await tester.pumpAndSettle();
+    expect(find.text('Flow Fix Blueprint'), findsNothing);
 
-    final simBtn = find.text('☕ Sim Sale: 5× Cappuccino');
-    await tester.ensureVisible(simBtn);
-    await tester.tap(simBtn);
-    await tester.pumpAndSettle();
-
-    // Verify ledger captured the simulated KOT deduction
     final ledgerTab = find.text('Stock Ledger');
     await tester.ensureVisible(ledgerTab);
     await tester.tap(ledgerTab);
     await tester.pumpAndSettle();
-    expect(find.textContaining('5× Cappuccino Auto-Deduct'), findsWidgets);
+    expect(find.textContaining('3× Cappuccino (Reg) • KOT #1048'), findsWidgets);
 
     // Visit GRN, Recipes & COGS, and Waste & Prep Loss tabs without overflows
     for (final label in [

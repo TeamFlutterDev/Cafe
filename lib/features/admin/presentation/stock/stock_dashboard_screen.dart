@@ -11,7 +11,6 @@ import '../../../../providers/providers.dart';
 import 'stock_style.dart';
 import 'widgets/control_tower_tab.dart';
 import 'widgets/day_end_audit_tab.dart';
-import 'widgets/flow_blueprint_tab.dart';
 import 'widgets/grn_reorder_tab.dart';
 import 'widgets/material_editor_dialog.dart';
 import 'widgets/material_inspector_drawer.dart';
@@ -23,7 +22,7 @@ import '../../../../core/access/access_guard.dart';
 
 /// Unified Stock & Inventory Command Center matching `docs/web-view/stock_inventory_preview.html`.
 ///
-/// Hosts all 8 closed-loop stages:
+/// Hosts all 7 closed-loop stages:
 /// 0. Control Tower
 /// 1. Stock-In (GRN) & Reorder
 /// 2. Recipes & COGS
@@ -31,7 +30,6 @@ import '../../../../core/access/access_guard.dart';
 /// 4. Shift Handover (Net Variance — never double-deducts)
 /// 5. Day-End Audit (Blind Mode)
 /// 6. Stock Ledger
-/// 7. Flow Fix Blueprint
 class StockSectionScreen extends ConsumerStatefulWidget {
   const StockSectionScreen({super.key});
 
@@ -618,7 +616,6 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
       (4, Icons.swap_horiz_rounded, 'Shift Handover', 'Fixed Math', t.success, t.successBg),
       (5, Icons.visibility_off_outlined, 'Day-End Audit', null, t.muted, t.soft),
       (6, Icons.receipt_long_outlined, 'Stock Ledger', null, t.muted, t.soft),
-      (7, Icons.bolt_rounded, 'Flow Fix Blueprint', null, t.brandInk, t.brandSoft),
     ];
 
     return Container(
@@ -630,7 +627,6 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
           children: tabs.map((tab) {
             final idx = tab.$1;
             final active = _tabIndex == idx;
-            final isBlueprint = idx == 7;
             return Padding(
               padding: const EdgeInsets.only(right: 4),
               child: InkWell(
@@ -640,15 +636,8 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                   duration: const Duration(milliseconds: 160),
                   padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                   decoration: BoxDecoration(
-                    color: active
-                        ? (isBlueprint ? t.brand : t.ink)
-                        : (isBlueprint ? t.brandSoft : Colors.transparent),
+                    color: active ? t.ink : Colors.transparent,
                     borderRadius: BorderRadius.circular(11),
-                    border: isBlueprint && !active
-                        ? Border.all(
-                            color: t.brand.withValues(alpha: 0.35),
-                          )
-                        : null,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -656,9 +645,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                       Icon(
                         tab.$2,
                         size: 16,
-                        color: active
-                            ? (isBlueprint ? t.onBrand : t.surface)
-                            : (isBlueprint ? t.brandInk : t.muted),
+                        color: active ? t.surface : t.muted,
                       ),
                       const SizedBox(width: 7),
                       Text(
@@ -666,9 +653,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                         style: t.body(
                           12.5,
                           weight: FontWeight.w600,
-                          color: active
-                              ? (isBlueprint ? t.onBrand : t.surface)
-                              : (isBlueprint ? t.brandInk : t.muted),
+                          color: active ? t.surface : t.muted,
                         ),
                       ),
                       if (tab.$4 != null) ...[
@@ -829,38 +814,8 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
               _handleDayEndReconcile(companyId, staffId, variances),
         );
       case 6:
-        return StockLedgerTab(items: items, ledgerEntries: ledger);
-      case 7:
       default:
-        return FlowBlueprintTab(
-          isDemoMode: isDemo,
-          onToggleDemo: () {
-            if (isDemo) {
-              ref.read(inventoryDemoProvider.notifier).disableDemo();
-            } else {
-              ref.read(inventoryDemoProvider.notifier).enableDemo(companyId);
-            }
-          },
-          onSimSale: () {
-            ref
-                .read(inventoryDemoProvider.notifier)
-                .simulateCappuccinoSale(companyId, cups: 5);
-            AppFeedback.toast(
-              context,
-              'KOT #1049: Auto-deducted 900ml Milk, 90g Beans, 5 Cups!',
-            );
-          },
-          onSimVoid: () {
-            ref
-                .read(inventoryDemoProvider.notifier)
-                .simulateKotVoid(companyId);
-            AppFeedback.toast(
-              context,
-              'KOT voided before prep — stock returned via void_reversal!',
-            );
-          },
-          onOpenControlTower: () => _selectTab(0),
-        );
+        return StockLedgerTab(items: items, ledgerEntries: ledger);
     }
   }
 
