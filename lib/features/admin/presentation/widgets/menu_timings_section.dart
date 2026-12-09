@@ -3,24 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/backend/backend.dart';
-import '../../../core/utils/api_helper.dart';
-import '../../../core/utils/hex_color.dart';
-import '../../../models/master_lists.dart';
-import '../../../models/menu_timing.dart';
-import '../../../providers/providers.dart';
-import 'widgets/admin_ui.dart';
-import '../../../core/access/access_guard.dart';
-
-/// Menu Timings — "Morning", "Afternoon", "Night" menus (locked preview:
-/// local_mode_setup ③). Item groups are linked to timings on the Item Group
-/// form; a group with no timing is sold all day.
-class MenuTimingScreen extends ConsumerStatefulWidget {
-  const MenuTimingScreen({super.key});
-
-  @override
-  ConsumerState<MenuTimingScreen> createState() => _MenuTimingScreenState();
-}
+import '../../../../core/access/access_guard.dart';
+import '../../../../core/backend/backend.dart';
+import '../../../../core/utils/api_helper.dart';
+import '../../../../core/utils/hex_color.dart';
+import '../../../../models/master_lists.dart';
+import '../../../../models/menu_timing.dart';
+import '../../../../providers/providers.dart';
+import 'admin_ui.dart';
 
 const _timingColors = [
   '#D97706',
@@ -40,72 +30,44 @@ const _presets = [
   ('Night', 1140, 1410),
 ];
 
-class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
-  bool _loading = false;
-  bool _saving = false;
-  bool _sqlMissing = false;
-  Object? _loadError;
-  List<MenuSession> _sessions = const [];
-  Map<String, Set<String>> _links = const {};
+/// Menu Timings section ("Morning", "Afternoon", "Night") embedded in
+/// Categories & Sections. Item groups with no timing are sold all day.
+class MenuTimingsSection extends ConsumerStatefulWidget {
+  const MenuTimingsSection({
+    super.key,
+    required this.companyId,
+    required this.sessions,
+    required this.links,
+    required this.loading,
+    required this.sqlMissing,
+    required this.loadError,
+    required this.onReload,
+  });
+
+  final String? companyId;
+  final List<MenuSession> sessions;
+  final Map<String, Set<String>> links;
+  final bool loading;
+  final bool sqlMissing;
+  final Object? loadError;
+  final Future<void> Function() onReload;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  ConsumerState<MenuTimingsSection> createState() => _MenuTimingsSectionState();
+}
 
-  String? get _companyId => ref.read(authStateProvider).value?.companyId;
-
-  Future<void> _load() async {
-    final companyId = _companyId;
-    if (companyId == null) return;
-    setState(() {
-      _loading = true;
-      _loadError = null;
-    });
-    try {
-      final results = await Future.wait([
-        Backend.getMenuSessions(companyId),
-        Backend.getItemMenuSessions(companyId),
-      ]).timeout(const Duration(seconds: 20));
-      final links = <String, Set<String>>{};
-      for (final r in results[1]) {
-        (links[r['item_id'] as String] ??= {}).add(
-          r['menu_session_id'] as String,
-        );
-      }
-      if (!mounted) return;
-      setState(() {
-        _sqlMissing = false;
-        _sessions = MenuTimingData(
-          sessions: results[0].map(MenuSession.fromJson),
-          itemSessions: const {},
-        ).sessions;
-        _links = links;
-      });
-    } on Object catch (e) {
-      if (!mounted) return;
-      setState(() {
-        if (isMissingTableError(e)) {
-          _sqlMissing = true;
-        } else {
-          _loadError = e;
-        }
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+class _MenuTimingsSectionState extends ConsumerState<MenuTimingsSection> {
+  bool _saving = false;
 
   int _itemCount(String sessionId) =>
-      _links.values.where((s) => s.contains(sessionId)).length;
+      widget.links.values.where((s) => s.contains(sessionId)).length;
 
   Future<bool> _save(MenuSession s, {bool skipLock = false}) async {
     if (!skipLock && _saving) return false;
     if (!skipLock) setState(() => _saving = true);
     try {
       if (!await ensureAccess(context, 'mt.edit') || !mounted) return false;
-      final companyId = _companyId;
+      final companyId = widget.companyId;
       if (companyId == null) return false;
       await safeApiCall(
         () => Backend.saveMenuSession(s.toJson()),
@@ -124,25 +86,28 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
 
   Future<void> _edit(MenuSession? existing) async {
     if (_saving) return;
-    final companyId = _companyId;
+    if (!await ensureAccess(context, 'mt.edit') || !mounted) return;
+    final companyId = widget.companyId;
     if (companyId == null) return;
     final result = await showDialog<MenuSession>(
       context: context,
       builder: (_) => _TimingDialog(
         existing: existing,
         companyId: companyId,
-        others: _sessions,
-        defaultColor: _timingColors[_sessions.length % _timingColors.length],
-        nextOrder: _sessions.length + 1,
+        others: widget.sessions,
+        defaultColor:
+            _timingColors[widget.sessions.length % _timingColors.length],
+        nextOrder: widget.sessions.length + 1,
       ),
     );
     if (result == null) return;
-    if (await _save(result)) await _load();
+    if (await _save(result)) await widget.onReload();
   }
 
   Future<void> _addPresets() async {
     if (_saving) return;
-    final companyId = _companyId;
+    if (!await ensureAccess(context, 'mt.edit') || !mounted) return;
+    final companyId = widget.companyId;
     if (companyId == null) return;
     setState(() => _saving = true);
     try {
@@ -162,7 +127,7 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
           skipLock: true,
         );
       }
-      await _load();
+      await widget.onReload();
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -171,124 +136,126 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
-    return Scaffold(
-      backgroundColor: t.bg,
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final pad = c.maxWidth >= 600 ? 36.0 : 16.0;
-            return RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  pad,
-                  24,
-                  pad,
-                  32 + MediaQuery.paddingOf(context).bottom,
-                ),
-                children: [
-                  AdminPageHeader(
-                    title: 'Menu Timings',
-                    subtitle:
-                        'Morning, afternoon and night menus. Item groups with '
-                        'no timing are sold all day.',
-                    actions: [
-                      AdminButton(
-                        label: 'Refresh',
-                        icon: Icons.refresh_rounded,
-                        onPressed: _loading ? null : _load,
-                      ),
-                      if (!_sqlMissing && _loadError == null)
-                        AdminButton(
-                          label: 'Add timing',
-                          icon: Icons.add_rounded,
-                          primary: true,
-                          onPressed: _saving ? null : () => _edit(null),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  if (_loading && _sessions.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_sqlMissing)
-                    const _InfoCard(
-                      icon: Icons.storage_rounded,
-                      title: 'Database update needed',
-                      body:
-                          'Run the “Step 6 — Item timings” SQL in Supabase → '
-                          'SQL Editor, then tap Refresh.\n'
-                          'It is in docs/superpowers/specs/'
-                          '2026-12-05-supabase-additive-changes.md, section 11.',
-                    )
-                  else if (_loadError != null)
-                    _InfoCard(
-                      icon: Icons.error_outline_rounded,
-                      title: 'Couldn’t load the timings',
-                      body: 'Check the internet connection and try again.',
-                      action: AdminButton(
-                        label: 'Retry',
-                        icon: Icons.refresh_rounded,
-                        onPressed: _load,
-                      ),
-                    )
-                  else ...[
-                    _timelineCard(t),
-                    const SizedBox(height: 16),
-                    _listCard(t),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _timelineCard(AdminTokens t) {
     return AdminCard(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('A day at a glance', style: adminHeadingStyle(t)),
-          const SizedBox(height: 12),
-          _Timeline(sessions: _sessions),
+          Row(
+            children: [
+              Expanded(child: Text('Menu Timings', style: adminHeadingStyle(t))),
+              if (!widget.sqlMissing && widget.loadError == null)
+                AdminButton(
+                  label: 'Add timing',
+                  icon: Icons.add_rounded,
+                  primary: true,
+                  onPressed: _saving ? null : () => _edit(null),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Morning, afternoon and night menus. Item groups with no timing '
+            'are sold all day.',
+            style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+          ),
+          const SizedBox(height: 16),
+          if (widget.loading && widget.sessions.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (widget.sqlMissing)
+            _infoBody(
+              t,
+              icon: Icons.storage_rounded,
+              title: 'Database update needed',
+              body:
+                  'Run the “Step 6 — Item timings” SQL in Supabase → '
+                  'SQL Editor, then tap Refresh.\n'
+                  'It is in docs/superpowers/specs/'
+                  '2026-12-05-supabase-additive-changes.md, section 11.',
+            )
+          else if (widget.loadError != null)
+            _infoBody(
+              t,
+              icon: Icons.error_outline_rounded,
+              title: 'Couldn’t load the timings',
+              body: 'Check the internet connection and try again.',
+              action: AdminButton(
+                label: 'Retry',
+                icon: Icons.refresh_rounded,
+                onPressed: widget.onReload,
+              ),
+            )
+          else ...[
+            Text('A DAY AT A GLANCE', style: adminLabelStyle(t)),
+            const SizedBox(height: 8),
+            _Timeline(sessions: widget.sessions),
+            const SizedBox(height: 16),
+            if (widget.sessions.isEmpty) ...[
+              Text(
+                'No timings yet — every item group is sold all day. Add the '
+                'usual three, or tap “Add timing”.',
+                style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AdminButton(
+                  label: 'Add Morning, Afternoon, Night',
+                  icon: Icons.schedule_rounded,
+                  loading: _saving,
+                  onPressed: _addPresets,
+                ),
+              ),
+            ] else
+              for (final s in widget.sessions) _row(t, s),
+          ],
         ],
       ),
     );
   }
 
-  Widget _listCard(AdminTokens t) {
-    return AdminCard(
-      padding: const EdgeInsets.all(20),
+  Widget _infoBody(
+    AdminTokens t, {
+    required IconData icon,
+    required String title,
+    required String body,
+    Widget? action,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: t.subtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.border),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Timings', style: adminHeadingStyle(t)),
-          const SizedBox(height: 12),
-          if (_sessions.isEmpty) ...[
-            Text(
-              'No timings yet — every item group is sold all day. Add the '
-              'usual three, or tap “Add timing”.',
-              style: GoogleFonts.inter(fontSize: 13, color: t.muted),
-            ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AdminButton(
-                label: 'Add Morning, Afternoon, Night',
-                icon: Icons.schedule_rounded,
-                loading: _saving,
-                onPressed: _addPresets,
+          Row(
+            children: [
+              Icon(icon, size: 22, color: t.accentText),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  ),
+                ),
               ),
-            ),
-          ] else
-            for (final s in _sessions) _row(t, s),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            style: GoogleFonts.inter(fontSize: 13, height: 1.5, color: t.muted),
+          ),
+          if (action != null) ...[const SizedBox(height: 12), action],
         ],
       ),
     );
@@ -350,8 +317,16 @@ class _MenuTimingScreenState extends ConsumerState<MenuTimingScreen> {
                   ),
                 ),
                 if (!s.isActive)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                  Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.accentTint,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                     child: Text(
                       'Hidden',
                       style: GoogleFonts.inter(
@@ -589,11 +564,21 @@ class _TimingDialogState extends State<_TimingDialog> {
                 Row(
                   children: [
                     Expanded(
-                      child: _timeButton(t, 'From', _start, () => _pickTime(true)),
+                      child: _timeButton(
+                        t,
+                        'From',
+                        _start,
+                        () => _pickTime(true),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _timeButton(t, 'To', _end, () => _pickTime(false)),
+                      child: _timeButton(
+                        t,
+                        'To',
+                        _end,
+                        () => _pickTime(false),
+                      ),
                     ),
                   ],
                 ),
@@ -650,7 +635,9 @@ class _TimingDialogState extends State<_TimingDialog> {
                               color: hexColor(hex),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: _color == hex ? t.text : Colors.transparent,
+                                color: _color == hex
+                                    ? t.text
+                                    : Colors.transparent,
                                 width: 2.5,
                               ),
                             ),
@@ -725,42 +712,6 @@ class _TimingDialogState extends State<_TimingDialog> {
           formatTimeOfDay12h(minutes),
           style: GoogleFonts.jetBrainsMono(fontSize: 14, color: t.text),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AdminTokens.of(context);
-    return AdminCard(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 32, color: t.accentText),
-          const SizedBox(height: 12),
-          Text(title, style: adminHeadingStyle(t)),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            style: GoogleFonts.inter(fontSize: 13, height: 1.5, color: t.muted),
-          ),
-          if (action != null) ...[const SizedBox(height: 14), action!],
-        ],
       ),
     );
   }
