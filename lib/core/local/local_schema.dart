@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'local_db.dart';
 
 /// Bump when `local_schema.sql` gains a change older databases need.
-const int kLocalSchemaVersion = 3;
+const int kLocalSchemaVersion = 4;
 
 class LocalSchema {
   LocalSchema._();
@@ -84,6 +84,24 @@ class LocalSchema {
     if (snap == null) {
       await db.exec(
         'ALTER TABLE kot_item ADD COLUMN item_name_snapshot VARCHAR(255) NULL AFTER bill_item_id',
+      );
+    }
+    final uqKot = await db.one(
+      "SELECT INDEX_NAME FROM information_schema.STATISTICS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kot_master' "
+      "AND INDEX_NAME = 'uq_kot_company_number' AND NON_UNIQUE = 0 LIMIT 1",
+    );
+    if (uqKot != null) {
+      await db.exec('ALTER TABLE kot_master DROP INDEX uq_kot_company_number');
+    }
+    final ixKot = await db.one(
+      "SELECT INDEX_NAME FROM information_schema.STATISTICS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kot_master' "
+      "AND INDEX_NAME = 'ix_kot_company_number' LIMIT 1",
+    );
+    if (ixKot == null) {
+      await db.exec(
+        'ALTER TABLE kot_master ADD KEY ix_kot_company_number (company_id, kot_number)',
       );
     }
   }

@@ -1021,6 +1021,11 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     String? label,
     int pax = 1,
   }) => db.transaction((tx) async {
+    final existing = await tx.one(
+      'SELECT * FROM table_cover WHERE table_session_id = :s AND cover_number = :n LIMIT 1',
+      {'s': sessionId, 'n': coverNumber},
+    );
+    if (existing != null) return existing;
     final row = {
       'id': newId(),
       'table_session_id': sessionId,
@@ -1099,6 +1104,11 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       throw Exception('A table and a user are needed to open an order.');
     }
     return db.transaction((tx) async {
+      final existing = await tx.one(
+        "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
+        {'c': cid, 't': tableId},
+      );
+      if (existing != null) return existing;
       final row = {
         'id': newId(),
         'company_id': cid,

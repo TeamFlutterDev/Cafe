@@ -107,9 +107,13 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
     }
   }
 
+  bool _deleting = false;
+
   Future<void> _delete(PrinterConfig p) async {
-    if (!await ensureAccess(context, 'prn.printer') || !mounted) return;
+    if (_deleting) return;
+    setState(() => _deleting = true);
     try {
+      if (!await ensureAccess(context, 'prn.printer') || !mounted) return;
       await Backend.deletePrinter(p.id);
       ref.invalidate(printersProvider(widget.companyId));
       ref.invalidate(printSetupProvider(widget.companyId));
@@ -123,6 +127,8 @@ class _PrintersTabState extends ConsumerState<PrintersTab> {
       }
     } on Exception catch (e) {
       if (mounted) AppFeedback.error(context, e);
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -528,6 +534,7 @@ class _PrinterEditorState extends State<PrinterEditor> {
   }
 
   Future<void> _submit({bool test = false}) async {
+    if (_busy) return;
     final error = _validate();
     if (error != null) {
       setState(() => _error = error);

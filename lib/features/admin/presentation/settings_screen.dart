@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/local/app_bootstrap.dart';
+import '../../../core/local/local_setup.dart';
 import '../../../core/local/offline_sync_models.dart';
 import '../../../core/services/device_settings_service.dart';
 import '../../../core/utils/api_helper.dart';
@@ -66,6 +67,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   List<Map<String, dynamic>> _numberSeries = const [];
   String _initialGstin = '';
   bool _initialHasGst = true;
+  String _initialDeviceCode = '';
 
   // Numbering controllers
   final _billPrefixCtrl = TextEditingController();
@@ -170,6 +172,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _numberSeries = series;
         _initialGstin = companyGstin;
         _initialHasGst = fallbackGst;
+        _initialDeviceCode = device.deviceCode;
         _dirty = false;
         _changedAreas.clear();
       });
@@ -210,12 +213,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final companyId = _companyId;
     if (s == null || companyId == null || _saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    for (final area in _changedAreas) {
-      if (!await ensureAccess(context, area) || !mounted) return;
-    }
-
     setState(() => _saving = true);
     try {
+      for (final area in _changedAreas) {
+        if (!await ensureAccess(context, area) || !mounted) return;
+      }
+      final localDb = activeLocalDb;
+      final engine = activeSyncEngine;
+      if (localDb != null &&
+          engine != null &&
+          _deviceSettings.deviceCode != _initialDeviceCode) {
+        if (engine.isOffline) {
+          throw Exception('Connect to the server before changing this device code.');
+        }
+        await LocalSetup.updateDeviceCodeIfUnique(
+          localDb,
+          companyId: companyId,
+          deviceId: engine.store.deviceId,
+          deviceCode: _deviceSettings.deviceCode,
+        ).timeout(const Duration(seconds: 10));
+      }
       final persistDevice =
           widget.saveDeviceSettings ?? DeviceSettingsService.save;
       await persistDevice(_deviceSettings);
@@ -263,6 +280,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _sqlMissing = false;
         _initialGstin = nextGstin;
         _initialHasGst = nextHasGst;
+        _initialDeviceCode = _deviceSettings.deviceCode;
         _dirty = false;
       });
       AppFeedback.success(context, 'Settings saved');

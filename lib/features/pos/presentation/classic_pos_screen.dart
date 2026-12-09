@@ -27,6 +27,7 @@ class ClassicPosScreen extends ConsumerStatefulWidget {
 class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
   String _searchQuery = '';
   final _searchController = TextEditingController();
+  bool _paying = false;
 
   @override
   void dispose() {
@@ -649,7 +650,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
   Widget _payBtn(String label, Color color, VoidCallback onTap) {
     return Expanded(
       child: ElevatedButton(
-        onPressed: onTap,
+        onPressed: _paying ? null : onTap,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
           foregroundColor: Colors.white,
@@ -692,17 +693,19 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     List<CartItem> cart,
     UserProfile user,
   ) async {
-    if (!await ensureAccess(context, 'pos.bill') || !mounted) return;
-    final settings =
-        ref.read(companySettingsProvider(user.companyId)).value ??
-        CompanySettings(companyId: user.companyId);
-    final canDiscount =
-        ref.read(currentAccessProvider).can('pos.discount') &&
-        (settings.allowCustomDiscount || settings.discountPresets.isNotEmpty);
-    final discount = canDiscount ? ref.read(discountProvider) : 0.0;
-    final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-    final discountAmount = subtotal * (discount / 100);
+    if (_paying) return;
+    setState(() => _paying = true);
     try {
+      if (!await ensureAccess(context, 'pos.bill') || !mounted) return;
+      final settings =
+          ref.read(companySettingsProvider(user.companyId)).value ??
+          CompanySettings(companyId: user.companyId);
+      final canDiscount =
+          ref.read(currentAccessProvider).can('pos.discount') &&
+          (settings.allowCustomDiscount || settings.discountPresets.isNotEmpty);
+      final discount = canDiscount ? ref.read(discountProvider) : 0.0;
+      final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
+      final discountAmount = subtotal * (discount / 100);
       final created = await Backend.createBill(
         companyId: user.companyId,
         billedBy: user.id,
@@ -761,6 +764,8 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       }
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
+    } finally {
+      if (mounted) setState(() => _paying = false);
     }
   }
 }

@@ -603,7 +603,7 @@ CREATE TABLE IF NOT EXISTS kot_master (
   created_at        DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at        DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY uq_kot_company_number (company_id, kot_number),
+  KEY ix_kot_company_number (company_id, kot_number),
   KEY ix_kot_kitchen (company_id, status, created_at),
   KEY ix_kot_bill (bill_id),
   KEY ix_kot_session (table_session_id),
@@ -783,3 +783,4 @@ CREATE TABLE IF NOT EXISTS media (
 INSERT IGNORE INTO schema_version (version, note) VALUES (1, 'Step 10: first local schema');
 INSERT IGNORE INTO schema_version (version, note) VALUES (2, 'Roles and per-user access');
 INSERT IGNORE INTO schema_version (version, note) VALUES (3, 'Media uploads and cancel KOT item snapshots');
+INSERT IGNORE INTO schema_version (version, note) VALUES (4, 'Allow daily/FY KOT number resets');
