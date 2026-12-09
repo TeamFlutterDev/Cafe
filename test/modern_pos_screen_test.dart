@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:cafe/core/backend/backend.dart';
 import 'package:cafe/core/backend/pos_backend.dart';
 import 'package:cafe/features/pos/models/pos_terminal_state.dart';
+import 'package:cafe/features/pos/presentation/classic_pos_screen.dart';
 import 'package:cafe/features/pos/presentation/modern_pos_screen.dart';
+import 'package:cafe/features/pos/presentation/quick_bill_screen.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/features/pos/widgets/pos_order_drawer.dart';
 import 'package:cafe/home_shell.dart';
@@ -630,6 +632,101 @@ void main() {
       // invariants check for PrintService's periodic retry timer.
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
+    });
+
+    testWidgets('ClassicPosScreen groups items, filters search, and updates cart cleanly', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'user_session': jsonEncode({
+          'id': 'u1',
+          'company_id': 'c1',
+          'user_role': 'admin',
+          'user_name': 'Counter',
+          'employee_code': 'A1',
+        }),
+      });
+      Backend.use(_FakePosBackend());
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final items = [
+        _standaloneItem('i1', 'Masala Dosa', 90, section: 'Tiffin'),
+        _standaloneItem('i2', 'Filter Coffee', 40, section: 'Beverages'),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            itemGroupsProvider.overrideWith((ref, id) async => items),
+            itemCategoriesProvider.overrideWith((ref, id) async => const []),
+            companySettingsProvider.overrideWith(
+              (ref, id) async => const CompanySettings(companyId: 'c1'),
+            ),
+            currentAccessProvider.overrideWithValue(Access.admin),
+          ],
+          child: const MaterialApp(home: ClassicPosScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('TIFFIN'), findsOneWidget);
+      expect(find.text('BEVERAGES'), findsOneWidget);
+      expect(find.text('Masala Dosa'), findsOneWidget);
+      expect(find.text('Filter Coffee'), findsOneWidget);
+
+      await tester.tap(find.text('Masala Dosa'));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsWidgets);
+
+      await tester.enterText(find.byType(TextField), 'coffee');
+      await tester.pumpAndSettle();
+      expect(find.text('Filter Coffee'), findsOneWidget);
+      expect(find.text('Masala Dosa'), findsNothing);
+    });
+
+    testWidgets('QuickBillScreen renders available items and updates cart on tap', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'user_session': jsonEncode({
+          'id': 'u1',
+          'company_id': 'c1',
+          'user_role': 'admin',
+          'user_name': 'Counter',
+          'employee_code': 'A1',
+        }),
+      });
+      Backend.use(_FakePosBackend());
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final items = [
+        _standaloneItem('i1', 'Ginger Tea', 20),
+        Item.fromJson({
+          'id': 'i2',
+          'company_id': 'c1',
+          'item_name': 'Sold Out Bun',
+          'base_rate': 30,
+          'is_active': false,
+        }),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            itemGroupsProvider.overrideWith((ref, id) async => items),
+            currentAccessProvider.overrideWithValue(Access.admin),
+          ],
+          child: const MaterialApp(home: QuickBillScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ginger Tea'), findsOneWidget);
+      expect(find.text('Sold Out Bun'), findsNothing);
+
+      await tester.tap(find.text('Ginger Tea'));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
     });
   });
 }

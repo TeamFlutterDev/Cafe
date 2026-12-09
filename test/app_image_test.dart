@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cafe/core/local/local_db.dart';
 import 'package:cafe/core/local/local_media_store.dart';
 import 'package:cafe/core/local/offline_db.dart';
 import 'package:cafe/core/widgets/app_image.dart';
@@ -157,4 +158,71 @@ void main() {
     );
     await offlineDb.close();
   });
+
+  test('LocalMediaStore.prefetchUrls respects maxFetch cap', () async {
+    LocalMediaStore.clearMemoryCache();
+    final offlineDb = await OfflineDb.openInMemory();
+    final sampleBytes = [137, 80, 78, 71, 13, 10, 26, 10];
+    final b64 = base64Encode(sampleBytes);
+    final fakeLocalDb = _FakeMediaLocalDb({
+      for (var i = 0; i < 5; i++)
+        'm-$i': {
+          'id': 'm-$i',
+          'company_id': 'c1',
+          'owner_type': 'item',
+          'owner_id': 'itm-$i',
+          'hash': 'hash$i',
+          'mime': 'image/png',
+          'bytes_len': sampleBytes.length,
+          'data_b64': b64,
+        },
+    });
+    final urls = [
+      for (var i = 0; i < 5; i++) 'local-media://m-$i?h=hash$i',
+    ];
+
+    final firstCount = await LocalMediaStore.prefetchUrls(
+      urls,
+      offlineDb: offlineDb,
+      localDb: fakeLocalDb,
+      maxFetch: 2,
+    );
+    expect(firstCount, 2);
+    expect(
+      (await offlineDb.rows('SELECT id FROM media')).length,
+      2,
+    );
+
+    final secondCount = await LocalMediaStore.prefetchUrls(
+      urls,
+      offlineDb: offlineDb,
+      localDb: fakeLocalDb,
+    );
+    expect(secondCount, 3);
+    expect(
+      (await offlineDb.rows('SELECT id FROM media')).length,
+      5,
+    );
+    await offlineDb.close();
+  });
+}
+
+class _FakeMediaLocalDb implements LocalDb {
+  _FakeMediaLocalDb(this._rowsById);
+  final Map<String, Map<String, dynamic>> _rowsById;
+
+  @override
+  Future<List<Map<String, dynamic>>> rows(
+    String sql, [
+    Map<String, dynamic>? params,
+  ]) async {
+    if (params == null) return const [];
+    return [
+      for (final id in params.values)
+        if (_rowsById.containsKey(id)) _rowsById[id]!,
+    ];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
