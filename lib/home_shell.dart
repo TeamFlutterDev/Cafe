@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/local/app_bootstrap.dart';
+import 'core/local/offline_sync_models.dart';
+import 'core/local/sync_engine.dart';
 import 'core/widgets/app_image.dart';
 import 'core/widgets/shell_notifications.dart';
 import 'core/widgets/window_class.dart';
@@ -221,33 +223,39 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         collapseLeftNav();
         return true;
       },
-      child: Scaffold(
-        key: _scaffoldKey,
-        drawer: isWide
-            ? null
-            : _buildNavPanel(
-                context,
-                isDark,
-                resolved.item.id,
-                resolved.groupId,
-                groups,
-                isPermanent: false,
-              ),
-        body: isWide
-            ? _buildWideBody(
-                context,
-                isDark,
-                resolved.item,
-                resolved.groupId,
-                groups,
-              )
-            : LocalSyncShellBar(
-                child: PrintQueueBanner(
-                  child: SchemaWarningBanner(
-                    child: _wrapMasterOfflineBanner(resolved.item),
+      child: NotificationListener<OpenSyncNotification>(
+        onNotification: (_) {
+          _selectNavItem('sync', groupId: 'store-admin');
+          return true;
+        },
+        child: Scaffold(
+          key: _scaffoldKey,
+          drawer: isWide
+              ? null
+              : _buildNavPanel(
+                  context,
+                  isDark,
+                  resolved.item.id,
+                  resolved.groupId,
+                  groups,
+                  isPermanent: false,
+                ),
+          body: isWide
+              ? _buildWideBody(
+                  context,
+                  isDark,
+                  resolved.item,
+                  resolved.groupId,
+                  groups,
+                )
+              : LocalSyncShellBar(
+                  child: PrintQueueBanner(
+                    child: SchemaWarningBanner(
+                      child: _wrapMasterOfflineBanner(resolved.item),
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -506,7 +514,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               screen: SettingsScreen(),
               isMaster: true,
             ),
-          if (AppBootstrap.isLocalMode)
+          if (AppBootstrap.isLocalMode ||
+              AppBootstrap.syncEngineNotifier.value != null)
             const _NavItem(
               id: 'sync',
               icon: Icons.sync_rounded,
@@ -996,25 +1005,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                         ),
                       ),
                       if (item.isLocalOnly)
-                        Container(
-                          margin: const EdgeInsets.only(left: 6),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.info.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            'LOCAL',
-                            style: GoogleFonts.inter(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.info,
-                            ),
-                          ),
-                        ),
+                        _SyncNavItemBadge(isSelected: isSelected),
                     ],
                   ),
                 ),
@@ -1068,6 +1059,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   selectedId: selectedId,
                   isDark: isDark,
                   railWidth: _navCollapsedWidth,
+                  showSyncBadge: g.id == 'store-admin',
                   onHoverEnter: () => _openFlyout(g.id),
                   onHoverExit: _scheduleCloseFlyout,
                   onTap: () => _toggleFlyoutTap(g.id),
@@ -1090,6 +1082,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           ),
           child: Column(
             children: [
+              _RailLocalDeviceChip(
+                isDark: isDark,
+                isSelected: selectedId == 'sync',
+                onTap: () => _selectNavItem('sync', groupId: 'store-admin'),
+              ),
               Tooltip(
                 message: '${widget.user.fullName} • My Profile',
                 child: Material(
@@ -1203,8 +1200,20 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: dividerColor)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          _DrawerLocalDeviceBar(
+            isDark: isDark,
+            isSelected: selectedId == 'sync',
+            onTap: () => _selectNavItem(
+              'sync',
+              groupId: 'store-admin',
+              closeDrawer: close,
+            ),
+          ),
+          Row(
+            children: [
           Expanded(
             child: Material(
               color: Colors.transparent,
@@ -1272,6 +1281,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           ),
           const SizedBox(width: 8),
           _buildLogoutIconButton(isDark),
+        ],
+      ),
         ],
       ),
     );
@@ -1446,6 +1457,7 @@ class _RailModuleButton extends StatefulWidget {
     required this.onTap,
     required this.onSelectItem,
     required this.onDismiss,
+    this.showSyncBadge = false,
   });
 
   final _NavGroup group;
@@ -1459,6 +1471,7 @@ class _RailModuleButton extends StatefulWidget {
   final VoidCallback onTap;
   final ValueChanged<String> onSelectItem;
   final VoidCallback onDismiss;
+  final bool showSyncBadge;
 
   @override
   State<_RailModuleButton> createState() => _RailModuleButtonState();
@@ -1580,6 +1593,60 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                     ),
                   ),
                 ),
+                if (widget.showSyncBadge)
+                  Positioned(
+                    top: 3,
+                    right: 7,
+                    child: _LocalSyncListener(
+                      builder: (context, engine, snap) {
+                        final badgeText = snap.failedCount > 0
+                            ? (snap.failedCount > 99
+                                ? '99+'
+                                : '${snap.failedCount}')
+                            : (snap.isOffline || snap.schemaMismatch
+                                ? '!'
+                                : (snap.waitingCount > 0
+                                    ? '${snap.waitingCount}'
+                                    : null));
+                        if (badgeText == null) return const SizedBox.shrink();
+                        final badgeColor =
+                            (snap.failedCount > 0 ||
+                                snap.isOffline ||
+                                snap.schemaMismatch)
+                            ? AppColors.error
+                            : AppColors.warning;
+                        return IgnorePointer(
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 16,
+                              minHeight: 16,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: badgeColor,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: widget.isDark
+                                    ? const Color(0xFF181818)
+                                    : Colors.white,
+                                width: 1.5,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              badgeText,
+                              style: GoogleFonts.inter(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1874,4 +1941,283 @@ class _NavItem {
     this.isMaster = false,
     this.isLocalOnly = false,
   });
+}
+
+class _LocalSyncListener extends StatelessWidget {
+  const _LocalSyncListener({required this.builder});
+
+  final Widget Function(
+    BuildContext context,
+    SyncEngine engine,
+    SyncSnapshot snap,
+  )
+  builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<SyncEngine?>(
+      valueListenable: AppBootstrap.syncEngineNotifier,
+      builder: (context, engine, _) {
+        if (engine == null) return const SizedBox.shrink();
+        return ValueListenableBuilder<SyncSnapshot>(
+          valueListenable: engine.status,
+          builder: (context, snap, _) => builder(context, engine, snap),
+        );
+      },
+    );
+  }
+}
+
+class _SyncNavItemBadge extends StatelessWidget {
+  const _SyncNavItemBadge({required this.isSelected});
+
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return _LocalSyncListener(
+      builder: (context, engine, snap) {
+        final hasAlert =
+            snap.failedCount > 0 ||
+            snap.waitingCount > 0 ||
+            snap.isOffline ||
+            snap.schemaMismatch;
+        final v = syncStatusVisual(snap);
+        final bg = hasAlert
+            ? v.bg
+            : AppColors.info.withValues(alpha: isSelected ? 0.18 : 0.12);
+        final fg = hasAlert ? v.fg : AppColors.info;
+        final text = hasAlert ? v.label : 'LOCAL';
+        return Container(
+          margin: const EdgeInsets.only(left: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            text,
+            style: GoogleFonts.inter(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RailLocalDeviceChip extends StatelessWidget {
+  const _RailLocalDeviceChip({
+    required this.isDark,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final bool isDark;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    return _LocalSyncListener(
+      builder: (context, engine, snap) {
+        final v = syncStatusVisual(snap);
+        final code = engine.store.effectiveDeviceCode;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Tooltip(
+            message: 'Local · $code (${v.label}) — Open Sync & Offline',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 52,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? accent.withValues(alpha: 0.12)
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.035)),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isSelected
+                          ? accent.withValues(alpha: 0.45)
+                          : (isDark
+                                ? Colors.white.withValues(alpha: 0.09)
+                                : Colors.black.withValues(alpha: 0.08)),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: v.dot,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              code,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        'LOCAL',
+                        style: GoogleFonts.inter(
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          color: isDark
+                              ? AppColors.textWhiteMuted
+                              : AppColors.textDarkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DrawerLocalDeviceBar extends StatelessWidget {
+  const _DrawerLocalDeviceBar({
+    required this.isDark,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final bool isDark;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    return _LocalSyncListener(
+      builder: (context, engine, snap) {
+        final v = syncStatusVisual(snap);
+        final code = engine.store.effectiveDeviceCode;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(11),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? accent.withValues(alpha: 0.12)
+                      : (isDark
+                            ? Colors.white.withValues(alpha: 0.04)
+                            : Colors.black.withValues(alpha: 0.03)),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: isSelected
+                        ? accent.withValues(alpha: 0.35)
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.06)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.storage_rounded,
+                      size: 14,
+                      color: isDark
+                          ? AppColors.textWhiteMuted
+                          : AppColors.textDarkMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Local · $code',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: v.bg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: v.dot,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            v.label,
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: v.fg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
