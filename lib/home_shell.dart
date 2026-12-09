@@ -122,22 +122,31 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     _prefetchedMedia = false;
   }
 
-  void _maybePrefetchLocalMedia(List<Item> items) {
-    if (_prefetchedMedia || !AppBootstrap.isLocalMode) return;
+  static const int _localMediaPrefetchCap = 200;
+
+  void _maybePrefetchLocalMedia(List<Item> items, Company? company) {
+    if (_prefetchedMedia ||
+        !AppBootstrap.isLocalMode ||
+        company == null ||
+        !company.showItemImages) {
+      return;
+    }
     _prefetchedMedia = true;
-    final urls = <String>[
+    final urls = <String>{
       for (final item in items) ...[
         if (item.imageUrl != null) item.imageUrl!,
         for (final v in item.variants)
           if (v.imageUrl != null) v.imageUrl!,
       ],
-    ];
+    };
     if (urls.isEmpty) return;
     unawaited(
       LocalMediaStore.prefetchUrls(
         urls,
         offlineDb: activeOfflineDb,
         localDb: activeLocalDb,
+        maxFetch: _localMediaPrefetchCap,
+        batchDelay: const Duration(milliseconds: 30),
       ),
     );
   }
@@ -254,7 +263,16 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         itemGroupsProvider(user.companyId),
         (_, next) {
           final items = next.value;
-          if (items != null) _maybePrefetchLocalMedia(items);
+          final company = ref.read(companyProvider(user.companyId)).value;
+          if (items != null) _maybePrefetchLocalMedia(items, company);
+        },
+      );
+      ref.listen<AsyncValue<Company?>>(
+        companyProvider(user.companyId),
+        (_, next) {
+          final company = next.value;
+          final items = ref.read(itemGroupsProvider(user.companyId)).value;
+          if (items != null) _maybePrefetchLocalMedia(items, company);
         },
       );
     }

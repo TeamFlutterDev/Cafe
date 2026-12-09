@@ -27,6 +27,9 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
   String? _payingMode;
   bool _signingOut = false;
 
+  List<Item>? _cachedItems;
+  List<Item>? _cachedAvailableItems;
+
   bool get _paying => _payingMode != null;
 
   Future<void> _signOut() async {
@@ -158,9 +161,15 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
             Expanded(
               child: itemGroupsAsync.when(
                 data: (items) {
-                  final filteredItems = items
-                      .where((i) => i.isAvailable)
-                      .toList();
+                  final List<Item> filteredItems;
+                  if (identical(items, _cachedItems) &&
+                      _cachedAvailableItems != null) {
+                    filteredItems = _cachedAvailableItems!;
+                  } else {
+                    filteredItems = items.where((i) => i.isAvailable).toList();
+                    _cachedItems = items;
+                    _cachedAvailableItems = filteredItems;
+                  }
 
                   if (filteredItems.isEmpty) {
                     return Center(
