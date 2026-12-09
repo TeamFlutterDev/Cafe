@@ -891,13 +891,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     }
   }
 
-  /// Compares table numbers so "T2" sorts before "T10" (numeric-aware).
-  int _naturalTableCompare(String a, String b) {
-    final na = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), ''));
-    final nb = int.tryParse(b.replaceAll(RegExp(r'[^0-9]'), ''));
-    if (na != null && nb != null && na != nb) return na.compareTo(nb);
-    return a.toLowerCase().compareTo(b.toLowerCase());
-  }
+  /// Compares table numbers so "T2" sorts before "T10" (numeric-aware),
+  /// respecting explicit [CafeTable.sortOrder] first.
+  int _tableDisplayCompare(CafeTable a, CafeTable b) =>
+      compareCafeTablesByOrder(a, b);
 
   @override
   Widget build(BuildContext context) {
@@ -967,7 +964,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   const SizedBox(width: 10),
                   Text(
                     'Tables & KOT',
-                    style: s.text(20, weight: FontWeight.w800),
+                    style: s.head(22),
                   ),
                   const Spacer(),
                   IconButton(
@@ -1010,20 +1007,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                             if (a.isOccupied && ta != null && tb != null) {
                               return ta.compareTo(tb);
                             }
-                            return _naturalTableCompare(
-                              a.tableNumber,
-                              b.tableNumber,
-                            );
+                            return _tableDisplayCompare(a, b);
                           });
                         if (counter) {
                           return CounterFloor(
-                            tables: [...tables]
-                              ..sort(
-                                (a, b) => _naturalTableCompare(
-                                  a.tableNumber,
-                                  b.tableNumber,
-                                ),
-                              ),
+                            tables: [...tables]..sort(_tableDisplayCompare),
                             waiters: waiters,
                             waiterFilter: _waiterFilter,
                             onWaiterFilter: (w) =>

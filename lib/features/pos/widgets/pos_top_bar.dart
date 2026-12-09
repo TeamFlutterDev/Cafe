@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/window_class.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
@@ -121,9 +122,9 @@ class PosTopBar extends StatelessWidget {
                     storeName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
+                    style: GoogleFonts.spaceGrotesk(
+                      fontSize: isCompact ? 17 : 20,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: -0.35,
                       height: 1.1,
                       color: isDark ? Colors.white : AppColors.textDark,
@@ -291,7 +292,7 @@ class _LiveClockBadge extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.jetBrainsMono(
-              fontSize: 10.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: mutedColor,
             ),
@@ -617,7 +618,7 @@ class _GroupPill extends StatelessWidget {
                 child: Text(
                   '$count',
                   style: GoogleFonts.inter(
-                    fontSize: 10,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
@@ -681,17 +682,19 @@ class _SearchPill extends StatelessWidget {
             child: TextField(
               controller: controller,
               focusNode: focusNode,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: const [FirstLetterCapsFormatter()],
               onChanged: onChanged,
               onSubmitted: (_) => onSubmitted(),
               textInputAction: TextInputAction.done,
               style: GoogleFonts.inter(
-                fontSize: 12.5,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w500,
                 color: isDark ? Colors.white : AppColors.textDark,
               ),
               decoration: InputDecoration(
                 hintText: 'Search ( / ) · Enter = add',
-                hintStyle: GoogleFonts.inter(fontSize: 12, color: muted),
+                hintStyle: GoogleFonts.inter(fontSize: 13, color: muted),
                 isDense: true,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -726,7 +729,7 @@ class _SearchPill extends StatelessWidget {
               child: Text(
                 '/ · ↵',
                 style: GoogleFonts.jetBrainsMono(
-                  fontSize: 9.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: muted,
                 ),
@@ -911,7 +914,7 @@ class PosQuickControlsPopover extends ConsumerWidget {
             Text(
               'GRID DENSITY',
               style: GoogleFonts.inter(
-                fontSize: 10,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: isDark

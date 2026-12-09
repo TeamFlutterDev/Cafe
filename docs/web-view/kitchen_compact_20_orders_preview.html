@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Kitchen Monitor Configurable Compact (20+ Orders Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0B0D12;
+      --surface: #131722;
+      --surface-2: #1A202E;
+      --surface-3: #22293B;
+      --border: #262E42;
+      --border-strong: #37415C;
+      --ink: #F8FAFC;
+      --ink-muted: #94A3B8;
+      --ink-subtle: #64748B;
+      --brand: #F97316;
+      --brand-soft: rgba(249, 115, 22, 0.16);
+      --brand-ink: #FDBA74;
+      --pending: #F59E0B;
+      --pending-bg: rgba(245, 158, 11, 0.14);
+      --pending-head: #271E0E;
+      --fire: #38BDF8;
+      --fire-bg: rgba(56, 189, 248, 0.14);
+      --fire-head: #0E2233;
+      --ready: #22C55E;
+      --ready-bg: rgba(34, 197, 94, 0.15);
+      --ready-head: #0E291A;
+      --urgent: #EF4444;
+      --urgent-bg: rgba(239, 68, 68, 0.16);
+      --urgent-head: #2D1116;
+      --dinein: #818CF8;
+      --dinein-bg: rgba(129, 140, 248, 0.15);
+      --takeaway: #FB923C;
+      --takeaway-bg: rgba(251, 146, 60, 0.15);
+    }
+
+    body.light {
+      --bg: #F3F0EB;
+      --surface: #FFFFFF;
+      --surface-2: #F7F4EE;
+      --surface-3: #ECE7DF;
+      --border: #E4DDD2;
+      --border-strong: #CFC5B6;
+      --ink: #18181B;
+      --ink-muted: #64605A;
+      --ink-subtle: #9A938A;
+      --brand: #EA580C;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --pending: #D97706;
+      --pending-bg: #FEF3C7;
+      --pending-head: #FFFBEB;
+      --fire: #0284C7;
+      --fire-bg: #E0F2FE;
+      --fire-head: #F0F9FF;
+      --ready: #15803D;
+      --ready-bg: #DCFCE7;
+      --ready-head: #F0FDF4;
+      --urgent: #DC2626;
+      --urgent-bg: #FEE2E2;
+      --urgent-head: #FEF2F2;
+      --dinein: #4F46E5;
+      --dinein-bg: #EEF2FF;
+      --takeaway: #C2410C;
+      --takeaway-bg: #FFEDD5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .heading { font-family: 'Space Grotesk', sans-serif; }
+
+    /* Preview Controls */
+    .preview-bar {
+      position: sticky; top: 0; z-index: 120;
+      background: #07080B; color: #E2E8F0;
+      padding: 8px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid #1E293B;
+      flex-wrap: wrap;
+    }
+    .pv-left { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; flex-wrap: wrap; }
+    .pv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+    .pv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pv-group {
+      display: inline-flex; background: #131722; border: 1px solid #262E42;
+      border-radius: 8px; padding: 2px; gap: 2px; align-items: center;
+    }
+    .pv-btn {
+      border: none; background: transparent; color: #94A3B8;
+      font-family: inherit; font-size: 11.5px; font-weight: 600;
+      padding: 5px 9px; border-radius: 6px; cursor: pointer;
+      white-space: nowrap;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #F97316; color: #FFF; }
+
+    .fit-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.16); color: #4ADE80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .fit-pill.warn {
+      background: rgba(245, 158, 11, 0.16); color: #FBBF24;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    /* Stage container */
+    .stage {
+      display: flex; justify-content: center;
+      padding: 0;
+    }
+    .kds-shell {
+      width: 100%;
+      min-height: calc(100vh - 44px);
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      transition: width 0.2s ease;
+    }
+
+    /* KDS Top Header (Existing UI preserved) */
+    .kds-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .kds-brand { display: flex; align-items: center; gap: 10px; }
+    .kds-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 15px;
+    }
+    .kds-title h1 { font-size: 17px; font-weight: 700; line-height: 1.15; }
+    .kds-title span { font-size: 11.5px; color: var(--ink-muted); }
+
+    .kds-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+    .stat-chip {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 5px 10px;
+      display: flex; flex-direction: column;
+    }
+    .stat-chip .lbl { font-size: 10px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .stat-chip .val { font-size: 14px; font-weight: 800; }
+
+    .kds-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; position: relative; }
+    .tool-btn {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+      border-radius: 9px; padding: 7px 11px; font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tool-btn.on {
+      background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink);
+    }
+
+    /* Compact Size Configurator Bar (pops below header when Compact is ON) */
+    .compact-config-bar {
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 18px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .compact-config-bar.hidden { display: none; }
+    .cfg-group {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px 10px;
+      font-size: 12px;
+    }
+    .cfg-label { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .step-btn {
+      width: 24px; height: 24px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface-2);
+      color: var(--ink); font-weight: 800; cursor: pointer; display: grid; place-items: center;
+    }
+    .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    input[type="range"] { accent-color: var(--brand); cursor: pointer; width: 110px; }
+    .limit-note {
+      font-size: 11.5px; color: var(--ink-muted); margin-left: auto;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .limit-badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink);
+    }
+
+    /* Filter strip */
+    .filter-strip {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .f-pill {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .f-pill.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+    /* Ticket Floor */
+    .floor {
+      padding: 14px 16px 28px;
+      flex: 1;
+    }
+    .floor.compact-floor { padding: 10px 12px 20px; }
+    .masonry {
+      display: grid;
+      align-items: start;
+      gap: 14px;
+    }
+
+    /* Ticket Card — Standard (existing UI) */
+    .ticket {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 8px 20px -8px rgba(0,0,0,.35);
+      transition: transform .12s ease, border-color .12s ease;
+    }
+    .ticket.urgent { border-color: var(--urgent); border-width: 1.5px; }
+    .ticket.cancel { border-color: var(--urgent); border-width: 1.5px; }
+
+    .t-head {
+      padding: 11px 13px;
+      border-top: 4px solid var(--pending);
+      border-bottom: 1px solid var(--border);
+      background: var(--pending-head);
+    }
+    .ticket.fire .t-head { border-top-color: var(--fire); background: var(--fire-head); }
+    .ticket.ready .t-head { border-top-color: var(--ready); background: var(--ready-head); }
+    .ticket.urgent .t-head, .ticket.cancel .t-head { border-top-color: var(--urgent); background: var(--urgent-head); }
+
+    .t-head-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .t-kot-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .t-kot { font-size: 15.5px; font-weight: 800; }
+    .status-pill {
+      font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; letter-spacing: .04em;
+      background: var(--pending-bg); color: var(--pending); white-space: nowrap;
+    }
+    .ticket.fire .status-pill { background: var(--fire-bg); color: var(--fire); }
+    .ticket.ready .status-pill { background: var(--ready-bg); color: var(--ready); }
+    .ticket.cancel .status-pill { background: var(--urgent); color: #fff; }
+
+    .timer-pill {
+      font-size: 12px; font-weight: 800; padding: 3px 7px; border-radius: 7px;
+      background: var(--surface); border: 1px solid var(--border); white-space: nowrap;
+    }
+    .ticket.urgent .timer-pill { background: var(--urgent); border-color: var(--urgent); color: #fff; }
+
+    .t-sub-row { margin-top: 7px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .src-badge {
+      font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      background: var(--dinein-bg); color: var(--dinein);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .src-badge.ta { background: var(--takeaway-bg); color: var(--takeaway); }
+
+    .prog-strip {
+      padding: 7px 13px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .prog-track { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--pending); transition: width .2s ease; }
+    .ticket.fire .prog-fill { background: var(--fire); }
+    .ticket.ready .prog-fill { background: var(--ready); }
+    .prog-txt { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+
+    .t-items { padding: 9px; display: flex; flex-direction: column; gap: 5px; }
+    .item-btn {
+      width: 100%; border: 1px solid var(--border); background: var(--surface-2);
+      border-radius: 9px; padding: 8px 9px; cursor: pointer; text-align: left;
+      display: flex; align-items: center; gap: 8px; color: var(--ink);
+    }
+    .item-btn:hover { border-color: var(--border-strong); }
+    .item-btn.done { opacity: .55; }
+    .qty-box {
+      min-width: 24px; height: 24px; border-radius: 6px;
+      border: 1.5px solid var(--border-strong); background: var(--surface);
+      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    }
+    .item-btn.fire .qty-box { border-color: var(--fire); color: var(--fire); }
+    .item-btn.done .qty-box { border-color: var(--ready); color: var(--ready); }
+    .item-name { flex: 1; font-size: 13px; font-weight: 600; line-height: 1.2; }
+    .item-btn.done .item-name { text-decoration: line-through; }
+    .item-note { font-size: 10.5px; color: var(--brand-ink); margin-top: 2px; font-weight: 600; }
+    .item-tag {
+      font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: var(--pending-bg); color: var(--pending);
+    }
+    .item-btn.fire .item-tag { background: var(--fire-bg); color: var(--fire); }
+    .item-btn.done .item-tag { background: var(--ready); color: #fff; }
+
+    .t-foot {
+      padding: 8px 9px; border-top: 1px solid var(--border); background: var(--surface-2);
+      display: flex; gap: 6px; align-items: center;
+    }
+    .act-btn {
+      flex: 1; height: 38px; border: none; border-radius: 9px; cursor: pointer;
+      font-size: 12.5px; font-weight: 700; color: #fff; background: var(--pending);
+    }
+    .ticket.fire .act-btn { background: var(--fire); }
+    .ticket.ready .act-btn { background: var(--ready); }
+    .ticket.cancel .act-btn { background: var(--urgent); }
+    .undo-btn {
+      width: 34px; height: 38px; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink-muted); cursor: pointer; font-weight: 700;
+    }
+
+    /* ══ CONFIGURABLE COMPACT CARD OVERRIDES ══ */
+    .ticket.is-compact { border-radius: 11px; }
+    .ticket.is-compact .t-head { padding: 6px 8px; border-top-width: 3px; }
+    .ticket.is-compact .t-kot { font-size: 12.5px; }
+    .ticket.is-compact .status-pill { font-size: 8.5px; padding: 1.5px 5px; }
+    .ticket.is-compact .timer-pill { font-size: 10.5px; padding: 2px 5px; border-radius: 5px; }
+    .ticket.is-compact .t-sub-row { margin-top: 4px; }
+    .ticket.is-compact .src-badge { font-size: 10.5px; padding: 2px 6px; border-radius: 5px; }
+
+    /* Slimmer 4px progress bar in compact instead of 22px strip */
+    .ticket.is-compact .prog-strip { padding: 0; border-bottom: none; background: transparent; }
+    .ticket.is-compact .prog-track { height: 3px; border-radius: 0; }
+    .ticket.is-compact .prog-txt { display: none; }
+
+    .ticket.is-compact .t-items { padding: 6px; gap: 3px; }
+    .ticket.is-compact .item-btn { padding: 4px 6px; border-radius: 6px; gap: 5px; }
+    .ticket.is-compact .qty-box { min-width: 19px; height: 19px; font-size: 10.5px; border-radius: 4px; }
+    .ticket.is-compact .item-name { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ticket.is-compact .item-note { font-size: 9.5px; margin-top: 1px; }
+    .ticket.is-compact .item-tag { font-size: 8.5px; padding: 1.5px 4px; }
+
+    /* Extra-dense polish when container <= 185px */
+    .ticket.is-ultra .item-tag { display: none; }
+    .ticket.is-ultra .status-pill { display: none; }
+
+    .more-pill {
+      border: 1px dashed var(--border-strong);
+      background: transparent;
+      color: var(--brand-ink);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .more-pill:hover { background: var(--brand-soft); }
+
+    .ticket.is-compact .t-foot { padding: 5px 6px; gap: 4px; }
+    .ticket.is-compact .act-btn { height: 28px; font-size: 11px; border-radius: 7px; }
+    .ticket.is-compact .undo-btn { width: 28px; height: 28px; font-size: 11px; border-radius: 7px; }
+  </style>
+</head>
+<body>
+  <div class="preview-bar">
+    <div class="pv-left">
+      <span class="pv-dot"></span>
+      <span>Kitchen Monitor — Configurable Compact (20+ Orders View)</span>
+      <span class="fit-pill" id="fitBadge">24 / 24 orders fit without scrolling</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-group">
+        <button class="pv-btn" data-preset="normal">Normal (Existing UI)</button>
+        <button class="pv-btn" data-preset="5">Compact · 5 cols</button>
+        <button class="pv-btn active" data-preset="7">20+ Orders · 7 cols</button>
+        <button class="pv-btn" data-preset="8">Wall · 8 cols</button>
+        <button class="pv-btn" data-preset="10">Max Limit · 10 cols</button>
+      </div>
+      <div class="pv-group">
+        <button class="pv-btn active" data-screen="100%">Full Screen</button>
+        <button class="pv-btn" data-screen="1366px">1366px Laptop</button>
+        <button class="pv-btn" data-screen="1024px">1024px Tablet</button>
+      </div>
+      <button class="pv-btn" style="background:#131722;border:1px solid #262E42;" id="themeBtn">☀ Light</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="kds-shell" id="kdsShell">
+      <header class="kds-header">
+        <div class="kds-brand">
+          <div class="kds-logo">🍳</div>
+          <div class="kds-title">
+            <h1 class="heading">Kitchen Monitor</h1>
+            <span id="subInfo">24 active orders · Configurable Compact Density</span>
+          </div>
+        </div>
+        <div class="kds-stats">
+          <div class="stat-chip"><span class="lbl">Active</span><span class="val mono" id="stActive">24</span></div>
+          <div class="stat-chip"><span class="lbl">Queued</span><span class="val mono" style="color:var(--pending)" id="stQueued">9</span></div>
+          <div class="stat-chip"><span class="lbl">On Fire</span><span class="val mono" style="color:var(--fire)" id="stFire">10</span></div>
+          <div class="stat-chip"><span class="lbl">Ready</span><span class="val mono" style="color:var(--ready)" id="stReady">5</span></div>
+        </div>
+        <div class="kds-actions">
+          <button class="tool-btn on" id="toggleCompactBtn">⊞ Compact (<span id="compactColChip">7 cols</span>)</button>
+          <button class="tool-btn">↩ Recall</button>
+          <button class="tool-btn">↻ Refresh</button>
+        </div>
+      </header>
+
+      <!-- CONFIGURABLE COMPACT BAR -->
+      <div class="compact-config-bar" id="compactConfigBar">
+        <div class="cfg-group">
+          <span class="cfg-label">Columns per row</span>
+          <button class="step-btn" id="colMinus">−</button>
+          <strong class="mono" id="colVal" style="min-width:22px;text-align:center;">7</strong>
+          <button class="step-btn" id="colPlus">+</button>
+          <input type="range" id="colSlider" min="4" max="10" value="7" />
+        </div>
+
+        <div class="cfg-group">
+          <span class="cfg-label">Items cap / card</span>
+          <button class="pv-btn" data-cap="0" style="color:var(--ink-muted)">All</button>
+          <button class="pv-btn active" data-cap="4">4 + more</button>
+          <button class="pv-btn" data-cap="3">3 + more</button>
+        </div>
+
+        <div class="limit-note">
+          <span class="limit-badge" id="cardWidthReadout">Card width: ~190px</span>
+          <span>App limit: <strong>4–10 cols</strong> (min <strong>150px</strong> card width auto-enforced on smaller screens)</span>
+        </div>
+      </div>
+
+      <div class="filter-strip">
+        <div class="filter-pills">
+          <button class="f-pill on" data-filter="all">All (24)</button>
+          <button class="f-pill" data-filter="pending">Queued</button>
+          <button class="f-pill" data-filter="fire">On Fire</button>
+          <button class="f-pill" data-filter="ready">Ready</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="cfg-group" style="padding:2px 4px;">
+            <span class="cfg-label" style="padding:0 6px;">Order</span>
+            <button class="pv-btn active" data-sort="oldest" title="Waiting longest at top-left">Oldest First</button>
+            <button class="pv-btn" data-sort="newest" title="Just arrived at top-left">Newest First</button>
+          </div>
+          <span style="font-size:11.5px;color:var(--ink-muted);">Tap item: WAIT → FIRE → DONE</span>
+        </div>
+      </div>
+
+      <div class="floor compact-floor" id="floorWrap">
+        <div class="masonry" id="ticketGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_DISHES = [
+      'Masala Dosa', 'Ghee Roast', 'Idli Vada', 'Filter Coffee', 'Paneer Tikka',
+      'Butter Naan', 'Veg Biryani', 'Chole Bhature', 'Poori Bhaji', 'Curd Rice',
+      'Cold Coffee', 'Mango Lassi', 'Masala Chai', 'Onion Uttapam', 'Rava Dosa'
+    ];
+    const TABLES = ['T1','T2','T3','T4','T5','T6','T7','T8','A1','A2','A3','A4','G1','G2',null,null,'T9','T10','A5','G3',null,'T11','T12','A6'];
+
+    let tickets = Array.from({ length: 24 }, (_, idx) => {
+      const n = 101 + idx;
+      const status = idx < 5 ? 'ready' : idx < 15 ? 'fire' : 'pending';
+      const mins = idx === 2 ? 12 : idx === 6 ? 11 : (idx % 9) + 1;
+      const count = idx % 5 === 0 ? 6 : idx % 3 === 0 ? 4 : 3;
+      const items = Array.from({ length: count }, (__, j) => ({
+        id: `${n}-${j}`,
+        name: SAMPLE_DISHES[(idx * 3 + j) % SAMPLE_DISHES.length],
+        qty: (j === 0 && idx % 4 === 0) ? 2 : 1,
+        note: (idx % 6 === 0 && j === 0) ? 'Less spicy' : '',
+        status: status === 'ready' ? 'done' : (status === 'fire' && j === 0 ? 'done' : status === 'fire' ? 'fire' : 'wait'),
+      }));
+      return {
+        id: `k-${n}`,
+        kot: `KOT-${n}`,
+        table: TABLES[idx],
+        cover: TABLES[idx] && idx % 4 === 0 ? 1 : null,
+        status,
+        mins,
+        urgent: mins >= 10 && status !== 'ready',
+        items,
+        expanded: false,
+      };
+    });
+
+    let isCompact = true;
+    let targetCols = 7; // User chosen columns inside [4..10]
+    let itemCap = 4;    // 0 = show all, 3 or 4 = cap with "+N more"
+    let activeFilter = 'all';
+    let sortMode = 'oldest'; // 'oldest' | 'newest'
+    const MIN_CARD_WIDTH = 150; // Safety limit on our side
+
+    function computeEffectiveCols() {
+      if (!isCompact) {
+        const w = document.getElementById('floorWrap').clientWidth - 32;
+        return Math.max(1, Math.min(5, Math.floor(w / 305)));
+      }
+      const w = document.getElementById('floorWrap').clientWidth - 24;
+      const maxReadableCols = Math.max(2, Math.floor((w + 8) / (MIN_CARD_WIDTH + 8)));
+      return Math.max(2, Math.min(targetCols, maxReadableCols));
+    }
+
+    function render() {
+      const grid = document.getElementById('ticketGrid');
+      const floor = document.getElementById('floorWrap');
+      const cfgBar = document.getElementById('compactConfigBar');
+      const toggleBtn = document.getElementById('toggleCompactBtn');
+
+      cfgBar.classList.toggle('hidden', !isCompact);
+      floor.classList.toggle('compact-floor', isCompact);
+      toggleBtn.classList.toggle('on', isCompact);
+
+      const cols = computeEffectiveCols();
+      const gap = isCompact ? 8 : 14;
+      const floorW = floor.clientWidth - (isCompact ? 24 : 32);
+      const cardW = Math.floor((floorW - gap * (cols - 1)) / cols);
+
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      grid.style.gap = `${gap}px`;
+
+      document.getElementById('colVal').textContent = targetCols;
+      document.getElementById('colSlider').value = targetCols;
+      document.getElementById('colMinus').disabled = targetCols <= 4;
+      document.getElementById('colPlus').disabled = targetCols >= 10;
+      document.getElementById('compactColChip').textContent = `${cols} cols`;
+      document.getElementById('cardWidthReadout').textContent =
+        cols < targetCols
+          ? `Card: ${cardW}px (clamped ${targetCols}→${cols} cols at min ${MIN_CARD_WIDTH}px)`
+          : `Card width: ${cardW}px`;
+
+      const filtered = tickets
+        .filter(t => activeFilter === 'all' || t.status === activeFilter)
+        .sort((a, b) => sortMode === 'oldest' ? b.mins - a.mins : a.mins - b.mins);
+      grid.innerHTML = '';
+
+      filtered.forEach(t => {
+        const doneCount = t.items.filter(i => i.status === 'done').length;
+        const pct = Math.round((doneCount / t.items.length) * 100);
+        const card = document.createElement('div');
+        card.className = `ticket ${t.status} ${t.urgent ? 'urgent' : ''} ${isCompact ? 'is-compact' : ''} ${isCompact && cardW <= 185 ? 'is-ultra' : ''}`;
+
+        const visibleItems = (isCompact && itemCap > 0 && !t.expanded && t.items.length > itemCap)
+          ? t.items.slice(0, itemCap)
+          : t.items;
+        const hiddenCount = t.items.length - visibleItems.length;
+
+        const statusTxt = t.status === 'fire' ? 'ON FIRE' : t.status === 'ready' ? 'READY ✓' : 'QUEUED';
+        const srcTxt = t.table ? `Table ${t.table}${t.cover ? ' · C' + t.cover : ''}` : 'Takeaway';
+        const btnTxt = t.status === 'pending' ? 'Start Cooking' : t.status === 'fire' ? 'Mark Ready' : 'Bump Order ✓';
+
+        card.innerHTML = `
+          <div class="t-head">
+            <div class="t-head-top">
+              <div class="t-kot-group">
+                <span class="t-kot mono">${t.kot}</span>
+                <span class="status-pill">${statusTxt}</span>
+              </div>
+              <span class="timer-pill mono">${t.urgent ? '▲ ' : ''}${String(t.mins).padStart(2, '0')}:18</span>
+            </div>
+            <div class="t-sub-row">
+              <span class="src-badge ${t.table ? '' : 'ta'}">${srcTxt}</span>
+              <span class="mono" style="font-size:10.5px;color:var(--ink-muted);font-weight:700;">${doneCount}/${t.items.length}</span>
+            </div>
+          </div>
+          <div class="prog-strip">
+            <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+            <span class="prog-txt mono">${doneCount}/${t.items.length} ready</span>
+          </div>
+          <div class="t-items"></div>
+          <div class="t-foot">
+            <button class="undo-btn" title="Step back">↺</button>
+            <button class="act-btn">${btnTxt}</button>
+          </div>
+        `;
+
+        const itemsEl = card.querySelector('.t-items');
+        visibleItems.forEach(item => {
+          const btn = document.createElement('button');
+          btn.className = `item-btn ${item.status}`;
+          const tagTxt = item.status === 'done' ? 'DONE ✓' : item.status === 'fire' ? 'FIRE' : 'WAIT';
+          btn.innerHTML = `
+            <span class="qty-box mono">${item.qty}</span>
+            <span class="item-name">
+              ${item.name}
+              ${item.note ? `<div class="item-note">⚑ ${item.note}</div>` : ''}
+            </span>
+            <span class="item-tag">${tagTxt}</span>
+          `;
+          btn.onclick = () => {
+            item.status = item.status === 'wait' ? 'fire' : item.status === 'fire' ? 'done' : 'wait';
+            if (t.items.every(i => i.status === 'done')) t.status = 'ready';
+            else if (t.items.some(i => i.status === 'fire' || i.status === 'done')) t.status = 'fire';
+            else t.status = 'pending';
+            updateStats();
+            render();
+          };
+          itemsEl.appendChild(btn);
+        });
+
+        if (isCompact && itemCap > 0 && t.items.length > itemCap) {
+          const moreBtn = document.createElement('button');
+          moreBtn.className = 'more-pill';
+          moreBtn.textContent = t.expanded ? 'Show less ▲' : `+${hiddenCount} more items ▼`;
+          moreBtn.onclick = () => { t.expanded = !t.expanded; render(); };
+          itemsEl.appendChild(moreBtn);
+        }
+
+        card.querySelector('.act-btn').onclick = () => {
+          if (t.status === 'pending') {
+            t.status = 'fire';
+            t.items.forEach(i => { if (i.status === 'wait') i.status = 'fire'; });
+          } else if (t.status === 'fire') {
+            t.status = 'ready';
+            t.items.forEach(i => { i.status = 'done'; });
+          } else {
+            tickets = tickets.filter(x => x.id !== t.id);
+          }
+          updateStats();
+          render();
+        };
+
+        card.querySelector('.undo-btn').onclick = () => {
+          if (t.status === 'ready') t.status = 'fire';
+          else if (t.status === 'fire') t.status = 'pending';
+          updateStats();
+          render();
+        };
+
+        grid.appendChild(card);
+      });
+
+      // Measure how many cards fit in viewport height without scrolling
+      requestAnimationFrame(() => {
+        const vh = window.innerHeight;
+        let visibleInViewport = 0;
+        for (const el of grid.children) {
+          if (el.getBoundingClientRect().bottom <= vh + 4) visibleInViewport++;
+        }
+        const badge = document.getElementById('fitBadge');
+        badge.textContent = `${visibleInViewport} / ${filtered.length} orders fit on screen (${cols} cols)`;
+        badge.className = 'fit-pill ' + (visibleInViewport >= 20 || visibleInViewport === filtered.length ? '' : 'warn');
+      });
+    }
+
+    function updateStats() {
+      document.getElementById('stActive').textContent = tickets.length;
+      document.getElementById('stQueued').textContent = tickets.filter(t => t.status === 'pending').length;
+      document.getElementById('stFire').textContent = tickets.filter(t => t.status === 'fire').length;
+      document.getElementById('stReady').textContent = tickets.filter(t => t.status === 'ready').length;
+    }
+
+    document.getElementById('toggleCompactBtn').onclick = () => {
+      isCompact = !isCompact;
+      syncPresetButtons();
+      render();
+    };
+    document.getElementById('colMinus').onclick = () => {
+      if (targetCols > 4) { targetCols--; syncPresetButtons(); render(); }
+    };
+    document.getElementById('colPlus').onclick = () => {
+      if (targetCols < 10) { targetCols++; syncPresetButtons(); render(); }
+    };
+    document.getElementById('colSlider').oninput = e => {
+      targetCols = parseInt(e.target.value, 10);
+      syncPresetButtons();
+      render();
+    };
+
+    document.querySelectorAll('[data-cap]').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-cap]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        itemCap = parseInt(b.dataset.cap, 10);
+        render();
+      };
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(b => {
+      b.onclick = () => {
+        const p = b.dataset.preset;
+        if (p === 'normal') {
+          isCompact = false;
+        } else {
+          isCompact = true;
+          targetCols = parseInt(p, 10);
+        }
+        syncPresetButtons();
+        render();
+      };
+    });
+
+    function syncPresetButtons() {
+      document.querySelectorAll('[data-preset]').forEach(b => {
+        const p = b.dataset.preset;
+        const on = (!isCompact && p === 'normal') || (isCompact && p === String(targetCols));
+        b.classList.toggle('active', on);
+      });
+    }
+
+    document.querySelectorAll('[data-screen]').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-screen]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        document.getElementById('kdsShell').style.width = b.dataset.screen;
+        setTimeout(render, 220);
+      };
+    });
+
+    document.querySelectorAll('[data-filter]').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-filter]').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+        activeFilter = b.dataset.filter;
+        render();
+      };
+    });
+
+    document.querySelectorAll('[data-sort]').forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll('[data-sort]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        sortMode = b.dataset.sort;
+        render();
+      };
+    });
+
+    document.getElementById('themeBtn').onclick = () => {
+      document.body.classList.toggle('light');
+      document.getElementById('themeBtn').textContent =
+        document.body.classList.contains('light') ? '🌙 Dark' : '☀ Light';
+    };
+
+    window.addEventListener('resize', render);
+    updateStats();
+    render();
+  </script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/utils/network_check.dart' as net;
 import '../../../models/models.dart';
 import '../../../models/waiter.dart';
@@ -669,6 +670,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         SizedBox(
           width: 260,
           child: TextField(
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [FirstLetterCapsFormatter()],
             onChanged: (v) => setState(() => _query = v),
             style: GoogleFonts.inter(fontSize: 14, color: t.text),
             decoration: adminInputDecoration(
@@ -1224,6 +1227,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
             controller: _usernameController,
             focusNode: _usernameFocus,
             nextFocus: _passwordFocus,
+            capitalizeFirst: false,
             validator: (v) => v!.trim().isEmpty ? 'Required' : null,
             formatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_.]')),

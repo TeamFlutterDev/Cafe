@@ -183,7 +183,7 @@ class KdsPrepRail extends StatelessWidget {
             'Tap dish to highlight',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: t.body(11, color: t.subtle),
+            style: t.body(11.5, color: t.subtle),
           ),
       ],
     );
@@ -232,18 +232,18 @@ class KdsPrepRail extends StatelessWidget {
               item.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: t.body(12.5, weight: FontWeight.w600),
+              style: t.body(13.5, weight: FontWeight.w600),
             ),
           )
         else
           Text(
             item.name,
-            style: t.body(12.5, weight: FontWeight.w600),
+            style: t.body(13.5, weight: FontWeight.w600),
           ),
         const SizedBox(width: 8),
         Text(
           '$kotCount KOT${kotCount > 1 ? 's' : ''}',
-          style: t.mono(11, weight: FontWeight.w600, color: t.muted),
+          style: t.mono(11.5, weight: FontWeight.w600, color: t.muted),
         ),
       ],
     );
@@ -287,7 +287,7 @@ class KdsPrepRail extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(range, style: t.mono(11, weight: FontWeight.w600, color: t.muted)),
+        Text(range, style: t.mono(11.5, weight: FontWeight.w600, color: t.muted)),
       ],
     );
 

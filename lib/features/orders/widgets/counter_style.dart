@@ -58,9 +58,10 @@ class CounterStyle {
     color: color ?? ink,
   );
 
-  TextStyle head(double size, {Color? color}) => GoogleFonts.plusJakartaSans(
+  TextStyle head(double size, {Color? color}) => GoogleFonts.spaceGrotesk(
     fontSize: size,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
     color: color ?? ink,
   );
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../models/counter_billing.dart';
 import 'tables_style.dart';
 
@@ -265,6 +266,10 @@ class _CancelReasonDialogState extends State<CancelReasonDialog> {
                               child: TextField(
                                 controller: _customCtrl,
                                 focusNode: _customFocus,
+                                textCapitalization: TextCapitalization.sentences,
+                                inputFormatters: const [
+                                  FirstLetterCapsFormatter(),
+                                ],
                                 style: s.text(13),
                                 decoration: InputDecoration(
                                   hintText: 'Other reason...',

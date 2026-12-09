@@ -344,7 +344,7 @@ class _SavedDialogState extends State<_SavedDialog>
 
   Widget _slip() {
     // Paper stays white with dark ink in both themes.
-    final ink = GoogleFonts.robotoMono(
+    final ink = GoogleFonts.jetBrainsMono(
       fontSize: 12.5,
       height: 1.7,
       color: const Color(0xFF1D1B19),

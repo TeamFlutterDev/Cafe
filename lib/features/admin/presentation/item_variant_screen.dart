@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/saved_dialog.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
@@ -456,6 +457,8 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
             width: 240,
             child: TextField(
               controller: _searchController,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: const [FirstLetterCapsFormatter()],
               onChanged: (v) => setState(() => _searchQuery = v),
               style: GoogleFonts.inter(fontSize: 14, color: t.text),
               decoration: adminInputDecoration(t, hint: 'Search selling items…')

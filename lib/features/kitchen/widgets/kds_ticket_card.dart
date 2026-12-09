@@ -203,7 +203,7 @@ class KdsTicketCard extends StatelessWidget {
                       ),
                       child: Text(
                         statusLabel,
-                        style: t.body(10, weight: FontWeight.w800, color: pillColor)
+                        style: t.body(11.5, weight: FontWeight.w800, color: pillColor)
                             .copyWith(letterSpacing: 0.5),
                       ),
                     ),
@@ -241,7 +241,7 @@ class KdsTicketCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.body(
-                      12,
+                      12.5,
                       weight: FontWeight.w700,
                       color: hasTable ? t.dineIn : t.takeaway,
                     ),
@@ -294,7 +294,7 @@ class KdsTicketCard extends StatelessWidget {
           Text(
             '$doneLines/$totalLines ready',
             style: t.mono(
-              11,
+              11.5,
               weight: FontWeight.w700,
               color: allDone ? t.ready : t.muted,
             ),
@@ -330,7 +330,7 @@ class KdsTicketCard extends StatelessWidget {
 
     final (stateLabel, stateColor, stateBg) = switch (item.status) {
       KotItemStatus.inProgress => ('FIRE', t.fire, t.fireBg),
-      KotItemStatus.done => ('DONE ✓', Colors.white, t.ready),
+      KotItemStatus.done => ('DONE ✓', Colors.white, t.readyBtn),
       KotItemStatus.voided => ('VOID', t.muted, t.surface3),
       _ => ('WAIT', t.pending, t.pendingBg),
     };
@@ -398,7 +398,7 @@ class KdsTicketCard extends StatelessWidget {
                         item.itemNameSnapshot,
                         style: t
                             .body(
-                              compact ? 13 : 14,
+                              compact ? 14 : 15,
                               weight: FontWeight.w700,
                               color: (isDone || isVoid) ? t.muted : t.ink,
                             )
@@ -427,7 +427,7 @@ class KdsTicketCard extends StatelessWidget {
                             )
                           : Text(
                               stateLabel,
-                              style: t.body(10.5, weight: FontWeight.w800, color: stateColor)
+                              style: t.body(11.5, weight: FontWeight.w800, color: stateColor)
                                   .copyWith(letterSpacing: 0.4),
                             ),
                     ),
@@ -452,7 +452,7 @@ class KdsTicketCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             item.notes!,
-                            style: t.body(12, weight: FontWeight.w700, color: t.pending),
+                            style: t.body(12.5, weight: FontWeight.w700, color: t.pending),
                           ),
                         ),
                       ],
@@ -520,24 +520,24 @@ class KdsTicketCard extends StatelessWidget {
         border: Border(top: BorderSide(color: t.border)),
       ),
       child: SizedBox(
-        height: 40,
+        height: 42,
         child: ElevatedButton(
           onPressed: isBusy
               ? null
               : (acknowledged ? onBumpKot : () => onAdvanceKot(KotStatus.done)),
           style: ElevatedButton.styleFrom(
-            backgroundColor: acknowledged ? t.ready : t.urgent,
-            foregroundColor: acknowledged ? const Color(0xFF052E16) : Colors.white,
+            backgroundColor: acknowledged ? t.readyBtn : t.urgent,
+            foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           child: isBusy
-              ? SizedBox(
+              ? const SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: acknowledged ? const Color(0xFF052E16) : Colors.white,
+                    color: Colors.white,
                   ),
                 )
               : Text(
@@ -545,9 +545,9 @@ class KdsTicketCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: t.body(
-                    13,
+                    14,
                     weight: FontWeight.w800,
-                    color: acknowledged ? const Color(0xFF052E16) : Colors.white,
+                    color: Colors.white,
                   ),
                 ),
         ),
@@ -559,20 +559,20 @@ class KdsTicketCard extends StatelessWidget {
     final (ctaLabel, ctaBg, ctaFg, onCta) = switch (kot.status) {
       KotStatus.pending => (
         'Start Preparing',
-        t.pending,
-        const Color(0xFF111827),
+        t.pendingBtn,
+        Colors.white,
         () => onAdvanceKot(KotStatus.inProgress),
       ),
       KotStatus.inProgress => (
         allDone ? 'Bump to Pass ✓' : 'Mark All Ready',
-        allDone ? t.ready : t.fire,
-        allDone ? const Color(0xFF052E16) : const Color(0xFF082F49),
+        allDone ? t.readyBtn : t.fireBtn,
+        Colors.white,
         () => onAdvanceKot(KotStatus.done),
       ),
       _ => (
         'Bump / Served',
-        t.ready,
-        const Color(0xFF052E16),
+        t.readyBtn,
+        Colors.white,
         onBumpKot,
       ),
     };
@@ -608,7 +608,7 @@ class KdsTicketCard extends StatelessWidget {
           ],
           Expanded(
             child: SizedBox(
-              height: 40,
+              height: 42,
               child: ElevatedButton(
                 onPressed: isBusy ? null : onCta,
                 style: ElevatedButton.styleFrom(
@@ -627,7 +627,7 @@ class KdsTicketCard extends StatelessWidget {
                         ctaLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t.body(13, weight: FontWeight.w800, color: ctaFg),
+                        style: t.body(14, weight: FontWeight.w800, color: ctaFg),
                       ),
               ),
             ),

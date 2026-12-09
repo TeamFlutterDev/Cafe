@@ -39,18 +39,22 @@ class KdsTokens {
 
   Color get pending =>
       isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+  Color get pendingBtn => const Color(0xFFD97706);
   Color get pendingBg =>
       isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.14) : const Color(0xFFFEF3C7);
   Color get pendingHead =>
       isDark ? const Color(0xFF271E0E) : const Color(0xFFFFFBEB);
 
   Color get fire => isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+  Color get fireBtn => const Color(0xFF0284C7);
   Color get fireBg =>
       isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.14) : const Color(0xFFE0F2FE);
   Color get fireHead =>
       isDark ? const Color(0xFF0E2233) : const Color(0xFFF0F9FF);
 
   Color get ready => isDark ? const Color(0xFF22C55E) : const Color(0xFF15803D);
+  Color get readyBtn =>
+      isDark ? const Color(0xFF16A34A) : const Color(0xFF15803D);
   Color get readyBg =>
       isDark ? const Color(0xFF22C55E).withValues(alpha: 0.15) : const Color(0xFFDCFCE7);
   Color get readyHead =>

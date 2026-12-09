@@ -443,7 +443,8 @@ final tablesProvider = FutureProvider.family<List<CafeTable>, String>((
   final res = await Backend.getTables(
     companyId,
   ).timeout(const Duration(seconds: 20));
-  return res.map((e) => CafeTable.fromJson(e)).toList();
+  return res.map((e) => CafeTable.fromJson(e)).toList()
+    ..sort(compareCafeTablesBySectionAndOrder);
 });
 
 // ─── COMPANY USERS ───────────────────────────────────────

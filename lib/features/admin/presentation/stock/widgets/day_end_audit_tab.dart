@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
@@ -322,6 +323,8 @@ class _DayEndAuditTabState extends State<DayEndAuditTab> {
                     width: 190,
                     child: TextField(
                       controller: rCtrl,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [FirstLetterCapsFormatter()],
                       style: t.body(12),
                       decoration: t.inputDecoration(hint: 'Reason if variance…'),
                     ),
@@ -392,6 +395,8 @@ class _DayEndAuditTabState extends State<DayEndAuditTab> {
                   Expanded(
                     child: TextField(
                       controller: rCtrl,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [FirstLetterCapsFormatter()],
                       style: t.body(12.5),
                       decoration: t.inputDecoration(label: 'Reason'),
                     ),

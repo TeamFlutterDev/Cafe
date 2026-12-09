@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/backend/backend.dart';
 import '../../core/services/device_settings_service.dart';
 import '../../core/utils/api_helper.dart';
+import '../../core/utils/first_letter_caps_formatter.dart';
 import '../../core/widgets/shell_menu_button.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
@@ -517,7 +518,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                       children: [
                         Text(
                           'KITCHEN DISPLAY SYSTEM',
-                          style: t.body(10, weight: FontWeight.w700, color: t.muted)
+                          style: t.body(11.5, weight: FontWeight.w700, color: t.muted)
                               .copyWith(letterSpacing: 0.9),
                         ),
                         Row(
@@ -531,7 +532,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                             const SizedBox(width: 4),
                             Text(
                               'Live · 20s Sync',
-                              style: t.body(10.5, weight: FontWeight.w700, color: t.ready),
+                              style: t.body(11.5, weight: FontWeight.w700, color: t.ready),
                             ),
                           ],
                         ),
@@ -542,7 +543,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                       'Kitchen Pass & KOT Monitor',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: t.heading(compactHeader ? 17 : 20),
+                      style: t.heading(compactHeader ? 19 : 22),
                     ),
                   ],
                 ),
@@ -660,7 +661,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
         children: [
           Text(
             label,
-            style: t.body(10, weight: FontWeight.w700, color: t.muted)
+            style: t.body(11.5, weight: FontWeight.w700, color: t.muted)
                 .copyWith(letterSpacing: 0.4),
           ),
           Text(value, style: t.mono(15, weight: FontWeight.w800, color: valColor)),
@@ -785,6 +786,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                 child: TextField(
                   controller: _searchCtrl,
                   focusNode: _searchFocus,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: const [FirstLetterCapsFormatter()],
                   onChanged: (v) => setState(() => _searchQuery = v),
                   style: t.body(12.5),
                   decoration: InputDecoration(
@@ -900,7 +903,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
               child: Text(
                 '$count',
                 style: t.mono(
-                  11,
+                  11.5,
                   weight: FontWeight.w800,
                   color: selected ? activeFg : t.muted,
                 ),
@@ -1189,14 +1192,14 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
               child: Icon(Icons.done_all_rounded, size: 32, color: t.ready),
             ),
             const SizedBox(height: 16),
-            Text('Kitchen Pass Clear!', style: t.heading(20)),
+            Text('Kitchen Pass Clear!', style: t.heading(22)),
             const SizedBox(height: 6),
             Text(
               _filter == 'all'
                   ? 'No active orders right now.'
                   : 'No active tickets match the selected filter.',
               textAlign: TextAlign.center,
-              style: t.body(13, color: t.muted),
+              style: t.body(14, color: t.muted),
             ),
           ],
         ),

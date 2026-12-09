@@ -2,6 +2,55 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
+/// Unified desktop & mobile typography tokens for RasaBhojan.
+class AppTypography {
+  AppTypography._();
+
+  static const double heroSize = 28;
+  static const double pageHeaderSize = 22;
+  static const double sectionHeaderSize = 17;
+  static const double cardTitleSize = 15;
+  static const double bodySize = 14;
+  static const double ctaSize = 14;
+  static const double subtitleSize = 12.5;
+  static const double badgeSize = 11.5;
+
+  static TextStyle heading(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+    double letterSpacing = -0.3,
+  }) => GoogleFonts.spaceGrotesk(
+    fontSize: size,
+    fontWeight: weight,
+    letterSpacing: letterSpacing,
+    color: color,
+  );
+
+  static TextStyle body(
+    double size, {
+    FontWeight weight = FontWeight.w500,
+    Color? color,
+    bool tabular = false,
+  }) => GoogleFonts.inter(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
+  );
+
+  static TextStyle mono(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+  }) => GoogleFonts.jetBrainsMono(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+}
+
 /// Premium Material 3 theme system for CafePOS
 class AppTheme {
   AppTheme._();
@@ -31,9 +80,8 @@ class AppTheme {
         foregroundColor: AppColors.textWhite,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: AppTypography.heading(
+          AppTypography.pageHeaderSize,
           color: AppColors.textWhite,
         ),
       ),
@@ -55,8 +103,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: GoogleFonts.inter(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontSize: AppTypography.ctaSize,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -98,7 +146,10 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.darkCard,
         selectedColor: AppColors.primaryAmber.withValues(alpha: 0.2),
-        labelStyle: GoogleFonts.inter(fontSize: 13),
+        labelStyle: GoogleFonts.inter(
+          fontSize: AppTypography.subtitleSize,
+          fontWeight: FontWeight.w600,
+        ),
         side: BorderSide(color: AppColors.darkBorder.withValues(alpha: 0.3)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
@@ -152,9 +203,8 @@ class AppTheme {
         foregroundColor: AppColors.textDark,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: AppTypography.heading(
+          AppTypography.pageHeaderSize,
           color: AppColors.textDark,
         ),
       ),
@@ -176,8 +226,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: GoogleFonts.inter(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontSize: AppTypography.ctaSize,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -219,7 +269,10 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.lightCard,
         selectedColor: AppColors.primaryOrange.withValues(alpha: 0.15),
-        labelStyle: GoogleFonts.inter(fontSize: 13),
+        labelStyle: GoogleFonts.inter(
+          fontSize: AppTypography.subtitleSize,
+          fontWeight: FontWeight.w600,
+        ),
         side: BorderSide(color: AppColors.lightBorder.withValues(alpha: 0.4)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
@@ -251,72 +304,72 @@ class AppTheme {
   // ─── TEXT THEME ─────────────────────────────────────────
   static TextTheme _buildTextTheme(Color baseColor) {
     return TextTheme(
-      displayLarge: GoogleFonts.inter(
-        fontSize: 32,
-        fontWeight: FontWeight.w800,
+      displayLarge: AppTypography.heading(
+        32,
+        weight: FontWeight.w800,
         color: baseColor,
         letterSpacing: -0.5,
       ),
-      displayMedium: GoogleFonts.inter(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
+      displayMedium: AppTypography.heading(
+        AppTypography.heroSize,
+        weight: FontWeight.w700,
         color: baseColor,
         letterSpacing: -0.5,
       ),
-      headlineLarge: GoogleFonts.inter(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
+      headlineLarge: AppTypography.heading(
+        24,
+        weight: FontWeight.w700,
         color: baseColor,
       ),
-      headlineMedium: GoogleFonts.inter(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
+      headlineMedium: AppTypography.heading(
+        AppTypography.pageHeaderSize,
+        weight: FontWeight.w700,
         color: baseColor,
       ),
-      titleLarge: GoogleFonts.inter(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
+      titleLarge: AppTypography.heading(
+        AppTypography.sectionHeaderSize,
+        weight: FontWeight.w700,
         color: baseColor,
       ),
       titleMedium: GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w500,
+        fontSize: AppTypography.cardTitleSize,
+        fontWeight: FontWeight.w700,
         color: baseColor,
       ),
       titleSmall: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: baseColor,
-      ),
-      bodyLarge: GoogleFonts.inter(
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        color: baseColor,
-      ),
-      bodyMedium: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: baseColor,
-      ),
-      bodySmall: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-        color: baseColor.withValues(alpha: 0.7),
-      ),
-      labelLarge: GoogleFonts.inter(
-        fontSize: 14,
+        fontSize: AppTypography.bodySize,
         fontWeight: FontWeight.w600,
         color: baseColor,
       ),
-      labelMedium: GoogleFonts.inter(
-        fontSize: 12,
+      bodyLarge: GoogleFonts.inter(
+        fontSize: AppTypography.cardTitleSize,
         fontWeight: FontWeight.w500,
         color: baseColor,
       ),
-      labelSmall: GoogleFonts.inter(
-        fontSize: 10,
+      bodyMedium: GoogleFonts.inter(
+        fontSize: AppTypography.bodySize,
         fontWeight: FontWeight.w500,
-        color: baseColor.withValues(alpha: 0.6),
+        color: baseColor,
+      ),
+      bodySmall: GoogleFonts.inter(
+        fontSize: AppTypography.subtitleSize,
+        fontWeight: FontWeight.w500,
+        color: baseColor.withValues(alpha: 0.72),
+      ),
+      labelLarge: GoogleFonts.inter(
+        fontSize: AppTypography.ctaSize,
+        fontWeight: FontWeight.w700,
+        color: baseColor,
+      ),
+      labelMedium: GoogleFonts.inter(
+        fontSize: AppTypography.subtitleSize,
+        fontWeight: FontWeight.w600,
+        color: baseColor,
+      ),
+      labelSmall: GoogleFonts.inter(
+        fontSize: AppTypography.badgeSize,
+        fontWeight: FontWeight.w700,
+        color: baseColor.withValues(alpha: 0.7),
         letterSpacing: 0.5,
       ),
     );

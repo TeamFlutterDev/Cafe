@@ -10,6 +10,7 @@ import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_colors.dart';
+import '../utils/first_letter_caps_formatter.dart';
 import 'window_class.dart';
 
 export 'package:data_table_2/data_table_2.dart' show ColumnSize;
@@ -136,9 +137,10 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
         if (widget.title != null)
           Text(
             widget.title!,
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
+            style: GoogleFonts.spaceGrotesk(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.25,
               color: isDark ? AppColors.textWhite : AppColors.textDark,
             ),
           ),
@@ -146,11 +148,13 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           width: compact ? double.infinity : 280,
           child: TextField(
             controller: _search,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [FirstLetterCapsFormatter()],
             onChanged: (_) => setState(() {}),
-            style: GoogleFonts.inter(fontSize: 13),
+            style: GoogleFonts.inter(fontSize: 14),
             decoration: InputDecoration(
               hintText: 'Search…',
-              hintStyle: GoogleFonts.inter(fontSize: 13),
+              hintStyle: GoogleFonts.inter(fontSize: 14),
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               isDense: true,
               filled: true,
@@ -219,11 +223,11 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
           headingRowColor: WidgetStatePropertyAll(headerBg),
           headingTextStyle: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
-            fontSize: 12,
+            fontSize: 12.5,
             color: isDark ? AppColors.textWhite : AppColors.textDark,
           ),
           dataTextStyle: GoogleFonts.inter(
-            fontSize: 13,
+            fontSize: 14,
             color: isDark ? AppColors.textWhite : AppColors.textDark,
           ),
           border: TableBorder(

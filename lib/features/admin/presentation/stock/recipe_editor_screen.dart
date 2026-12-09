@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/backend/backend.dart';
 import '../../../../core/utils/api_helper.dart';
+import '../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../core/widgets/network_error_view.dart';
 import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
@@ -264,6 +265,8 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
         .toList();
     return _card(isDark, 'Add ingredients', [
       TextField(
+        textCapitalization: TextCapitalization.sentences,
+        inputFormatters: const [FirstLetterCapsFormatter()],
         onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
         decoration: InputDecoration(
           hintText: 'Search raw material',

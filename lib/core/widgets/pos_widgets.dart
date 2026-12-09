@@ -60,9 +60,9 @@ class ItemGridTile extends StatelessWidget {
               final w = constraints.maxWidth;
               final h = constraints.maxHeight;
               final pad = (w * 0.1).clamp(6.0, 14.0);
-              final nameSz = (w * 0.115).clamp(9.0, 13.0);
-              final priceSz = (w * 0.135).clamp(10.0, 15.0);
-              final labelSz = (w * 0.075).clamp(7.0, 9.0);
+              final nameSz = (w * 0.115).clamp(11.0, 15.0);
+              final priceSz = (w * 0.135).clamp(12.0, 16.0);
+              final labelSz = (w * 0.085).clamp(9.5, 11.5);
               final dotSz = (w * 0.075).clamp(6.0, 10.0);
               final iconSz = (w * 0.115).clamp(10.0, 14.0);
               final nameLines = h >= 100 ? 2 : 1;

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../models/master_lists.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
@@ -662,6 +663,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           width: 260,
           child: TextField(
             controller: _searchController,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [FirstLetterCapsFormatter()],
             onChanged: (v) => setState(() => _searchQuery = v),
             style: GoogleFonts.inter(fontSize: 14, color: t.text),
             decoration: adminInputDecoration(
@@ -1327,6 +1330,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           controller: _colorTagController,
           hint: '#C44500',
           helper: 'Optional hex colour shown on POS tiles',
+          capitalizeFirst: false,
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),

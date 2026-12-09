@@ -1,9 +1,11 @@
 import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/first_letter_caps_formatter.dart';
 
 /// Theme-adaptive color tokens shared across the login and onboarding screens.
 class LoginPalette {
@@ -607,6 +609,9 @@ class FocusableTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
   final bool hasError;
+  final TextCapitalization? textCapitalization;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool capitalizeFirst;
 
   const FocusableTextField({
     super.key,
@@ -619,6 +624,9 @@ class FocusableTextField extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.hasError = false,
+    this.textCapitalization,
+    this.inputFormatters,
+    this.capitalizeFirst = true,
   });
 
   @override
@@ -681,6 +689,24 @@ class _FocusableTextFieldState extends State<FocusableTextField> {
         keyboardType: widget.keyboardType,
         textInputAction: widget.textInputAction,
         onSubmitted: widget.onSubmitted,
+        textCapitalization:
+            widget.textCapitalization ??
+            (widget.capitalizeFirst &&
+                    shouldCapitalizeFirstForKeyboard(
+                      widget.keyboardType,
+                      obscureText: widget.obscureText,
+                    )
+                ? TextCapitalization.sentences
+                : TextCapitalization.none),
+        inputFormatters: withFirstLetterCaps(
+          widget.inputFormatters,
+          enabled:
+              widget.capitalizeFirst &&
+              shouldCapitalizeFirstForKeyboard(
+                widget.keyboardType,
+                obscureText: widget.obscureText,
+              ),
+        ),
         style: GoogleFonts.outfit(
           fontSize: 15,
           fontWeight: FontWeight.w500,
