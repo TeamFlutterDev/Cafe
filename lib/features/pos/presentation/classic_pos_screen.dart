@@ -28,6 +28,11 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
   final _searchController = TextEditingController();
   String? _payingMode;
 
+  List<Item>? _cachedMasterItems;
+  List<ItemCategory>? _cachedMasterCategories;
+  String? _cachedSearchQuery;
+  List<Object>? _cachedRows;
+
   bool get _paying => _payingMode != null;
 
   @override
@@ -230,17 +235,10 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     );
   }
 
-  Widget _buildGroupedList(
+  List<Object> _computeGroupedRows(
     List<Item> masterItems,
-    List<CartItem> cart,
-    CartNotifier cartNotifier,
-    bool isDark,
+    List<ItemCategory> masterCategories,
   ) {
-    final companyId = ref.watch(authStateProvider).value?.companyId;
-    final masterCategories = companyId == null
-        ? const <ItemCategory>[]
-        : (ref.watch(itemCategoriesProvider(companyId)).value ??
-              const <ItemCategory>[]);
     final byId = {for (final c in masterCategories) c.id: c};
     final byKey = {
       for (final c in masterCategories) c.name.trim().toLowerCase(): c,
@@ -290,6 +288,34 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
         count: items.length,
       ));
       rows.addAll(items);
+    }
+    return rows;
+  }
+
+  Widget _buildGroupedList(
+    List<Item> masterItems,
+    List<CartItem> cart,
+    CartNotifier cartNotifier,
+    bool isDark,
+  ) {
+    final companyId = ref.watch(authStateProvider).value?.companyId;
+    final masterCategories = companyId == null
+        ? const <ItemCategory>[]
+        : (ref.watch(itemCategoriesProvider(companyId)).value ??
+              const <ItemCategory>[]);
+
+    final List<Object> rows;
+    if (identical(masterItems, _cachedMasterItems) &&
+        identical(masterCategories, _cachedMasterCategories) &&
+        _searchQuery == _cachedSearchQuery &&
+        _cachedRows != null) {
+      rows = _cachedRows!;
+    } else {
+      rows = _computeGroupedRows(masterItems, masterCategories);
+      _cachedMasterItems = masterItems;
+      _cachedMasterCategories = masterCategories;
+      _cachedSearchQuery = _searchQuery;
+      _cachedRows = rows;
     }
 
     final cartQtyByItem = <String, int>{};

@@ -312,10 +312,17 @@ class LocalMediaStore {
   /// Batch-fetches any `local-media://` images missing from local SQLite/disk
   /// cache in chunks of 25 from MySQL so 400+ item menus never trigger 400
   /// per-tile queries and work offline immediately after sync.
+  ///
+  /// When [maxFetch] is set, only the first [maxFetch] missing images (in
+  /// [urls] order) are fetched upfront so large catalogs don't saturate MySQL
+  /// or disk I/O on first login; remaining images load on-demand via
+  /// [loadBytes]. Optional [batchDelay] yields between batches.
   static Future<int> prefetchUrls(
     Iterable<String?> urls, {
     required OfflineDb? offlineDb,
     required LocalDb? localDb,
+    int? maxFetch,
+    Duration batchDelay = Duration.zero,
   }) async {
     if (localDb == null || offlineDb == null) return 0;
 
@@ -358,12 +365,17 @@ class LocalMediaStore {
     ];
     if (missing.isEmpty) return 0;
 
+    final toFetch = (maxFetch != null && maxFetch >= 0 && missing.length > maxFetch)
+        ? missing.sublist(0, maxFetch)
+        : missing;
+    if (toFetch.isEmpty) return 0;
+
     var fetched = 0;
     const batchSize = 25;
-    for (var i = 0; i < missing.length; i += batchSize) {
-      final chunk = missing.sublist(
+    for (var i = 0; i < toFetch.length; i += batchSize) {
+      final chunk = toFetch.sublist(
         i,
-        i + batchSize < missing.length ? i + batchSize : missing.length,
+        i + batchSize < toFetch.length ? i + batchSize : toFetch.length,
       );
       final names = [for (var j = 0; j < chunk.length; j++) ':id$j'];
       List<Map<String, dynamic>> rows;
@@ -410,6 +422,9 @@ class LocalMediaStore {
         } on Object {
           // Ignore malformed entry.
         }
+      }
+      if (batchDelay > Duration.zero && i + batchSize < toFetch.length) {
+        await Future<void>.delayed(batchDelay);
       }
     }
     return fetched;
