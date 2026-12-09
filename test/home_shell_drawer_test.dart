@@ -131,6 +131,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Categories & Sections'), findsOneWidget);
+    expect(find.text('Menu Timings'), findsNothing);
     expect(find.text('Stock & Inventory'), findsOneWidget);
     expect(find.text('Bills & History'), findsNothing);
 

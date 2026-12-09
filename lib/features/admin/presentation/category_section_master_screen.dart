@@ -6,15 +6,17 @@ import 'package:uuid/uuid.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../models/master_lists.dart';
+import '../../../models/menu_timing.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
+import 'widgets/menu_timings_section.dart';
 import '../../../core/access/access_guard.dart';
 
-/// Categories & Sections — the master lists that replace typing a section
-/// name on every item group / table (locked preview: local_mode_setup ③).
+/// Categories, Sections & Menu Timings — the master lists that replace typing
+/// a section name on every item group / table, plus Morning/Afternoon/Night
+/// menu timings (locked preview: local_mode_setup ③).
 ///
-/// Categories are shown to users who can manage items, Sections to users who
-/// can manage tables. Renaming one also renames the old text label on every
+/// Renaming a category or section also renames the old text label on every
 /// linked item / table (done in the backend), so older screens stay correct.
 class CategorySectionMasterScreen extends ConsumerStatefulWidget {
   const CategorySectionMasterScreen({super.key});
@@ -62,7 +64,7 @@ class _Row {
 
 class _CategorySectionMasterScreenState
     extends ConsumerState<CategorySectionMasterScreen> {
-  bool _loading = false;
+  bool _loadingMaster = false;
   bool _sqlMissing = false;
   Object? _loadError;
   List<ItemCategory> _categories = const [];
@@ -70,12 +72,20 @@ class _CategorySectionMasterScreenState
   List<Map<String, dynamic>> _items = const [];
   List<Map<String, dynamic>> _tables = const [];
 
+  bool _loadingTimings = false;
+  bool _timingSqlMissing = false;
+  Object? _timingLoadError;
+  List<MenuSession> _sessions = const [];
+  Map<String, Set<String>> _timingLinks = const {};
+
   bool _catFormOpen = false;
   ItemCategory? _editingCategory;
   bool _secFormOpen = false;
   TableSection? _editingSection;
   bool _savingCategory = false;
   bool _savingSection = false;
+
+  bool get _loading => _loadingMaster || _loadingTimings;
 
   @override
   void initState() {
@@ -86,10 +96,18 @@ class _CategorySectionMasterScreenState
   String? get _companyId => ref.read(authStateProvider).value?.companyId;
 
   Future<void> _load() async {
+    final access = ref.read(currentAccessProvider);
+    await Future.wait([
+      if (access.can('cat.view')) _loadMasterLists(),
+      if (access.can('mt.view')) _loadTimings(),
+    ]);
+  }
+
+  Future<void> _loadMasterLists() async {
     final companyId = _companyId;
     if (companyId == null) return;
     setState(() {
-      _loading = true;
+      _loadingMaster = true;
       _loadError = null;
     });
     try {
@@ -117,7 +135,48 @@ class _CategorySectionMasterScreenState
         }
       });
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _loadingMaster = false);
+    }
+  }
+
+  Future<void> _loadTimings() async {
+    final companyId = _companyId;
+    if (companyId == null) return;
+    setState(() {
+      _loadingTimings = true;
+      _timingLoadError = null;
+    });
+    try {
+      final results = await Future.wait([
+        Backend.getMenuSessions(companyId),
+        Backend.getItemMenuSessions(companyId),
+      ]).timeout(const Duration(seconds: 20));
+      final links = <String, Set<String>>{};
+      for (final r in results[1]) {
+        (links[r['item_id'] as String] ??= {}).add(
+          r['menu_session_id'] as String,
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _timingSqlMissing = false;
+        _sessions = MenuTimingData(
+          sessions: results[0].map(MenuSession.fromJson),
+          itemSessions: const {},
+        ).sessions;
+        _timingLinks = links;
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (isMissingTableError(e)) {
+          _timingSqlMissing = true;
+        } else {
+          _timingLoadError = e;
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _loadingTimings = false);
     }
   }
 
@@ -335,9 +394,11 @@ class _CategorySectionMasterScreenState
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
-    final canView = ref.watch(currentAccessProvider).can('cat.view');
+    final access = ref.watch(currentAccessProvider);
+    final canView = access.can('cat.view');
     final showCategories = canView;
     final showSections = canView;
+    final showTimings = access.can('mt.view');
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -429,7 +490,8 @@ class _CategorySectionMasterScreenState
                   AdminPageHeader(
                     title: 'Categories & Sections',
                     subtitle:
-                        'Pick-lists for item groups and tables — no more typos.',
+                        'Pick-lists for item groups and tables, plus menu '
+                        'timings.',
                     actions: [
                       AdminButton(
                         label: 'Refresh',
@@ -439,29 +501,44 @@ class _CategorySectionMasterScreenState
                     ],
                   ),
                   const SizedBox(height: 20),
-                  if (_loading && _categories.isEmpty && _sections.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_sqlMissing)
-                    const _SqlMissingCard()
-                  else if (_loadError != null)
-                    _ErrorCard(error: _loadError!, onRetry: _load)
-                  else if (wide && cards.length == 2)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: cards[0]),
-                        const SizedBox(width: 20),
-                        Expanded(child: cards[1]),
+                  if (showCategories || showSections) ...[
+                    if (_loadingMaster &&
+                        _categories.isEmpty &&
+                        _sections.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(40),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_sqlMissing)
+                      const _SqlMissingCard()
+                    else if (_loadError != null)
+                      _ErrorCard(error: _loadError!, onRetry: _loadMasterLists)
+                    else if (wide && cards.length == 2)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: cards[0]),
+                          const SizedBox(width: 20),
+                          Expanded(child: cards[1]),
+                        ],
+                      )
+                    else
+                      for (var i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 20),
+                        cards[i],
                       ],
-                    )
-                  else
-                    for (final card in cards) ...[
-                      card,
-                      const SizedBox(height: 20),
-                    ],
+                    if (showTimings) const SizedBox(height: 20),
+                  ],
+                  if (showTimings)
+                    MenuTimingsSection(
+                      companyId: _companyId,
+                      sessions: _sessions,
+                      links: _timingLinks,
+                      loading: _loadingTimings,
+                      sqlMissing: _timingSqlMissing,
+                      loadError: _timingLoadError,
+                      onReload: _loadTimings,
+                    ),
                 ],
               ),
             );

@@ -37,7 +37,6 @@ import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
 import 'features/admin/presentation/category_section_master_screen.dart';
-import 'features/admin/presentation/menu_timing_screen.dart';
 import 'features/printing/ui/printing_screen.dart';
 import 'features/printing/ui/print_queue_banner.dart';
 import 'features/kitchen/kitchen_screen.dart';
@@ -481,7 +480,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         subtitle: 'Items, Timings & Inventory',
         icon: Icons.inventory_2_rounded,
         items: [
-          if (access.can('cat.view'))
+          if (access.can('cat.view') || access.can('mt.view'))
             const _NavItem(
               id: 'categories',
               icon: Icons.label_rounded,
@@ -503,14 +502,6 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               icon: Icons.inventory_2_rounded,
               label: 'Item Variant',
               screen: ItemVariantScreen(),
-              isMaster: true,
-            ),
-          if (access.can('mt.view'))
-            const _NavItem(
-              id: 'timings',
-              icon: Icons.schedule_rounded,
-              label: 'Menu Timings',
-              screen: MenuTimingScreen(),
               isMaster: true,
             ),
           if (access.can('stk.view'))
