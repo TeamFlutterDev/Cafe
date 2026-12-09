@@ -1,6 +1,8 @@
 /// Decides at startup which server this device talks to and prepares it.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -109,13 +111,25 @@ class AppBootstrap {
         await Backend.init();
         engine.startPeriodic();
 
+        var serverReachable = true;
         if (deviceId.isNotEmpty) {
           // Best effort: a server that is down is handled offline gracefully.
           try {
             await LocalSetup.touchDevice(db, deviceId);
           } on Object catch (e) {
+            serverReachable = false;
             debugPrint('Could not reach the local server at startup: $e');
           }
+        }
+        if (serverReachable) {
+          unawaited(
+            Future<void>(() async {
+              if (db.isClosed) return;
+              await LocalSetup.inspectSchema(db);
+            }).catchError((Object e) {
+              debugPrint('Could not inspect local schema at startup: $e');
+            }),
+          );
         }
         return true;
     }

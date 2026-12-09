@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/local/local_setup.dart';
 import '../../../../core/services/device_settings_service.dart';
 import '../../../../models/company_settings.dart';
 import 'admin_ui.dart';
@@ -34,6 +35,10 @@ class SettingsOtherTab extends StatelessWidget {
     required this.isWide,
     this.serverSummary,
     this.onChangeServer,
+    this.localSchemaStatus,
+    this.checkingLocalSchema = false,
+    this.onCheckLocalSchema,
+    this.onUpdateLocalSchema,
   });
 
   final CompanySettings settings;
@@ -53,6 +58,10 @@ class SettingsOtherTab extends StatelessWidget {
   final bool isWide;
   final String? serverSummary;
   final VoidCallback? onChangeServer;
+  final LocalSchemaStatus? localSchemaStatus;
+  final bool checkingLocalSchema;
+  final VoidCallback? onCheckLocalSchema;
+  final VoidCallback? onUpdateLocalSchema;
 
   @override
   Widget build(BuildContext context) {
@@ -701,6 +710,8 @@ class SettingsOtherTab extends StatelessWidget {
 
   Widget _serverCard(BuildContext context) {
     final t = AdminTokens.of(context);
+    final schema = localSchemaStatus;
+    final hasChangeServer = !kIsWeb && onChangeServer != null;
     return SettingsCard(
       title: 'Server',
       subtitle: 'Where this device stores and reads restaurant data.',
@@ -708,7 +719,7 @@ class SettingsOtherTab extends StatelessWidget {
         SettingsRow(
           title: 'Active server',
           subtitle: serverSummary ?? 'Cloud (Supabase)',
-          showDivider: !kIsWeb && onChangeServer != null,
+          showDivider: schema != null || hasChangeServer,
           control: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
@@ -725,10 +736,34 @@ class SettingsOtherTab extends StatelessWidget {
             ),
           ),
         ),
-        if (!kIsWeb && onChangeServer != null)
+        if (schema != null) ...[
+          if (schema.needsUpdate)
+            _schemaWarningBox(t, schema),
+          SettingsRow(
+            title: 'Database schema',
+            subtitle: _schemaSubtitle(schema),
+            showDivider: hasChangeServer,
+            control: schema.needsUpdate
+                ? AdminButton(
+                    label: 'Update database',
+                    icon: Icons.system_update_alt_rounded,
+                    primary: true,
+                    onPressed: onUpdateLocalSchema,
+                  )
+                : AdminButton(
+                    label: 'Check status',
+                    icon: Icons.refresh_rounded,
+                    loading: checkingLocalSchema,
+                    onPressed: onCheckLocalSchema,
+                  ),
+          ),
+        ],
+        if (hasChangeServer)
           SettingsRow(
             title: 'Cloud / Local server',
-            subtitle: 'Switching server or changing MySQL requires the setup PIN.',
+            subtitle:
+                'Only needed when switching to another MySQL server or Cloud '
+                '(requires setup PIN).',
             showDivider: false,
             control: AdminButton(
               label: 'Change server',
@@ -737,6 +772,50 @@ class SettingsOtherTab extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  String _schemaSubtitle(LocalSchemaStatus schema) {
+    if (schema.error != null) {
+      return 'Could not inspect schema (${schema.error}).';
+    }
+    if (schema.needsUpdate) {
+      return 'Installed v${schema.installedVersion} · App needs '
+          'v${schema.requiredVersion}. Update tables in place without signing out.';
+    }
+    return 'Up to date (v${schema.installedVersion}). All tables and columns '
+        'match this app.';
+  }
+
+  Widget _schemaWarningBox(AdminTokens t, LocalSchemaStatus schema) {
+    final missing = (schema.unknownColumns.toList()..sort());
+    final detail = missing.isNotEmpty
+        ? 'Missing fields: ${missing.join(', ')}'
+        : 'Tables are on v${schema.installedVersion}; update to v${schema.requiredVersion} in place.';
+    return Container(
+      margin: const EdgeInsets.only(top: 10, bottom: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: t.accentTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.accentText.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.storage_rounded, size: 20, color: t.accentText),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              detail,
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: t.accentText,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

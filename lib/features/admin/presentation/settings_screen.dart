@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/local/app_bootstrap.dart';
+import '../../../core/local/local_db.dart';
+import '../../../core/local/local_schema.dart';
 import '../../../core/local/local_setup.dart';
 import '../../../core/local/offline_sync_models.dart';
 import '../../../core/services/device_settings_service.dart';
@@ -18,6 +20,7 @@ import '../../setup/setup_pin_dialog.dart';
 import '../../sync/sync_screen.dart';
 import '../../sync/sync_widgets.dart';
 import 'widgets/admin_ui.dart';
+import 'widgets/local_schema_update_dialog.dart';
 import 'widgets/settings_numbering_tab.dart';
 import 'widgets/settings_other_tab.dart';
 import '../../../core/access/access_guard.dart';
@@ -36,6 +39,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
     this.loadNumberSeries,
     this.loadDeviceSettings,
     this.saveDeviceSettings,
+    this.openSchemaUpdateRequest,
+    this.loadLocalSchemaStatus,
+    this.applyLocalSchemaUpdate,
   });
 
   final Future<Map<String, dynamic>?> Function(String companyId)? loadCompany;
@@ -47,6 +53,10 @@ class SettingsScreen extends ConsumerStatefulWidget {
   loadNumberSeries;
   final Future<DeviceSettings> Function()? loadDeviceSettings;
   final Future<void> Function(DeviceSettings settings)? saveDeviceSettings;
+  final ValueNotifier<bool>? openSchemaUpdateRequest;
+  final Future<LocalSchemaStatus> Function()? loadLocalSchemaStatus;
+  final Future<LocalSchemaStatus> Function(LocalDbConfig? adminOverride)?
+  applyLocalSchemaUpdate;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -60,7 +70,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _saving = false;
   bool _dirty = false;
   bool _sqlMissing = false;
+  bool _checkingSchema = false;
   Object? _loadError;
+  LocalSchemaStatus? _localSchemaStatus;
 
   CompanySettings? _settings;
   DeviceSettings _deviceSettings = const DeviceSettings();
@@ -89,11 +101,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    widget.openSchemaUpdateRequest?.addListener(_onSchemaUpdateRequested);
+    if (widget.openSchemaUpdateRequest?.value == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _onSchemaUpdateRequested();
+      });
+    }
     _load();
   }
 
   @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.openSchemaUpdateRequest != widget.openSchemaUpdateRequest) {
+      oldWidget.openSchemaUpdateRequest?.removeListener(_onSchemaUpdateRequested);
+      widget.openSchemaUpdateRequest?.addListener(_onSchemaUpdateRequested);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.openSchemaUpdateRequest?.removeListener(_onSchemaUpdateRequested);
     _billPrefixCtrl.dispose();
     _takeawayPrefixCtrl.dispose();
     _kotPrefixCtrl.dispose();
@@ -176,6 +204,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _dirty = false;
         _changedAreas.clear();
       });
+      if (widget.loadLocalSchemaStatus != null || activeLocalDb != null) {
+        unawaited(_refreshLocalSchemaStatus());
+      }
     } on TimeoutException catch (e) {
       if (mounted) setState(() => _loadError = e);
     } catch (e) {
@@ -322,6 +353,91 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppBootstrap.requestServerChange();
   }
 
+  void _onSchemaUpdateRequested() {
+    final req = widget.openSchemaUpdateRequest;
+    if (req == null || !req.value || !mounted) return;
+    req.value = false;
+    setState(() => _tabIndex = 1);
+    unawaited(_openLocalSchemaUpdate());
+  }
+
+  Future<LocalSchemaStatus?> _fetchLocalSchemaStatus() async {
+    if (widget.loadLocalSchemaStatus != null) {
+      return widget.loadLocalSchemaStatus!();
+    }
+    final db = activeLocalDb;
+    if (db == null) return null;
+    return LocalSetup.inspectSchema(db).timeout(const Duration(seconds: 10));
+  }
+
+  Future<void> _refreshLocalSchemaStatus() async {
+    if (_checkingSchema) return;
+    setState(() => _checkingSchema = true);
+    try {
+      final status = await _fetchLocalSchemaStatus();
+      if (!mounted) return;
+      setState(() => _localSchemaStatus = status);
+    } on Object catch (e) {
+      if (!mounted) return;
+      final db = activeLocalDb;
+      setState(() {
+        _localSchemaStatus = LocalSchemaStatus(
+          installedVersion: 0,
+          requiredVersion: kLocalSchemaVersion,
+          canAlterInPlace: false,
+          unknownColumns: db?.unknownColumns.value ?? const {},
+          error: e.toString(),
+        );
+      });
+    } finally {
+      if (mounted) setState(() => _checkingSchema = false);
+    }
+  }
+
+  Future<void> _openLocalSchemaUpdate() async {
+    if (!await ensureAccess(context, 'set.server') || !mounted) return;
+    var status = _localSchemaStatus;
+    if (status == null) {
+      await _refreshLocalSchemaStatus();
+      if (!mounted) return;
+      status = _localSchemaStatus;
+    }
+    if (status == null) return;
+    final db = activeLocalDb;
+    final currentConfig =
+        db?.config ??
+        const LocalDbConfig(
+          host: 'localhost',
+          database: 'cafe',
+          user: 'pos_app',
+          password: '',
+        );
+
+    final updated = await LocalSchemaUpdateDialog.show(
+      context,
+      currentConfig: currentConfig,
+      status: status,
+      onApply: (adminOverride) {
+        if (widget.applyLocalSchemaUpdate != null) {
+          return widget.applyLocalSchemaUpdate!(adminOverride);
+        }
+        return LocalSetup.applySchemaInPlace(
+          db!,
+          adminOverride: adminOverride,
+        ).timeout(const Duration(seconds: 30));
+      },
+    );
+    if (updated == null || !mounted) return;
+    setState(() => _localSchemaStatus = updated);
+    if (activeSyncEngine != null) {
+      unawaited(activeSyncEngine!.syncNow());
+    }
+    AppFeedback.success(
+      context,
+      'Local database updated to v${updated.installedVersion}.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
@@ -425,6 +541,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 isWide: isWide,
                                 serverSummary: _serverSummary,
                                 onChangeServer: kIsWeb ? null : _changeServer,
+                                localSchemaStatus: _localSchemaStatus,
+                                checkingLocalSchema: _checkingSchema,
+                                onCheckLocalSchema: _refreshLocalSchemaStatus,
+                                onUpdateLocalSchema: _openLocalSchemaUpdate,
                               ),
                           ],
                         ],
@@ -511,13 +631,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 ),
-                child: Text(
-                  tab.label,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: _tabIndex == tab.idx ? AdminTokens.primary : t.muted,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tab.label,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            _tabIndex == tab.idx ? AdminTokens.primary : t.muted,
+                      ),
+                    ),
+                    if (tab.idx == 1 &&
+                        (_localSchemaStatus?.needsUpdate ?? false)) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.accentTint,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'DB update',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: t.accentText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
