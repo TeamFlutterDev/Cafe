@@ -343,32 +343,34 @@ class OfflineDb implements OfflineSqlRunner {
     }
     if (known.isEmpty) return;
 
+    final keys = known.keys.toList();
+    final colsSql = keys.map((k) => '"$k"').join(', ');
+    final valsSql = keys.map((k) => ':$k').join(', ');
+
     if (upsert) {
       final pk = await primaryKey(table, via: runner);
       if (pk.isNotEmpty && pk.every(known.containsKey)) {
-        final exists = await runner.one(
-          'SELECT 1 AS x FROM "$table" WHERE ${pk.map((k) => '"$k" = :pk_$k').join(' AND ')} LIMIT 1',
-          {for (final k in pk) 'pk_$k': known[k]},
-        );
-        if (exists != null) {
-          final changing = known.keys.where((k) => !pk.contains(k)).toList();
-          if (changing.isEmpty) return;
+        final conflictTarget = pk.map((k) => '"$k"').join(', ');
+        final changing = keys.where((k) => !pk.contains(k)).toList();
+        if (changing.isEmpty) {
           await runner.exec(
-            'UPDATE "$table" SET ${changing.map((k) => '"$k" = :set_$k').join(', ')} '
-            'WHERE ${pk.map((k) => '"$k" = :pk_$k').join(' AND ')}',
-            {
-              for (final k in changing) 'set_$k': known[k],
-              for (final k in pk) 'pk_$k': known[k],
-            },
+            'INSERT INTO "$table" ($colsSql) VALUES ($valsSql) '
+            'ON CONFLICT ($conflictTarget) DO NOTHING',
+            known,
           );
           return;
         }
+        final updates = changing.map((k) => '"$k" = excluded."$k"').join(', ');
+        await runner.exec(
+          'INSERT INTO "$table" ($colsSql) VALUES ($valsSql) '
+          'ON CONFLICT ($conflictTarget) DO UPDATE SET $updates',
+          known,
+        );
+        return;
       }
     }
-    final keys = known.keys.toList();
     await runner.exec(
-      'INSERT INTO "$table" (${keys.map((k) => '"$k"').join(', ')}) '
-      'VALUES (${keys.map((k) => ':$k').join(', ')})',
+      'INSERT INTO "$table" ($colsSql) VALUES ($valsSql)',
       known,
     );
   }
@@ -1143,4 +1145,48 @@ const List<String> _mirrorStatements = [
     value TEXT
   )
   ''',
+  // Secondary indexes for fast local queries across 400+ items & billing history.
+  'CREATE INDEX IF NOT EXISTS ix_hsn_company ON company_hsn (company_id)',
+  'CREATE INDEX IF NOT EXISTS ix_settings_company ON company_settings (company_id)',
+  'CREATE INDEX IF NOT EXISTS ix_printer_company ON printer (company_id, is_active, sort_order)',
+  'CREATE INDEX IF NOT EXISTS ix_user_company ON user_profiles (company_id, user_name)',
+  'CREATE INDEX IF NOT EXISTS ix_user_username ON user_profiles (username)',
+  'CREATE INDEX IF NOT EXISTS ix_user_email ON user_profiles (user_email)',
+  'CREATE INDEX IF NOT EXISTS ix_perm_user ON user_permission (user_id)',
+  'CREATE INDEX IF NOT EXISTS ix_item_cat_company ON item_category (company_id, is_active, sort_order)',
+  'CREATE INDEX IF NOT EXISTS ix_table_sec_company ON table_section (company_id, is_active, sort_order)',
+  'CREATE INDEX IF NOT EXISTS ix_menu_sess_company ON menu_session (company_id, is_active, sort_order)',
+  'CREATE INDEX IF NOT EXISTS ix_ims_company ON item_menu_session (company_id, item_id)',
+  'CREATE INDEX IF NOT EXISTS ix_table_company ON table_master (company_id, table_number)',
+  'CREATE INDEX IF NOT EXISTS ix_ts_company_status ON table_session (company_id, status)',
+  'CREATE INDEX IF NOT EXISTS ix_ts_table_status ON table_session (table_id, status)',
+  'CREATE INDEX IF NOT EXISTS ix_tc_session_num ON table_cover (table_session_id, cover_number)',
+  'CREATE INDEX IF NOT EXISTS ix_tc_session_status ON table_cover (table_session_id, status)',
+  'CREATE INDEX IF NOT EXISTS ix_item_company_order ON item_master (company_id, display_order)',
+  'CREATE INDEX IF NOT EXISTS ix_item_company_name ON item_master (company_id, item_name)',
+  'CREATE INDEX IF NOT EXISTS ix_variant_item_order ON item_variant (item_id, display_order, variant_name)',
+  'CREATE INDEX IF NOT EXISTS ix_variant_item_avail ON item_variant (item_id, is_active, is_available)',
+  'CREATE INDEX IF NOT EXISTS ix_bill_company_date ON bill_master (company_id, bill_date)',
+  'CREATE INDEX IF NOT EXISTS ix_bill_company_status ON bill_master (company_id, status, bill_date)',
+  'CREATE INDEX IF NOT EXISTS ix_bill_session_status ON bill_master (table_session_id, status)',
+  'CREATE INDEX IF NOT EXISTS ix_bill_cover_status ON bill_master (cover_id, status)',
+  'CREATE INDEX IF NOT EXISTS ix_bi_bill ON bill_item (bill_id)',
+  'CREATE INDEX IF NOT EXISTS ix_bi_item ON bill_item (item_id)',
+  'CREATE INDEX IF NOT EXISTS ix_bi_variant ON bill_item (variant_id)',
+  'CREATE INDEX IF NOT EXISTS ix_bc_bill ON bill_cover (bill_id)',
+  'CREATE INDEX IF NOT EXISTS ix_bc_cover ON bill_cover (cover_id)',
+  'CREATE INDEX IF NOT EXISTS ix_kot_company_created ON kot_master (company_id, status, created_at)',
+  'CREATE INDEX IF NOT EXISTS ix_kot_bill ON kot_master (bill_id)',
+  'CREATE INDEX IF NOT EXISTS ix_kot_session ON kot_master (table_session_id)',
+  'CREATE INDEX IF NOT EXISTS ix_kot_cover ON kot_master (cover_id)',
+  'CREATE INDEX IF NOT EXISTS ix_ki_kot ON kot_item (kot_id)',
+  'CREATE INDEX IF NOT EXISTS ix_ki_bill_item ON kot_item (bill_item_id)',
+  'CREATE INDEX IF NOT EXISTS ix_rm_company ON raw_material (company_id, is_active, name)',
+  'CREATE INDEX IF NOT EXISTS ix_vr_variant ON variant_recipe (item_variant_id)',
+  'CREATE INDEX IF NOT EXISTS ix_vr_material ON variant_recipe (raw_material_id)',
+  'CREATE INDEX IF NOT EXISTS ix_sl_company_type_time ON stock_ledger (company_id, movement_type, created_at)',
+  'CREATE INDEX IF NOT EXISTS ix_sl_material ON stock_ledger (raw_material_id)',
+  'CREATE INDEX IF NOT EXISTS ix_media_company_updated ON media (company_id, updated_at)',
+  'CREATE INDEX IF NOT EXISTS ix_media_owner ON media (owner_type, owner_id)',
+  'CREATE INDEX IF NOT EXISTS ix_outbox_status_created ON sync_outbox (status, created_at)',
 ];

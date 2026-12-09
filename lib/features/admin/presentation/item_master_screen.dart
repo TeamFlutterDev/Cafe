@@ -259,7 +259,9 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     final picker = ImagePicker();
     final image = await picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 50,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 75,
     );
     if (image == null) return;
     final bytes = await image.readAsBytes();

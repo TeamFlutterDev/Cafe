@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/local/app_bootstrap.dart';
+import 'core/local/local_media_store.dart';
 import 'core/local/offline_sync_models.dart';
 import 'core/local/sync_engine.dart';
 import 'core/widgets/app_image.dart';
@@ -17,7 +18,9 @@ import 'features/sync/sync_screen.dart';
 import 'features/sync/sync_widgets.dart';
 import 'models/access.dart';
 import 'models/models.dart';
+import 'providers/inventory_providers.dart';
 import 'providers/providers.dart';
+import 'features/printing/printing_providers.dart';
 import 'features/pos/presentation/modern_pos_screen.dart';
 import 'features/pos/presentation/quick_bill_screen.dart';
 import 'features/pos/presentation/classic_pos_screen.dart';
@@ -64,6 +67,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   // force-logged-out / another-device login kicks this device to login quickly.
   Timer? _sessionTimer;
   static const _sessionCheckInterval = Duration(seconds: 20);
+  SyncEngine? _boundSyncEngine;
+  bool _prefetchedMedia = false;
 
   // Wide-window nav: expanded (full panel) or collapsed (icon rail). The
   // choice is remembered across reloads.
@@ -86,7 +91,53 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       _sessionCheckInterval,
       (_) => ref.read(authStateProvider.notifier).validateSession(),
     );
+    _bindSyncEngine();
+    AppBootstrap.syncEngineNotifier.addListener(_bindSyncEngine);
     unawaited(_loadNavCollapsed());
+  }
+
+  void _bindSyncEngine() {
+    final next = AppBootstrap.syncEngineNotifier.value;
+    if (identical(next, _boundSyncEngine)) return;
+    _boundSyncEngine?.masterVersion.removeListener(_onMasterSyncChanged);
+    _boundSyncEngine = next;
+    _boundSyncEngine?.masterVersion.addListener(_onMasterSyncChanged);
+  }
+
+  void _onMasterSyncChanged() {
+    if (!mounted) return;
+    final cid = widget.user.companyId;
+    ref.invalidate(itemGroupsProvider(cid));
+    ref.invalidate(itemCategoriesProvider(cid));
+    ref.invalidate(menuTimingProvider(cid));
+    ref.invalidate(companySettingsProvider(cid));
+    ref.invalidate(companyProvider(cid));
+    ref.invalidate(companyUsersProvider(cid));
+    ref.invalidate(rawMaterialsProvider(cid));
+    ref.invalidate(companyRecipesProvider(cid));
+    ref.invalidate(printersProvider(cid));
+    ref.invalidate(printSetupProvider(cid));
+    _prefetchedMedia = false;
+  }
+
+  void _maybePrefetchLocalMedia(List<Item> items) {
+    if (_prefetchedMedia || !AppBootstrap.isLocalMode) return;
+    _prefetchedMedia = true;
+    final urls = <String>[
+      for (final item in items) ...[
+        if (item.imageUrl != null) item.imageUrl!,
+        for (final v in item.variants)
+          if (v.imageUrl != null) v.imageUrl!,
+      ],
+    ];
+    if (urls.isEmpty) return;
+    unawaited(
+      LocalMediaStore.prefetchUrls(
+        urls,
+        offlineDb: activeOfflineDb,
+        localDb: activeLocalDb,
+      ),
+    );
   }
 
   Future<void> _loadNavCollapsed() async {
@@ -128,6 +179,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   void dispose() {
     _sessionTimer?.cancel();
     _flyoutCloseTimer?.cancel();
+    AppBootstrap.syncEngineNotifier.removeListener(_bindSyncEngine);
+    _boundSyncEngine?.masterVersion.removeListener(_onMasterSyncChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -193,6 +246,15 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     final selectedTheme = ref.watch(selectedUiThemeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = widget.user;
+    if (AppBootstrap.isLocalMode) {
+      ref.listen<AsyncValue<List<Item>>>(
+        itemGroupsProvider(user.companyId),
+        (_, next) {
+          final items = next.value;
+          if (items != null) _maybePrefetchLocalMedia(items);
+        },
+      );
+    }
 
     // What this user may open, from their role and own settings.
     final access = ref.watch(currentAccessProvider);

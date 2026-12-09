@@ -735,6 +735,8 @@ class ItemVariantRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   child: AppImage(
                     url: imageUrl,
+                    memCacheWidth: 150,
+                    maxWidthDiskCache: 240,
                     placeholder: (_) => Container(
                       color: isDark
                           ? Colors.white.withValues(alpha: 0.07)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -163,7 +164,13 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                   return LayoutBuilder(
                     builder: (context, constraints) {
                       final cols = (constraints.maxWidth / 220).floor().clamp(4, 10);
+                      final cartQtyByItem = <String, int>{};
+                      for (final ci in cart) {
+                        cartQtyByItem[ci.item.id] =
+                            (cartQtyByItem[ci.item.id] ?? 0) + ci.qty;
+                      }
                       return GridView.builder(
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                         padding: const EdgeInsets.all(12),
                         gridDelegate:
                             SliverGridDelegateWithFixedCrossAxisCount(
@@ -175,19 +182,15 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                         itemCount: filteredItems.length,
                         itemBuilder: (context, index) {
                           final item = filteredItems[index];
-                          final cartQty = cart
-                              .where((ci) => ci.item.id == item.id)
-                              .fold<int>(0, (sum, ci) => sum + ci.qty);
+                          final cartQty = cartQtyByItem[item.id] ?? 0;
 
                           return _QuickItemTile(
+                            key: ValueKey(item.id),
                             item: item,
                             qty: cartQty,
                             onTap: () =>
                                 _handleItemTap(context, ref, item, cartNotifier),
                             isDark: isDark,
-                          ).animate().fadeIn(
-                            delay: Duration(milliseconds: 20 * (index % 16)),
-                            duration: 250.ms,
                           );
                         },
                       );
@@ -502,6 +505,7 @@ class _QuickItemTile extends StatelessWidget {
   final bool isDark;
 
   const _QuickItemTile({
+    super.key,
     required this.item,
     required this.qty,
     required this.onTap,

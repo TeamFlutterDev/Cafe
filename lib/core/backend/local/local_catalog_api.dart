@@ -16,12 +16,16 @@ mixin LocalCatalogApi on LocalBackendBase {
       'SELECT * FROM item_master WHERE company_id = :c ORDER BY $orderBy',
       {'c': companyId},
     );
+    if (items.isEmpty) return const [];
     final hsns = {
       for (final h in await getHsnRows(companyId)) h['id'] as String: h,
     };
-    final variants = await rowsIn(
-      'SELECT * FROM item_variant WHERE item_id IN ({in}) ORDER BY display_order, variant_name',
-      [for (final i in items) i['id'] as String],
+    final variants = await db.rows(
+      'SELECT v.* FROM item_variant v '
+      'JOIN item_master i ON i.id = v.item_id '
+      'WHERE i.company_id = :c '
+      'ORDER BY v.display_order, v.variant_name',
+      {'c': companyId},
     );
     final byItem = <String, List<Map<String, dynamic>>>{};
     for (final v in variants) {
@@ -105,15 +109,25 @@ mixin LocalCatalogApi on LocalBackendBase {
     );
   });
 
-  Future<String> uploadItemImage(String id, List<int> bytes, String extension) =>
-      LocalMediaStore.saveToMysql(
-        db: db,
-        ownerType: 'item',
-        ownerId: id,
-        bytes: bytes,
-        extension: extension,
-        offlineDb: activeOfflineDb,
-      );
+  Future<String> uploadItemImage(String id, List<int> bytes, String extension) async {
+    final row = await db.one(
+      'SELECT company_id FROM item_master WHERE id = :id LIMIT 1',
+      {'id': id},
+    ) ?? await db.one(
+      'SELECT i.company_id FROM item_variant v '
+      'JOIN item_master i ON i.id = v.item_id WHERE v.id = :id LIMIT 1',
+      {'id': id},
+    );
+    return LocalMediaStore.saveToMysql(
+      db: db,
+      ownerType: 'item',
+      ownerId: id,
+      bytes: bytes,
+      extension: extension,
+      companyId: row?['company_id'] as String?,
+      offlineDb: activeOfflineDb,
+    );
+  }
 
   Future<void> saveItemGroup(Map<String, dynamic> itemData) =>
       db.save('item_master', itemData, upsert: true);

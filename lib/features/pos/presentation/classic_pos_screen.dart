@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
@@ -287,155 +286,159 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       if (hasOther && !orderedCats.names.contains('Other')) 'Other',
     ];
 
+    final grouped = <String, List<Item>>{};
+    for (final i in masterItems) {
+      if (!i.isAvailable) continue;
+      if (_searchQuery.isNotEmpty &&
+          !i.itemName.toLowerCase().contains(_searchQuery)) {
+        continue;
+      }
+      final sec = sectionOf(i);
+      (grouped[sec.toLowerCase()] ??= []).add(i);
+    }
+
+    final rows = <Object>[];
+    for (final sectionName in sections) {
+      final items = grouped[sectionName.toLowerCase()];
+      if (items == null || items.isEmpty) continue;
+      rows.add((
+        name: sectionName,
+        swatchArgb: parseMasterHexColor(orderedCats.colors[sectionName]),
+        count: items.length,
+      ));
+      rows.addAll(items);
+    }
+
+    final cartQtyByItem = <String, int>{};
+    for (final ci in cart) {
+      cartQtyByItem[ci.item.id] = (cartQtyByItem[ci.item.id] ?? 0) + ci.qty;
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),
-      itemCount: sections.length,
-      itemBuilder: (context, gi) {
-        final sectionName = sections[gi];
-        final swatchArgb = parseMasterHexColor(orderedCats.colors[sectionName]);
-        final items = masterItems.where((i) {
-          if (!i.isAvailable) return false;
-          if (sectionOf(i).toLowerCase() != sectionName.toLowerCase()) {
-            return false;
-          }
-          if (_searchQuery.isNotEmpty) {
-            return i.itemName.toLowerCase().contains(_searchQuery);
-          }
-          return true;
-        }).toList();
-
-        if (items.isEmpty) return const SizedBox.shrink();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Group header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              color: isDark
-                  ? AppColors.darkBg.withValues(alpha: 0.6)
-                  : AppColors.lightBg,
-              child: Row(
-                children: [
-                  if (swatchArgb != null) ...[
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: Color(swatchArgb),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Text(
-                    sectionName.toUpperCase(),
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                      color: isDark
-                          ? AppColors.textWhiteMuted
-                          : AppColors.textDarkMuted,
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final entry = rows[index];
+        if (entry is ({String name, int? swatchArgb, int count})) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            color: isDark
+                ? AppColors.darkBg.withValues(alpha: 0.6)
+                : AppColors.lightBg,
+            child: Row(
+              children: [
+                if (entry.swatchArgb != null) ...[
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: Color(entry.swatchArgb!),
+                      shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkBorder.withValues(alpha: 0.3)
-                          : AppColors.lightBorder.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '${items.length}',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
                 ],
-              ),
-            ),
-            // Item rows
-            ...items.asMap().entries.map((entry) {
-              final item = entry.value;
-              final cartQty = cart
-                  .where((ci) => ci.item.id == item.id)
-                  .fold<int>(0, (s, ci) => s + ci.qty);
-
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 2,
-                ),
-                title: Text(
-                  item.itemName,
+                Text(
+                  entry.name.toUpperCase(),
                   style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                    color: isDark
+                        ? AppColors.textWhiteMuted
+                        : AppColors.textDarkMuted,
                   ),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '₹${item.rate.toStringAsFixed(0)}',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? AppColors.primaryAmber
-                            : AppColors.primaryOrange,
-                      ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkBorder.withValues(alpha: 0.3)
+                        : AppColors.lightBorder.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    '${entry.count}',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 12),
-                    if (cartQty > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.primaryAmber.withValues(alpha: 0.15)
-                              : AppColors.primaryOrange.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '× $cartQty',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isDark
-                                ? AppColors.primaryAmber
-                                : AppColors.primaryOrange,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(
-                        Icons.add_circle_rounded,
-                        color: isDark
-                            ? AppColors.primaryAmber
-                            : AppColors.primaryOrange,
-                      ),
-                      onPressed: () => _handleItemTap(item, cartNotifier),
-                    ),
-                  ],
+                  ),
                 ),
-              ).animate().fadeIn(
-                delay: Duration(milliseconds: 15 * entry.key),
-                duration: 200.ms,
-              );
-            }),
-          ],
+              ],
+            ),
+          );
+        }
+
+        final item = entry as Item;
+        final cartQty = cartQtyByItem[item.id] ?? 0;
+
+        return ListTile(
+          key: ValueKey(item.id),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 2,
+          ),
+          title: Text(
+            item.itemName,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '₹${item.rate.toStringAsFixed(0)}',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: isDark
+                      ? AppColors.primaryAmber
+                      : AppColors.primaryOrange,
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (cartQty > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.primaryAmber.withValues(alpha: 0.15)
+                        : AppColors.primaryOrange.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '× $cartQty',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? AppColors.primaryAmber
+                          : AppColors.primaryOrange,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: Icon(
+                  Icons.add_circle_rounded,
+                  color: isDark
+                      ? AppColors.primaryAmber
+                      : AppColors.primaryOrange,
+                ),
+                onPressed: () => _handleItemTap(item, cartNotifier),
+              ),
+            ],
+          ),
         );
       },
     );

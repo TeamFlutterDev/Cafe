@@ -60,14 +60,31 @@ abstract class OfflineStoreBase {
     Iterable<String> ids, {
     Map<String, dynamic> params = const {},
     OfflineSqlRunner? via,
-  }) {
+  }) async {
     final list = ids.toSet().toList();
-    if (list.isEmpty) return Future.value(const []);
-    final names = [for (var i = 0; i < list.length; i++) ':in$i'];
-    return (via ?? db).rows(
-      sql.replaceAll('{in}', names.join(', ')),
-      {...params, for (var i = 0; i < list.length; i++) 'in$i': list[i]},
-    );
+    if (list.isEmpty) return const [];
+    const chunkSize = 400;
+    final runner = via ?? db;
+    if (list.length <= chunkSize) {
+      final names = [for (var i = 0; i < list.length; i++) ':in$i'];
+      return runner.rows(
+        sql.replaceAll('{in}', names.join(', ')),
+        {...params, for (var i = 0; i < list.length; i++) 'in$i': list[i]},
+      );
+    }
+    final out = <Map<String, dynamic>>[];
+    for (var start = 0; start < list.length; start += chunkSize) {
+      final end = (start + chunkSize < list.length) ? start + chunkSize : list.length;
+      final chunk = list.sublist(start, end);
+      final names = [for (var i = 0; i < chunk.length; i++) ':in$i'];
+      out.addAll(
+        await runner.rows(
+          sql.replaceAll('{in}', names.join(', ')),
+          {...params, for (var i = 0; i < chunk.length; i++) 'in$i': chunk[i]},
+        ),
+      );
+    }
+    return out;
   }
 
   Future<CompanySettings> loadSettings(

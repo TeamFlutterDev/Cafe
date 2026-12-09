@@ -55,7 +55,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   bool _sortUrgentFirst = true;
   bool _showPrepRail = true;
   _KdsView _view = _KdsView.grid;
-  String _filter = 'all'; // all | pending | in_progress | done | urgent
+  String _filter = KotStatus.pending; // pending | in_progress | done | urgent | all
   String _searchQuery = '';
   String? _highlightedDish;
 
@@ -728,11 +728,11 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
         .length;
 
     final tabs = [
-      ('all', 'All Tickets', activeKots.length, t.ink, t.bg),
       (KotStatus.pending, 'Queued', pending, t.pending, t.pendingBg),
       (KotStatus.inProgress, 'On Fire', fire, t.fire, t.fireBg),
       (KotStatus.done, 'Ready / Pass', done, t.ready, t.readyBg),
       ('urgent', 'Urgent ${_lateMinutes}m+', urgent, t.urgent, t.urgentBg),
+      ('all', 'All Tickets', activeKots.length, t.ink, t.bg),
     ];
 
     final showViewSwitch = availWidth >= 780;

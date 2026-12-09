@@ -47,6 +47,28 @@ const List<String> kPulledTables = [
   'stock_ledger',
 ];
 
+/// Master tables whose changes should refresh in-memory Riverpod providers.
+const Set<String> kMasterPulledTables = {
+  'company_master',
+  'company_hsn',
+  'company_settings',
+  'printer',
+  'company_print_config',
+  'printer_route',
+  'user_profiles',
+  'user_permission',
+  'access_role',
+  'user_access',
+  'item_category',
+  'table_section',
+  'menu_session',
+  'item_master',
+  'item_variant',
+  'item_menu_session',
+  'raw_material',
+  'variant_recipe',
+};
+
 /// Tables added in schema v2/v3 that may not exist on older MySQL servers.
 const Set<String> _optionalPulledTables = {
   'device_sync_status',
@@ -423,10 +445,14 @@ class SyncEngine {
     const SyncSnapshot(state: SyncConnectionState.synced),
   );
 
+  /// Increments whenever a sync pull modifies any master table in SQLite.
+  final ValueNotifier<int> masterVersion = ValueNotifier<int>(0);
+
   Timer? _timer;
   Future<void>? _activeSync;
   bool _offline = false;
   bool _schemaMismatch = false;
+  bool _schemaCheckedOnline = false;
   int? _serverSchemaVersion;
   bool _disposed = false;
 
@@ -445,6 +471,7 @@ class SyncEngine {
     _timer?.cancel();
     _timer = null;
     status.dispose();
+    masterVersion.dispose();
   }
 
   Future<void> refreshSnapshot({bool syncing = false}) async {
@@ -480,6 +507,7 @@ class SyncEngine {
 
   void markOffline() {
     _offline = true;
+    _schemaCheckedOnline = false;
     unawaited(refreshSnapshot());
   }
 
@@ -492,6 +520,16 @@ class SyncEngine {
   Future<void> syncNow() {
     if (_activeSync != null) return _activeSync!;
     final future = _runSync().whenComplete(() {
+      _activeSync = null;
+    });
+    _activeSync = future;
+    return future;
+  }
+
+  /// Fast delta pull of master tables only (used right after admin master saves).
+  Future<void> pullMastersNow() {
+    if (_activeSync != null) return _activeSync!;
+    final future = _runMasterPullOnly().whenComplete(() {
       _activeSync = null;
     });
     _activeSync = future;
@@ -653,15 +691,18 @@ class SyncEngine {
     });
   }
 
-  Future<bool> _checkSchemaVersion() async {
+  Future<bool> _checkSchemaVersion({bool force = false}) async {
+    if (!force && _schemaCheckedOnline && !_schemaMismatch) return true;
     final serverVersion = await remote.serverSchemaVersion();
     _serverSchemaVersion = serverVersion;
     if (serverVersion > appSchemaVersion) {
       _schemaMismatch = true;
+      _schemaCheckedOnline = false;
       await refreshSnapshot();
       return false;
     }
     _schemaMismatch = false;
+    _schemaCheckedOnline = true;
     return true;
   }
 
@@ -682,8 +723,27 @@ class SyncEngine {
     } on Object catch (e) {
       if (isOfflineError(e)) {
         _offline = true;
+        _schemaCheckedOnline = false;
       } else {
         rethrow;
+      }
+    } finally {
+      await refreshSnapshot(syncing: false);
+    }
+  }
+
+  Future<void> _runMasterPullOnly() async {
+    await refreshSnapshot(syncing: true);
+    try {
+      if (!await _checkSchemaVersion()) return;
+      await _pullDeltas(tables: kMasterPulledTables);
+      _offline = false;
+    } on Object catch (e) {
+      if (isOfflineError(e)) {
+        _offline = true;
+        _schemaCheckedOnline = false;
+      } else {
+        debugPrint('Master pull error: $e');
       }
     } finally {
       await refreshSnapshot(syncing: false);
@@ -693,7 +753,7 @@ class SyncEngine {
   Future<void> _runSync() async {
     await refreshSnapshot(syncing: true);
     try {
-      if (!await _checkSchemaVersion()) return;
+      if (!await _checkSchemaVersion(force: true)) return;
       final pushedOk = await _pushPending();
       if (!pushedOk && _offline) return;
       await _pullDeltas();
@@ -712,6 +772,7 @@ class SyncEngine {
     } on Object catch (e) {
       if (isOfflineError(e)) {
         _offline = true;
+        _schemaCheckedOnline = false;
       } else {
         debugPrint('Sync error: $e');
       }
@@ -1473,13 +1534,35 @@ class SyncEngine {
     return out;
   }
 
-  Future<void> _pullDeltas() async {
+  static String _rowSignature(String table, List<Map<String, dynamic>> rows) {
+    if (rows.isEmpty) return '';
+    final keys = switch (table) {
+      'printer_route' => rows
+          .map((r) => '${r['category_key']}|${r['printer_id']}')
+          .toList()
+        ..sort(),
+      'item_menu_session' => rows
+          .map((r) => '${r['item_id']}|${r['menu_session_id']}')
+          .toList()
+        ..sort(),
+      'variant_recipe' => rows
+          .map((r) => '${r['item_variant_id']}|${r['raw_material_id']}|${r['qty_per_unit']}')
+          .toList()
+        ..sort(),
+      _ => const <String>[],
+    };
+    return keys.join(';');
+  }
+
+  Future<void> _pullDeltas({Set<String>? tables}) async {
     final serverNow = await remote.serverUtcNow();
     // 1-second overlap ensures rows written at the exact same millisecond aren't skipped.
     final nextCursor = serverNow.subtract(const Duration(seconds: 1));
     final protectedIds = await store.lockedOutboxRecordIds();
+    var masterChanged = false;
 
     for (final table in kPulledTables) {
+      if (tables != null && !tables.contains(table)) continue;
       final metaKey = 'pull_$table';
       final isFullReplace =
           table == 'printer_route' ||
@@ -1502,23 +1585,38 @@ class SyncEngine {
         rethrow;
       }
       if (isFullReplace) {
-        await store.db.transaction((tx) async {
-          if (table == 'variant_recipe') {
-            await tx.exec(
-              'DELETE FROM variant_recipe WHERE raw_material_id IN '
-              '(SELECT id FROM raw_material WHERE company_id = :c)',
-              {'c': store.companyId},
-            );
-          } else {
-            await tx.exec(
-              'DELETE FROM "$table" WHERE company_id = :c',
-              {'c': store.companyId},
-            );
-          }
-          for (final r in rows) {
-            await store.db.save(table, r, via: tx, upsert: true);
-          }
-        });
+        final existingRows = table == 'variant_recipe'
+            ? await store.db.rows(
+                'SELECT vr.item_variant_id, vr.raw_material_id, vr.qty_per_unit '
+                'FROM variant_recipe vr JOIN raw_material rm ON rm.id = vr.raw_material_id '
+                'WHERE rm.company_id = :c',
+                {'c': store.companyId},
+              )
+            : await store.db.rows(
+                'SELECT * FROM "$table" WHERE company_id = :c',
+                {'c': store.companyId},
+              );
+        final changed = _rowSignature(table, existingRows) != _rowSignature(table, rows);
+        if (changed) {
+          await store.db.transaction((tx) async {
+            if (table == 'variant_recipe') {
+              await tx.exec(
+                'DELETE FROM variant_recipe WHERE raw_material_id IN '
+                '(SELECT id FROM raw_material WHERE company_id = :c)',
+                {'c': store.companyId},
+              );
+            } else {
+              await tx.exec(
+                'DELETE FROM "$table" WHERE company_id = :c',
+                {'c': store.companyId},
+              );
+            }
+            for (final r in rows) {
+              await store.db.save(table, r, via: tx, upsert: true);
+            }
+          });
+          if (kMasterPulledTables.contains(table)) masterChanged = true;
+        }
       } else if (rows.isNotEmpty) {
         await store.db.transaction((tx) async {
           for (final r in rows) {
@@ -1527,11 +1625,17 @@ class SyncEngine {
             await store.db.save(table, r, via: tx, upsert: true);
           }
         });
+        if (kMasterPulledTables.contains(table)) masterChanged = true;
       }
       await store.setMetaTime(metaKey, nextCursor);
     }
 
-    await store.setMetaTime('last_pull_at', serverNow);
+    if (tables == null) {
+      await store.setMetaTime('last_pull_at', serverNow);
+    }
+    if (masterChanged && !_disposed) {
+      masterVersion.value++;
+    }
   }
 
   Future<void> _maybePurgeOldSyncedRows() async {
