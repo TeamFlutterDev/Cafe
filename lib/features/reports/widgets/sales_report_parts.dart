@@ -62,7 +62,7 @@ class ReportCard extends StatelessWidget {
   }
 }
 
-/// A one-of-N row of chips (chart measure, filters).
+/// A one-of-N segmented pill selector (chart measure, view toggles).
 class ChipPicker<T> extends StatelessWidget {
   const ChipPicker({
     super.key,
@@ -76,20 +76,83 @@ class ChipPicker<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (final e in options.entries)
-        ChoiceChip(
-          label: Text(e.value),
-          selected: e.key == selected,
-          showCheckmark: false,
-          visualDensity: VisualDensity.compact,
-          onSelected: (_) => onSelected(e.key),
+  Widget build(BuildContext context) {
+    final t = BillsTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: t.soft,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: t.border),
+      ),
+      child: Wrap(
+        spacing: 2,
+        runSpacing: 2,
+        children: [
+          for (final e in options.entries)
+            _SegmentedOption(
+              label: e.value,
+              selected: e.key == selected,
+              tokens: t,
+              onTap: () => onSelected(e.key),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentedOption extends StatelessWidget {
+  const _SegmentedOption({
+    required this.label,
+    required this.selected,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final BillsTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokens;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? t.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: t.isDark ? 0.25 : 0.06,
+                      ),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            style: t.body(
+              12,
+              weight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected ? t.ink : t.muted,
+            ),
+          ),
         ),
-    ],
-  );
+      ),
+    );
+  }
 }
 
 class SummaryBoxes extends StatelessWidget {

@@ -21,8 +21,7 @@ import 'widgets/z_report_slip_card.dart';
 enum _RegisterTab {
   opening('Opening & Mid-Shift', Icons.lock_open_rounded),
   closing('Closing & Handover', Icons.lock_clock_rounded),
-  reports('Opening / Closing Reports', Icons.assessment_rounded),
-  flow('Flow & Rollout', Icons.account_tree_rounded);
+  reports('Opening / Closing Reports', Icons.assessment_rounded);
 
   const _RegisterTab(this.label, this.icon);
   final String label;
@@ -411,7 +410,6 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                   onOpenRegisterTap: () =>
                       setState(() => _tab = _RegisterTab.opening),
                 ),
-                _RegisterTab.flow => _buildFlowTab(t),
               },
             ),
           ),
@@ -1469,127 +1467,6 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
               children: [leftCard, const SizedBox(height: 16), rightCard],
             );
           },
-        ),
-      ],
-    );
-  }
-
-  // ─── TAB 4: FLOW & ROLLOUT GUIDE ──────────────────────────────────────────
-  Widget _buildFlowTab(BillsTokens t) {
-    final steps = [
-      (
-        '1',
-        'Morning Opening',
-        'Auto-fills yesterday\'s retained cash (or Day-1 setup). Cashier confirms in 1 tap or counts notes.',
-        true,
-      ),
-      (
-        '2',
-        'Normal POS & Tables',
-        'POS Terminal, Quick Bill & Tables/KOT run identically. Cash, UPI & Card bills auto-sum into the shift.',
-        false,
-      ),
-      (
-        '3',
-        'Mid-Shift Cash In / Out',
-        'Record petty expenses (milk, ice), change top-ups, or safe drops without touching billing or GST totals.',
-        false,
-      ),
-      (
-        '4',
-        'Closing & Next-Day Bal',
-        'Count drawer cash, view variance, split Retained vs. Handover, and print 80mm Z-Report.',
-        false,
-      ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _BannerBox(
-          t: t,
-          bg: t.infoBg,
-          icon: Icons.lightbulb_outline_rounded,
-          iconColor: t.info,
-          title: 'Zero-Disruption Architecture',
-          body:
-              'Cash Register wraps around existing bills by date/time window. POS Terminal, Tables & KOT, Bills & History, and Raw Material Stock continue working untouched.',
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: t.cardDecoration(radius: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'End-to-End Daily Cafe Flow',
-                style: t.heading(15.5, weight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, c) {
-                  final cols = c.maxWidth >= 900
-                      ? 4
-                      : c.maxWidth >= 560
-                          ? 2
-                          : 1;
-                  final w = (c.maxWidth - 12 * (cols - 1)) / cols;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final s in steps)
-                        Container(
-                          width: w,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: s.$4 ? t.tint : t.soft,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: s.$4 ? t.brand : t.border,
-                              width: s.$4 ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 24,
-                                height: 24,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: t.brand,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  s.$1,
-                                  style: t.body(
-                                    12,
-                                    weight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                s.$2,
-                                style: t.body(13.5, weight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                s.$3,
-                                style: t.body(12, color: t.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
         ),
       ],
     );

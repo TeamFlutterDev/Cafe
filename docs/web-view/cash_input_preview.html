@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Cash Input Field Fix Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --surface-soft: #F2EEE8;
+      --border: #E0D5C8;
+      --border-strong: #D4C8B8;
+
+      --ink: #1C1C1E;
+      --ink-muted: #6E6E73;
+      --ink-subtle: #9A9893;
+
+      --brand: #E65100;
+      --brand-soft: rgba(230, 81, 0, 0.12);
+
+      --success: #16A34A;
+      --success-bg: rgba(52, 199, 89, 0.14);
+      --danger: #DC2626;
+      --danger-bg: rgba(255, 59, 48, 0.14);
+
+      --shadow-sm: 0 4px 12px -2px rgba(28, 25, 23, 0.07);
+      --shadow-md: 0 12px 28px -6px rgba(28, 25, 23, 0.12);
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-soft: #2A2A3E;
+      --border: #333350;
+      --border-strong: #46466B;
+
+      --ink: #F5F5F5;
+      --ink-muted: #B0B0C0;
+      --ink-subtle: #787890;
+
+      --brand: #FF8F00;
+      --brand-soft: rgba(255, 143, 0, 0.16);
+
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+
+      --shadow-sm: 0 4px 14px -2px rgba(0, 0, 0, 0.45);
+      --shadow-md: 0 14px 32px -6px rgba(0, 0, 0, 0.6);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font-family: inherit; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+    /* Top Preview Bar */
+    .preview-bar {
+      background: #121110;
+      color: #F5F5F4;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #292524;
+    }
+    .pv-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pv-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .pv-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .pv-group {
+      display: inline-flex;
+      background: #1C1917;
+      border: 1px solid #292524;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .pv-btn {
+      border: none;
+      background: transparent;
+      color: #A8A29E;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #E65100; color: #FFF; }
+
+    /* Stage */
+    .stage {
+      flex: 1;
+      padding: 28px 20px 44px;
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .intro {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .intro h1 {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .intro p {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+      align-items: start;
+      justify-items: center;
+    }
+
+    .panel-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .panel-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+    .panel-badge.before { color: var(--danger); }
+    .panel-badge.after { color: var(--success); }
+
+    /* Simulated PosOrderDrawer Shell */
+    .drawer-mock {
+      width: 404px;
+      max-width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      transition: width 0.2s ease;
+    }
+    .drawer-mock.w-tablet { width: 376px; }
+    .drawer-mock.w-mobile { width: 340px; }
+
+    .drawer-cart-preview {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      border-bottom: 1px solid transparent;
+    }
+    .mini-cart-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .mini-cart-item small {
+      color: var(--ink-muted);
+      font-weight: 500;
+      margin-left: 6px;
+    }
+
+    /* Footer matching PosOrderDrawer._buildFooter */
+    .dr-foot {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 12px 14px 20px;
+      box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .totals-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .t-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+    .t-line .val {
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+    .t-grand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .t-grand .lbl {
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .t-grand .val {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--brand);
+    }
+
+    /* ── BEFORE (Current Cramped Single Row) ── */
+    .cash-helper-old {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cash-helper-old-scroll {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .cash-helper-old-scroll::-webkit-scrollbar { display: none; }
+    .chip-old {
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip-old.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFF;
+    }
+    .input-old {
+      width: 68px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 700;
+      outline: none;
+    }
+    .input-old:focus { border-color: var(--brand); }
+    .pill-old {
+      padding: 4px 7px;
+      border-radius: 7px;
+      background: var(--success-bg);
+      color: var(--success);
+      font-size: 10.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pill-old.short {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    /* ── AFTER (High-Visibility Full-Width Cash Input) ── */
+    .cash-helper-new {
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .cash-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cash-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .pill-new {
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: var(--success-bg);
+      color: var(--success);
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pill-new.neutral {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .pill-new.short {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .cash-input-wrap {
+      width: 100%;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 2px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 0 10px 0 14px;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cash-input-wrap:focus-within {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3.5px var(--brand-soft);
+    }
+    .cash-prefix {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--brand);
+      user-select: none;
+      line-height: 1;
+    }
+    .input-new {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      outline: none;
+    }
+    .input-new::placeholder {
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-subtle);
+      letter-spacing: 0;
+    }
+    /* Remove number input spinner arrows for clean POS look */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+
+    .clear-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: none;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .clear-btn:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .clear-btn[hidden] { display: none; }
+
+    .cash-chips-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .chip-new {
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s ease;
+    }
+    .chip-new:hover {
+      border-color: var(--brand);
+    }
+    .chip-new.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFF;
+    }
+    .cash-actions-row {
+      display: flex;
+      gap: 7px;
+      margin-top: 2px;
+    }
+    .cash-cancel-btn {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cash-confirm-btn {
+      flex: 1;
+      height: 44px;
+      border: none;
+      border-radius: 11px;
+      background: #16A34A;
+      color: #FFF;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .cash-confirm-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .toast-note {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--success);
+      background: var(--success-bg);
+      border-radius: 8px;
+      padding: 6px 10px;
+      text-align: center;
+    }
+
+    /* Payment Buttons */
+    .pay-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .hold-btn {
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .pay-btn {
+      flex: 1;
+      height: 44px;
+      border: none;
+      border-radius: 11px;
+      color: #FFF;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pay-btn.kot { flex: 2; background: var(--brand); }
+    .pay-btn.cash { background: #16A34A; }
+    .pay-btn.upi { background: #2563EB; }
+    .pay-btn.card { background: #D97706; }
+
+    .notes-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+    .notes-card strong { color: var(--ink); }
+    .notes-card ul { padding-left: 18px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+  <div class="preview-bar">
+    <div class="pv-title">
+      <span class="pv-dot"></span>
+      <span>Cash Enter TextField Fix — HTML Preview</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-group" id="themeGroup">
+        <button class="pv-btn active" onclick="setTheme('light', this)">Light</button>
+        <button class="pv-btn" onclick="setTheme('dark', this)">Dark</button>
+      </div>
+      <div class="pv-group" id="widthGroup">
+        <button class="pv-btn active" onclick="setWidth('desktop', this)">Desktop (404px)</button>
+        <button class="pv-btn" onclick="setWidth('tablet', this)">Tablet (376px)</button>
+        <button class="pv-btn" onclick="setWidth('mobile', this)">Mobile (340px)</button>
+      </div>
+      <div class="pv-group" id="totalGroup">
+        <button class="pv-btn active" onclick="setTotal(1680, this)">₹1680</button>
+        <button class="pv-btn" onclick="setTotal(425, this)">₹425</button>
+        <button class="pv-btn" onclick="setTotal(890, this)">₹890</button>
+        <button class="pv-btn" onclick="setTotal(2450, this)">₹2450</button>
+      </div>
+      <div class="pv-group" id="modeGroup">
+        <button class="pv-btn active" onclick="setMode('takeaway', this)">Takeaway</button>
+        <button class="pv-btn" onclick="setMode('dinein', this)">Dine-In</button>
+      </div>
+      <div class="pv-group" id="cashOpenGroup">
+        <button class="pv-btn active" onclick="setCashOpen(false, this)">Default (Cash Hidden)</button>
+        <button class="pv-btn" onclick="setCashOpen(true, this)">Cash Clicked (Open)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="intro">
+      <div>
+        <h1>PosOrderDrawer — Cash Input Only on Click</h1>
+        <p>Click <strong>💵 Cash</strong> (or <strong>💵 Bill</strong>) in the After card to open the big cash input. UPI / Card never show it.</p>
+      </div>
+    </div>
+
+    <div class="compare-grid">
+      <!-- BEFORE -->
+      <div class="panel-wrap">
+        <div class="panel-badge before">Before (Current: 68 × 26 px cramped)</div>
+        <div class="drawer-mock" id="drawerBefore">
+          <div class="drawer-cart-preview">
+            <div class="mini-cart-item">
+              <span>2 × Masala Dosa <small>₹140</small></span>
+              <span class="mono">₹280</span>
+            </div>
+            <div class="mini-cart-item">
+              <span>4 × Paneer Tikka Thali <small>₹350</small></span>
+              <span class="mono">₹1400</span>
+            </div>
+          </div>
+          <div class="dr-foot" id="footBefore"></div>
+        </div>
+      </div>
+
+      <!-- AFTER -->
+      <div class="panel-wrap">
+        <div class="panel-badge after">After (Proposed: Shown ONLY when Cash is clicked)</div>
+        <div class="drawer-mock" id="drawerAfter">
+          <div class="drawer-cart-preview">
+            <div class="mini-cart-item">
+              <span>2 × Masala Dosa <small>₹140</small></span>
+              <span class="mono">₹280</span>
+            </div>
+            <div class="mini-cart-item">
+              <span>4 × Paneer Tikka Thali <small>₹350</small></span>
+              <span class="mono">₹1400</span>
+            </div>
+          </div>
+          <div class="dr-foot" id="footAfter"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes-card">
+      <strong>Proposed Behavior (<code>pos_order_drawer.dart</code>):</strong>
+      <ul>
+        <li><strong>Hidden by Default:</strong> No cash field clutters the footer when paying by <strong>UPI</strong>, <strong>Card</strong>, or <strong>Send KOT</strong>.</li>
+        <li><strong>Opens Only When Clicking <code>Cash</code> (or <code>Bill</code>):</strong> Tapping <code>💵 Cash</code> reveals the large <code>100% width × 52px</code> cash input (<code>22px</code> bold digits) + live <code>Return / Short</code> badge + 3 equal quick-cash chips + <code>Confirm Cash</code> / <code>Cancel</code>.</li>
+        <li><strong>Fast Exact-Cash Flow:</strong> Even if the cashier leaves the box empty or picks <code>Exact</code>, tapping <code>Confirm Cash</code> settles immediately; if they enter a note like <code>₹2000</code>, they immediately see the return amount in large text.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      total: 1680,
+      cashText: "1700",
+      mode: "takeaway",
+      width: "desktop",
+      cashOpen: false,
+      feedback: "",
+    };
+
+    function quickCashSuggestions(total) {
+      const exact = Math.ceil(total);
+      const set = new Set([exact]);
+      const next100 = Math.floor((exact + 99) / 100) * 100;
+      if (next100 > exact) set.add(next100);
+      for (const note of [100, 200, 500, 1000, 2000]) {
+        if (note >= exact) set.add(note);
+      }
+      return Array.from(set).sort((a, b) => a - b).slice(0, 3);
+    }
+
+    function computeChange(total, text) {
+      const trimmed = text.trim();
+      const val = Number(trimmed);
+      if (!trimmed || Number.isNaN(val)) {
+        return { text: "Change ₹0", cls: "neutral" };
+      }
+      const diff = val - total;
+      if (diff >= 0) {
+        return { text: `Return ₹${Math.round(diff)}`, cls: "ok" };
+      }
+      return { text: `Short ₹${Math.round(Math.abs(diff))}`, cls: "short" };
+    }
+
+    function totalsHtml(total) {
+      const subtotal = (total / 1.05).toFixed(2);
+      const halfTax = ((total - total / 1.05) / 2).toFixed(2);
+      return `
+        <div class="totals-box">
+          <div class="t-line"><span>Subtotal (6 items)</span><span class="val mono">₹${subtotal}</span></div>
+          <div class="t-line"><span>CGST</span><span class="val mono">₹${halfTax}</span></div>
+          <div class="t-line"><span>SGST</span><span class="val mono">₹${halfTax}</span></div>
+          <div class="divider"></div>
+          <div class="t-grand">
+            <span class="lbl">Payable Total</span>
+            <span class="val mono">₹${total}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function payButtonsHtml(interactiveAfter = false) {
+      const cashClick = interactiveAfter ? `onclick="openCashPanel()"` : "";
+      const upiClick = interactiveAfter ? `onclick="instantPay('UPI')"` : "";
+      const cardClick = interactiveAfter ? `onclick="instantPay('CARD')"` : "";
+      const kotClick = interactiveAfter ? `onclick="instantPay('KOT')"` : "";
+      if (state.mode === "dinein") {
+        return `
+          <div class="pay-row">
+            <button class="hold-btn">⏸ Hold</button>
+            <button class="pay-btn kot" ${kotClick}>🍳 Send KOT (T-04)</button>
+            <button class="pay-btn cash" ${cashClick}>💵 Bill</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="pay-row">
+          <button class="hold-btn">⏸ Hold</button>
+          <button class="pay-btn cash" ${cashClick}>💵 Cash</button>
+          <button class="pay-btn upi" ${upiClick}>📱 UPI</button>
+          <button class="pay-btn card" ${cardClick}>💳 Card</button>
+        </div>
+      `;
+    }
+
+    function renderBefore() {
+      const chips = quickCashSuggestions(state.total);
+      const tendered = state.cashText.trim() ? Number(state.cashText) : null;
+      const ch = computeChange(state.total, state.cashText);
+
+      const foot = document.getElementById("footBefore");
+      foot.innerHTML = `
+        ${totalsHtml(state.total)}
+        <div class="cash-helper-old">
+          <div class="cash-helper-old-scroll">
+            ${chips.map(amt => `
+              <button class="chip-old ${tendered === amt ? "active" : ""}" onclick="pickAmt(${amt})">
+                ${amt === state.total ? `Exact ₹${amt}` : `₹${amt}`}
+              </button>
+            `).join("")}
+            <input id="inpBefore" class="input-old mono" type="number" step="any" placeholder="Cash ₹" value="${state.cashText}" />
+          </div>
+          <span id="pillBefore" class="pill-old ${ch.cls === "short" ? "short" : ""}">${ch.text}</span>
+        </div>
+        ${payButtonsHtml()}
+      `;
+
+      const inp = document.getElementById("inpBefore");
+      inp.addEventListener("input", (e) => {
+        state.cashText = e.target.value;
+        syncInputs("before");
+      });
+    }
+
+    function renderAfter() {
+      const chips = quickCashSuggestions(state.total);
+      const tendered = state.cashText.trim() ? Number(state.cashText) : null;
+      const ch = computeChange(state.total, state.cashText);
+      const pillClass = ch.cls === "short" ? "short" : (ch.cls === "neutral" ? "neutral" : "");
+      const isShort = tendered !== null && !Number.isNaN(tendered) && tendered < state.total;
+
+      const foot = document.getElementById("footAfter");
+      if (!state.cashOpen) {
+        foot.innerHTML = `
+          ${totalsHtml(state.total)}
+          ${state.feedback ? `<div class="toast-note">${state.feedback}</div>` : ""}
+          ${payButtonsHtml(true)}
+        `;
+        return;
+      }
+
+      foot.innerHTML = `
+        ${totalsHtml(state.total)}
+        <div class="cash-helper-new">
+          <div class="cash-header-row">
+            <span class="cash-label">Cash Received</span>
+            <span id="pillAfter" class="pill-new ${pillClass}">${ch.text}</span>
+          </div>
+          <div class="cash-input-wrap">
+            <span class="cash-prefix">₹</span>
+            <input id="inpAfter" class="input-new mono" type="number" step="any" placeholder="Enter cash (or tap Exact)" value="${state.cashText}" />
+            <button id="clearAfter" class="clear-btn" title="Clear" ${state.cashText ? "" : "hidden"} onclick="pickAmt('')">✕</button>
+          </div>
+          <div class="cash-chips-row">
+            ${chips.map(amt => `
+              <button class="chip-new ${tendered === amt ? "active" : ""}" onclick="pickAmt(${amt})">
+                ${amt === state.total ? `Exact ₹${amt}` : `₹${amt}`}
+              </button>
+            `).join("")}
+          </div>
+          <div class="cash-actions-row">
+            <button class="cash-cancel-btn" onclick="closeCashPanel()">Cancel</button>
+            <button id="confirmCashBtn" class="cash-confirm-btn" ${isShort ? "disabled" : ""} onclick="confirmCashPay()">
+              ✓ Confirm Cash (₹${state.total})
+            </button>
+          </div>
+        </div>
+      `;
+
+      const inp = document.getElementById("inpAfter");
+      inp.addEventListener("input", (e) => {
+        state.cashText = e.target.value;
+        syncInputs("after");
+      });
+    }
+
+    function syncInputs(source) {
+      const ch = computeChange(state.total, state.cashText);
+      const tendered = state.cashText.trim() ? Number(state.cashText) : null;
+
+      if (source !== "before") {
+        const inpB = document.getElementById("inpBefore");
+        if (inpB) inpB.value = state.cashText;
+      }
+      if (source !== "after") {
+        const inpA = document.getElementById("inpAfter");
+        if (inpA) inpA.value = state.cashText;
+      }
+
+      const clearBtn = document.getElementById("clearAfter");
+      if (clearBtn) clearBtn.hidden = !state.cashText.trim();
+
+      const pillB = document.getElementById("pillBefore");
+      if (pillB) {
+        pillB.textContent = ch.text;
+        pillB.className = `pill-old ${ch.cls === "short" ? "short" : ""}`;
+      }
+
+      const pillA = document.getElementById("pillAfter");
+      if (pillA) {
+        pillA.textContent = ch.text;
+        pillA.className = `pill-new ${ch.cls === "short" ? "short" : (ch.cls === "neutral" ? "neutral" : "")}`;
+      }
+
+      const confirmBtn = document.getElementById("confirmCashBtn");
+      if (confirmBtn) {
+        const isShort = tendered !== null && !Number.isNaN(tendered) && tendered < state.total;
+        confirmBtn.disabled = isShort;
+      }
+
+      // Sync active chip highlight without stealing focus
+      const chips = quickCashSuggestions(state.total);
+      document.querySelectorAll(".chip-old").forEach((el, idx) => {
+        el.classList.toggle("active", tendered === chips[idx]);
+      });
+      document.querySelectorAll(".chip-new").forEach((el, idx) => {
+        el.classList.toggle("active", tendered === chips[idx]);
+      });
+    }
+
+    function pickAmt(amt) {
+      state.cashText = String(amt);
+      renderAll();
+    }
+
+    function setActiveBtn(groupId, btn) {
+      document.querySelectorAll(`#${groupId} .pv-btn`).forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function setTheme(mode, btn) {
+      document.body.classList.toggle("dark", mode === "dark");
+      setActiveBtn("themeGroup", btn);
+    }
+
+    function setWidth(w, btn) {
+      state.width = w;
+      setActiveBtn("widthGroup", btn);
+      ["drawerBefore", "drawerAfter"].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove("w-tablet", "w-mobile");
+        if (w === "tablet") el.classList.add("w-tablet");
+        if (w === "mobile") el.classList.add("w-mobile");
+      });
+    }
+
+    function setTotal(val, btn) {
+      state.total = val;
+      const suggestions = quickCashSuggestions(val);
+      state.cashText = String(suggestions[1] ?? suggestions[0] ?? val);
+      setActiveBtn("totalGroup", btn);
+      renderAll();
+    }
+
+    function setMode(m, btn) {
+      state.mode = m;
+      setActiveBtn("modeGroup", btn);
+      renderAll();
+    }
+
+    function syncCashOpenGroup() {
+      const btns = document.querySelectorAll("#cashOpenGroup .pv-btn");
+      if (btns.length === 2) {
+        btns[0].classList.toggle("active", !state.cashOpen);
+        btns[1].classList.toggle("active", state.cashOpen);
+      }
+    }
+
+    function setCashOpen(open, btn) {
+      state.cashOpen = open;
+      state.feedback = "";
+      if (btn) setActiveBtn("cashOpenGroup", btn);
+      else syncCashOpenGroup();
+      renderAfter();
+      if (open) {
+        setTimeout(() => document.getElementById("inpAfter")?.focus(), 20);
+      }
+    }
+
+    function openCashPanel() {
+      state.cashText = "";
+      setCashOpen(true);
+    }
+
+    function closeCashPanel() {
+      setCashOpen(false);
+    }
+
+    function instantPay(mode) {
+      state.feedback = mode === "KOT"
+        ? "✓ KOT sent to kitchen (no cash box needed)"
+        : `✓ Paid ₹${state.total} via ${mode} (no cash box needed)`;
+      state.cashOpen = false;
+      syncCashOpenGroup();
+      renderAfter();
+    }
+
+    function confirmCashPay() {
+      const val = state.cashText.trim() ? Number(state.cashText) : state.total;
+      const ret = Math.max(0, Math.round(val - state.total));
+      state.feedback = ret > 0
+        ? `✓ Cash ₹${val} collected — Return ₹${ret}`
+        : `✓ Exact Cash ₹${state.total} collected`;
+      state.cashOpen = false;
+      syncCashOpenGroup();
+      renderAfter();
+    }
+
+    function renderAll() {
+      renderBefore();
+      renderAfter();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

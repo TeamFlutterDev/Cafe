@@ -414,6 +414,44 @@ class SelectedPosGroupNotifier extends Notifier<String?> {
   void select(String? groupId) => state = groupId;
 }
 
+// ─── POS GRID DENSITY (device preference) ────────────────
+// Remembers the user's Photo / Dense / Text choice across module switches
+// and app restarts so switching away from the POS terminal never resets it.
+final posGridDensityProvider =
+    NotifierProvider<PosGridDensityNotifier, PosGridDensity>(
+      PosGridDensityNotifier.new,
+    );
+
+class PosGridDensityNotifier extends Notifier<PosGridDensity> {
+  static const _key = 'pos_grid_density';
+  bool _changedLocally = false;
+
+  @override
+  PosGridDensity build() {
+    _load();
+    return PosGridDensity.photo;
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (!ref.mounted || _changedLocally || raw == null) return;
+    final parsed = PosGridDensity.values
+        .where((e) => e.name == raw)
+        .firstOrNull;
+    if (parsed != null && parsed != state) {
+      state = parsed;
+    }
+  }
+
+  Future<void> setDensity(PosGridDensity density) async {
+    _changedLocally = true;
+    state = density;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, density.name);
+  }
+}
+
 // ─── VARIANTS BY GROUP (lazy, POS-sellable only) ─────────
 // Lazy-loads the active+available selling items for a single group. Groups
 // already embed their variants via [itemGroupsProvider]; this is the

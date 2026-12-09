@@ -54,7 +54,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   String? _selectedGroupId; // null = All Items
   bool _groupView = true;
   PosDietFilter _dietFilter = PosDietFilter.all;
-  PosGridDensity _gridDensity = PosGridDensity.photo;
 
   // Desktop drawer state (auto-opens on first added item unless collapsed)
   bool _cartPanelCollapsed = false;
@@ -444,8 +443,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     final access = ref.watch(currentAccessProvider);
     final canDiscount = _canDiscountFor(access, settings);
     final companyImages = company?.showItemImages ?? true;
+    final gridDensity = ref.watch(posGridDensityProvider);
     final effectiveDensity = companyImages
-        ? _gridDensity
+        ? gridDensity
         : PosGridDensity.textOnly;
     final heldOrders = ref.watch(heldOrdersProvider);
     final tokenNumber = ref.watch(quickOrderTokenProvider);
@@ -820,11 +820,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               child: PosQuickControlsPopover(
                 isDark: isDark,
                 voiceAiEnabled: _isVoiceAIEnabled,
-                gridDensity: _gridDensity,
+                gridDensity: effectiveDensity,
                 pinDrawer: _pinDrawer,
                 companyAllowsImages: companyImages,
                 onToggleVoiceAi: (v) => setState(() => _isVoiceAIEnabled = v),
-                onSelectDensity: (d) => setState(() => _gridDensity = d),
+                onSelectDensity: (d) =>
+                    ref.read(posGridDensityProvider.notifier).setDensity(d),
                 onTogglePinDrawer: (v) {
                   setState(() {
                     _pinDrawer = v;
