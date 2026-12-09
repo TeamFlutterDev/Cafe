@@ -31,7 +31,16 @@ import '../../../../core/access/access_guard.dart';
 /// 5. Day-End Audit (Blind Mode)
 /// 6. Stock Ledger
 class StockSectionScreen extends ConsumerStatefulWidget {
-  const StockSectionScreen({super.key});
+  const StockSectionScreen({
+    super.key,
+    this.initialTabIndex = 0,
+    this.initialVariantId,
+    this.openRecipeVariantRequest,
+  });
+
+  final int initialTabIndex;
+  final String? initialVariantId;
+  final ValueNotifier<String?>? openRecipeVariantRequest;
 
   @override
   ConsumerState<StockSectionScreen> createState() => _StockSectionScreenState();
@@ -39,15 +48,19 @@ class StockSectionScreen extends ConsumerStatefulWidget {
 
 class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
   final ScrollController _bodyScrollCtrl = ScrollController();
-  int _tabIndex = 0;
+  late int _tabIndex = widget.initialTabIndex;
   String? _inspectedMatId;
   String? _grnPresetMatId;
   String? _wastePresetMatId;
-  String? _recipePresetVariantId;
+  late String? _recipePresetVariantId = widget.initialVariantId;
 
   @override
   void initState() {
     super.initState();
+    widget.openRecipeVariantRequest?.addListener(_onOpenRecipeRequested);
+    if (widget.openRecipeVariantRequest?.value != null) {
+      _consumeOpenRecipeRequest();
+    }
     // Orders and recipe edits elsewhere change this data while we're closed.
     final companyId = ref.read(authStateProvider).value?.companyId;
     // Deferred: providers can't be invalidated while the tree is building.
@@ -59,9 +72,39 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant StockSectionScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.openRecipeVariantRequest != widget.openRecipeVariantRequest) {
+      oldWidget.openRecipeVariantRequest?.removeListener(_onOpenRecipeRequested);
+      widget.openRecipeVariantRequest?.addListener(_onOpenRecipeRequested);
+      if (widget.openRecipeVariantRequest?.value != null) {
+        _consumeOpenRecipeRequest();
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    widget.openRecipeVariantRequest?.removeListener(_onOpenRecipeRequested);
     _bodyScrollCtrl.dispose();
     super.dispose();
+  }
+
+  void _onOpenRecipeRequested() {
+    if (!mounted || widget.openRecipeVariantRequest?.value == null) return;
+    setState(_consumeOpenRecipeRequest);
+  }
+
+  void _consumeOpenRecipeRequest() {
+    final req = widget.openRecipeVariantRequest;
+    final variantId = req?.value;
+    if (variantId == null) return;
+    req!.value = null;
+    _recipePresetVariantId = variantId;
+    _tabIndex = 2;
+    if (_bodyScrollCtrl.hasClients) {
+      _bodyScrollCtrl.jumpTo(0);
+    }
   }
 
   void _selectTab(int idx) {

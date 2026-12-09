@@ -1,23 +1,23 @@
-/// Sync & Offline queue UI:
-/// - `showSyncQueueDialog`: compact modal opened from the top-bar status pill
-///   so cashiers never leave their active POS / Tables screen.
-/// - `SyncScreen`: full-screen wrapper used when opened from the sidebar.
-///
-/// Shows Waiting items, all Failed items with Retry, Success items from the
-/// last 10 minutes only, and registered Devices inside a bounded tabbed view
-/// without excessive scrolling.
+/// Sync & Offline screen matching `docs/web-view/sync_offline_preview.html`.
+/// Uses the unified [AdminPageHeader] + [AdminTokens] styling of Store & Admin
+/// modules, shows live connection & outbox KPIs, grouped waiting queue,
+/// failed-item recovery with Retry, connected devices, and offline rules.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/local/app_bootstrap.dart';
 import '../../core/local/offline_sync_models.dart';
 import '../../core/local/sync_engine.dart';
 import '../../core/utils/api_helper.dart';
-import '../../core/widgets/shell_menu_button.dart';
+import '../admin/presentation/widgets/admin_ui.dart';
 import 'sync_widgets.dart';
 
-/// Opens the Sync & Queue modal dialog over the current screen.
+enum _QueueFilter { all, waiting, failed }
+
+/// Opens the Sync & Offline modal dialog over the current screen
+/// so cashiers do not leave their active POS / Tables screen.
 Future<void> showSyncQueueDialog(
   BuildContext context, {
   SyncEngine? engine,
@@ -28,11 +28,10 @@ Future<void> showSyncQueueDialog(
     builder: (dialogContext) {
       final size = MediaQuery.sizeOf(dialogContext);
       final isCompact = size.width < 600;
-      final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
-      final bg = isDark ? const Color(0xFF1A1816) : const Color(0xFFFBF9F6);
+      final t = AdminTokens.of(dialogContext);
 
       return Dialog(
-        backgroundColor: bg,
+        backgroundColor: t.bg,
         surfaceTintColor: Colors.transparent,
         insetPadding: EdgeInsets.symmetric(
           horizontal: isCompact ? 12 : 28,
@@ -44,10 +43,10 @@ Future<void> showSyncQueueDialog(
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: 740,
-            maxHeight: (size.height * 0.84).clamp(420.0, 660.0),
+            maxWidth: 1080,
+            maxHeight: (size.height * 0.88).clamp(440.0, 760.0),
           ),
-          child: SyncQueuePanel(
+          child: SyncScreen(
             engine: engine,
             onClose: () => Navigator.of(dialogContext).pop(),
           ),
@@ -57,69 +56,25 @@ Future<void> showSyncQueueDialog(
   );
 }
 
-class SyncScreen extends StatelessWidget {
-  const SyncScreen({super.key, this.engine});
-
-  final SyncEngine? engine;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF141312) : const Color(0xFFF6F3EF);
-
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        leading: Navigator.of(context).canPop()
-            ? null
-            : const ShellMenuButton(),
-        title: const Text(
-          'Sync & Offline',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Material(
-                color: isDark ? const Color(0xFF1A1816) : Colors.white,
-                child: SyncQueuePanel(engine: engine),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _SyncTab { waiting, failed, success, devices }
-
-class SyncQueuePanel extends StatefulWidget {
-  const SyncQueuePanel({
-    super.key,
-    this.engine,
-    this.onClose,
-  });
+class SyncScreen extends StatefulWidget {
+  const SyncScreen({super.key, this.engine, this.onClose});
 
   final SyncEngine? engine;
   final VoidCallback? onClose;
 
   @override
-  State<SyncQueuePanel> createState() => _SyncQueuePanelState();
+  State<SyncScreen> createState() => _SyncScreenState();
 }
 
-class _SyncQueuePanelState extends State<SyncQueuePanel> {
+class _SyncScreenState extends State<SyncScreen> {
   SyncEngine? get _engine => widget.engine ?? activeSyncEngine;
   bool _syncRequested = false;
   final Set<String> _retryingIds = <String>{};
-  _SyncTab? _selectedTab;
+  _QueueFilter _filter = _QueueFilter.all;
+  bool _grouped = true;
+  final Set<String> _expandedGroups = <String>{};
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -127,14 +82,10 @@ class _SyncQueuePanelState extends State<SyncQueuePanel> {
     _engine?.refreshSnapshot();
   }
 
-  _SyncTab _resolveTab(SyncSnapshot snap) {
-    if (_selectedTab != null) return _selectedTab!;
-    if (snap.failedCount > 0 && snap.waitingCount == 0) {
-      return _SyncTab.failed;
-    }
-    if (snap.waitingCount > 0) return _SyncTab.waiting;
-    if (snap.recentSyncedCount > 0) return _SyncTab.success;
-    return _SyncTab.waiting;
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _syncNow() async {
@@ -191,7 +142,7 @@ class _SyncQueuePanelState extends State<SyncQueuePanel> {
       } else if (stillFailed) {
         AppFeedback.error(
           context,
-          'Retry failed — check the error reason below.',
+          'Retry failed — check the error reason in the queue.',
         );
       } else {
         AppFeedback.success(context, 'Retried queued item.');
@@ -203,812 +154,716 @@ class _SyncQueuePanelState extends State<SyncQueuePanel> {
     }
   }
 
-  void _showRulesDialog() {
-    const rules = [
-      'Synced: nothing waiting.',
-      'N waiting: saved on this device, will send automatically (every 30–60 s, after each KOT/bill, when Wi-Fi returns).',
-      'Success (10m): shows items synced in the last 10 minutes only.',
-      'Failed: never deleted automatically; fix the issue and tap Retry.',
-      'Offline: orders and bills still work; data stays safe on this device.',
-    ];
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Sync Rules',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+  Future<void> _retryAllFailed(SyncSnapshot snap) async {
+    for (final item in snap.failedItems) {
+      if (!mounted) return;
+      await _retryFailed(item.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    final engine = _engine;
+    if (engine == null) {
+      return Scaffold(
+        backgroundColor: t.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AdminPageHeader(
+                  eyebrow: 'STORE & ADMIN • LOCAL SYNC',
+                  title: 'Sync & Offline',
+                  subtitle:
+                      'Outbox queue, failed item recovery, connected terminals & offline safety rules.',
+                  actions: [
+                    if (widget.onClose != null)
+                      AdminButton(
+                        label: 'Close',
+                        icon: Icons.close_rounded,
+                        onPressed: widget.onClose,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                AdminCard(
+                  child: Text(
+                    'Sync is available in Local server mode.',
+                    style: GoogleFonts.inter(fontSize: 14, color: t.muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final r in rules)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('•  '),
-                      Expanded(
-                        child: Text(
-                          r,
-                          style: const TextStyle(fontSize: 13, height: 1.4),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        bottom: false,
+        child: ValueListenableBuilder<SyncSnapshot>(
+          valueListenable: engine.status,
+          builder: (context, snap, _) {
+            return LayoutBuilder(
+              builder: (context, c) {
+                final isWide = c.maxWidth >= 980;
+                final pad = c.maxWidth >= 600 ? 32.0 : 16.0;
+                final busy = _syncRequested || snap.syncing;
+
+                return RefreshIndicator(
+                  onRefresh: _syncNow,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      pad,
+                      24,
+                      pad,
+                      32 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AdminPageHeader(
+                          eyebrow: 'STORE & ADMIN • LOCAL SYNC',
+                          title: 'Sync & Offline',
+                          subtitle:
+                              'Outbox queue, failed item recovery, connected terminals & offline safety rules.',
+                          statusBadge: SyncStatusPill(snapshot: snap),
+                          actions: [
+                            AdminButton(
+                              label: 'Refresh',
+                              icon: Icons.refresh_rounded,
+                              onPressed: busy
+                                  ? null
+                                  : () => engine.refreshSnapshot(),
+                            ),
+                            if (snap.failedCount > 0)
+                              AdminButton(
+                                label: 'Retry failed (${snap.failedCount})',
+                                icon: Icons.replay_rounded,
+                                onPressed: busy
+                                    ? null
+                                    : () => _retryAllFailed(snap),
+                              ),
+                            AdminButton(
+                              label: snap.syncing ? 'Syncing…' : 'Sync now',
+                              icon: Icons.sync_rounded,
+                              primary: true,
+                              loading: busy,
+                              onPressed: busy ? null : _syncNow,
+                            ),
+                            if (widget.onClose != null)
+                              AdminButton(
+                                label: 'Close',
+                                icon: Icons.close_rounded,
+                                onPressed: widget.onClose,
+                              ),
+                          ],
                         ),
+                        if (snap.isOffline) ...[
+                          const SizedBox(height: 16),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: const OfflineNoticeBanner(
+                              kind: OfflineBannerKind.error,
+                              message:
+                                  'Offline — orders and bills still work and are saved on this device. Table status may be out of date.',
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        _KpiGrid(
+                          snap: snap,
+                          deviceCode: engine.store.effectiveDeviceCode,
+                          isWide: isWide,
+                        ),
+                        const SizedBox(height: 18),
+                        if (isWide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _buildQueueCard(t, snap),
+                                    const SizedBox(height: 16),
+                                    DevicesTableCard(devices: snap.devices),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 18),
+                              SizedBox(
+                                width: 330,
+                                child: _SideColumn(engine: engine, snap: snap),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildQueueCard(t, snap),
+                          const SizedBox(height: 16),
+                          DevicesTableCard(devices: snap.devices),
+                          const SizedBox(height: 16),
+                          _SideColumn(engine: engine, snap: snap),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQueueCard(AdminTokens t, SyncSnapshot snap) {
+    final q = _query.trim().toLowerCase();
+    bool matches(SyncOutboxItem item) =>
+        q.isEmpty ||
+        '${item.entityType} ${item.displayNumber} ${item.details} ${item.lastError ?? ''}'
+            .toLowerCase()
+            .contains(q);
+
+    final pending = snap.pendingItems.where(matches).toList();
+    final failed = snap.failedItems.where(matches).toList();
+    final showFailed =
+        _filter == _QueueFilter.failed ||
+        (_filter == _QueueFilter.all && snap.failedItems.isNotEmpty);
+    final showWaiting =
+        _filter == _QueueFilter.waiting || _filter == _QueueFilter.all;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: t.subtle,
+              border: Border(bottom: BorderSide(color: t.border)),
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _QueueFilterBar(
+                  filter: _filter,
+                  waitingCount: snap.waitingCount,
+                  failedCount: snap.failedCount,
+                  onChanged: (next) => setState(() => _filter = next),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 190,
+                      height: 36,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (v) => setState(() => _query = v),
+                        style: GoogleFonts.inter(fontSize: 12.5, color: t.text),
+                        decoration: InputDecoration(
+                          hintText: 'Search KOT, bill, details…',
+                          hintStyle: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: t.muted,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 16,
+                            color: t.muted,
+                          ),
+                          filled: true,
+                          fillColor: t.surface,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(9),
+                            borderSide: BorderSide(color: t.inputBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(9),
+                            borderSide: const BorderSide(
+                              color: AdminTokens.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (showWaiting)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: () => setState(() => _grouped = !_grouped),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 11),
+                          decoration: BoxDecoration(
+                            color: _grouped ? t.accentTint : t.surface,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: _grouped
+                                  ? AdminTokens.primary.withValues(alpha: 0.4)
+                                  : t.inputBorder,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.layers_outlined,
+                                size: 15,
+                                color: _grouped ? t.accentText : t.muted,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Group by KOT/Bill',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _grouped ? t.accentText : t.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showFailed) ...[
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('Failed', style: adminHeadingStyle(t, size: 15.5)),
+                      Text(
+                        '— never deleted; fix and retry',
+                        style: GoogleFonts.inter(fontSize: 12, color: t.muted),
                       ),
                     ],
                   ),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Got it'),
+                  const SizedBox(height: 10),
+                  if (failed.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        q.isEmpty
+                            ? 'No failed items.'
+                            : 'No failed items match "$q".',
+                        style: GoogleFonts.inter(fontSize: 13, color: t.muted),
+                      ),
+                    )
+                  else
+                    for (final item in failed) ...[
+                      _FailedItemCard(
+                        item: item,
+                        retrying: _retryingIds.contains(item.id),
+                        onRetry: () => _retryFailed(item.id),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  if (showWaiting) ...[
+                    const SizedBox(height: 8),
+                    Divider(height: 1, color: t.border),
+                    const SizedBox(height: 16),
+                  ],
+                ],
+                if (showWaiting) ...[
+                  Text(
+                    'Waiting to send',
+                    style: adminHeadingStyle(t, size: 15.5),
+                  ),
+                  const SizedBox(height: 10),
+                  if (pending.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 22,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.subtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: Color(0xFF166534),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              q.isEmpty
+                                  ? 'Nothing waiting — everything is on the server.'
+                                  : 'No waiting items match "$q".',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: t.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_grouped)
+                    ..._buildGroupedWaiting(t, pending)
+                  else
+                    for (final item in pending) ...[
+                      _WaitingSingleCard(item: item),
+                      const SizedBox(height: 8),
+                    ],
+                ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  List<Widget> _buildGroupedWaiting(
+    AdminTokens t,
+    List<SyncOutboxItem> pending,
+  ) {
+    final groups = <String, List<SyncOutboxItem>>{};
+    for (final item in pending) {
+      final key = '${item.entityType}::${item.displayNumber}';
+      groups.putIfAbsent(key, () => []).add(item);
+    }
+    return [
+      for (final entry in groups.entries) ...[
+        if (entry.value.length == 1)
+          _WaitingSingleCard(item: entry.value.first)
+        else
+          _WaitingGroupCard(
+            groupKey: entry.key,
+            items: entry.value,
+            expanded: _expandedGroups.contains(entry.key),
+            onToggle: () => setState(() {
+              if (_expandedGroups.contains(entry.key)) {
+                _expandedGroups.remove(entry.key);
+              } else {
+                _expandedGroups.add(entry.key);
+              }
+            }),
+          ),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+}
+
+class _KpiGrid extends StatelessWidget {
+  const _KpiGrid({
+    required this.snap,
+    required this.deviceCode,
+    required this.isWide,
+  });
+
+  final SyncSnapshot snap;
+  final String deviceCode;
+  final bool isWide;
+
   @override
   Widget build(BuildContext context) {
-    final engine = _engine;
-    if (engine == null) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Sync is available in Local server mode.'),
-        ),
+    final t = AdminTokens.of(context);
+    final dbHost = activeLocalDb?.config.host;
+    final (connValue, connColor, connSub) = snap.schemaMismatch
+        ? (
+            'Update app',
+            AdminTokens.danger,
+            'Server database uses a newer schema',
+          )
+        : snap.isOffline
+        ? ('Offline', AdminTokens.danger, 'Saving locally on $deviceCode')
+        : (
+            'Connected',
+            AdminTokens.success,
+            dbHost != null ? 'LAN MySQL · $dbHost' : 'LAN server reachable',
+          );
+
+    final uniqueOrders = {
+      for (final p in snap.pendingItems) '${p.entityType}::${p.displayNumber}',
+    }.length;
+
+    final cards = [
+      _KpiCard(
+        label: 'SERVER CONNECTION',
+        value: connValue,
+        valueColor: connColor,
+        sub: connSub,
+      ),
+      _KpiCard(
+        label: 'LAST SYNCED',
+        value:
+            '${formatRelativeSyncTime(snap.lastPushAt)} / ${formatRelativeSyncTime(snap.lastPullAt)}',
+        valueColor: t.text,
+        sub:
+            'Sent ${formatRelativeSyncTime(snap.lastPushAt)} · Received ${formatRelativeSyncTime(snap.lastPullAt)}',
+      ),
+      _KpiCard(
+        label: 'WAITING TO SEND',
+        value: '${snap.waitingCount} item${snap.waitingCount == 1 ? '' : 's'}',
+        valueColor: snap.waitingCount > 0
+            ? const Color(0xFFB45309)
+            : AdminTokens.success,
+        sub: snap.waitingCount == 0
+            ? 'Everything sent to server'
+            : '$uniqueOrders grouped entry${uniqueOrders == 1 ? '' : 's'} on $deviceCode',
+      ),
+      _KpiCard(
+        label: 'NEEDS ATTENTION',
+        value: '${snap.failedCount} failed',
+        valueColor: snap.failedCount > 0
+            ? AdminTokens.danger
+            : AdminTokens.success,
+        sub: snap.failedCount > 0
+            ? 'Never deleted — fix & retry'
+            : 'Zero sync errors',
+        alert: snap.failedCount > 0,
+      ),
+    ];
+
+    if (isWide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < cards.length; i++) ...[
+            Expanded(child: cards[i]),
+            if (i != cards.length - 1) const SizedBox(width: 14),
+          ],
+        ],
       );
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final border = isDark ? const Color(0xFF2D2B28) : const Color(0xFFE7E2DC);
-    final muted = isDark ? const Color(0xFFA8A29E) : const Color(0xFF78716C);
-
-    return ValueListenableBuilder<SyncSnapshot>(
-      valueListenable: engine.status,
-      builder: (context, snap, _) {
-        final tab = _resolveTab(snap);
-        final v = syncStatusVisual(snap);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Header ───────────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 14, 12),
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final compactHeader = c.maxWidth < 460;
-                  final titleGroup = Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: v.bg,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          snap.isOffline
-                              ? Icons.wifi_off_rounded
-                              : snap.failedCount > 0
-                                  ? Icons.error_outline_rounded
-                                  : Icons.sync_rounded,
-                          color: v.fg,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                const Text(
-                                  'Sync & Queue',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: v.bg,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    v.label,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: v.fg,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Sent ${formatRelativeSyncTime(snap.lastPushAt)} · '
-                              'Received ${formatRelativeSyncTime(snap.lastPullAt)}',
-                              style: TextStyle(fontSize: 12, color: muted),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-
-                  final actions = Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FilledButton.icon(
-                        onPressed:
-                            (_syncRequested || snap.syncing) ? null : _syncNow,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFEA580C),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        icon: snap.syncing
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.sync_rounded, size: 17),
-                        label: Text(snap.syncing ? 'Syncing…' : 'Sync now'),
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        onPressed: _showRulesDialog,
-                        tooltip: 'Sync rules',
-                        icon: Icon(
-                          Icons.help_outline_rounded,
-                          size: 20,
-                          color: muted,
-                        ),
-                      ),
-                      if (widget.onClose != null)
-                        IconButton(
-                          onPressed: widget.onClose,
-                          tooltip: 'Close',
-                          icon: Icon(Icons.close_rounded, size: 20, color: muted),
-                        ),
-                    ],
-                  );
-
-                  if (compactHeader) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: titleGroup),
-                            if (widget.onClose != null)
-                              IconButton(
-                                onPressed: widget.onClose,
-                                tooltip: 'Close',
-                                icon: Icon(
-                                  Icons.close_rounded,
-                                  size: 20,
-                                  color: muted,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            FilledButton.icon(
-                              onPressed: (_syncRequested || snap.syncing)
-                                  ? null
-                                  : _syncNow,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFEA580C),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              icon: snap.syncing
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.sync_rounded, size: 17),
-                              label: Text(
-                                snap.syncing ? 'Syncing…' : 'Sync now',
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              onPressed: _showRulesDialog,
-                              tooltip: 'Sync rules',
-                              icon: Icon(
-                                Icons.help_outline_rounded,
-                                size: 20,
-                                color: muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      Expanded(child: titleGroup),
-                      const SizedBox(width: 12),
-                      actions,
-                    ],
-                  );
-                },
-              ),
-            ),
-            if (snap.isOffline)
-              const OfflineNoticeBanner(
-                kind: OfflineBannerKind.error,
-                message:
-                    'Offline — orders and bills still work and are saved on this device.',
-              ),
-            if (snap.schemaMismatch)
-              const OfflineNoticeBanner(
-                kind: OfflineBannerKind.error,
-                icon: Icons.system_update_rounded,
-                message:
-                    'Update app — server schema version is newer than this app.',
-              ),
-            // ── Segmented Tabs ───────────────────────────────────────────────
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: border),
-                  bottom: BorderSide(color: border),
-                ),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _SyncTabChip(
-                      label: 'Waiting',
-                      count: snap.waitingCount,
-                      selected: tab == _SyncTab.waiting,
-                      activeColor: const Color(0xFFD97706),
-                      activeBg: const Color(0xFFFEF3C7),
-                      activeFg: const Color(0xFF92400E),
-                      onTap: () => setState(() => _selectedTab = _SyncTab.waiting),
-                    ),
-                    const SizedBox(width: 8),
-                    _SyncTabChip(
-                      label: 'Failed',
-                      count: snap.failedCount,
-                      selected: tab == _SyncTab.failed,
-                      activeColor: const Color(0xFFDC2626),
-                      activeBg: const Color(0xFFFEE2E2),
-                      activeFg: const Color(0xFF991B1B),
-                      onTap: () => setState(() => _selectedTab = _SyncTab.failed),
-                    ),
-                    const SizedBox(width: 8),
-                    _SyncTabChip(
-                      label: 'Success (10m)',
-                      count: snap.recentSyncedCount,
-                      selected: tab == _SyncTab.success,
-                      activeColor: const Color(0xFF16A34A),
-                      activeBg: const Color(0xFFDCFCE7),
-                      activeFg: const Color(0xFF166534),
-                      onTap: () => setState(() => _selectedTab = _SyncTab.success),
-                    ),
-                    const SizedBox(width: 8),
-                    _SyncTabChip(
-                      label: 'Devices',
-                      count: snap.devices.length,
-                      selected: tab == _SyncTab.devices,
-                      activeColor: const Color(0xFF57534E),
-                      activeBg: isDark
-                          ? const Color(0xFF2D2B28)
-                          : const Color(0xFFE7E2DC),
-                      activeFg: isDark ? Colors.white : const Color(0xFF1C1917),
-                      onTap: () => setState(() => _selectedTab = _SyncTab.devices),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // ── Bounded Scrollable Tab Content ───────────────────────────────
-            Expanded(
-              child: switch (tab) {
-                _SyncTab.waiting => _WaitingTab(items: snap.pendingItems),
-                _SyncTab.failed => _FailedTab(
-                    items: snap.failedItems,
-                    retryingIds: _retryingIds,
-                    onRetry: _retryFailed,
-                  ),
-                _SyncTab.success => _SuccessTab(items: snap.recentSyncedItems),
-                _SyncTab.devices => _DevicesTab(devices: snap.devices),
-              },
-            ),
-          ],
+    return LayoutBuilder(
+      builder: (context, c) {
+        final twoCols = c.maxWidth >= 340;
+        final w = twoCols ? (c.maxWidth - 10) / 2 : c.maxWidth;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [for (final card in cards) SizedBox(width: w, child: card)],
         );
       },
     );
   }
 }
 
-class _SyncTabChip extends StatelessWidget {
-  const _SyncTabChip({
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({
     required this.label,
-    required this.count,
-    required this.selected,
-    required this.activeColor,
-    required this.activeBg,
-    required this.activeFg,
-    required this.onTap,
+    required this.value,
+    required this.valueColor,
+    required this.sub,
+    this.alert = false,
   });
 
   final String label;
-  final int count;
-  final bool selected;
-  final Color activeColor;
-  final Color activeBg;
-  final Color activeFg;
-  final VoidCallback onTap;
+  final String value;
+  final Color valueColor;
+  final String sub;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final idleBg = isDark ? const Color(0xFF262321) : const Color(0xFFF3EFEA);
-    final idleFg = isDark ? const Color(0xFFD6D3D1) : const Color(0xFF57534E);
-
-    return Material(
-      color: selected ? activeBg : idleBg,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? activeColor.withValues(alpha: 0.45)
-                  : Colors.transparent,
+    final t = AdminTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: alert
+            ? (t.isDark ? const Color(0xFF2B1817) : const Color(0xFFFEF2F2))
+            : t.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: alert
+              ? AdminTokens.danger.withValues(alpha: 0.32)
+              : t.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: adminLabelStyle(t)),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.spaceGrotesk(
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? activeFg : idleFg,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? activeColor.withValues(alpha: 0.18)
-                      : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06)),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: selected ? activeFg : idleFg,
-                  ),
-                ),
-              ),
-            ],
+          const SizedBox(height: 4),
+          Text(
+            sub,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 12, color: t.muted),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _WaitingTab extends StatelessWidget {
-  const _WaitingTab({required this.items});
-
-  final List<SyncOutboxItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const _EmptyTabState(
-        icon: Icons.check_circle_outline_rounded,
-        iconColor: Color(0xFF16A34A),
-        title: 'Nothing waiting',
-        subtitle: 'Everything on this device is synced to the server.',
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _OutboxItemCard(
-          item: item,
-          accentColor: const Color(0xFFD97706),
-          badgeBg: const Color(0xFFFEF3C7),
-          badgeFg: const Color(0xFF92400E),
-          trailingText: formatRelativeSyncTime(item.createdAt),
-        );
-      },
-    );
-  }
-}
-
-class _FailedTab extends StatelessWidget {
-  const _FailedTab({
-    required this.items,
-    required this.retryingIds,
-    required this.onRetry,
+class _QueueFilterBar extends StatelessWidget {
+  const _QueueFilterBar({
+    required this.filter,
+    required this.waitingCount,
+    required this.failedCount,
+    required this.onChanged,
   });
 
-  final List<SyncOutboxItem> items;
-  final Set<String> retryingIds;
-  final void Function(String outboxId) onRetry;
+  final _QueueFilter filter;
+  final int waitingCount;
+  final int failedCount;
+  final ValueChanged<_QueueFilter> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const _EmptyTabState(
-        icon: Icons.verified_outlined,
-        iconColor: Color(0xFF16A34A),
-        title: 'No failed items',
-        subtitle: 'Failed items are kept here in full until retried.',
-      );
-    }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF221F1D) : Colors.white;
-    final border = isDark ? const Color(0xFF332E2A) : const Color(0xFFE7E2DC);
-    final muted = isDark ? const Color(0xFFA8A29E) : const Color(0xFF78716C);
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        final isRetrying = retryingIds.contains(item.id);
-        return Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFFCA5A5).withValues(alpha: 0.7)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  _EntityBadge(
-                    label: item.entityType,
-                    bg: const Color(0xFFFEE2E2),
-                    fg: const Color(0xFF991B1B),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.displayNumber,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${item.attempts} ${item.attempts == 1 ? 'try' : 'tries'}',
-                    style: TextStyle(fontSize: 11.5, color: muted),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton.icon(
-                    onPressed: isRetrying ? null : () => onRetry(item.id),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      side: BorderSide(color: border),
-                    ),
-                    icon: isRetrying
-                        ? const SizedBox(
-                            width: 13,
-                            height: 13,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh_rounded, size: 15),
-                    label: const Text('Retry'),
-                  ),
-                ],
-              ),
-              if (item.details.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  item.details,
-                  style: TextStyle(fontSize: 12.5, color: muted),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
+    final t = AdminTokens.of(context);
+    final tabs = [
+      (_QueueFilter.all, 'All', waitingCount + failedCount, false),
+      (_QueueFilter.waiting, 'Waiting', waitingCount, false),
+      (_QueueFilter.failed, 'Failed', failedCount, failedCount > 0),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: t.border),
+      ),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final tab in tabs)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onChanged(tab.$1),
+              child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 7,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2).withValues(alpha: isDark ? 0.15 : 0.7),
+                  color: filter == tab.$1 ? t.text : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(
-                  item.lastError ?? 'Failed to sync',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? const Color(0xFFFCA5A5)
-                        : const Color(0xFF991B1B),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SuccessTab extends StatelessWidget {
-  const _SuccessTab({required this.items});
-
-  final List<SyncOutboxItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFA8A29E)
-        : const Color(0xFF78716C);
-
-    if (items.isEmpty) {
-      return const _EmptyTabState(
-        icon: Icons.history_rounded,
-        iconColor: Color(0xFF78716C),
-        title: 'No recent successes',
-        subtitle: 'Only items synced in the last 10 minutes are shown here.',
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(
-            'Showing items synced in the last 10 minutes',
-            style: TextStyle(fontSize: 12, color: muted),
-          ),
-        ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return _OutboxItemCard(
-                item: item,
-                accentColor: const Color(0xFF16A34A),
-                badgeBg: const Color(0xFFDCFCE7),
-                badgeFg: const Color(0xFF166534),
-                trailingText: formatRelativeSyncTime(item.syncedAt ?? item.createdAt),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DevicesTab extends StatelessWidget {
-  const _DevicesTab({required this.devices});
-
-  final List<DeviceInfo> devices;
-
-  @override
-  Widget build(BuildContext context) {
-    if (devices.isEmpty) {
-      return const _EmptyTabState(
-        icon: Icons.devices_rounded,
-        iconColor: Color(0xFF78716C),
-        title: 'No devices registered yet',
-        subtitle: 'Devices connected to this local server will appear here.',
-      );
-    }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF221F1D) : Colors.white;
-    final border = isDark ? const Color(0xFF2D2B28) : const Color(0xFFE7E2DC);
-    final muted = isDark ? const Color(0xFFA8A29E) : const Color(0xFF78716C);
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: devices.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final d = devices[index];
-        final age = d.lastSeenAt == null
-            ? null
-            : DateTime.now().toUtc().difference(d.lastSeenAt!.toUtc());
-        final (statusLabel, statusBg, statusFg) = d.lastSeenAt == null
-            ? ('Never', const Color(0xFFFEF3C7), const Color(0xFF92400E))
-            : age!.inMinutes < 2
-                ? ('online', const Color(0xFFDCFCE7), const Color(0xFF166534))
-                : age.inMinutes < 15
-                    ? (
-                        formatRelativeSyncTime(d.lastSeenAt),
-                        const Color(0xFFFEF3C7),
-                        const Color(0xFF92400E),
-                      )
-                    : (
-                        formatRelativeSyncTime(d.lastSeenAt),
-                        const Color(0xFFFEE2E2),
-                        const Color(0xFF991B1B),
-                      );
-
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      d.isCurrentDevice ? '${d.name} (this)' : d.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
+                      tab.$2,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: filter == tab.$1 ? t.surface : t.muted,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${d.deviceCode} · ${d.platform}'
-                      '${d.appVersion != null ? ' · v${d.appVersion}' : ''}',
-                      style: TextStyle(fontSize: 12, color: muted),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tab.$4
+                            ? (filter == tab.$1
+                                  ? AdminTokens.danger
+                                  : const Color(0xFFFEE2E2))
+                            : (filter == tab.$1
+                                  ? t.surface.withValues(alpha: 0.18)
+                                  : t.subtle),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${tab.$3}',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: tab.$4
+                              ? (filter == tab.$1
+                                    ? Colors.white
+                                    : const Color(0xFF991B1B))
+                              : (filter == tab.$1 ? t.surface : t.muted),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (d.waitingCount > 0) ...[
-                Container(
-                  margin: const EdgeInsets.only(right: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${d.waitingCount} waiting',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF92400E),
-                    ),
-                  ),
-                ),
-              ],
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: statusFg,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+            ),
+        ],
+      ),
     );
   }
 }
 
-class _OutboxItemCard extends StatelessWidget {
-  const _OutboxItemCard({
-    required this.item,
-    required this.accentColor,
-    required this.badgeBg,
-    required this.badgeFg,
-    required this.trailingText,
-  });
+class _WaitingSingleCard extends StatelessWidget {
+  const _WaitingSingleCard({required this.item});
 
   final SyncOutboxItem item;
-  final Color accentColor;
-  final Color badgeBg;
-  final Color badgeFg;
-  final String trailingText;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF221F1D) : Colors.white;
-    final border = isDark ? const Color(0xFF2D2B28) : const Color(0xFFE7E2DC);
-    final muted = isDark ? const Color(0xFFA8A29E) : const Color(0xFF78716C);
-
+    final t = AdminTokens.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: border),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.border),
       ),
       child: Row(
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: accentColor,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 10),
-          _EntityBadge(
-            label: item.entityType,
-            bg: badgeBg,
-            fg: badgeFg,
-          ),
+          _EntityBadge(label: item.entityType),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1016,26 +871,328 @@ class _OutboxItemCard extends StatelessWidget {
               children: [
                 Text(
                   item.displayNumber,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
+                    color: t.text,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
-                if (item.details.isNotEmpty)
-                  Text(
-                    item.details,
-                    style: TextStyle(fontSize: 12, color: muted),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                const SizedBox(height: 2),
+                Text(
+                  item.details,
+                  style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           Text(
-            trailingText,
-            style: TextStyle(fontSize: 11.5, color: muted),
+            formatRelativeSyncTime(item.createdAt),
+            style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WaitingGroupCard extends StatelessWidget {
+  const _WaitingGroupCard({
+    required this.groupKey,
+    required this.items,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String groupKey;
+  final List<SyncOutboxItem> items;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    final first = items.first;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _EntityBadge(label: first.entityType),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              first.displayNumber,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: t.text,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${items.length} updates',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Latest: ${first.details}',
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: t.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    formatRelativeSyncTime(first.createdAt),
+                    style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: onToggle,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 30),
+                      side: BorderSide(color: t.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text(
+                      expanded ? 'Hide ▲' : 'Details ▼',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (expanded) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: t.border),
+            const SizedBox(height: 8),
+            for (final sub in items)
+              Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: t.subtle,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sub.details,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: t.muted,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      formatRelativeSyncTime(sub.createdAt),
+                      style: GoogleFonts.inter(fontSize: 11.5, color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FailedItemCard extends StatelessWidget {
+  const _FailedItemCard({
+    required this.item,
+    required this.retrying,
+    required this.onRetry,
+  });
+
+  final SyncOutboxItem item;
+  final bool retrying;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: t.isDark ? const Color(0xFF281716) : const Color(0xFFFFF8F8),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AdminTokens.danger.withValues(alpha: 0.32)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _EntityBadge(label: item.entityType, isError: true),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            item.displayNumber,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
+                          ),
+                          Text(
+                            '· ${item.attempts} attempts',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: t.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.details,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: t.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    formatRelativeSyncTime(item.createdAt),
+                    style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton(
+                    onPressed: retrying ? null : onRetry,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AdminTokens.primary,
+                      side: BorderSide(
+                        color: AdminTokens.primary.withValues(alpha: 0.45),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      minimumSize: const Size(0, 32),
+                    ),
+                    child: retrying
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Retry'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEE2E2),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: Color(0xFF991B1B),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    item.lastError ?? 'Failed to sync',
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF991B1B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1044,27 +1201,25 @@ class _OutboxItemCard extends StatelessWidget {
 }
 
 class _EntityBadge extends StatelessWidget {
-  const _EntityBadge({
-    required this.label,
-    required this.bg,
-    required this.fg,
-  });
+  const _EntityBadge({required this.label, this.isError = false});
 
   final String label;
-  final Color bg;
-  final Color fg;
+  final bool isError;
 
   @override
   Widget build(BuildContext context) {
+    final bg = isError ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7);
+    final fg = isError ? const Color(0xFF991B1B) : const Color(0xFF92400E);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Text(
         label,
         style: TextStyle(
+          fontFamily: 'monospace',
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: fg,
@@ -1074,48 +1229,259 @@ class _EntityBadge extends StatelessWidget {
   }
 }
 
-class _EmptyTabState extends StatelessWidget {
-  const _EmptyTabState({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-  });
+class _SideColumn extends StatelessWidget {
+  const _SideColumn({required this.engine, required this.snap});
 
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
+  final SyncEngine engine;
+  final SyncSnapshot snap;
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFA8A29E)
-        : const Color(0xFF78716C);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _TerminalCard(engine: engine, snap: snap),
+        const SizedBox(height: 16),
+        const _RulesCard(),
+      ],
+    );
+  }
+}
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 34, color: iconColor),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+class _TerminalCard extends StatelessWidget {
+  const _TerminalCard({required this.engine, required this.snap});
+
+  final SyncEngine engine;
+  final SyncSnapshot snap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    final current = snap.devices.where((d) => d.isCurrentDevice).firstOrNull;
+    final code = engine.store.effectiveDeviceCode;
+    final cfg = activeLocalDb?.config;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('This Terminal', style: adminHeadingStyle(t, size: 16)),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Local-first sync configuration',
+                      style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'SQLite + LAN',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF166534),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: muted),
+          ),
+          Divider(height: 1, color: t.border),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+            child: Column(
+              children: [
+                _KvRow(
+                  label: 'Device prefix',
+                  value: current != null ? '$code · ${current.name}' : code,
+                  mono: true,
+                ),
+                if (cfg != null) ...[
+                  Divider(height: 18, color: t.border),
+                  _KvRow(
+                    label: 'Server host',
+                    value: '${cfg.host}:${cfg.port}',
+                    mono: true,
+                  ),
+                ],
+                Divider(height: 18, color: t.border),
+                const _KvRow(
+                  label: 'Auto-sync interval',
+                  value: 'Every 30–60 s + on KOT/Bill',
+                ),
+                Divider(height: 18, color: t.border),
+                const _KvRow(
+                  label: 'Offline login window',
+                  value: '7 days since last sync',
+                ),
+              ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KvRow extends StatelessWidget {
+  const _KvRow({required this.label, required this.value, this.mono = false});
+
+  final String label;
+  final String value;
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+    return Row(
+      children: [
+        Text(label, style: GoogleFonts.inter(fontSize: 12.5, color: t.muted)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            overflow: TextOverflow.ellipsis,
+            style: mono
+                ? TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  )
+                : GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  ),
+          ),
         ),
+      ],
+    );
+  }
+}
+
+class _RulesCard extends StatelessWidget {
+  const _RulesCard();
+
+  static const _rules = [
+    (
+      '1',
+      'Waiting items: saved on this device and sent automatically (every 30–60 s, after each KOT/bill, and when Wi-Fi returns).',
+    ),
+    (
+      '2',
+      'Offline mode: orders, bills, and recipe stock deductions still work and stay safe on this device.',
+    ),
+    (
+      '3',
+      'Master edits: editing items, recipes, prices, users, or tables needs the server connection.',
+    ),
+    (
+      '4',
+      'Failed rows: never deleted (e.g. duplicate bill number). Check the error reason and tap Retry.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AdminTokens.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'How Sync & Offline Works',
+                  style: adminHeadingStyle(t, size: 16),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Always-safe billing guarantees',
+                  style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: t.border),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+            child: Column(
+              children: [
+                for (var i = 0; i < _rules.length; i++) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.accentTint,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          _rules[i].$1,
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: t.accentText,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _rules[i].$2,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            height: 1.45,
+                            color: t.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (i != _rules.length - 1) Divider(height: 18, color: t.border),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

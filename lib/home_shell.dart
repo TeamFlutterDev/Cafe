@@ -76,6 +76,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   bool _navChangedLocally = false;
   bool _signingOut = false;
   final ValueNotifier<bool> _openSchemaUpdateRequest = ValueNotifier<bool>(false);
+  final ValueNotifier<String?> _openRecipeVariantRequest =
+      ValueNotifier<String?>(null);
   static const _navCollapsedKey = 'nav_collapsed';
   static const double _navExpandedWidth = 300;
   static const double _navCollapsedWidth = 88;
@@ -191,6 +193,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     _sessionTimer?.cancel();
     _flyoutCloseTimer?.cancel();
     _openSchemaUpdateRequest.dispose();
+    _openRecipeVariantRequest.dispose();
     AppBootstrap.syncEngineNotifier.removeListener(_bindSyncEngine);
     _boundSyncEngine?.masterVersion.removeListener(_onMasterSyncChanged);
     WidgetsBinding.instance.removeObserver(this);
@@ -311,46 +314,55 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           showSyncQueueDialog(context);
           return true;
         },
-        child: NotificationListener<OpenLocalSchemaUpdateNotification>(
-          onNotification: (_) {
-            if (!access.can('set.view')) {
-              AppFeedback.warn(
-                context,
-                'Ask an admin to update the local database in Settings.',
-              );
-              return true;
-            }
-            _openSchemaUpdateRequest.value = true;
-            _selectNavItem('settings', groupId: 'store-admin');
+        child: NotificationListener<OpenStockRecipeNotification>(
+          onNotification: (n) {
+            if (!access.can('stk.view')) return false;
+            _openRecipeVariantRequest.value = n.variantId;
+            _selectNavItem('stock', groupId: 'menu-stock');
+            n.handled = true;
             return true;
           },
-          child: Scaffold(
-          key: _scaffoldKey,
-          drawer: isWide
-              ? null
-              : _buildNavPanel(
+          child: NotificationListener<OpenLocalSchemaUpdateNotification>(
+            onNotification: (_) {
+              if (!access.can('set.view')) {
+                AppFeedback.warn(
                   context,
-                  isDark,
-                  resolved.item.id,
-                  resolved.groupId,
-                  groups,
-                  isPermanent: false,
-                ),
-          body: isWide
-              ? _buildWideBody(
-                  context,
-                  isDark,
-                  resolved.item,
-                  resolved.groupId,
-                  groups,
-                )
-              : LocalSyncShellBar(
-                  child: PrintQueueBanner(
-                    child: SchemaWarningBanner(
-                      child: _wrapMasterOfflineBanner(resolved.item),
+                  'Ask an admin to update the local database in Settings.',
+                );
+                return true;
+              }
+              _openSchemaUpdateRequest.value = true;
+              _selectNavItem('settings', groupId: 'store-admin');
+              return true;
+            },
+            child: Scaffold(
+            key: _scaffoldKey,
+            drawer: isWide
+                ? null
+                : _buildNavPanel(
+                    context,
+                    isDark,
+                    resolved.item.id,
+                    resolved.groupId,
+                    groups,
+                    isPermanent: false,
+                  ),
+            body: isWide
+                ? _buildWideBody(
+                    context,
+                    isDark,
+                    resolved.item,
+                    resolved.groupId,
+                    groups,
+                  )
+                : LocalSyncShellBar(
+                    child: PrintQueueBanner(
+                      child: SchemaWarningBanner(
+                        child: _wrapMasterOfflineBanner(resolved.item),
+                      ),
                     ),
                   ),
-                ),
+            ),
           ),
         ),
       ),
@@ -539,11 +551,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               isMaster: true,
             ),
           if (access.can('stk.view'))
-            const _NavItem(
+            _NavItem(
               id: 'stock',
               icon: Icons.warehouse_rounded,
               label: 'Stock & Inventory',
-              screen: StockSectionScreen(),
+              screen: StockSectionScreen(
+                openRecipeVariantRequest: _openRecipeVariantRequest,
+              ),
               isMaster: true,
             ),
         ],
@@ -837,22 +851,24 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: isOpen ? surfaceSoft : Colors.transparent,
+        color: isOpen ? surfaceSoft : surfaceSoft.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isOpen ? borderColor : Colors.transparent,
+          color: isOpen ? borderColor : borderColor.withValues(alpha: 0),
         ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Material(
-            color: Colors.transparent,
+            type: MaterialType.transparency,
             child: InkWell(
               onTap: () => _toggleAccordionGroup(group.id),
               borderRadius: BorderRadius.circular(16),
               hoverColor: accent.withValues(alpha: 0.07),
               splashColor: accent.withValues(alpha: 0.1),
+              highlightColor: accent.withValues(alpha: 0.08),
+              focusColor: accent.withValues(alpha: 0.06),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -1029,28 +1045,32 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
 
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          hoverColor: activeColor.withValues(alpha: 0.06),
-          splashColor: activeColor.withValues(alpha: 0.1),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: isSelected ? selectedBg : Colors.transparent,
-              boxShadow: isSelected && !isDark
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
+          // Fade to transparent white/tint rather than transparent black so
+          // deselected tiles don't interpolate through grey mid-transition.
+          color: isSelected ? selectedBg : selectedBg.withValues(alpha: 0),
+          boxShadow: isSelected && !isDark
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            hoverColor: activeColor.withValues(alpha: 0.06),
+            splashColor: activeColor.withValues(alpha: 0.1),
+            highlightColor: activeColor.withValues(alpha: 0.08),
+            focusColor: activeColor.withValues(alpha: 0.06),
             child: Stack(
               children: [
                 if (isSelected)
@@ -1905,11 +1925,14 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                                 onTap: () => widget.onSelectItem(item.id),
                                 borderRadius: BorderRadius.circular(12),
                                 hoverColor: accent.withValues(alpha: 0.06),
+                                splashColor: accent.withValues(alpha: 0.1),
+                                highlightColor: accent.withValues(alpha: 0.08),
+                                focusColor: accent.withValues(alpha: 0.06),
                                 child: Container(
                                   decoration: BoxDecoration(
                                     color: widget.selectedId == item.id
                                         ? selectedBg
-                                        : Colors.transparent,
+                                        : selectedBg.withValues(alpha: 0),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Stack(

@@ -365,4 +365,49 @@ void main() {
     expect(find.text('Control'), findsOneWidget);
     expect(find.text('Stock-In'), findsOneWidget);
   });
+
+  testWidgets('StockSectionScreen opens Recipes & COGS directly for a preset variant', (tester) async {
+    _useDesktopSize(tester, const Size(1360, 960));
+    final fakeUser = UserProfile(
+      id: 'u1',
+      companyId: 'c1',
+      employeeCode: 'ADM01',
+      fullName: 'Aarav Mehta',
+      username: 'aarav',
+      role: 'admin',
+    );
+    final openReq = ValueNotifier<String?>(null);
+    addTearDown(openReq.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith(() => _FakeAuthNotifier(fakeUser)),
+          inventoryItemsProvider('c1').overrideWith((ref) async => _sampleItems()),
+          stockLedgerProvider('c1').overrideWith((ref) async => const []),
+          allItemsProvider('c1').overrideWith((ref) async => _sampleMenu()),
+          companyRecipesProvider('c1').overrideWith((ref) async => const {}),
+        ],
+        child: MaterialApp(
+          home: StockSectionScreen(
+            initialTabIndex: 2,
+            initialVariantId: 'v_matcha',
+            openRecipeVariantRequest: openReq,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Menu Variants & Coverage'), findsOneWidget);
+    expect(find.textContaining('Selling Price: ₹280'), findsOneWidget);
+    expect(find.textContaining('selling Matcha Tonic'), findsOneWidget);
+
+    openReq.value = 'v_capp';
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Selling Price: ₹180'), findsOneWidget);
+    expect(find.textContaining('selling Cappuccino'), findsOneWidget);
+    expect(openReq.value, isNull);
+  });
 }

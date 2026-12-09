@@ -10,7 +10,8 @@ import '../../../core/utils/api_helper.dart';
 import '../../../core/widgets/saved_dialog.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
-import 'stock/recipe_editor_screen.dart';
+import '../../../core/widgets/shell_notifications.dart';
+import 'stock/stock_dashboard_screen.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../core/widgets/app_image.dart';
@@ -330,13 +331,31 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
     _loadVariants();
   }
 
-  void _openRecipe(ItemVariant v) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) =>
-          RecipeEditorScreen(itemVariantId: v.id, variantName: v.variantName),
-    ),
-  );
+  Future<void> _openRecipe(ItemVariant v) async {
+    final access = ref.read(currentAccessProvider);
+    if (!access.can('stk.view')) {
+      if (!await ensureAccess(context, 'stk.view') || !mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              StockSectionScreen(initialTabIndex: 2, initialVariantId: v.id),
+        ),
+      );
+      return;
+    }
+
+    final notification = OpenStockRecipeNotification(v.id)..dispatch(context);
+    if (notification.handled) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            StockSectionScreen(initialTabIndex: 2, initialVariantId: v.id),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
