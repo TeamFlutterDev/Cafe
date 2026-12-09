@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/local/app_bootstrap.dart';
 import '../../core/local/offline_sync_models.dart';
 import '../../core/local/sync_engine.dart';
-import 'sync_screen.dart';
+import '../../core/widgets/shell_notifications.dart';
 
 String formatRelativeSyncTime(DateTime? dt, {DateTime? now}) {
   if (dt == null) return 'Never';
@@ -20,75 +20,105 @@ String formatRelativeSyncTime(DateTime? dt, {DateTime? now}) {
   return '${diff.inDays} d ago';
 }
 
-/// Interactive pill showing `🟢 Synced`, `🟠 N waiting`, or `🔴 Offline`.
+/// Visual colors and label for a [SyncSnapshot] status badge.
+({Color bg, Color fg, Color dot, String label}) syncStatusVisual(
+  SyncSnapshot snapshot,
+) {
+  if (snapshot.schemaMismatch) {
+    return (
+      bg: const Color(0xFFFEE2E2),
+      fg: const Color(0xFF991B1B),
+      dot: const Color(0xFFDC2626),
+      label: 'Update app',
+    );
+  }
+  switch (snapshot.state) {
+    case SyncConnectionState.synced:
+      return (
+        bg: const Color(0xFFDCFCE7),
+        fg: const Color(0xFF166534),
+        dot: const Color(0xFF16A34A),
+        label: 'Synced',
+      );
+    case SyncConnectionState.waiting:
+      final total = snapshot.waitingCount + snapshot.failedCount;
+      if (snapshot.failedCount > 0 && snapshot.waitingCount == 0) {
+        return (
+          bg: const Color(0xFFFEE2E2),
+          fg: const Color(0xFF991B1B),
+          dot: const Color(0xFFDC2626),
+          label: '${snapshot.failedCount} failed',
+        );
+      }
+      return (
+        bg: const Color(0xFFFEF3C7),
+        fg: const Color(0xFF92400E),
+        dot: const Color(0xFFD97706),
+        label: '$total waiting',
+      );
+    case SyncConnectionState.offline:
+      return (
+        bg: const Color(0xFFFEE2E2),
+        fg: const Color(0xFF991B1B),
+        dot: const Color(0xFFDC2626),
+        label: 'Offline',
+      );
+  }
+}
+
+/// Interactive pill showing `Synced`, `N waiting`, `N failed`, `Offline`, or
+/// `Update app`.
 class SyncStatusPill extends StatelessWidget {
   const SyncStatusPill({
     super.key,
     required this.snapshot,
     this.onTap,
+    this.compact = false,
   });
 
   final SyncSnapshot snapshot;
   final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final Color bg;
-    final Color fg;
-    final Color dot;
-    final String label;
-
-    if (snapshot.schemaMismatch) {
-      bg = const Color(0xFFFEE2E2);
-      fg = const Color(0xFF991B1B);
-      dot = const Color(0xFFDC2626);
-      label = 'Update app';
-    } else {
-      switch (snapshot.state) {
-        case SyncConnectionState.synced:
-          bg = const Color(0xFFDCFCE7);
-          fg = const Color(0xFF166534);
-          dot = const Color(0xFF16A34A);
-          label = 'Synced';
-        case SyncConnectionState.waiting:
-          bg = const Color(0xFFFEF3C7);
-          fg = const Color(0xFF92400E);
-          dot = const Color(0xFFD97706);
-          final total = snapshot.waitingCount + snapshot.failedCount;
-          label = snapshot.failedCount > 0 && snapshot.waitingCount == 0
-              ? '${snapshot.failedCount} failed'
-              : '$total waiting';
-        case SyncConnectionState.offline:
-          bg = const Color(0xFFFEE2E2);
-          fg = const Color(0xFF991B1B);
-          dot = const Color(0xFFDC2626);
-          label = 'Offline';
-      }
-    }
+    final v = syncStatusVisual(snapshot);
+    final radius = BorderRadius.circular(compact ? 9 : 999);
 
     return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(999),
+      color: v.bg,
+      borderRadius: radius,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        borderRadius: radius,
+        child: Container(
+          height: compact ? 33 : null,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 11,
+            vertical: compact ? 0 : 5,
+          ),
+          decoration: compact
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: v.dot.withValues(alpha: 0.28)),
+                )
+              : null,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                width: compact ? 7 : 8,
+                height: compact ? 7 : 8,
+                decoration: BoxDecoration(color: v.dot, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
               Text(
-                label,
-                style: const TextStyle(
+                v.label,
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                ).copyWith(color: fg),
+                  color: v.fg,
+                ),
               ),
               if (snapshot.syncing) ...[
                 const SizedBox(width: 6),
@@ -97,7 +127,7 @@ class SyncStatusPill extends StatelessWidget {
                   height: 11,
                   child: CircularProgressIndicator(
                     strokeWidth: 1.8,
-                    color: fg,
+                    color: v.fg,
                   ),
                 ),
               ],
@@ -109,8 +139,53 @@ class SyncStatusPill extends StatelessWidget {
   }
 }
 
-/// Top strip shown above shell content in Local mode so the sync pill is
-/// always one tap away, plus the "Update app" notice on schema mismatch.
+/// Compact Local-mode sync status pill for screen headers (`PosTopBar`,
+/// `CounterAppBar`, etc.). Renders nothing in Cloud mode and dispatches
+/// [OpenSyncNotification] on tap so the shell opens Sync in-place without
+/// covering the navigation rail.
+class LocalSyncStatusChip extends StatelessWidget {
+  const LocalSyncStatusChip({
+    super.key,
+    this.engineOverride,
+    this.onTap,
+    this.compact = true,
+    this.margin,
+  });
+
+  final SyncEngine? engineOverride;
+  final VoidCallback? onTap;
+  final bool compact;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<SyncEngine?>(
+      valueListenable: AppBootstrap.syncEngineNotifier,
+      builder: (context, activeEngine, _) {
+        final engine = engineOverride ?? activeEngine;
+        if (engine == null) return const SizedBox.shrink();
+        return ValueListenableBuilder<SyncSnapshot>(
+          valueListenable: engine.status,
+          builder: (context, snap, _) {
+            final pill = Tooltip(
+              message:
+                  'Local · ${engine.store.effectiveDeviceCode} — Open Sync & Offline',
+              child: SyncStatusPill(
+                snapshot: snap,
+                compact: compact,
+                onTap: onTap ?? () => const OpenSyncNotification().dispatch(context),
+              ),
+            );
+            return margin == null ? pill : Padding(padding: margin!, child: pill);
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Shell wrapper in Local mode that surfaces the critical schema-mismatch
+/// "Update app" notice above content without adding a separate full-width bar.
 class LocalSyncShellBar extends StatelessWidget {
   const LocalSyncShellBar({
     super.key,
@@ -133,53 +208,15 @@ class LocalSyncShellBar extends StatelessWidget {
         return ValueListenableBuilder<SyncSnapshot>(
           valueListenable: engine.status,
           builder: (context, snap, _) {
+            if (!snap.schemaMismatch) return child;
             return Column(
               children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF1A1918)
-                        : const Color(0xFFFAF7F4),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: Theme.of(context).dividerColor.withValues(alpha: 0.35),
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.storage_rounded, size: 14, color: Color(0xFF78716C)),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Local · ${engine.store.effectiveDeviceCode}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF78716C),
-                        ),
-                      ),
-                      const Spacer(),
-                      SyncStatusPill(
-                        snapshot: snap,
-                        onTap: onOpenSync ??
-                            () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => SyncScreen(engine: engine),
-                              ),
-                            ),
-                      ),
-                    ],
-                  ),
+                const OfflineNoticeBanner(
+                  kind: OfflineBannerKind.error,
+                  icon: Icons.system_update_rounded,
+                  message:
+                      'Update app — the restaurant database uses a newer schema version. Syncing is paused until this device is updated.',
                 ),
-                if (snap.schemaMismatch)
-                  const OfflineNoticeBanner(
-                    kind: OfflineBannerKind.error,
-                    icon: Icons.system_update_rounded,
-                    message:
-                        'Update app — the restaurant database uses a newer schema version. Syncing is paused until this device is updated.',
-                  ),
                 Expanded(child: child),
               ],
             );

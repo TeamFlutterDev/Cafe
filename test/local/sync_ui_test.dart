@@ -2,6 +2,7 @@ import 'package:cafe/core/local/offline_db.dart';
 import 'package:cafe/core/local/offline_store.dart';
 import 'package:cafe/core/local/offline_sync_models.dart';
 import 'package:cafe/core/local/sync_engine.dart';
+import 'package:cafe/core/widgets/shell_notifications.dart';
 import 'package:cafe/features/sync/sync_screen.dart';
 import 'package:cafe/features/sync/sync_widgets.dart';
 import 'package:flutter/material.dart';
@@ -158,7 +159,7 @@ void main() {
       await tester.runAsync(() => db.close());
     });
 
-    testWidgets('LocalSyncShellBar shows pill and Update app banner when schema mismatches', (tester) async {
+    testWidgets('LocalSyncShellBar omits extra top bar and shows Update app banner on schema mismatch', (tester) async {
       late OfflineDb db;
       late SyncEngine engine;
       await tester.runAsync(() async {
@@ -195,10 +196,62 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Local · P1'), findsOneWidget);
-      expect(find.text('Update app'), findsOneWidget);
+      expect(find.text('Local · P1'), findsNothing);
       expect(find.textContaining('Update app — the restaurant database'), findsOneWidget);
       expect(find.text('Body content'), findsOneWidget);
+
+      engine.dispose();
+      await tester.runAsync(() => db.close());
+    });
+
+    testWidgets('LocalSyncStatusChip shows failed count and dispatches OpenSyncNotification', (tester) async {
+      late OfflineDb db;
+      late SyncEngine engine;
+      await tester.runAsync(() async {
+        db = await OfflineDb.openInMemory();
+        final store = OfflineStore(
+          db,
+          companyId: 'comp-1',
+          deviceId: 'dev-p1',
+          deviceCode: 'D1',
+        );
+        await db.save('sync_outbox', {
+          'id': 'ob-fail-1',
+          'company_id': 'comp-1',
+          'entity_type': 'Bill',
+          'display_number': 'D1/2026-27/000011',
+          'details': 'T2 · ₹420',
+          'payload_json': '[]',
+          'status': 'failed',
+          'attempts': 3,
+          'last_error': 'Duplicate bill_no',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        engine = SyncEngine(store: store, remote: FakeSyncRemote());
+        await engine.refreshSnapshot();
+      });
+
+      var openedInShell = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationListener<OpenSyncNotification>(
+            onNotification: (_) {
+              openedInShell = true;
+              return true;
+            },
+            child: Scaffold(
+              body: LocalSyncStatusChip(engineOverride: engine),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('1 failed'), findsOneWidget);
+      await tester.tap(find.text('1 failed'));
+      await tester.pump();
+
+      expect(openedInShell, isTrue);
 
       engine.dispose();
       await tester.runAsync(() => db.close());

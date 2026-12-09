@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Local Sync Top Bar &amp; Click Flow Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FDF8F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F3EEE7;
+      --surface-card: #FFFDF9;
+      --surface-tint: #FFF7EE;
+      --border: #E6DDD1;
+      --border-strong: #D4C8B8;
+      --ink: #1D1B19;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+
+      --brand: #EA580C;
+      --brand-2: #FF8F00;
+      --brand-soft: #FFF1E6;
+      --brand-ink: #9A3412;
+
+      --ok: #16A34A;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #166534;
+
+      --warn: #D97706;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #92400E;
+
+      --err: #DC2626;
+      --err-bg: #FEE2E2;
+      --err-fg: #991B1B;
+
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+
+      --veg: #16A34A;
+      --egg: #D97706;
+
+      --shadow-sm: 0 4px 12px -2px rgba(28, 25, 23, 0.06);
+      --shadow-md: 0 12px 28px -8px rgba(28, 25, 23, 0.14);
+      --shadow-lg: 0 24px 54px -14px rgba(28, 25, 23, 0.24);
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body.dark {
+      --bg: #121110;
+      --surface: #1D1B19;
+      --surface-soft: #272421;
+      --surface-card: #221F1D;
+      --surface-tint: #2A221B;
+      --border: #322E2A;
+      --border-strong: #46403B;
+      --ink: #F5F2EE;
+      --ink-muted: #A8A29E;
+      --ink-subtle: #78716C;
+      --brand: #FB923C;
+      --brand-2: #F59E0B;
+      --brand-soft: rgba(251, 146, 60, 0.15);
+      --brand-ink: #FDBA74;
+      --ok-bg: rgba(22, 163, 74, 0.2);
+      --ok-fg: #86EFAC;
+      --warn-bg: rgba(217, 119, 6, 0.22);
+      --warn-fg: #FCD34D;
+      --err-bg: rgba(220, 38, 38, 0.22);
+      --err-fg: #FCA5A5;
+      --info-bg: rgba(37, 99, 235, 0.2);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: #141210;
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .heading { font-family: Outfit, Inter, sans-serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+
+    /* ── Preview Control Toolbar ── */
+    .pv-bar {
+      background: #1C1917;
+      color: #F5F2EE;
+      border-bottom: 1px solid #2E2A27;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .pv-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pv-tag {
+      background: rgba(234, 88, 12, 0.2);
+      color: #FDBA74;
+      border: 1px solid rgba(234, 88, 12, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .pv-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pv-seg {
+      display: inline-flex;
+      background: #292524;
+      border: 1px solid #3F3A36;
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .pv-btn {
+      border: 0;
+      background: transparent;
+      color: #D6D3D1;
+      font: 600 12px Inter, sans-serif;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 140ms ease;
+      white-space: nowrap;
+    }
+    .pv-btn:hover { color: #FFF; background: rgba(255,255,255,0.06); }
+    .pv-btn.active {
+      background: #EA580C;
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
+    }
+    .pv-btn.active.bad { background: #DC2626; box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35); }
+
+    /* ── Diagnostic Callout Strip ── */
+    .diag-banner {
+      background: #221E1B;
+      color: #E7E5E4;
+      border-bottom: 1px solid #352F2A;
+      padding: 10px 18px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .diag-banner b { color: #FFF; }
+    .diag-code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      background: rgba(255,255,255,0.08);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #FDBA74;
+    }
+    .diag-hint {
+      color: #FCD34D;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ── Simulated Desktop App Window ── */
+    .stage {
+      flex: 1;
+      padding: 18px;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+    }
+    .app-window {
+      width: 100%;
+      max-width: 1440px;
+      min-height: 700px;
+      background: var(--bg);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .win-titlebar {
+      height: 30px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+    .win-dots { display: flex; gap: 14px; font-size: 12px; opacity: 0.7; }
+
+    .app-body {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ── Left Collapsed Nav Rail (matching lib/home_shell.dart) ── */
+    .nav-rail {
+      width: 82px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+    .nav-card {
+      width: 100%;
+      height: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      box-shadow: var(--shadow-md);
+      padding: 14px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-orb {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      box-shadow: 0 6px 14px rgba(234, 88, 12, 0.28);
+    }
+    .nav-expand-btn {
+      width: 34px;
+      height: 30px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid rgba(234, 88, 12, 0.18);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .nav-sep { width: 32px; height: 1px; background: var(--border); margin: 4px 0; }
+    .rail-item {
+      width: 50px;
+      padding: 8px 4px;
+      border-radius: 14px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 9.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 140ms ease;
+      position: relative;
+    }
+    .rail-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .rail-item.active {
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-weight: 700;
+    }
+    .rail-ico { font-size: 16px; line-height: 1; }
+    .rail-badge {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--err);
+      color: #FFF;
+      font-size: 9px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid var(--surface);
+    }
+    .rail-spacer { flex: 1; }
+
+    /* Option B device pill in rail */
+    .rail-device-chip {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 9px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .rail-device-chip:hover { border-color: var(--brand); color: var(--ink); }
+    .rail-device-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .rail-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      color: #FFF;
+      font-weight: 800;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+    }
+    .rail-logout {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 0;
+      background: rgba(220, 38, 38, 0.09);
+      color: var(--err);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+
+    /* ── Main Content Pane ── */
+    .content-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+
+    /* CURRENT BUGGY BAR: LocalSyncShellBar */
+    .legacy-shell-bar {
+      width: 100%;
+      padding: 6px 14px;
+      background: #FAF7F4;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: relative;
+    }
+    body.dark .legacy-shell-bar {
+      background: #1A1918;
+      border-bottom-color: rgba(255,255,255,0.08);
+    }
+    .legacy-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .issue-outline {
+      outline: 2px dashed #DC2626;
+      outline-offset: -2px;
+    }
+
+    /* SyncStatusPill */
+    .sync-pill {
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: 700 12px Inter, sans-serif;
+      cursor: pointer;
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+    .sync-pill:hover { transform: translateY(-1px); filter: brightness(0.97); }
+    .sync-pill .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .sync-pill.waiting { background: var(--warn-bg); color: var(--warn-fg); }
+    .sync-pill.waiting .dot { background: var(--warn); }
+    .sync-pill.failed { background: var(--warn-bg); color: var(--warn-fg); }
+    .sync-pill.failed .dot { background: var(--warn); }
+    .sync-pill.failed-red { background: var(--err-bg); color: var(--err-fg); }
+    .sync-pill.failed-red .dot { background: var(--err); }
+    .sync-pill.synced { background: var(--ok-bg); color: var(--ok-fg); }
+    .sync-pill.synced .dot { background: var(--ok); }
+    .sync-pill.offline { background: var(--err-bg); color: var(--err-fg); }
+    .sync-pill.offline .dot { background: var(--err); }
+
+    /* Unified compact Local+Sync pill for Option A / B */
+    .pos-sync-chip {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font: 700 12px Inter, sans-serif;
+      cursor: pointer;
+      transition: all 140ms ease;
+      height: 32px;
+    }
+    .pos-sync-chip:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .pos-sync-chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .pos-sync-chip.state-failed {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: rgba(220, 38, 38, 0.28);
+    }
+    .pos-sync-chip.state-failed .dot { background: var(--err); box-shadow: 0 0 0 3px rgba(220,38,38,0.18); }
+    .pos-sync-chip.state-waiting {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-color: rgba(217, 119, 6, 0.25);
+    }
+    .pos-sync-chip.state-waiting .dot { background: var(--warn); }
+    .pos-sync-chip.state-synced {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      border-color: rgba(22, 163, 74, 0.2);
+    }
+    .pos-sync-chip.state-synced .dot { background: var(--ok); }
+    .pos-sync-chip.state-offline {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: rgba(220, 38, 38, 0.3);
+    }
+    .pos-sync-chip.state-offline .dot { background: var(--err); }
+
+    .device-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      font: 700 10.5px "JetBrains Mono", monospace;
+    }
+
+    /* ── Floating PosTopBar (matching lib/features/pos/widgets/pos_top_bar.dart) ── */
+    .pos-top-bar {
+      margin: 10px 14px 0;
+      padding: 7px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .store-cluster {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .store-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      box-shadow: 0 3px 8px rgba(234, 88, 12, 0.26);
+      flex-shrink: 0;
+    }
+    .store-name { font-size: 15px; font-weight: 800; line-height: 1.1; letter-spacing: -0.3px; }
+    .store-sub {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+    .timing-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .t-pill {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font: 600 11.5px Inter, sans-serif;
+      padding: 5px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .t-pill.active {
+      background: var(--surface);
+      color: var(--warn);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      font-weight: 700;
+      border: 1px solid rgba(217,119,6,0.35);
+    }
+
+    .actions-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .act-pill {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font: 700 12px Inter, sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .act-pill.brand {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFF;
+    }
+    .act-pill.cart {
+      background: var(--brand-soft);
+      border-color: rgba(234,88,12,0.28);
+      color: var(--brand);
+    }
+
+    /* ── Menu Strip + Grid (from user's screenshot) ── */
+    .menu-toolbar {
+      padding: 12px 14px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cat-strip { display: flex; gap: 7px; flex-wrap: wrap; }
+    .cat-chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cat-chip.active { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .cat-count {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.06);
+      color: var(--ink-muted);
+    }
+    .cat-chip.active .cat-count { background: rgba(255,255,255,0.25); color: #FFF; }
+
+    .search-box {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .grid-meta {
+      padding: 4px 14px 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .items-grid {
+      padding: 0 14px 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .veg-mark {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1.5px solid var(--veg);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .veg-mark::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--veg);
+    }
+    .veg-mark.egg { border-color: var(--egg); }
+    .veg-mark.egg::after { background: var(--egg); }
+    .item-name { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+    .item-price { font-size: 12px; font-weight: 800; color: var(--brand); margin-top: 3px; }
+    .item-add {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      border: 0;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 16px;
+      font-weight: 700;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* ── FULL-SCREEN SYNC OVERLAY (Current Navigator.push bug!) ── */
+    .fullscreen-sync-overlay {
+      position: absolute;
+      inset: 30px 0 0 0; /* below OS titlebar, covers ENTIRE app-body INCLUDING nav-rail */
+      background: var(--bg);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      animation: fadeSlide 180ms var(--ease);
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .fs-appbar {
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .back-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font: 700 12.5px Inter, sans-serif;
+      cursor: pointer;
+    }
+    .fs-pill-note {
+      margin-left: auto;
+      background: var(--err-bg);
+      color: var(--err-fg);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* ── IN-SHELL SYNC VIEW (Option B / "Open full page") ── */
+    .inshell-sync-view {
+      flex: 1;
+      overflow: auto;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ── SLIDE-OVER SYNC DRAWER (Option A) ── */
+    .drawer-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 12, 10, 0.28);
+      z-index: 30;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .sync-drawer {
+      width: 440px;
+      max-width: 92%;
+      height: 100%;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: -12px 0 36px rgba(0,0,0,0.16);
+      display: flex;
+      flex-direction: column;
+      animation: drawerIn 180ms var(--ease);
+    }
+    @keyframes drawerIn {
+      from { transform: translateX(24px); opacity: 0.4; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .drawer-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-card);
+    }
+
+    /* ── Sync Cards & Tables ── */
+    .sync-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .stat-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stat-box small { font-size: 11px; color: var(--ink-muted); display: block; }
+    .stat-box b { font-size: 16px; margin-top: 3px; display: block; }
+
+    .outbox-item {
+      border: 1px solid var(--border);
+      background: var(--surface-card);
+      border-radius: 11px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .outbox-err {
+      font-size: 11.5px;
+      color: var(--err);
+      margin-top: 3px;
+    }
+    .btn-sm {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font: 700 11.5px Inter, sans-serif;
+      cursor: pointer;
+    }
+    .btn-sm.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFF;
+    }
+
+    /* ── Comparison Footer Cards ── */
+    .explain-grid {
+      max-width: 1440px;
+      margin: 0 auto 24px;
+      padding: 0 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      width: 100%;
+    }
+    .explain-card {
+      background: #1C1917;
+      border: 1px solid #2E2A27;
+      border-radius: 14px;
+      padding: 16px;
+      color: #D6D3D1;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .explain-card h4 {
+      margin: 0 0 6px;
+      color: #FFF;
+      font-size: 13.5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .explain-card code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      background: rgba(255,255,255,0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #FDBA74;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Interactive Controls -->
+  <div class="pv-bar">
+    <div class="pv-title">
+      <span class="pv-tag">HTML Preview Only</span>
+      <span>Local Sync Top Bar &amp; Click Flow</span>
+    </div>
+
+    <div class="pv-controls">
+      <div class="pv-seg" role="group" aria-label="Layout comparison">
+        <button class="pv-btn bad active" data-layout="current">Current (Issue)</button>
+        <button class="pv-btn" data-layout="optA">Option A · Header + Quick Drawer</button>
+        <button class="pv-btn" data-layout="optB">Option B · Nav Rail + In-Shell</button>
+      </div>
+
+      <div class="pv-seg" role="group" aria-label="Sync state">
+        <button class="pv-btn active" data-state="failed">9 failed</button>
+        <button class="pv-btn" data-state="waiting">3 waiting</button>
+        <button class="pv-btn" data-state="synced">Synced</button>
+        <button class="pv-btn" data-state="offline">Offline</button>
+      </div>
+
+      <div class="pv-seg" role="group" aria-label="Theme">
+        <button class="pv-btn active" data-theme="light">Light</button>
+        <button class="pv-btn" data-theme="dark">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Diagnosis Strip -->
+  <div class="diag-banner" id="diagBanner"></div>
+
+  <!-- Simulated POS Window -->
+  <div class="stage">
+    <div class="app-window" id="appWindow">
+      <div class="win-titlebar">
+        <span>cafe</span>
+        <div class="win-dots"><span>—</span><span>□</span><span>✕</span></div>
+      </div>
+
+      <div class="app-body">
+        <!-- Left Nav Rail -->
+        <aside class="nav-rail">
+          <div class="nav-card">
+            <div class="brand-orb">🍴</div>
+            <button class="nav-expand-btn" title="Expand navigation">»</button>
+            <div class="nav-sep"></div>
+            <button class="rail-item active" id="navService" title="Service (POS)">
+              <span class="rail-ico">🧾</span>
+              <span>Service</span>
+            </button>
+            <button class="rail-item" title="Accounts">
+              <span class="rail-ico">📒</span>
+              <span>Accounts</span>
+            </button>
+            <button class="rail-item" title="Catalog">
+              <span class="rail-ico">🗂️</span>
+              <span>Catalog</span>
+            </button>
+            <button class="rail-item" id="navAdmin" title="Admin (includes Sync & Offline)">
+              <span class="rail-ico">⚙️</span>
+              <span>Admin</span>
+              <span class="rail-badge" id="railAdminBadge" hidden>9</span>
+            </button>
+
+            <div class="rail-spacer"></div>
+
+            <!-- Option B: Device code lives cleanly in rail -->
+            <button class="rail-device-chip" id="railDeviceChip" hidden title="Local device D1 · Click to open Sync & Offline">
+              <span style="display:flex;align-items:center;gap:4px">
+                <span class="rail-device-dot" id="railDeviceDot"></span>
+                <span>D1</span>
+              </span>
+              <span style="font-size:8.5px;opacity:0.75">LOCAL</span>
+            </button>
+
+            <div class="rail-avatar">AM</div>
+            <button class="rail-logout" title="Logout">↪</button>
+          </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="content-pane" id="contentPane">
+          <!-- CURRENT ISSUE: Full-width flat LocalSyncShellBar -->
+          <div class="legacy-shell-bar issue-outline" id="legacyBar">
+            <div class="legacy-left">
+              <span>🗄️</span>
+              <span>Local · D1</span>
+            </div>
+            <button class="sync-pill failed" id="legacySyncBtn" title="Click to see current Navigator.push behavior">
+              <span class="dot"></span>
+              <span id="legacySyncLabel">9 failed</span>
+            </button>
+          </div>
+
+          <!-- POS Screen View -->
+          <div id="posView">
+            <!-- Floating PosTopBar -->
+            <header class="pos-top-bar">
+              <div class="store-cluster">
+                <div class="store-icon">🍴</div>
+                <div>
+                  <div class="store-name heading">RasaBhojan Demo Cafe</div>
+                  <div class="store-sub">
+                    <span class="live-dot"></span>
+                    <span>10:42 AM · Morning</span>
+                    <!-- Option A device badge inline with clock -->
+                    <span class="device-tag" id="optADeviceTag" hidden>🗄️ Local · D1</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="timing-bar">
+                <button class="t-pill"><span class="live-dot"></span> Auto</button>
+                <button class="t-pill active">☀️ Morning <span class="live-dot"></span></button>
+                <button class="t-pill">🌤️ Afternoon</button>
+                <button class="t-pill">🌙 Dinner</button>
+                <button class="t-pill">✨ All</button>
+              </div>
+
+              <div class="actions-cluster">
+                <!-- Option A / Option B integrated sync chip -->
+                <button class="pos-sync-chip state-failed" id="headerSyncChip" hidden title="Click to open Sync">
+                  <span class="dot"></span>
+                  <span id="headerSyncLabel">9 failed</span>
+                </button>
+
+                <button class="act-pill brand">☷ Groups</button>
+                <button class="act-pill">⚙</button>
+                <button class="act-pill cart">🛍️ 0</button>
+              </div>
+            </header>
+
+            <!-- Category Strip -->
+            <div class="menu-toolbar">
+              <div class="cat-strip">
+                <span class="cat-chip active">All Items <span class="cat-count">15</span></span>
+                <span class="cat-chip">🟠 Dosa <span class="cat-count">3</span></span>
+                <span class="cat-chip">🟤 Idli &amp; Vada <span class="cat-count">3</span></span>
+                <span class="cat-chip">🟣 Morning Toast &amp; Eggs <span class="cat-count">3</span></span>
+                <span class="cat-chip">🔵 Hot Coffee &amp; Chai <span class="cat-count">3</span></span>
+              </div>
+              <div class="search-box">🔍 Search ( / ) · Enter = add</div>
+            </div>
+
+            <div class="grid-meta">
+              <span>Showing Morning (7:00 am–11:30 am) + All-Day</span>
+              <span>15 items</span>
+            </div>
+
+            <div class="items-grid" id="itemsGrid"></div>
+          </div>
+
+          <!-- IN-SHELL SYNC VIEW (used when navigating inside shell in Option B or via Drawer link) -->
+          <div class="inshell-sync-view" id="inShellSyncView" hidden>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div style="display:flex;align-items:center;gap:10px">
+                <button class="back-btn" id="inShellBackBtn">← Back to Service</button>
+                <h2 class="heading" style="margin:0;font-size:20px">Sync &amp; Offline</h2>
+                <span class="device-tag">Local · D1</span>
+              </div>
+              <span style="font-size:12px;color:var(--ok);font-weight:700">✓ Left Navigation Rail stays visible</span>
+            </div>
+            <div id="inShellSyncContent"></div>
+          </div>
+
+          <!-- OPTION A: Slide-Over Sync Drawer inside content pane -->
+          <div class="drawer-backdrop" id="syncDrawerBackdrop" hidden>
+            <div class="sync-drawer">
+              <div class="drawer-head">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="font-size:16px">🔄</span>
+                  <div>
+                    <div class="heading" style="font-weight:800;font-size:15px">Local Sync · Device D1</div>
+                    <div style="font-size:11.5px;color:var(--ink-muted)">POS stays open underneath</div>
+                  </div>
+                </div>
+                <button class="btn-sm" id="closeDrawerBtn">✕ Close</button>
+              </div>
+              <div class="drawer-body" id="drawerBody"></div>
+              <div class="drawer-foot">
+                <button class="btn-sm" id="drawerToFullTabBtn">Open in Admin → Sync</button>
+                <button class="btn-sm primary" id="drawerRetryAllBtn">Retry all &amp; Sync now</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CURRENT BUG: Full-Screen Navigator.push SyncScreen covering even Left Nav Rail -->
+      <div class="fullscreen-sync-overlay" id="fullScreenOverlay" hidden>
+        <div class="fs-appbar">
+          <button class="back-btn" id="closeFullScreenBtn">← Back</button>
+          <h2 class="heading" style="margin:0;font-size:19px">Sync &amp; Offline</h2>
+          <span class="fs-pill-note">⚠ Root Navigator.push covered the entire app (Left Nav hidden!)</span>
+        </div>
+        <div style="padding:18px 24px;overflow:auto;flex:1" id="fullScreenSyncContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Why It Happens Summary Cards -->
+  <section class="explain-grid">
+    <div class="explain-card">
+      <h4>1 · Why <code style="color:#FCA5A5">Local · D1</code> + <code style="color:#FCA5A5">9 failed</code> appear in a top strip</h4>
+      <div>
+        <code>home_shell.dart</code> wraps the body in <code>LocalSyncShellBar</code> (<code>sync_widgets.dart:114</code>), which injects a full-width flat bar above every screen—creating a double header on top of the rounded floating <code>PosTopBar</code>.
+      </div>
+    </div>
+    <div class="explain-card">
+      <h4>2 · Why clicking <code>9 failed</code> opens full screen</h4>
+      <div>
+        <code>LocalSyncShellBar</code> calls <code>Navigator.of(context).push(MaterialPageRoute(builder: (_) =&gt; SyncScreen(...)))</code>. That pushes above <code>AuthenticatedShell</code>'s <code>Scaffold</code>, hiding the left nav rail—even though <code>SyncScreen</code> is already an in-shell nav tab (<code>id: 'sync'</code>).
+      </div>
+    </div>
+    <div class="explain-card">
+      <h4>3 · Why it shows <code>9 failed</code> (amber)</h4>
+      <div>
+        In <code>SyncStatusPill</code> (<code>sync_widgets.dart:53–60</code>), <code>SyncConnectionState.waiting</code> covers both <code>pending</code> and <code>failed</code> items, and renders amber with <code>9 failed</code> whenever <code>waitingCount == 0 &amp;&amp; failedCount &gt; 0</code>.
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const ITEMS = [
+      ["Plain Dosa", "₹70", "veg"], ["Masala Dosa", "₹95", "veg"], ["Ghee Roast Dosa", "₹115", "veg"],
+      ["Steamed Idli (2 pcs)", "₹50", "veg"], ["Medu Vada (2 pcs)", "₹60", "veg"], ["Idli Vada Combo", "₹85", "veg"],
+      ["Butter Croissant", "₹120", "veg"], ["Masala Cheese Omelette", "₹140", "egg"], ["Avocado Sourdough Toast", "₹190", "veg"],
+      ["Madras Filter Coffee", "₹60", "veg"], ["Artisan Cappuccino", "₹150", "veg"], ["Ginger Masala Chai", "₹50", "veg"],
+      ["Iced Hazelnut Latte", "₹190", "veg"], ["Classic Cold Coffee Frappe", "₹175", "veg"], ["Warm Chocolate Brownie", "₹160", "egg"]
+    ];
+
+    const FAILED_ROWS = [
+      ["Bill", "D1/2026-27/000014", "Duplicate entry for bill_no — check device prefix", "3/3"],
+      ["Bill", "D1/2026-27/000015", "Duplicate entry for bill_no — check device prefix", "3/3"],
+      ["KOT",  "D1-K0041", "Foreign key constraint on table_session_id", "3/3"]
+    ];
+
+    let layout = "current"; // current | optA | optB
+    let syncState = "failed"; // failed | waiting | synced | offline
+
+    const $ = id => document.getElementById(id);
+
+    function renderItems() {
+      $("itemsGrid").innerHTML = ITEMS.map(([n, p, t]) => `
+        <div class="item-card">
+          <div style="display:flex;align-items:flex-start;gap:8px;min-width:0">
+            <span class="veg-mark ${t}" style="margin-top:3px"></span>
+            <div>
+              <div class="item-name">${n}</div>
+              <div class="item-price">${p}</div>
+            </div>
+          </div>
+          <button class="item-add">+</button>
+        </div>
+      `).join("");
+    }
+
+    function syncLabel() {
+      if (syncState === "failed") return "9 failed";
+      if (syncState === "waiting") return "3 waiting";
+      if (syncState === "synced") return "Synced";
+      return "Offline";
+    }
+
+    function renderSyncBody(compact = false) {
+      const label = syncLabel();
+      const failedCount = syncState === "failed" ? 9 : 0;
+      const waitingCount = syncState === "waiting" ? 3 : 0;
+      return `
+        <div class="sync-card" style="display:grid;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <strong style="font-size:15px">Sync Status</strong>
+              <span class="pos-sync-chip state-${syncState}" style="height:26px;padding:0 9px;font-size:11.5px;cursor:default">
+                <span class="dot"></span>${label}
+              </span>
+            </div>
+            ${compact ? "" : `<button class="btn-sm primary">⟳ Sync now</button>`}
+          </div>
+          <div class="stat-row" style="${compact ? "grid-template-columns:repeat(2,1fr)" : ""}">
+            <div class="stat-box"><small>Last sent</small><b>12 min ago</b></div>
+            <div class="stat-box"><small>Last received</small><b>45 s ago</b></div>
+            <div class="stat-box"><small>Waiting</small><b>${waitingCount}</b></div>
+            <div class="stat-box"><small>Failed</small><b style="color:${failedCount ? "var(--err)" : "inherit"}">${failedCount}</b></div>
+          </div>
+        </div>
+        <div class="sync-card" style="display:grid;gap:10px;margin-top:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <strong style="font-size:13.5px">Failed outbox items (${failedCount})</strong>
+            <span style="font-size:11px;color:var(--ink-muted)">Never deleted automatically</span>
+          </div>
+          ${failedCount === 0
+            ? `<div style="font-size:12.5px;color:var(--ink-muted);padding:6px 0">No failed items.</div>`
+            : FAILED_ROWS.map(([type, num, err, tries]) => `
+                <div class="outbox-item">
+                  <div>
+                    <div style="font-size:12.5px;font-weight:700">${type} · <span class="mono">${num}</span> <span style="font-size:11px;color:var(--ink-muted)">(${tries} tries)</span></div>
+                    <div class="outbox-err">${err}</div>
+                  </div>
+                  <button class="btn-sm">Retry</button>
+                </div>
+              `).join("") + `<div style="font-size:11.5px;color:var(--ink-muted)">+ 6 more failed items…</div>`
+          }
+        </div>
+      `;
+    }
+
+    function applyUI() {
+      const label = syncLabel();
+
+      // Close open views when switching layout
+      $("fullScreenOverlay").hidden = true;
+      $("syncDrawerBackdrop").hidden = true;
+      $("inShellSyncView").hidden = true;
+      $("posView").hidden = false;
+      $("navService").classList.add("active");
+      $("navAdmin").classList.remove("active");
+
+      // Legacy bar only in "current"
+      $("legacyBar").hidden = layout !== "current";
+      $("legacySyncLabel").textContent = label;
+      $("legacySyncBtn").className = `sync-pill ${syncState === "failed" ? "failed" : syncState}`;
+
+      // Option A inline device tag + header sync chip
+      $("optADeviceTag").hidden = layout !== "optA";
+      $("headerSyncChip").hidden = layout === "current";
+      $("headerSyncChip").className = `pos-sync-chip state-${syncState}`;
+      $("headerSyncLabel").textContent =
+        layout === "optA" ? label : `${label}`;
+
+      // Option B rail device chip + badge
+      $("railDeviceChip").hidden = layout !== "optB";
+      $("railDeviceDot").style.background =
+        syncState === "synced" ? "var(--ok)" : syncState === "waiting" ? "var(--warn)" : "var(--err)";
+      $("railAdminBadge").hidden = !(layout === "optB" && syncState === "failed");
+
+      // Diagnostic message
+      if (layout === "current") {
+        $("diagBanner").innerHTML = `
+          <div>
+            <b>Current Issue:</b> <span class="diag-code">LocalSyncShellBar</span> adds an extra full-width bar above the floating <span class="diag-code">PosTopBar</span>.
+          </div>
+          <div class="diag-hint">👆 Click <b>"${label}"</b> in the top-right bar to see it open full-screen and hide the Left Nav!</div>
+        `;
+      } else if (layout === "optA") {
+        $("diagBanner").innerHTML = `
+          <div>
+            <b>Option A (Recommended):</b> Removed the extra top strip. <span class="diag-code">Local · D1</span> sits quietly by the clock; sync status sits cleanly inside <span class="diag-code">PosTopBar</span> (red when failed).
+          </div>
+          <div class="diag-hint">👆 Click <b>"${label}"</b> in the POS bar to open an in-workspace Quick Sync Drawer (POS &amp; Nav stay visible).</div>
+        `;
+      } else {
+        $("diagBanner").innerHTML = `
+          <div>
+            <b>Option B:</b> Device identity <span class="diag-code">D1 LOCAL</span> lives in the Left Nav Rail; status chip lives inside <span class="diag-code">PosTopBar</span>.
+          </div>
+          <div class="diag-hint">👆 Click <b>"${label}"</b> or <b>D1</b> in the rail to switch to the in-shell Sync tab (Nav Rail stays visible).</div>
+        `;
+      }
+    }
+
+    function openInShellSync() {
+      $("syncDrawerBackdrop").hidden = true;
+      $("posView").hidden = true;
+      $("inShellSyncView").hidden = false;
+      $("navService").classList.remove("active");
+      $("navAdmin").classList.add("active");
+      $("inShellSyncContent").innerHTML = renderSyncBody(false);
+    }
+
+    // Event bindings
+    document.querySelectorAll("[data-layout]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-layout]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        layout = btn.dataset.layout;
+        applyUI();
+      };
+    });
+
+    document.querySelectorAll("[data-state]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-state]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        syncState = btn.dataset.state;
+        applyUI();
+      };
+    });
+
+    document.querySelectorAll("[data-theme]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-theme]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.body.classList.toggle("dark", btn.dataset.theme === "dark");
+      };
+    });
+
+    $("legacySyncBtn").onclick = () => {
+      $("fullScreenSyncContent").innerHTML = renderSyncBody(false);
+      $("fullScreenOverlay").hidden = false;
+    };
+    $("closeFullScreenBtn").onclick = () => {
+      $("fullScreenOverlay").hidden = true;
+    };
+
+    $("headerSyncChip").onclick = () => {
+      if (layout === "optA") {
+        $("drawerBody").innerHTML = renderSyncBody(true);
+        $("syncDrawerBackdrop").hidden = false;
+      } else if (layout === "optB") {
+        openInShellSync();
+      }
+    };
+    $("railDeviceChip").onclick = openInShellSync;
+    $("closeDrawerBtn").onclick = () => { $("syncDrawerBackdrop").hidden = true; };
+    $("syncDrawerBackdrop").onclick = (e) => {
+      if (e.target === $("syncDrawerBackdrop")) $("syncDrawerBackdrop").hidden = true;
+    };
+    $("drawerToFullTabBtn").onclick = openInShellSync;
+    $("inShellBackBtn").onclick = () => {
+      $("inShellSyncView").hidden = true;
+      $("posView").hidden = false;
+      $("navAdmin").classList.remove("active");
+      $("navService").classList.add("active");
+    };
+
+    renderItems();
+    applyUI();
+  </script>
+</body>
+</html>
