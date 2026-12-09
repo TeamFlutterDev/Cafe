@@ -83,7 +83,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       setState(() => _draft = _lines.where((l) => l.id != line.id).toList());
 
   Future<void> _save() async {
-    if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
+    if (_saving) return;
     final draft = _lines;
     if (draft.any((l) => l.qtyPerUnit <= 0)) {
       _snack('Quantity must be greater than 0', isError: true);
@@ -91,6 +91,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
     }
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'stk.recipe') || !mounted) return;
       final before = {for (final l in _saved) l.id: l.qtyPerUnit};
       final kept = {for (final l in draft) l.id};
       for (final id in before.keys.where((id) => !kept.contains(id))) {

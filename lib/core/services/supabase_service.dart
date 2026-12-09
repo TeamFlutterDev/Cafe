@@ -218,6 +218,11 @@ class SupabaseService {
     '($what) — see docs/superpowers/specs/2026-12-05-supabase-additive-changes.md §11.',
   );
 
+  static bool _isUniqueViolationError(Object error) {
+    if (error is PostgrestException) return error.code == '23505';
+    return error.toString().contains('23505');
+  }
+
   static bool _isMissingColumnError(Object error) {
     if (error is PostgrestException) {
       return error.code == 'PGRST204' || error.code == '42703';
@@ -1407,19 +1412,39 @@ class SupabaseService {
     String? label,
     int pax = 1,
   }) async {
-    final res = await client
+    final existing = await client
         .from('table_cover')
-        .insert({
-          'table_session_id': sessionId,
-          'company_id': companyId,
-          'cover_number': coverNumber,
-          'label': label,
-          'pax': pax,
-          'status': 'active',
-        })
         .select()
-        .single();
-    return res;
+        .eq('table_session_id', sessionId)
+        .eq('cover_number', coverNumber)
+        .limit(1);
+    if ((existing as List).isNotEmpty) {
+      return Map<String, dynamic>.from(existing[0] as Map);
+    }
+    try {
+      final res = await client
+          .from('table_cover')
+          .insert({
+            'table_session_id': sessionId,
+            'company_id': companyId,
+            'cover_number': coverNumber,
+            'label': label,
+            'pax': pax,
+            'status': 'active',
+          })
+          .select()
+          .single();
+      return res;
+    } on PostgrestException catch (e) {
+      if (!_isUniqueViolationError(e)) rethrow;
+      final raced = await client
+          .from('table_cover')
+          .select()
+          .eq('table_session_id', sessionId)
+          .eq('cover_number', coverNumber)
+          .single();
+      return raced;
+    }
   }
 
   static Future<void> updateCoverStatus(String coverId, String status) async {
@@ -1460,8 +1485,8 @@ class SupabaseService {
         ? await _generateBillNumberMeta(companyId)
         : null;
 
-    await Future.wait([
-      _updateBillMasterRow(billId, {
+    final claimed = await _retryWithoutColumns(
+      {
         'status': 'paid',
         'payment_mode': paymentMode.toLowerCase(),
         'discount_amount': discountAmount,
@@ -1471,9 +1496,19 @@ class SupabaseService {
         if (billMeta?.fy != null) 'fy': billMeta!.fy,
         if (billMeta?.businessDate != null)
           'business_date': billMeta!.businessDate,
-      }),
-      updateCoverStatus(coverId, 'billed'),
-    ]);
+      },
+      _optionalBillColumns,
+      (d) => client
+          .from('bill_master')
+          .update(d)
+          .eq('id', billId)
+          .eq('status', 'open')
+          .select('id'),
+    );
+    if ((claimed as List).isEmpty) {
+      throw Exception('Bill already settled for this cover');
+    }
+    await updateCoverStatus(coverId, 'billed');
 
     // Close session if no more active covers remain
     final activeCovers = await client
@@ -1502,17 +1537,40 @@ class SupabaseService {
     String? openedBy,
     String orderType = 'DINING',
   }) async {
-    final res = await client
-        .from('table_session')
-        .insert({
-          'company_id': companyId,
-          'table_id': tableId,
-          'opened_by': openedBy,
-          'status': 'open',
-        })
-        .select()
-        .single();
-    return res;
+    if (tableId != null) {
+      final existing = await client
+          .from('table_session')
+          .select()
+          .eq('company_id', companyId)
+          .eq('table_id', tableId)
+          .eq('status', 'open')
+          .limit(1);
+      if ((existing as List).isNotEmpty) {
+        return Map<String, dynamic>.from(existing[0] as Map);
+      }
+    }
+    try {
+      final res = await client
+          .from('table_session')
+          .insert({
+            'company_id': companyId,
+            'table_id': tableId,
+            'opened_by': openedBy,
+            'status': 'open',
+          })
+          .select()
+          .single();
+      return res;
+    } on PostgrestException catch (e) {
+      if (!_isUniqueViolationError(e) || tableId == null) rethrow;
+      return client
+          .from('table_session')
+          .select()
+          .eq('company_id', companyId)
+          .eq('table_id', tableId)
+          .eq('status', 'open')
+          .single();
+    }
   }
 
   static Future<void> addOrderItems(
@@ -1980,18 +2038,22 @@ class SupabaseService {
         final devCode = ctx.settings.kotNumberMode == NumberingMode.device
             ? ctx.device.deviceCode
             : '';
-        return await _allocateUniqueSeriesNumber(
-          companyId: companyId,
-          seriesKey: 'kot',
+        // KOT numbers reset daily/FY by design while keeping the short `K0042`
+        // display format, so allocate straight from the period counter without
+        // probing older dates' rows.
+        final raw = await client.rpc(
+          'next_series_number',
+          params: {
+            'p_company_id': companyId,
+            'p_series_key': 'kot',
+            'p_device_code': devCode,
+            'p_period_key': kotPeriodKey(ctx.settings, bizDate),
+          },
+        );
+        return formatKotNumber(
+          ctx.settings,
+          sequence: (raw as num).toInt(),
           deviceCode: devCode,
-          periodKey: kotPeriodKey(ctx.settings, bizDate),
-          tableName: 'kot_master',
-          numberColumn: 'kot_number',
-          format: (seq) => formatKotNumber(
-            ctx.settings,
-            sequence: seq,
-            deviceCode: devCode,
-          ),
         );
       } catch (e) {
         if (!_isMissingSchemaError(e)) rethrow;
@@ -2143,19 +2205,31 @@ class SupabaseService {
     if ((existingSessions as List).isNotEmpty) {
       sessionId = existingSessions[0]['id'] as String;
     } else {
-      final session = await _retryWithoutColumns(
-        {
-          'company_id': companyId,
-          'table_id': tableId,
-          'opened_by': openedBy,
-          'status': 'open',
-          if (waiterId != null) 'waiter_id': waiterId,
-          if (waiterName != null) 'waiter_name': waiterName,
-        },
-        const ['waiter_id', 'waiter_name'],
-        (d) => client.from('table_session').insert(d).select().single(),
-      );
-      sessionId = session['id'] as String;
+      try {
+        final session = await _retryWithoutColumns(
+          {
+            'company_id': companyId,
+            'table_id': tableId,
+            'opened_by': openedBy,
+            'status': 'open',
+            if (waiterId != null) 'waiter_id': waiterId,
+            if (waiterName != null) 'waiter_name': waiterName,
+          },
+          const ['waiter_id', 'waiter_name'],
+          (d) => client.from('table_session').insert(d).select().single(),
+        );
+        sessionId = session['id'] as String;
+      } on PostgrestException catch (e) {
+        if (!_isUniqueViolationError(e)) rethrow;
+        final raced = await client
+            .from('table_session')
+            .select('id')
+            .eq('company_id', companyId)
+            .eq('table_id', tableId)
+            .eq('status', 'open')
+            .single();
+        sessionId = raced['id'] as String;
+      }
     }
 
     // 1b. Resolve cover — always use an explicit cover so overview works correctly.
@@ -2174,18 +2248,29 @@ class SupabaseService {
       if ((existing as List).isNotEmpty) {
         effectiveCoverId = existing[0]['id'] as String;
       } else {
-        final cover = await client
-            .from('table_cover')
-            .insert({
-              'table_session_id': sessionId,
-              'company_id': companyId,
-              'cover_number': 1,
-              'pax': pax < 1 ? 1 : pax,
-              'status': 'active',
-            })
-            .select()
-            .single();
-        effectiveCoverId = cover['id'] as String;
+        try {
+          final cover = await client
+              .from('table_cover')
+              .insert({
+                'table_session_id': sessionId,
+                'company_id': companyId,
+                'cover_number': 1,
+                'pax': pax < 1 ? 1 : pax,
+                'status': 'active',
+              })
+              .select()
+              .single();
+          effectiveCoverId = cover['id'] as String;
+        } on PostgrestException catch (e) {
+          if (!_isUniqueViolationError(e)) rethrow;
+          final raced = await client
+              .from('table_cover')
+              .select('id')
+              .eq('table_session_id', sessionId)
+              .eq('cover_number', 1)
+              .single();
+          effectiveCoverId = raced['id'] as String;
+        }
       }
     }
 
@@ -2266,33 +2351,70 @@ class SupabaseService {
       });
     } else {
       final placeholderNo = draftBillNumber(const Uuid().v4());
-      final bill = await _insertBillMasterRow({
-        'company_id': companyId,
-        'billed_by': openedBy,
-        'table_session_id': sessionId,
-        'cover_id': effectiveCoverId,
-        'table_id': tableId,
-        if (tableName != null) 'table_name': tableName,
-        'pax': pax < 1 ? 1 : pax,
-        'bill_number': placeholderNo,
-        'bill_type': 'dine_in',
-        'subtotal': subtotal,
-        'discount_amount': 0,
-        'taxable_amount': subtotal,
-        'cgst_amount': totalCgst,
-        'sgst_amount': totalSgst,
-        'igst_amount': 0,
-        'total_amount': subtotal + totalCgst + totalSgst,
-        'payment_mode': 'cash',
-        'status': 'open',
-        // Stamp at creation so the bill is never invisible to reports
-        // (which filter/sort on bill_date); refined to the payment time
-        // on checkout below.
-        'bill_date': DateTime.now().toIso8601String(),
-        if (waiterId != null) 'waiter_id': waiterId,
-        if (waiterName != null) 'waiter_name': waiterName,
-      });
-      billId = bill['id'] as String;
+      try {
+        final bill = await _insertBillMasterRow({
+          'company_id': companyId,
+          'billed_by': openedBy,
+          'table_session_id': sessionId,
+          'cover_id': effectiveCoverId,
+          'table_id': tableId,
+          if (tableName != null) 'table_name': tableName,
+          'pax': pax < 1 ? 1 : pax,
+          'bill_number': placeholderNo,
+          'bill_type': 'dine_in',
+          'subtotal': subtotal,
+          'discount_amount': 0,
+          'taxable_amount': subtotal,
+          'cgst_amount': totalCgst,
+          'sgst_amount': totalSgst,
+          'igst_amount': 0,
+          'total_amount': subtotal + totalCgst + totalSgst,
+          'payment_mode': 'cash',
+          'status': 'open',
+          // Stamp at creation so the bill is never invisible to reports
+          // (which filter/sort on bill_date); refined to the payment time
+          // on checkout below.
+          'bill_date': DateTime.now().toIso8601String(),
+          if (waiterId != null) 'waiter_id': waiterId,
+          if (waiterName != null) 'waiter_name': waiterName,
+        });
+        billId = bill['id'] as String;
+      } on PostgrestException catch (e) {
+        if (!_isUniqueViolationError(e)) rethrow;
+        final raced = await client
+            .from('bill_master')
+            .select('id')
+            .eq('cover_id', effectiveCoverId)
+            .eq('status', 'open')
+            .single();
+        billId = raced['id'] as String;
+        final existingLines = await client
+            .from('bill_item')
+            .select('gross_amount, cgst_amount, sgst_amount')
+            .eq('bill_id', billId);
+        var prevSub = 0.0, prevCgst = 0.0, prevSgst = 0.0;
+        for (final r in existingLines as List) {
+          prevSub += (r['gross_amount'] as num?)?.toDouble() ?? 0.0;
+          prevCgst += (r['cgst_amount'] as num?)?.toDouble() ?? 0.0;
+          prevSgst += (r['sgst_amount'] as num?)?.toDouble() ?? 0.0;
+        }
+        final newSub = prevSub + subtotal;
+        final newCgst = prevCgst + totalCgst;
+        final newSgst = prevSgst + totalSgst;
+        await _updateBillMasterRow(billId, {
+          'subtotal': newSub,
+          'taxable_amount': newSub,
+          'cgst_amount': newCgst,
+          'sgst_amount': newSgst,
+          'discount_amount': 0,
+          'discount_type': null,
+          'discount_value': null,
+          'net_sales': null,
+          'round_off': 0,
+          'total_amount': newSub + newCgst + newSgst,
+          'is_printed': false,
+        });
+      }
     }
 
     // 4 + 5. The bill_items and the kot_master only depend on billId, so insert

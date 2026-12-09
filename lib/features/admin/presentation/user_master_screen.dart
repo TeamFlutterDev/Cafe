@@ -61,6 +61,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   List<UserProfile> _users = [];
   bool _isEditing = false;
   UserProfile? _selectedUser;
+  String? _draftUserId;
   /// A custom role (see Roles & Access); null = the built-in role picked.
   String? _customRoleKey;
   String? _savedRoleKey;
@@ -180,6 +181,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     setState(() {
       _isEditing = true;
       _selectedUser = null;
+      _draftUserId = const Uuid().v4();
       _customRoleKey = null;
       _savedRoleKey = null;
       _savedOverrides = const {};
@@ -209,6 +211,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       setState(() {
         _isEditing = true;
         _selectedUser = user;
+        _draftUserId = null;
         _savedRoleKey = access.roleKey;
         _savedOverrides = access.overrides;
         _customRoleKey = _customRoles.any((r) => r.key == access.roleKey)
@@ -275,7 +278,6 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   }
 
   Future<void> _saveUser() async {
-    if (!await ensureAccess(context, 'usr.edit') || !mounted) return;
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     final actor = ref.read(currentAccessProvider);
@@ -288,18 +290,20 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       _showError(blocked);
       return;
     }
-    // Choosing or changing a role changes what the user can do.
-    final roleChanged =
-        _selectedUser?.role != _selectedRole || _customRoleKey != _savedRoleKey;
-    if (roleChanged && (_selectedUser != null || _customRoleKey != null)) {
-      if (!await ensureAccess(context, 'usr.access') || !mounted) return;
-    }
-    if (!await _checkNetworkAndWarn()) return;
 
     setState(() => _isLoading = true);
     try {
+      if (!await ensureAccess(context, 'usr.edit') || !mounted) return;
+      // Choosing or changing a role changes what the user can do.
+      final roleChanged =
+          _selectedUser?.role != _selectedRole || _customRoleKey != _savedRoleKey;
+      if (roleChanged && (_selectedUser != null || _customRoleKey != null)) {
+        if (!await ensureAccess(context, 'usr.access') || !mounted) return;
+      }
+      if (!await _checkNetworkAndWarn()) return;
+
       final authUser = ref.read(authStateProvider).value!;
-      final userId = _selectedUser?.id ?? const Uuid().v4();
+      final userId = _selectedUser?.id ?? (_draftUserId ??= const Uuid().v4());
 
       String? currentAvatarUrl = _avatarUrl;
       if (_pickedImage != null && _pickedImageBytes != null) {

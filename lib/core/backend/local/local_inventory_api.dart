@@ -26,7 +26,22 @@ mixin LocalInventoryApi on LocalBackendBase {
   }) => rowsIn('SELECT * FROM variant_recipe WHERE item_variant_id IN ({in})', variantIds);
 
   Future<void> upsertRecipeLine(Map<String, dynamic> data) =>
-      db.save('variant_recipe', data, upsert: true);
+      db.transaction((tx) async {
+        final row = Map<String, dynamic>.of(data);
+        final variantId = row['item_variant_id'] as String?;
+        final materialId = row['raw_material_id'] as String?;
+        if (variantId != null && materialId != null) {
+          final existing = await tx.one(
+            'SELECT id FROM variant_recipe '
+            'WHERE item_variant_id = :v AND raw_material_id = :m LIMIT 1 FOR UPDATE',
+            {'v': variantId, 'm': materialId},
+          );
+          if (existing != null) {
+            row['id'] = existing['id'];
+          }
+        }
+        await db.save('variant_recipe', row, via: tx, upsert: true);
+      });
 
   Future<void> deleteRecipeLine(String id) async {
     await db.exec('DELETE FROM variant_recipe WHERE id = :id', {'id': id});

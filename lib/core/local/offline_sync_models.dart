@@ -190,3 +190,28 @@ bool isOfflineError(Object error) {
       msg.contains('connection refused') ||
       msg.contains('connection closed');
 }
+
+/// MySQL server error code when [error] wraps a [MySQLServerException].
+int? mysqlErrorCode(Object error) {
+  if (error is MySQLServerException) return error.errorCode;
+  if (error is LocalDbException && error.cause is MySQLServerException) {
+    return (error.cause as MySQLServerException).errorCode;
+  }
+  return null;
+}
+
+/// True when MySQL reports `ER_NO_SUCH_TABLE` (1146) or equivalent message.
+bool isMissingMysqlTableError(Object error) {
+  if (isOfflineError(error)) return false;
+  if (mysqlErrorCode(error) == 1146) return true;
+  final msg = error.toString().toLowerCase();
+  return msg.contains("doesn't exist") || msg.contains('no such table');
+}
+
+/// True when MySQL reports `ER_BAD_FIELD_ERROR` (1054).
+bool isUnknownMysqlColumnError(Object error) =>
+    !isOfflineError(error) && mysqlErrorCode(error) == 1054;
+
+/// True when MySQL reports `ER_DUP_ENTRY` (1062).
+bool isDuplicateMysqlKeyError(Object error) =>
+    !isOfflineError(error) && mysqlErrorCode(error) == 1062;

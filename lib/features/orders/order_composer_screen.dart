@@ -136,55 +136,55 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final cart = ref.read(cartProvider(_tableId));
     final diff = _sentDiff;
 
-    if (cart.isEmpty && !diff.hasChanges) {
-      // Nothing new: "go to bill" for what is already in the kitchen.
-      final coverId = widget.coverId;
-      final sessionId = widget.sessionId;
-      if (bill && coverId != null && sessionId != null) {
-        if (_pax != widget.initialPax) {
-          try {
-            await Backend.updateCoverPax(coverId, _pax);
-          } catch (_) {}
-        }
-        if (!mounted) return;
-        Navigator.of(context).pop<OrderResult>((
-          sessionId: sessionId,
-          coverId: coverId,
-          bill: true,
-          sent: const [],
-          cancelKotNumber: null,
-          prints: const [],
-        ));
-      }
-      return;
-    }
-
-    final user = ref.read(authStateProvider).value;
-    if (user == null) return;
-
-    if (cart.isNotEmpty) {
-      if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
-    }
-    if (diff.requiresCancelReason) {
-      final key = widget.table.hasPrintedBill
-          ? 'tab.cancelPrinted'
-          : 'tab.cancelItem';
-      if (!await ensureAccess(context, key) || !mounted) return;
-    }
-
-    String? cancelReason;
-    if (diff.requiresCancelReason) {
-      cancelReason = await CancelReasonDialog.show(
-        context,
-        cancelledLines: diff.cancelledLines,
-        reasons: widget.cancelReasons,
-      );
-      if (cancelReason == null || !mounted) return;
-    }
-
-    final sent = [for (final ci in cart) (ci.itemName, ci.qty)];
     setState(() => _saving = true);
     try {
+      if (cart.isEmpty && !diff.hasChanges) {
+        // Nothing new: "go to bill" for what is already in the kitchen.
+        final coverId = widget.coverId;
+        final sessionId = widget.sessionId;
+        if (bill && coverId != null && sessionId != null) {
+          if (_pax != widget.initialPax) {
+            try {
+              await Backend.updateCoverPax(coverId, _pax);
+            } catch (_) {}
+          }
+          if (!mounted) return;
+          Navigator.of(context).pop<OrderResult>((
+            sessionId: sessionId,
+            coverId: coverId,
+            bill: true,
+            sent: const [],
+            cancelKotNumber: null,
+            prints: const [],
+          ));
+        }
+        return;
+      }
+
+      final user = ref.read(authStateProvider).value;
+      if (user == null) return;
+
+      if (cart.isNotEmpty) {
+        if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
+      }
+      if (diff.requiresCancelReason) {
+        final key = widget.table.hasPrintedBill
+            ? 'tab.cancelPrinted'
+            : 'tab.cancelItem';
+        if (!await ensureAccess(context, key) || !mounted) return;
+      }
+
+      String? cancelReason;
+      if (diff.requiresCancelReason) {
+        cancelReason = await CancelReasonDialog.show(
+          context,
+          cancelledLines: diff.cancelledLines,
+          reasons: widget.cancelReasons,
+        );
+        if (cancelReason == null || !mounted) return;
+      }
+
+      final sent = [for (final ci in cart) (ci.itemName, ci.qty)];
       String? cancelKotNumber;
       final prints = <KotPrintRequest>[];
       final menu = ref.read(allItemsProvider(widget.companyId)).value ?? const [];
@@ -329,8 +329,9 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     } catch (e, st) {
       debugPrint('SAVE_ORDER_ERROR: $e\n$st');
       if (!mounted) return;
-      setState(() => _saving = false);
       AppFeedback.error(context, e, onRetry: () => _send(bill: bill));
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 

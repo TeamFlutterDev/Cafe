@@ -76,7 +76,17 @@ mixin LocalCatalogApi on LocalBackendBase {
   }
 
   Future<void> upsertVariant(Map<String, dynamic> data) =>
-      db.save('item_variant', data, upsert: true);
+      db.transaction((tx) async {
+        final itemId = data['item_id'] as String?;
+        final isDef = data['is_default'] == true || data['is_default'] == 1;
+        if (isDef && itemId != null) {
+          await tx.exec(
+            'UPDATE item_variant SET is_default = 0 WHERE item_id = :i AND id <> :id',
+            {'i': itemId, 'id': data['id'] ?? ''},
+          );
+        }
+        await db.save('item_variant', data, via: tx, upsert: true);
+      });
 
   Future<void> deleteVariant(String variantId) async {
     await db.exec('DELETE FROM item_variant WHERE id = :id', {'id': variantId});

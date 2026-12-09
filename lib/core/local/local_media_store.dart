@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import 'local_db.dart';
 import 'offline_db.dart';
+import 'offline_sync_models.dart';
 
 class LocalMediaStore {
   LocalMediaStore._();
@@ -63,10 +64,20 @@ class LocalMediaStore {
     final mime = _mimeFor(extension);
     final b64 = base64Encode(raw);
 
-    final existing = await db.one(
-      'SELECT id FROM media WHERE owner_type = :t AND owner_id = :o',
-      {'t': ownerType, 'o': ownerId},
-    );
+    final Map<String, dynamic>? existing;
+    try {
+      existing = await db.one(
+        'SELECT id FROM media WHERE owner_type = :t AND owner_id = :o',
+        {'t': ownerType, 'o': ownerId},
+      );
+    } on Object catch (e) {
+      if (isMissingMysqlTableError(e)) {
+        throw const LocalDbException(
+          'Local database needs an update before uploading images.',
+        );
+      }
+      rethrow;
+    }
     final id = (existing?['id'] as String?) ?? _uuid.v4();
     await db.exec(
       'INSERT INTO media (id, company_id, owner_type, owner_id, hash, mime, bytes_len, data_b64) '

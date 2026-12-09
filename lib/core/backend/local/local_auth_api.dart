@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../local/app_bootstrap.dart';
 import '../../local/local_media_store.dart';
+import '../../local/offline_sync_models.dart';
 import '../../local/password_hasher.dart';
 import 'local_backend_base.dart';
 
@@ -104,17 +105,33 @@ mixin LocalAuthApi on LocalBackendBase {
   Future<Map<String, dynamic>?> getUserPermissions(String userId) =>
       db.one('SELECT * FROM user_permission WHERE user_id = :u', {'u': userId});
 
-  Future<List<Map<String, dynamic>>> getAccessRoles(String companyId) => db.rows(
-    'SELECT * FROM access_role WHERE company_id = :c ORDER BY role_name',
-    {'c': companyId},
-  );
+  Future<List<Map<String, dynamic>>> getAccessRoles(String companyId) async {
+    try {
+      return await db.rows(
+        'SELECT * FROM access_role WHERE company_id = :c ORDER BY role_name',
+        {'c': companyId},
+      );
+    } on Object catch (e) {
+      if (isMissingMysqlTableError(e)) return const [];
+      rethrow;
+    }
+  }
 
   Future<void> saveAccessRole(Map<String, dynamic> role) async {
     await db.save('access_role', role, upsert: true);
   }
 
-  Future<Map<String, dynamic>?> getUserAccess(String userId) =>
-      db.one('SELECT * FROM user_access WHERE user_id = :u', {'u': userId});
+  Future<Map<String, dynamic>?> getUserAccess(String userId) async {
+    try {
+      return await db.one(
+        'SELECT * FROM user_access WHERE user_id = :u',
+        {'u': userId},
+      );
+    } on Object catch (e) {
+      if (isMissingMysqlTableError(e)) return null;
+      rethrow;
+    }
+  }
 
   Future<void> saveUserAccess({
     required String userId,

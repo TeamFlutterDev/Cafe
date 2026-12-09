@@ -152,17 +152,17 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     required String? allocatedWaiterId,
     required bool isActive,
   }) async {
-    if (!await ensureAccess(context, 'tm.edit') || !mounted) return false;
-    if (allocatedWaiterId != existing?.allocatedWaiterId) {
-      if (!await ensureAccess(context, 'tm.alloc') || !mounted) return false;
-    }
-    if (!await _checkNetworkAndWarn()) return false;
-
-    final user = ref.read(authStateProvider).value;
-    if (user == null) return false;
-
+    if (_isLoading) return false;
     setState(() => _isLoading = true);
     try {
+      if (!await ensureAccess(context, 'tm.edit') || !mounted) return false;
+      if (allocatedWaiterId != existing?.allocatedWaiterId) {
+        if (!await ensureAccess(context, 'tm.alloc') || !mounted) return false;
+      }
+      if (!await _checkNetworkAndWarn()) return false;
+
+      final user = ref.read(authStateProvider).value;
+      if (user == null) return false;
       // Re-verify occupancy server-side before editing — the table may have
       // been seated since the list was loaded.
       if (existing != null) {

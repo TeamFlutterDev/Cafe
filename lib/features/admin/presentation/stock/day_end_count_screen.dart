@@ -87,7 +87,6 @@ class _DayEndCountScreenState extends ConsumerState<DayEndCountScreen> {
   }
 
   Future<void> _submit(List<CurrentStockRow> rows) async {
-    if (!await ensureAccess(context, 'stk.count') || !mounted) return;
     if (_submitting) return;
     final pending = _pendingVariances(rows);
     if (pending.isEmpty) return;
@@ -97,6 +96,7 @@ class _DayEndCountScreenState extends ConsumerState<DayEndCountScreen> {
     final dateStr =
         '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
     try {
+      if (!await ensureAccess(context, 'stk.count') || !mounted) return;
       for (final v in pending) {
         await Backend.submitStockAdjustment(
           companyId: user.companyId,

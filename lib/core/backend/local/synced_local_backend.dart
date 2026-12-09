@@ -653,6 +653,7 @@ class SyncedLocalBackend implements PosBackend {
     String? cancelReason,
     String? waiterId,
   }) async {
+    await sync.ensureCoversOpenFromServer([coverId]);
     final res = await store.saveSentItemEditsOffline(
       cid: companyId,
       sessionId: sessionId,
@@ -687,6 +688,9 @@ class SyncedLocalBackend implements PosBackend {
     String? waiterId,
     String? waiterName,
   }) async {
+    await sync.ensureCoversOpenFromServer([
+      for (final c in covers) c.cover.id,
+    ]);
     final res = await store.settleOrPreBillCoversOffline(
       cid: companyId,
       sessionId: sessionId,
@@ -724,6 +728,9 @@ class SyncedLocalBackend implements PosBackend {
     String? label,
     int pax = 1,
   }) async {
+    if (!sync.isOffline) {
+      await sync.ensureCoverSynced(sessionId, coverNumber);
+    }
     final res = await store.createCoverOffline(
       sessionId: sessionId,
       cid: companyId,
@@ -748,6 +755,7 @@ class SyncedLocalBackend implements PosBackend {
     String paymentMode = 'cash',
     double discountPercent = 0,
   }) async {
+    await sync.ensureCoversOpenFromServer([coverId]);
     await store.checkoutCoverOffline(
       coverId: coverId,
       sessionId: sessionId,
@@ -765,6 +773,9 @@ class SyncedLocalBackend implements PosBackend {
     String? openedBy,
     String orderType = 'DINING',
   }) async {
+    if (!sync.isOffline && tableId != null) {
+      await sync.ensureOpenTableSynced(companyId, tableId);
+    }
     final res = await store.createOrderOffline(
       cid: companyId,
       tableId: tableId,
@@ -855,6 +866,16 @@ class SyncedLocalBackend implements PosBackend {
     required String paymentMode,
     double discountPercent = 0,
   }) async {
+    final openBill = await store.db.one(
+      "SELECT b.cover_id FROM bill_master b "
+      "JOIN table_session s ON s.id = b.table_session_id "
+      "WHERE s.table_id = :t AND s.status = 'open' AND b.status = 'open' LIMIT 1",
+      {'t': tableId},
+    );
+    final cid = openBill?['cover_id'] as String?;
+    if (cid != null) {
+      await sync.ensureCoversOpenFromServer([cid]);
+    }
     await store.checkoutTableOffline(
       tableId: tableId,
       paymentMode: paymentMode,
@@ -878,22 +899,11 @@ class SyncedLocalBackend implements PosBackend {
     int pax = 1,
     String? tableName,
   }) async {
-    // Spec §1.7: when online, check MySQL first before opening a free table so
-    // two devices don't open the same table independently.
+    // Spec §1.7: when online, pull any open session + covers + bills for this
+    // table directly into SQLite before opening locally so two devices don't
+    // open the same table independently.
     if (!sync.isOffline) {
-      final localOpen = await store.db.one(
-        "SELECT id FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
-        {'c': companyId, 't': tableId},
-      );
-      if (localOpen == null) {
-        try {
-          if (await sync.remote.hasOpenSessionForTable(companyId, tableId)) {
-            await sync.syncNow();
-          }
-        } on Object catch (e) {
-          if (isOfflineError(e)) sync.markOffline();
-        }
-      }
+      await sync.ensureOpenTableSynced(companyId, tableId);
     }
 
     final res = await store.saveOrderWithKotOffline(

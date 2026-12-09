@@ -193,38 +193,42 @@ class _CategorySectionMasterScreenState
   }
 
   Future<void> _saveCategory(_EditResult result) async {
-    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+    if (_savingCategory) return;
     final companyId = _companyId;
     if (companyId == null) return;
-    final existing = _editingCategory;
-    final saved =
-        existing?.copyWith(
-          name: result.name,
-          color: result.color,
-          isActive: result.isActive,
-        ) ??
-        ItemCategory(
-          id: const Uuid().v4(),
-          companyId: companyId,
-          name: result.name,
-          color: result.color,
-          isActive: result.isActive,
-          sortOrder: _categories.length + 1,
-        );
     setState(() => _savingCategory = true);
-    final ok = await _run(
-      () => Backend.saveItemCategory(saved.toJson()),
-      'Category “${saved.name}” saved',
-    );
-    if (!mounted) return;
-    setState(() => _savingCategory = false);
-    if (ok) {
-      setState(() {
-        _catFormOpen = false;
-        _editingCategory = null;
-      });
-      ref.invalidate(itemCategoriesProvider(companyId));
-      await _load();
+    try {
+      if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+      final existing = _editingCategory;
+      final saved =
+          existing?.copyWith(
+            name: result.name,
+            color: result.color,
+            isActive: result.isActive,
+          ) ??
+          ItemCategory(
+            id: const Uuid().v4(),
+            companyId: companyId,
+            name: result.name,
+            color: result.color,
+            isActive: result.isActive,
+            sortOrder: _categories.length + 1,
+          );
+      final ok = await _run(
+        () => Backend.saveItemCategory(saved.toJson()),
+        'Category “${saved.name}” saved',
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          _catFormOpen = false;
+          _editingCategory = null;
+        });
+        ref.invalidate(itemCategoriesProvider(companyId));
+        await _load();
+      }
+    } finally {
+      if (mounted) setState(() => _savingCategory = false);
     }
   }
 
@@ -237,77 +241,93 @@ class _CategorySectionMasterScreenState
   }
 
   Future<void> _saveSection(_EditResult result) async {
-    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+    if (_savingSection) return;
     final companyId = _companyId;
     if (companyId == null) return;
-    final existing = _editingSection;
-    final saved =
-        existing?.copyWith(name: result.name, isActive: result.isActive) ??
-        TableSection(
-          id: const Uuid().v4(),
-          companyId: companyId,
-          name: result.name,
-          isActive: result.isActive,
-          sortOrder: _sections.length + 1,
-        );
     setState(() => _savingSection = true);
-    final ok = await _run(
-      () => Backend.saveTableSection(saved.toJson()),
-      'Section “${saved.name}” saved',
-    );
-    if (!mounted) return;
-    setState(() => _savingSection = false);
-    if (ok) {
-      setState(() {
-        _secFormOpen = false;
-        _editingSection = null;
-      });
-      await _load();
+    try {
+      if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+      final existing = _editingSection;
+      final saved =
+          existing?.copyWith(name: result.name, isActive: result.isActive) ??
+          TableSection(
+            id: const Uuid().v4(),
+            companyId: companyId,
+            name: result.name,
+            isActive: result.isActive,
+            sortOrder: _sections.length + 1,
+          );
+      final ok = await _run(
+        () => Backend.saveTableSection(saved.toJson()),
+        'Section “${saved.name}” saved',
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          _secFormOpen = false;
+          _editingSection = null;
+        });
+        await _load();
+      }
+    } finally {
+      if (mounted) setState(() => _savingSection = false);
     }
   }
 
   /// Moves a row ([to] is already adjusted for the removed row) and saves the
   /// new order of every row whose position changed.
   Future<void> _reorderCategories(int from, int to) async {
-    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
-    final before = _categories;
-    final list = [...before];
-    final moved = list.removeAt(from);
-    list.insert(to, moved);
-    final renumbered = [
-      for (var i = 0; i < list.length; i++) list[i].copyWith(sortOrder: i + 1),
-    ];
-    setState(() => _categories = List.unmodifiable(renumbered));
-    final changed = renumbered.where(
-      (c) => before.firstWhere((b) => b.id == c.id).sortOrder != c.sortOrder,
-    );
-    final ok = await _run(
-      () =>
-          Future.wait(changed.map((c) => Backend.saveItemCategory(c.toJson()))),
-      'Order saved',
-    );
-    if (!ok && mounted) setState(() => _categories = before);
+    if (_savingCategory) return;
+    setState(() => _savingCategory = true);
+    try {
+      if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+      final before = _categories;
+      final list = [...before];
+      final moved = list.removeAt(from);
+      list.insert(to, moved);
+      final renumbered = [
+        for (var i = 0; i < list.length; i++) list[i].copyWith(sortOrder: i + 1),
+      ];
+      setState(() => _categories = List.unmodifiable(renumbered));
+      final changed = renumbered.where(
+        (c) => before.firstWhere((b) => b.id == c.id).sortOrder != c.sortOrder,
+      );
+      final ok = await _run(
+        () =>
+            Future.wait(changed.map((c) => Backend.saveItemCategory(c.toJson()))),
+        'Order saved',
+      );
+      if (!ok && mounted) setState(() => _categories = before);
+    } finally {
+      if (mounted) setState(() => _savingCategory = false);
+    }
   }
 
   Future<void> _reorderSections(int from, int to) async {
-    if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
-    final before = _sections;
-    final list = [...before];
-    final moved = list.removeAt(from);
-    list.insert(to, moved);
-    final renumbered = [
-      for (var i = 0; i < list.length; i++) list[i].copyWith(sortOrder: i + 1),
-    ];
-    setState(() => _sections = List.unmodifiable(renumbered));
-    final changed = renumbered.where(
-      (s) => before.firstWhere((b) => b.id == s.id).sortOrder != s.sortOrder,
-    );
-    final ok = await _run(
-      () =>
-          Future.wait(changed.map((s) => Backend.saveTableSection(s.toJson()))),
-      'Order saved',
-    );
-    if (!ok && mounted) setState(() => _sections = before);
+    if (_savingSection) return;
+    setState(() => _savingSection = true);
+    try {
+      if (!await ensureAccess(context, 'cat.edit') || !mounted) return;
+      final before = _sections;
+      final list = [...before];
+      final moved = list.removeAt(from);
+      list.insert(to, moved);
+      final renumbered = [
+        for (var i = 0; i < list.length; i++) list[i].copyWith(sortOrder: i + 1),
+      ];
+      setState(() => _sections = List.unmodifiable(renumbered));
+      final changed = renumbered.where(
+        (s) => before.firstWhere((b) => b.id == s.id).sortOrder != s.sortOrder,
+      );
+      final ok = await _run(
+        () =>
+            Future.wait(changed.map((s) => Backend.saveTableSection(s.toJson()))),
+        'Order saved',
+      );
+      if (!ok && mounted) setState(() => _sections = before);
+    } finally {
+      if (mounted) setState(() => _savingSection = false);
+    }
   }
 
   // ─── UI ───

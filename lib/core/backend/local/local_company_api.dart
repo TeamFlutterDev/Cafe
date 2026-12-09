@@ -201,16 +201,27 @@ mixin LocalCompanyApi on LocalBackendBase {
     {'c': companyId},
   );
 
-  Future<void> savePrintConfig(Map<String, dynamic> data) async {
-    final companyId = data['company_id'] as String;
-    final existing = await db.one(
-      'SELECT id FROM company_print_config WHERE company_id = :c',
-      {'c': companyId},
-    );
-    if (existing == null) {
-      await db.save('company_print_config', {...data, 'id': newId()});
-    } else {
-      await db.updateWhere('company_print_config', data, 'company_id = :c', {'c': companyId});
-    }
-  }
+  Future<void> savePrintConfig(Map<String, dynamic> data) =>
+      db.transaction((tx) async {
+        final companyId = data['company_id'] as String;
+        final existing = await tx.one(
+          'SELECT id FROM company_print_config WHERE company_id = :c LIMIT 1 FOR UPDATE',
+          {'c': companyId},
+        );
+        if (existing == null) {
+          await db.save(
+            'company_print_config',
+            {...data, 'id': newId()},
+            via: tx,
+          );
+        } else {
+          await db.updateWhere(
+            'company_print_config',
+            data,
+            'company_id = :c',
+            {'c': companyId},
+            via: tx,
+          );
+        }
+      });
 }

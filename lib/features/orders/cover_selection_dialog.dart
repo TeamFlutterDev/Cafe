@@ -90,10 +90,10 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
   }
 
   Future<void> _addAndSelectCover() async {
-    if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
-    if (_sessionId == null) return;
+    if (_saving || _sessionId == null) return;
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'tab.cover') || !mounted) return;
       final nextNumber = _covers.isEmpty ? 1 : _covers.last.coverNumber + 1;
       final data = await Backend.createCover(
         sessionId: _sessionId!,
@@ -108,31 +108,34 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
       }
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
-      setState(() => _saving = false);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   void _selectCover(TableCover cover) {
+    if (_saving) return;
     Navigator.of(context).pop(
       CoverSelectionResult(cover: cover, sessionId: _sessionId!),
     );
   }
 
   Future<void> _billCover(TableCover cover) async {
-    if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
-    final total = _coverTotals[cover.id] ?? 0;
-    if (total == 0) {
-      AppFeedback.warn(context, 'No orders for this cover yet');
-      return;
-    }
-    final mode = await showDialog<String>(
-      context: context,
-      builder: (_) => _PaymentDialog(total: total, coverName: cover.displayName),
-    );
-    if (mode == null || !mounted) return;
-
+    if (_saving) return;
     setState(() => _saving = true);
     try {
+      if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
+      final total = _coverTotals[cover.id] ?? 0;
+      if (total == 0) {
+        AppFeedback.warn(context, 'No orders for this cover yet');
+        return;
+      }
+      final mode = await showDialog<String>(
+        context: context,
+        builder: (_) => _PaymentDialog(total: total, coverName: cover.displayName),
+      );
+      if (mode == null || !mounted) return;
+
       await Backend.checkoutCover(
         coverId: cover.id,
         sessionId: _sessionId!,
@@ -263,8 +266,8 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
                           cover: cover,
                           total: _coverTotals[cover.id] ?? 0,
                           isDark: isDark,
-                          onOrder: () => _selectCover(cover),
-                          onBill: () => _billCover(cover),
+                          onOrder: _saving ? null : () => _selectCover(cover),
+                          onBill: _saving ? null : () => _billCover(cover),
                         )),
                     if (billedCovers.isNotEmpty) ...[
                       Padding(
