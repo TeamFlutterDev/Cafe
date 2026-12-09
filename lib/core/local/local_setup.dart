@@ -37,6 +37,28 @@ class ConnectionReport {
   bool get hasRestaurant => companyCount > 0;
 }
 
+/// Current local MySQL schema version and privilege status relative to
+/// [kLocalSchemaVersion].
+class LocalSchemaStatus {
+  const LocalSchemaStatus({
+    required this.installedVersion,
+    required this.requiredVersion,
+    required this.canAlterInPlace,
+    this.unknownColumns = const {},
+    this.error,
+  });
+
+  final int installedVersion;
+  final int requiredVersion;
+  final bool canAlterInPlace;
+  final Set<String> unknownColumns;
+  final String? error;
+
+  bool get needsUpdate =>
+      error == null &&
+      (installedVersion < requiredVersion || unknownColumns.isNotEmpty);
+}
+
 class RegisteredDevice {
   const RegisteredDevice({
     required this.id,
@@ -397,4 +419,109 @@ class LocalSetup {
         'id = :id',
         {'id': deviceId},
       ).then((_) {});
+
+  /// Checks the active database's installed schema version and whether the
+  /// current MySQL user can alter tables in place. Updates [db.schemaOutdated].
+  static Future<LocalSchemaStatus> inspectSchema(LocalDb db) async {
+    final installed = await LocalSchema.installedVersion(db);
+    var canAlter = false;
+    try {
+      final grantRows = await db.rows('SHOW GRANTS FOR CURRENT_USER()');
+      final lines = [
+        for (final row in grantRows)
+          for (final v in row.values)
+            if (v is String) v,
+      ];
+      canAlter = grantsAllowSchemaChanges(lines, db.config.database);
+    } on Object {
+      canAlter = false;
+    }
+    db.schemaOutdated.value = installed < kLocalSchemaVersion;
+    return LocalSchemaStatus(
+      installedVersion: installed,
+      requiredVersion: kLocalSchemaVersion,
+      canAlterInPlace: canAlter,
+      unknownColumns: db.unknownColumns.value,
+    );
+  }
+
+  /// Parses `SHOW GRANTS FOR CURRENT_USER()` lines and returns true when the
+  /// user holds both `CREATE` and `ALTER` (or `ALL PRIVILEGES`) on `*.*` or
+  /// [database].
+  static bool grantsAllowSchemaChanges(
+    Iterable<String> grantLines,
+    String database,
+  ) {
+    final targetDb = database.trim().toLowerCase();
+    var hasCreate = false;
+    var hasAlter = false;
+
+    for (final raw in grantLines) {
+      final upper = raw.toUpperCase();
+      final onIdx = upper.indexOf(' ON ');
+      final toIdx = upper.indexOf(' TO ', onIdx == -1 ? 0 : onIdx + 4);
+      if (onIdx == -1 || toIdx == -1 || !upper.startsWith('GRANT ')) continue;
+
+      final privsPart = upper.substring(6, onIdx);
+      final scopePart = raw.substring(onIdx + 4, toIdx).trim();
+      final dotIdx = scopePart.indexOf('.');
+      if (dotIdx == -1) continue;
+
+      var scopeDb = scopePart.substring(0, dotIdx).trim();
+      if (scopeDb.startsWith('`') && scopeDb.endsWith('`') && scopeDb.length >= 2) {
+        scopeDb = scopeDb.substring(1, scopeDb.length - 1);
+      }
+      scopeDb = scopeDb.replaceAll(r'\_', '_').replaceAll(r'\%', '%').toLowerCase();
+      if (scopeDb != '*' && scopeDb != targetDb) continue;
+
+      if (privsPart.contains('ALL PRIVILEGES')) {
+        return true;
+      }
+      final privs = privsPart
+          .split(',')
+          .map((p) => p.trim())
+          .where((p) => p.isNotEmpty)
+          .toSet();
+      if (privs.contains('CREATE')) hasCreate = true;
+      if (privs.contains('ALTER')) hasAlter = true;
+      if (hasCreate && hasAlter) return true;
+    }
+    return false;
+  }
+
+  /// True when [error] looks like MySQL rejecting DDL (`CREATE`/`ALTER`)
+  /// because the current user has restricted privileges.
+  static bool isSchemaPrivilegeError(Object error) {
+    final parts = <String>[error.toString().toLowerCase()];
+    if (error is LocalDbException && error.cause != null) {
+      parts.add(error.cause.toString().toLowerCase());
+    }
+    final text = parts.join(' ');
+    return text.contains('command denied') ||
+        text.contains('1142') ||
+        text.contains('1044') ||
+        text.contains('access denied');
+  }
+
+  /// Applies [LocalSchema] to the active local database without resetting app
+  /// config or signing out. When [adminOverride] is provided, runs the DDL
+  /// through a short-lived admin connection and closes it immediately.
+  static Future<LocalSchemaStatus> applySchemaInPlace(
+    LocalDb activeDb, {
+    LocalDbConfig? adminOverride,
+    String? script,
+  }) async {
+    if (adminOverride != null) {
+      final adminDb = LocalDb(adminOverride, poolSize: 1);
+      try {
+        await LocalSchema.apply(adminDb, script: script);
+      } finally {
+        await adminDb.close();
+      }
+    } else {
+      await LocalSchema.apply(activeDb, script: script);
+    }
+    activeDb.clearSchemaCache();
+    return inspectSchema(activeDb);
+  }
 }

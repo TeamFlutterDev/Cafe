@@ -2,6 +2,7 @@ import 'package:cafe/core/local/app_bootstrap.dart';
 import 'package:cafe/core/local/local_db.dart';
 import 'package:cafe/core/services/supabase_service.dart';
 import 'package:cafe/core/widgets/schema_warning_banner.dart';
+import 'package:cafe/core/widgets/shell_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,5 +69,47 @@ void main() {
     await t.pump();
     expect(find.textContaining('Database update needed'), findsNothing);
     expect(find.textContaining('Local database update needed'), findsNothing);
+  });
+
+  testWidgets('surfaces outdated schema_version and dispatches Update now in Local mode', (t) async {
+    final db = LocalDb(
+      const LocalDbConfig(host: '127.0.0.1', database: 'cafe', user: 'u', password: 'p'),
+    );
+    activeLocalDb = db;
+    var tappedUpdate = false;
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NotificationListener<OpenLocalSchemaUpdateNotification>(
+            onNotification: (_) {
+              tappedUpdate = true;
+              return true;
+            },
+            child: const SchemaWarningBanner(child: Text('content')),
+          ),
+        ),
+      ),
+    );
+
+    db.schemaOutdated.value = true;
+    await t.pump();
+    expect(find.textContaining('tables are on an older version'), findsOneWidget);
+    expect(find.text('Update now'), findsOneWidget);
+
+    await t.tap(find.text('Update now'));
+    await t.pump();
+    expect(tappedUpdate, isTrue);
+
+    db.schemaOutdated.value = false;
+    await t.pump();
+    expect(find.textContaining('Local database update needed'), findsNothing);
+  });
+
+  testWidgets('does not show Update now button in Cloud mode', (t) async {
+    SupabaseService.schemaWarnings.value = {'waiter_id'};
+    await t.pumpWidget(host());
+    expect(find.textContaining('Database update needed'), findsOneWidget);
+    expect(find.text('Update now'), findsNothing);
   });
 }

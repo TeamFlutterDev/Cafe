@@ -12,3 +12,10 @@ class CollapseLeftNavNotification extends Notification {
 class OpenSyncNotification extends Notification {
   const OpenSyncNotification();
 }
+
+/// Dispatched by [SchemaWarningBanner] when the user taps "Update now" in
+/// Local mode so the shell opens Settings → Tax & other settings and launches
+/// the in-place schema update dialog.
+class OpenLocalSchemaUpdateNotification extends Notification {
+  const OpenLocalSchemaUpdateNotification();
+}

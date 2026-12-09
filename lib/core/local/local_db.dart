@@ -203,6 +203,8 @@ class LocalDb implements SqlRunner {
   int _open = 0;
   bool _closed = false;
 
+  bool get isClosed => _closed;
+
   Future<MySQLConnection> _connect() async {
     MySQLConnection? c;
     try {
@@ -516,10 +518,23 @@ class LocalDb implements SqlRunner {
   /// is older than the app). They are not saved; Settings shows a notice.
   final ValueNotifier<Set<String>> unknownColumns = ValueNotifier(const {});
 
+  /// True when the connected local database reports a `schema_version` older
+  /// than the app expects. Updated by [LocalSetup.inspectSchema].
+  final ValueNotifier<bool> schemaOutdated = ValueNotifier(false);
+
   void noteUnknown(String table, Iterable<String> keys) {
     final merged = {...unknownColumns.value, for (final k in keys) '$table.$k'};
     if (merged.length != unknownColumns.value.length) {
       unknownColumns.value = Set.unmodifiable(merged);
+    }
+  }
+
+  /// Drops cached column lists and clears pending unknown-column warnings
+  /// (used after upgrading the local MySQL schema in place).
+  void clearSchemaCache() {
+    _columns.clear();
+    if (unknownColumns.value.isNotEmpty) {
+      unknownColumns.value = const {};
     }
   }
 }

@@ -75,6 +75,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   bool _navCollapsed = false;
   bool _navChangedLocally = false;
   bool _signingOut = false;
+  final ValueNotifier<bool> _openSchemaUpdateRequest = ValueNotifier<bool>(false);
   static const _navCollapsedKey = 'nav_collapsed';
   static const double _navExpandedWidth = 300;
   static const double _navCollapsedWidth = 88;
@@ -180,6 +181,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   void dispose() {
     _sessionTimer?.cancel();
     _flyoutCloseTimer?.cancel();
+    _openSchemaUpdateRequest.dispose();
     AppBootstrap.syncEngineNotifier.removeListener(_bindSyncEngine);
     _boundSyncEngine?.masterVersion.removeListener(_onMasterSyncChanged);
     WidgetsBinding.instance.removeObserver(this);
@@ -291,7 +293,20 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           showSyncQueueDialog(context);
           return true;
         },
-        child: Scaffold(
+        child: NotificationListener<OpenLocalSchemaUpdateNotification>(
+          onNotification: (_) {
+            if (!access.can('set.view')) {
+              AppFeedback.warn(
+                context,
+                'Ask an admin to update the local database in Settings.',
+              );
+              return true;
+            }
+            _openSchemaUpdateRequest.value = true;
+            _selectNavItem('settings', groupId: 'store-admin');
+            return true;
+          },
+          child: Scaffold(
           key: _scaffoldKey,
           drawer: isWide
               ? null
@@ -318,6 +333,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                     ),
                   ),
                 ),
+          ),
         ),
       ),
     );
@@ -562,11 +578,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               isMaster: true,
             ),
           if (access.can('set.view'))
-            const _NavItem(
+            _NavItem(
               id: 'settings',
               icon: Icons.tune_rounded,
               label: 'Settings',
-              screen: SettingsScreen(),
+              screen: SettingsScreen(
+                openSchemaUpdateRequest: _openSchemaUpdateRequest,
+              ),
               isMaster: true,
             ),
           if (AppBootstrap.isLocalMode ||
