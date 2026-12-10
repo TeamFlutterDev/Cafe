@@ -10,8 +10,12 @@ import 'core/utils/api_helper.dart';
 import 'core/local/app_bootstrap.dart';
 import 'core/local/local_connectivity.dart';
 import 'core/local/local_media_store.dart';
+import 'core/local/onboarding_store.dart';
 import 'core/local/offline_sync_models.dart';
 import 'core/local/sync_engine.dart';
+import 'features/onboarding/first_login_promo_screen.dart';
+import 'features/onboarding/onboarding_banner.dart';
+import 'features/setup/local_storage_setup_dialog.dart';
 import 'core/widgets/app_image.dart';
 import 'core/widgets/shell_notifications.dart';
 import 'core/widgets/window_class.dart';
@@ -79,6 +83,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   bool _navCollapsed = false;
   bool _navChangedLocally = false;
   bool _signingOut = false;
+  bool _showPromoOverlay = false;
   final ValueNotifier<bool> _openSchemaUpdateRequest = ValueNotifier<bool>(false);
   final ValueNotifier<String?> _openRecipeVariantRequest =
       ValueNotifier<String?>(null);
@@ -103,7 +108,32 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     AppBootstrap.syncEngineNotifier.addListener(_bindSyncEngine);
     _bindServerMonitor();
     AppBootstrap.serverMonitorNotifier.addListener(_bindServerMonitor);
+    AppBootstrap.setupRequested.addListener(_onServerChangeRequested);
     unawaited(_loadNavCollapsed());
+    unawaited(_checkFirstLoginPromo());
+  }
+
+  Future<void> _checkFirstLoginPromo() async {
+    final shouldShow = await OnboardingStore.consumeFirstLoginPromoIfNeeded(
+      companyId: widget.user.companyId,
+      isAdmin: widget.user.role == 'admin',
+    );
+    if (shouldShow && mounted) {
+      setState(() => _showPromoOverlay = true);
+    }
+  }
+
+  void _onServerChangeRequested() {
+    if (!mounted) return;
+    unawaited(() async {
+      final result = await LocalStorageSetupDialog.show(
+        context,
+        initialPinVerified: true,
+      );
+      if (result != null && mounted) {
+        await ref.read(authStateProvider.notifier).signOut(clearRemote: false);
+      }
+    }());
   }
 
   void _bindServerMonitor() {
@@ -242,6 +272,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     AppBootstrap.syncEngineNotifier.removeListener(_bindSyncEngine);
     _boundSyncEngine?.masterVersion.removeListener(_onMasterSyncChanged);
     AppBootstrap.serverMonitorNotifier.removeListener(_bindServerMonitor);
+    AppBootstrap.setupRequested.removeListener(_onServerChangeRequested);
     _boundServerMonitor?.reconnectVersion.removeListener(
       _onRemoteServerReconnected,
     );
@@ -390,33 +421,45 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               _selectNavItem('settings', groupId: 'store-admin');
               return true;
             },
-            child: Scaffold(
-            key: _scaffoldKey,
-            drawer: isWide
-                ? null
-                : _buildNavPanel(
-                    context,
-                    isDark,
-                    resolved.item.id,
-                    resolved.groupId,
-                    groups,
-                    isPermanent: false,
-                  ),
-            body: isWide
-                ? _buildWideBody(
-                    context,
-                    isDark,
-                    resolved.item,
-                    resolved.groupId,
-                    groups,
-                  )
-                : LocalSyncShellBar(
-                    child: PrintQueueBanner(
-                      child: SchemaWarningBanner(
-                        child: _wrapMasterOfflineBanner(resolved.item),
-                      ),
+            child: Stack(
+              children: [
+                Scaffold(
+                  key: _scaffoldKey,
+                  drawer: isWide
+                      ? null
+                      : _buildNavPanel(
+                          context,
+                          isDark,
+                          resolved.item.id,
+                          resolved.groupId,
+                          groups,
+                          isPermanent: false,
+                        ),
+                  body: isWide
+                      ? _buildWideBody(
+                          context,
+                          isDark,
+                          resolved.item,
+                          resolved.groupId,
+                          groups,
+                        )
+                      : LocalSyncShellBar(
+                          child: PrintQueueBanner(
+                            child: SchemaWarningBanner(
+                              child: _wrapMasterOfflineBanner(resolved.item),
+                            ),
+                          ),
+                        ),
+                ),
+                if (_showPromoOverlay)
+                  Positioned.fill(
+                    child: FirstLoginPromoOverlay(
+                      onFinish: () {
+                        if (mounted) setState(() => _showPromoOverlay = false);
+                      },
                     ),
                   ),
+              ],
             ),
           ),
         ),
@@ -472,14 +515,22 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   }
 
   Widget _wrapMasterOfflineBanner(_NavItem item) {
-    if (!item.isMaster) return item.screen;
+    final isAdmin = widget.user.role == 'admin';
     return Column(
       children: [
-        const LocalOfflineBanner(
-          kind: OfflineBannerKind.warning,
-          message:
-              'Editing items, prices, users or tables needs the server connection.',
-        ),
+        if (isAdmin && item.id == 'pos')
+          WorkspaceOnboardingBanner(
+            companyId: widget.user.companyId,
+            onNavigateToSection: (id, {groupId}) =>
+                _selectNavItem(id, groupId: groupId),
+            onWatchPromo: () => setState(() => _showPromoOverlay = true),
+          ),
+        if (item.isMaster)
+          const LocalOfflineBanner(
+            kind: OfflineBannerKind.warning,
+            message:
+                'Editing items, prices, users or tables needs the server connection.',
+          ),
         Expanded(child: item.screen),
       ],
     );

@@ -8,8 +8,8 @@ import 'core/local/app_bootstrap.dart';
 import 'core/routing/app_router.dart';
 import 'core/services/push_service.dart';
 import 'core/widgets/idle_timeout_guard.dart';
-import 'core/widgets/web_layout.dart';
-import 'features/setup/setup_flow.dart';
+// Temporarily commented out while focusing on Local-first login setup:
+// import 'features/setup/setup_flow.dart';
 import 'providers/providers.dart';
 
 void main() async {
@@ -34,36 +34,11 @@ class AppRoot extends StatefulWidget {
 }
 
 class _AppRootState extends State<AppRoot> {
-  late bool _ready = widget.initiallyReady;
-
-  /// Setup was re-opened from "Change server", so it can be cancelled.
-  bool _changingServer = false;
-
   @override
   void initState() {
     super.initState();
-    AppBootstrap.setupRequested.addListener(_onSetupRequested);
-    if (_ready) _afterReady();
+    if (widget.initiallyReady) _afterReady();
   }
-
-  @override
-  void dispose() {
-    AppBootstrap.setupRequested.removeListener(_onSetupRequested);
-    super.dispose();
-  }
-
-  void _onSetupRequested() {
-    if (!mounted) return;
-    setState(() {
-      _ready = false;
-      _changingServer = true;
-    });
-  }
-
-  void _cancelServerChange() => setState(() {
-    _ready = true;
-    _changingServer = false;
-  });
 
   // Best-effort: enables registration-OTP push on owner/super-admin devices.
   // Skipped in Local mode so Wi-Fi/LAN terminals never invoke Firebase/Cloud
@@ -71,30 +46,14 @@ class _AppRootState extends State<AppRoot> {
   Future<void> _afterReady() =>
       AppBootstrap.isLocalMode ? Future.value() : PushService.init();
 
-  Future<void> _setupDone() async {
-    final ready = await AppBootstrap.start();
-    if (!mounted) return;
-    setState(() {
-      _ready = ready;
-      _changingServer = false;
-    });
-    if (ready) unawaited(_afterReady());
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_ready) return const CafePosApp();
-    return MaterialApp(
-      title: 'RasaBhojan',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
-      home: SetupFlow(
-        onDone: _setupDone,
-        onCancel: _changingServer ? _cancelServerChange : null,
-      ),
-    );
+    // Open straight to LoginScreen (via CafePosApp -> /login) even when Local
+    // Storage isn't configured yet; LoginScreen locks sign-in until the top
+    // Local Storage Setup bar finishes.
+    // Temporarily commented out: Cloud vs Local welcome gate before Login:
+    // if (!_ready) return SetupFlow(...);
+    return const CafePosApp();
   }
 }
 

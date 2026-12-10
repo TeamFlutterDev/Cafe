@@ -59,9 +59,10 @@ class LocalDbConfig {
 
 /// A database problem in words a person can act on.
 class LocalDbException implements Exception {
-  const LocalDbException(this.message, {this.cause});
+  const LocalDbException(this.message, {this.cause, this.errorCode});
   final String message;
   final Object? cause;
+  final int? errorCode;
 
   @override
   String toString() => message;
@@ -213,7 +214,7 @@ class LocalDb implements SqlRunner {
         port: config.port,
         userName: config.user,
         password: config.password,
-        databaseName: config.database,
+        databaseName: config.database.trim().isEmpty ? null : config.database.trim(),
         secure: config.secure,
       );
       await c.connect(timeoutMs: connectTimeout.inMilliseconds);
@@ -223,7 +224,7 @@ class LocalDb implements SqlRunner {
       return c;
     } on MySQLServerException catch (e) {
       if (c != null) unawaited(c.close().catchError((Object _) {}));
-      throw LocalDbException(_serverMessage(e), cause: e);
+      throw LocalDbException(_serverMessage(e), cause: e, errorCode: e.errorCode);
     } on Object catch (e) {
       if (c != null) unawaited(c.close().catchError((Object _) {}));
       throw LocalDbException(_friendly(e), cause: e);
