@@ -1,3 +1,5 @@
+import 'package:cafe/features/orders/widgets/table_panel.dart'
+    show TableSeatBanner;
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
@@ -28,6 +30,8 @@ class CartPane extends StatelessWidget {
     this.showPaxControl = false,
     this.pax = 1,
     this.seatingCapacity,
+    this.otherSeatedGuests = 0,
+    this.hasPaxChange = false,
     this.onChangePax,
     this.editingSent = false,
     this.canEditSent = true,
@@ -60,6 +64,8 @@ class CartPane extends StatelessWidget {
   final bool showPaxControl;
   final int pax;
   final int? seatingCapacity;
+  final int otherSeatedGuests;
+  final bool hasPaxChange;
   final ValueChanged<int>? onChangePax;
   final bool editingSent;
   final bool canEditSent;
@@ -271,7 +277,9 @@ class CartPane extends StatelessWidget {
                   _primaryActionButton(s, count),
                   const SizedBox(height: 8),
                   TablesButton(
-                    label: cart.isEmpty && !(sentDiff?.hasChanges ?? false)
+                    label: cart.isEmpty &&
+                            !(sentDiff?.hasChanges ?? false) &&
+                            !hasPaxChange
                         ? 'Bill this cover'
                         : 'Save & go to bill',
                     onPressed: saving ||
@@ -371,7 +379,11 @@ class CartPane extends StatelessWidget {
   }
 
   Widget _paxRow(TablesStyle s) {
-    final over = seatingCapacity != null && pax > seatingCapacity!;
+    final safeSeats = seatingCapacity == null
+        ? null
+        : (seatingCapacity! < 1 ? 1 : seatingCapacity!);
+    final totalSeated = otherSeatedGuests + pax;
+    final over = safeSeats != null && totalSeated > safeSeats;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -390,14 +402,13 @@ class CartPane extends StatelessWidget {
                 'Guests',
                 style: s.text(12.5, color: s.mute, weight: FontWeight.w600),
               ),
-              if (seatingCapacity != null) ...[
+              if (otherSeatedGuests > 0) ...[
                 const SizedBox(width: 6),
-                Text(
-                  '· 🪑 $pax/$seatingCapacity',
-                  style: s.text(
-                    12,
-                    color: over ? const Color(0xFFD97706) : s.mute,
-                    weight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    '+ $otherSeatedGuests on other cover${otherSeatedGuests == 1 ? '' : 's'}',
+                    overflow: TextOverflow.ellipsis,
+                    style: s.text(11.5, color: s.mute),
                   ),
                 ),
               ],
@@ -428,22 +439,14 @@ class CartPane extends StatelessWidget {
             ],
           ),
         ),
-        if (over) ...[
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '⚠ More guests ($pax) than table\'s $seatingCapacity seats allowed',
-              style: s.text(
-                11.5,
-                weight: FontWeight.w600,
-                color: const Color(0xFF92400E),
-              ),
-            ),
+        if (safeSeats != null) ...[
+          const SizedBox(height: 8),
+          TableSeatBanner(
+            seats: safeSeats,
+            seatedGuests: totalSeated,
+            note: over
+                ? 'More guests than seats — still allowed to save.'
+                : null,
           ),
         ],
       ],
@@ -587,13 +590,17 @@ class CartPane extends StatelessWidget {
       label = hasCancels ? 'Send Cancel KOT & update' : 'Save sent edits';
     } else if (count > 0) {
       label = 'Send KOT · $count item${count == 1 ? '' : 's'}';
+    } else if (hasPaxChange) {
+      label = 'Save changes';
     } else {
       label = 'Send KOT';
     }
 
     return TablesButton(
       label: label,
-      onPressed: (cart.isEmpty && !hasSentEdits) ? null : onSend,
+      onPressed: (cart.isEmpty && !hasSentEdits && !hasPaxChange)
+          ? null
+          : onSend,
       busy: saving,
       background: hasCancels && count == 0
           ? s.occupied

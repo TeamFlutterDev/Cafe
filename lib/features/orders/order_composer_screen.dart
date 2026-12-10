@@ -62,6 +62,7 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
     this.waiters = const [],
     this.canChangeWaiter = true,
     this.initialPax = 1,
+    this.otherSeatedGuests = 0,
     this.rawSent = const [],
     this.startInEditSent = false,
     this.canEditSent = true,
@@ -89,6 +90,7 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
   final List<UserProfile> waiters;
   final bool canChangeWaiter;
   final int initialPax;
+  final int otherSeatedGuests;
   final List<CoverLine> rawSent;
   final bool startInEditSent;
   final bool canEditSent;
@@ -136,6 +138,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   SentItemDiff get _sentDiff => diffSentLines(widget.sent, _editedSentQty);
 
+  bool get _hasPaxChange => widget.coverId != null && _pax != widget.initialPax;
+
   String get _tableId => widget.table.id;
 
   @override
@@ -154,23 +158,30 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     setState(() => _saving = true);
     try {
       if (cart.isEmpty && !diff.hasChanges) {
-        // Nothing new: "go to bill" for what is already in the kitchen.
+        // Nothing new: either save a guest-count change or go straight to bill.
         final coverId = widget.coverId;
         final sessionId = widget.sessionId;
-        if (bill && coverId != null && sessionId != null) {
-          if (_pax != widget.initialPax) {
-            try {
+        if ((bill || _hasPaxChange) && coverId != null && sessionId != null) {
+          if (_hasPaxChange) {
+            if (bill) {
+              try {
+                await safeApiCall(
+                  () => Backend.updateCoverPax(coverId, _pax),
+                  timeout: const Duration(seconds: 10),
+                );
+              } catch (_) {}
+            } else {
               await safeApiCall(
                 () => Backend.updateCoverPax(coverId, _pax),
                 timeout: const Duration(seconds: 10),
               );
-            } catch (_) {}
+            }
           }
           if (!mounted) return;
           Navigator.of(context).pop<OrderResult>((
             sessionId: sessionId,
             coverId: coverId,
-            bill: true,
+            bill: bill,
             sent: const [],
             cancelKotNumber: null,
             prints: const [],
@@ -801,6 +812,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   onChangeWaiter: _changeWaiter,
                   pax: _pax,
                   seatingCapacity: widget.table.seatingCapacity,
+                  otherSeatedGuests: widget.otherSeatedGuests,
+                  hasPaxChange: _hasPaxChange,
                   onChangePax: widget.askPax
                       ? (v) => setState(() => _pax = v)
                       : null,
@@ -905,6 +918,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       showPaxControl: widget.isMainSystem && widget.askPax,
       pax: _pax,
       seatingCapacity: widget.table.seatingCapacity,
+      otherSeatedGuests: widget.otherSeatedGuests,
+      hasPaxChange: _hasPaxChange,
       onChangePax: (v) => setState(() => _pax = v),
       editingSent: _editingSent,
       canEditSent: widget.canEditSent,
