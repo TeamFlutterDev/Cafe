@@ -328,15 +328,23 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: OutlinedButton.icon(
-              onPressed: () {
-                ref
-                    .read(cashRegisterProvider(widget.companyId).notifier)
-                    .toggleStrictMode();
-                _snack(
-                  !regState.strictMode
-                      ? 'Strict Mode enabled: requires register open before first bill.'
-                      : 'Soft Mode enabled: billing is never blocked.',
-                );
+              onPressed: () async {
+                try {
+                  await safeApiCall(
+                    () => ref
+                        .read(cashRegisterProvider(widget.companyId).notifier)
+                        .toggleStrictMode(),
+                    timeout: const Duration(seconds: 10),
+                  );
+                  if (!mounted) return;
+                  _snack(
+                    !regState.strictMode
+                        ? 'Strict Mode enabled: requires register open before first bill.'
+                        : 'Soft Mode enabled: billing is never blocked.',
+                  );
+                } catch (e) {
+                  if (mounted) _snack(friendlyApiError(e), error: true);
+                }
               },
               icon: Icon(
                 regState.strictMode

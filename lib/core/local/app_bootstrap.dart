@@ -9,11 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../backend/app_config.dart';
 import '../backend/backend.dart';
 import '../backend/local/local_mysql_backend.dart';
+import '../backend/local/strict_remote_local_backend.dart';
 import '../backend/local/synced_local_backend.dart';
 import '../backend/rest/rest_backend.dart';
 import '../backend/supabase_backend.dart';
 import '../services/device_settings_service.dart';
 import 'app_mode.dart';
+import 'local_connectivity.dart';
 import 'local_db.dart';
 import 'local_setup.dart';
 import 'offline_db.dart';
@@ -23,11 +25,15 @@ import 'sync_engine.dart';
 /// The running Local database (null in Cloud mode).
 LocalDb? activeLocalDb;
 
-/// The running offline SQLite mirror (null in Cloud mode).
+/// The running offline SQLite mirror (null in Cloud mode and on remote IP devices).
 OfflineDb? activeOfflineDb;
 
-/// The active push/pull sync engine (null in Cloud mode).
+/// The active push/pull sync engine (null in Cloud mode and on remote IP devices).
 SyncEngine? activeSyncEngine;
+
+/// Live server connectivity monitor for remote IP devices in Local mode
+/// (null in Cloud mode and on the Main Server PC).
+LocalServerMonitor? activeLocalServerMonitor;
 
 class AppBootstrap {
   AppBootstrap._();
@@ -38,13 +44,25 @@ class AppBootstrap {
   /// the setup wizard immediately.
   static final ValueNotifier<int> setupRequested = ValueNotifier<int>(0);
 
-  /// Emits the active [SyncEngine] in Local mode (null in Cloud mode).
+  /// Emits the active [SyncEngine] on the Main Server in Local mode (null otherwise).
   static final ValueNotifier<SyncEngine?> syncEngineNotifier =
       ValueNotifier<SyncEngine?>(null);
 
+  /// Emits the active [LocalServerMonitor] on remote IP devices in Local mode
+  /// (null in Cloud mode and on the Main Server PC).
+  static final ValueNotifier<LocalServerMonitor?> serverMonitorNotifier =
+      ValueNotifier<LocalServerMonitor?>(null);
+
   static bool get isLocalMode => activeLocalDb != null;
 
+  /// True when this device is running in Local mode against a remote server IP
+  /// (not the Main Server PC itself) and must enforce live connectivity.
+  static bool get isRemoteClient => activeLocalServerMonitor != null;
+
   static Future<void> _closeLocalResources() async {
+    activeLocalServerMonitor?.dispose();
+    activeLocalServerMonitor = null;
+    serverMonitorNotifier.value = null;
     activeSyncEngine?.dispose();
     activeSyncEngine = null;
     syncEngineNotifier.value = null;
@@ -56,7 +74,10 @@ class AppBootstrap {
 
   /// Returns true when the app can open its normal screens, false when this
   /// device still needs the first-launch setup.
-  static Future<bool> start() async {
+  static Future<bool> start({
+    Future<bool> Function(String host)? isMainServerOverride,
+    ServerSocketProbe? probeOverride,
+  }) async {
     var mode = await AppModeStore.loadMode();
     if (mode == null && await AppModeStore.looksLikeExistingCloudInstall()) {
       // Signed in to Cloud before this feature existed: never ask.
@@ -81,11 +102,58 @@ class AppBootstrap {
 
         final db = LocalDb(config);
         activeLocalDb = db;
+        final deviceId = (await AppModeStore.loadDeviceId()) ?? '';
+        final isMainServer =
+            await (isMainServerOverride != null
+                ? isMainServerOverride(config.host)
+                : LocalServerRole.isMainServerHost(config.host));
+
+        if (!isMainServer) {
+          // Remote IP device (mobile / secondary PC): never store orders or
+          // transactions in local SQLite; require live MySQL connectivity.
+          final monitor = LocalServerMonitor(
+            host: config.host,
+            port: config.port,
+            probe: probeOverride,
+          );
+          activeLocalServerMonitor = monitor;
+          serverMonitorNotifier.value = monitor;
+
+          Backend.use(
+            StrictRemoteLocalBackend(
+              remote: LocalMySqlBackend(db),
+              monitor: monitor,
+            ),
+          );
+          await Backend.init();
+
+          final serverReachable = await monitor.checkNow();
+          monitor.start();
+
+          if (serverReachable) {
+            if (deviceId.isNotEmpty) {
+              unawaited(
+                LocalSetup.touchDevice(db, deviceId).catchError((Object e) {
+                  debugPrint('Could not touch remote device at startup: $e');
+                }),
+              );
+            }
+            unawaited(
+              Future<void>(() async {
+                if (db.isClosed) return;
+                await LocalSetup.inspectSchema(db);
+              }).catchError((Object e) {
+                debugPrint('Could not inspect local schema at startup: $e');
+              }),
+            );
+          }
+          return true;
+        }
+
         final offlineDb = await OfflineDb.open();
         activeOfflineDb = offlineDb;
 
         final companyId = (await AppModeStore.loadCompanyId()) ?? '';
-        final deviceId = (await AppModeStore.loadDeviceId()) ?? '';
         final devSettings = await DeviceSettingsService.load();
 
         final store = OfflineStore(

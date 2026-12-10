@@ -89,6 +89,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         if (!mounted || _busy) return;
         final engine = activeSyncEngine;
         if (engine != null && engine.isOffline) return;
+        final monitor = activeLocalServerMonitor;
+        if (monitor != null && !monitor.isConnected) return;
         ref.invalidate(tablesProvider(widget.companyId));
       });
     }
