@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/api_helper.dart';
+import '../../core/utils/first_letter_caps_formatter.dart';
 import '../../core/widgets/shell_menu_button.dart';
 import '../../models/cash_register.dart';
 import '../../models/models.dart';
@@ -865,6 +866,8 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: _openNoteCtrl,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: const [FirstLetterCapsFormatter()],
               decoration: _inputDec(
                 t,
                 'Opening Note (Optional)',
@@ -1357,6 +1360,8 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _closeNoteCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [FirstLetterCapsFormatter()],
             decoration: _inputDec(
               t,
               'Closing / Variance Remark',
@@ -1705,6 +1710,8 @@ class _CashMovementDialogState extends State<_CashMovementDialog> {
               TextField(
                 controller: _noteCtrl,
                 enabled: !_saving,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
                 decoration: widget.inputDecorationBuilder(
                   'Reason / Voucher Note',
                   hint: 'e.g. Milk & ice cubes purchase',

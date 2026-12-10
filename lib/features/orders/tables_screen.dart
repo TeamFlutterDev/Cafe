@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' show min;
 import 'package:cafe/core/backend/backend.dart';
 import 'package:cafe/core/local/app_bootstrap.dart';
+import 'package:cafe/core/services/device_settings_service.dart';
 import 'package:cafe/core/utils/api_helper.dart';
 import 'package:cafe/features/sync/sync_widgets.dart';
 import 'package:cafe/core/widgets/network_error_view.dart';
@@ -57,6 +58,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   final _jumpCtrl = TextEditingController();
   final _jumpFocus = FocusNode();
+  DeviceSettings _device = const DeviceSettings();
 
   /// Holds focus on this screen so "/" and Esc keep working.
   final _keys = FocusNode(debugLabel: 'tables-keys');
@@ -69,6 +71,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   @override
   void initState() {
     super.initState();
+    _loadDeviceSettings();
     // So "/" works as soon as the screen opens, without a click first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _keys.requestFocus();
@@ -89,6 +92,20 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         ref.invalidate(tablesProvider(widget.companyId));
       });
     }
+  }
+
+  Future<void> _loadDeviceSettings() async {
+    try {
+      final d = await DeviceSettingsService.load();
+      if (mounted) setState(() => _device = d);
+    } catch (_) {}
+  }
+
+  void _updateTableCardWidth(double width) {
+    final next = _device.copyWith(tableCardWidth: width.round());
+    if (next.tableCardWidth == _device.tableCardWidth) return;
+    setState(() => _device = next);
+    DeviceSettingsService.save(next).catchError((_) {});
   }
 
   @override
@@ -891,13 +908,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     }
   }
 
-  /// Compares table numbers so "T2" sorts before "T10" (numeric-aware).
-  int _naturalTableCompare(String a, String b) {
-    final na = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), ''));
-    final nb = int.tryParse(b.replaceAll(RegExp(r'[^0-9]'), ''));
-    if (na != null && nb != null && na != nb) return na.compareTo(nb);
-    return a.toLowerCase().compareTo(b.toLowerCase());
-  }
+  /// Compares table numbers so "T2" sorts before "T10" (numeric-aware),
+  /// respecting explicit [CafeTable.sortOrder] first.
+  int _tableDisplayCompare(CafeTable a, CafeTable b) =>
+      compareCafeTablesByOrder(a, b);
 
   @override
   Widget build(BuildContext context) {
@@ -967,7 +981,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   const SizedBox(width: 10),
                   Text(
                     'Tables & KOT',
-                    style: s.text(20, weight: FontWeight.w800),
+                    style: s.head(22),
                   ),
                   const Spacer(),
                   IconButton(
@@ -1010,20 +1024,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                             if (a.isOccupied && ta != null && tb != null) {
                               return ta.compareTo(tb);
                             }
-                            return _naturalTableCompare(
-                              a.tableNumber,
-                              b.tableNumber,
-                            );
+                            return _tableDisplayCompare(a, b);
                           });
                         if (counter) {
                           return CounterFloor(
-                            tables: [...tables]
-                              ..sort(
-                                (a, b) => _naturalTableCompare(
-                                  a.tableNumber,
-                                  b.tableNumber,
-                                ),
-                              ),
+                            tables: [...tables]..sort(_tableDisplayCompare),
                             waiters: waiters,
                             waiterFilter: _waiterFilter,
                             onWaiterFilter: (w) =>
@@ -1036,6 +1041,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                             adminExtras: user?.isAdmin ?? false,
                             filter: _filter,
                             onFilter: (f) => setState(() => _filter = f),
+                            cardMinWidth: _device.tableCardWidth.toDouble(),
+                            onCardMinWidthChanged: _updateTableCardWidth,
                           );
                         }
                         return TablesFloor(
@@ -1050,6 +1057,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                           onWaiterFilter: (w) =>
                               setState(() => _waiterFilter = w),
                           isMainSystem: isMainSystem,
+                          showRunningTotal: user?.isAdmin ?? false,
+                          cardMinWidth: _device.tableCardWidth.toDouble(),
+                          onCardMinWidthChanged: _updateTableCardWidth,
                           onJumpToTable: (q) => _jumpToTable(q, sorted),
                           jumpController: _jumpCtrl,
                           jumpFocusNode: _jumpFocus,

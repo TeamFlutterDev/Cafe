@@ -1,6 +1,63 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../models/models.dart';
+
+/// Minimum and maximum configurable columns in Compact KDS mode.
+const int kKdsMinCompactCols = 4;
+const int kKdsMaxCompactCols = 10;
+const int kKdsDefaultCompactCols = 7;
+
+/// Minimum readable card width enforced in Compact mode on narrower screens.
+const double kKdsMinCompactCardWidth = 150.0;
+
+/// Card width threshold below which ultra-dense overrides apply (hiding pills).
+const double kKdsUltraCompactCardWidth = 185.0;
+
+/// Computed grid metrics for the KDS ticket floor.
+class KdsGridLayout {
+  const KdsGridLayout({
+    required this.cols,
+    required this.gap,
+    required this.cardWidth,
+  });
+
+  final int cols;
+  final double gap;
+  final double cardWidth;
+
+  bool get isUltra => cardWidth <= kKdsUltraCompactCardWidth;
+}
+
+/// Computes effective columns, inter-card gap, and card width for [contentWidth].
+///
+/// In normal mode, renders 1–5 columns with a 305px minimum card width.
+/// In compact mode, honors [targetCols] within `4..10` while clamping down if
+/// needed so every card stays at least [kKdsMinCompactCardWidth] (150px) wide.
+KdsGridLayout computeKdsGridLayout({
+  required double contentWidth,
+  required bool compact,
+  required int targetCols,
+}) {
+  final safeWidth = math.max(120.0, contentWidth);
+  if (!compact) {
+    const gap = 14.0;
+    final cols = (safeWidth / 305.0).floor().clamp(1, 5);
+    final cardWidth = (safeWidth - gap * (cols - 1)) / cols;
+    return KdsGridLayout(cols: cols, gap: gap, cardWidth: cardWidth);
+  }
+
+  const gap = 8.0;
+  final clampedTarget = targetCols.clamp(kKdsMinCompactCols, kKdsMaxCompactCols);
+  final maxReadableCols = math.max(
+    1,
+    ((safeWidth + gap) / (kKdsMinCompactCardWidth + gap)).floor(),
+  );
+  final cols = math.min(clampedTarget, maxReadableCols).clamp(1, kKdsMaxCompactCols);
+  final cardWidth = (safeWidth - gap * (cols - 1)) / cols;
+  return KdsGridLayout(cols: cols, gap: gap, cardWidth: cardWidth);
+}
 
 /// SLA urgency tier based on how long a KOT has been waiting.
 enum SlaTier { fresh, warn, urgent }
@@ -39,18 +96,22 @@ class KdsTokens {
 
   Color get pending =>
       isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+  Color get pendingBtn => const Color(0xFFD97706);
   Color get pendingBg =>
       isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.14) : const Color(0xFFFEF3C7);
   Color get pendingHead =>
       isDark ? const Color(0xFF271E0E) : const Color(0xFFFFFBEB);
 
   Color get fire => isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+  Color get fireBtn => const Color(0xFF0284C7);
   Color get fireBg =>
       isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.14) : const Color(0xFFE0F2FE);
   Color get fireHead =>
       isDark ? const Color(0xFF0E2233) : const Color(0xFFF0F9FF);
 
   Color get ready => isDark ? const Color(0xFF22C55E) : const Color(0xFF15803D);
+  Color get readyBtn =>
+      isDark ? const Color(0xFF16A34A) : const Color(0xFF15803D);
   Color get readyBg =>
       isDark ? const Color(0xFF22C55E).withValues(alpha: 0.15) : const Color(0xFFDCFCE7);
   Color get readyHead =>

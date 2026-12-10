@@ -37,11 +37,7 @@ class ReportCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: t.ink,
-                ),
+                style: t.heading(17),
               ),
               ?trailing,
             ],
@@ -51,7 +47,7 @@ class ReportCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 subtitle!,
-                style: TextStyle(fontSize: 12, color: t.muted),
+                style: t.body(12.5, color: t.muted),
               ),
             ),
           const SizedBox(height: 12),

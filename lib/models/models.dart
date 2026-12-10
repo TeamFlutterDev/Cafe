@@ -1036,6 +1036,20 @@ class CafeTable {
   /// `active_pax` wasn't populated).
   int get effectiveActivePax => activePax > 0 ? activePax : activeCoverCount;
 
+  /// Remaining unseated seats on this table (0 when full or over capacity).
+  int get remainingSeats => isOccupied
+      ? (seatingCapacity - effectiveActivePax).clamp(0, seatingCapacity)
+      : seatingCapacity;
+
+  /// Whether at least one seat is still free on this table.
+  bool get hasFreeSeats => remainingSeats > 0;
+
+  /// Extra guests seated beyond [seatingCapacity], if any.
+  int get overCapacityGuests =>
+      isOccupied && effectiveActivePax > seatingCapacity
+      ? effectiveActivePax - seatingCapacity
+      : 0;
+
   factory CafeTable.fromJson(Map<String, dynamic> json) => CafeTable(
     id: json['id'] as String,
     companyId: json['company_id'] as String,
@@ -1104,6 +1118,31 @@ class CafeTable {
     hasPrintedBill: hasPrintedBill ?? this.hasPrintedBill,
     occupiedSince: occupiedSince ?? this.occupiedSince,
   );
+}
+
+/// Compares tables by explicit [CafeTable.sortOrder] (`> 0` first), then
+/// numeric-aware table number (`T2` before `T10`).
+int compareCafeTablesByOrder(CafeTable a, CafeTable b) {
+  final oa = a.sortOrder > 0 ? a.sortOrder : 999999;
+  final ob = b.sortOrder > 0 ? b.sortOrder : 999999;
+  if (oa != ob) return oa.compareTo(ob);
+  final na = int.tryParse(a.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
+  final nb = int.tryParse(b.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
+  if (na != null && nb != null && na != nb) return na.compareTo(nb);
+  return a.tableNumber.toLowerCase().compareTo(b.tableNumber.toLowerCase());
+}
+
+/// Compares tables by normalized section name, then [compareCafeTablesByOrder].
+int compareCafeTablesBySectionAndOrder(CafeTable a, CafeTable b) {
+  final secA =
+      ((a.section?.trim().isEmpty ?? true) ? 'Main' : a.section!.trim())
+          .toLowerCase();
+  final secB =
+      ((b.section?.trim().isEmpty ?? true) ? 'Main' : b.section!.trim())
+          .toLowerCase();
+  final bySection = secA.compareTo(secB);
+  if (bySection != 0) return bySection;
+  return compareCafeTablesByOrder(a, b);
 }
 
 /// Order model

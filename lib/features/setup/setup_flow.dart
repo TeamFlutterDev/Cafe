@@ -9,6 +9,7 @@ import '../../core/local/app_mode.dart';
 import '../../core/local/local_db.dart';
 import '../../core/local/local_setup.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/first_letter_caps_formatter.dart';
 import 'setup_pin_dialog.dart';
 
 typedef SetupTestConnectionFn = Future<ConnectionReport> Function(
@@ -930,7 +931,10 @@ class _DeviceStepState extends State<_DeviceStep> {
             controller: _name,
             enabled: !_busy,
             textCapitalization: TextCapitalization.words,
-            inputFormatters: [LengthLimitingTextInputFormatter(40)],
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(40),
+              const FirstLetterCapsFormatter(),
+            ],
             decoration: const InputDecoration(
               labelText: 'Device name (e.g. Counter 1)',
               border: OutlineInputBorder(),

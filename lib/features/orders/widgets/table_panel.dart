@@ -68,6 +68,17 @@ class _TablePanelState extends State<TablePanel> {
     final table = widget.table;
     final since = table.occupiedSince;
     final covers = widget.covers;
+    final openCovers = covers.where((c) => !c.paid).toList();
+    final seatedGuests = !widget.loading && covers.isNotEmpty
+        ? openCovers.fold<int>(
+            0,
+            (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
+          )
+        : (table.isOccupied ? table.effectiveActivePax : 0);
+    final freeSeats = (table.seatingCapacity - seatedGuests).clamp(
+      0,
+      table.seatingCapacity,
+    );
 
     return Material(
       color: s.panel,
@@ -130,6 +141,13 @@ class _TablePanelState extends State<TablePanel> {
                       const SizedBox(width: 8),
                       _stat(
                         s,
+                        '$freeSeats',
+                        'Seats free',
+                        valueColor: freeSeats > 0 ? s.free : null,
+                      ),
+                      const SizedBox(width: 8),
+                      _stat(
+                        s,
                         since == null || !table.isOccupied
                             ? '–'
                             : seatedFor(since),
@@ -164,6 +182,8 @@ class _TablePanelState extends State<TablePanel> {
                         label: Text(
                           covers.isEmpty
                               ? 'Start a cover'
+                              : freeSeats > 0
+                              ? 'New cover for another guest ($freeSeats free)'
                               : 'New cover for another guest',
                           style: s.text(
                             14,
@@ -206,7 +226,12 @@ class _TablePanelState extends State<TablePanel> {
     );
   }
 
-  Widget _stat(TablesStyle s, String value, String label) => Expanded(
+  Widget _stat(
+    TablesStyle s,
+    String value,
+    String label, {
+    Color? valueColor,
+  }) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
@@ -216,8 +241,13 @@ class _TablePanelState extends State<TablePanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, maxLines: 1, style: s.text(16, weight: FontWeight.w800)),
-          Text(label, style: s.text(12, color: s.mute)),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: s.text(16, weight: FontWeight.w800, color: valueColor),
+          ),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: s.text(12, color: s.mute)),
         ],
       ),
     ),

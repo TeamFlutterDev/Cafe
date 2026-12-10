@@ -13,6 +13,7 @@ import '../../../core/backend/backend.dart';
 import '../../../core/services/local_parser_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/saved_dialog.dart';
 import '../../../core/widgets/shell_notifications.dart';
@@ -1315,6 +1316,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             TextField(
               controller: ctrl,
               autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: const [FirstLetterCapsFormatter()],
               decoration: const InputDecoration(
                 hintText: 'Type kitchen instruction…',
                 border: OutlineInputBorder(),

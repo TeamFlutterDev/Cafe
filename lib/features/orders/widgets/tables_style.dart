@@ -26,10 +26,32 @@ class TablesStyle {
     double size, {
     FontWeight weight = FontWeight.w500,
     Color? color,
-  }) => GoogleFonts.plusJakartaSans(
+  }) => GoogleFonts.inter(
     fontSize: size,
     fontWeight: weight,
     color: color ?? ink,
+  );
+
+  TextStyle head(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+  }) => GoogleFonts.spaceGrotesk(
+    fontSize: size,
+    fontWeight: weight,
+    letterSpacing: -0.3,
+    color: color ?? ink,
+  );
+
+  TextStyle mono(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+  }) => GoogleFonts.jetBrainsMono(
+    fontSize: size,
+    fontWeight: weight,
+    color: color ?? ink,
+    fontFeatures: const [FontFeature.tabularFigures()],
   );
 
   /// One colour per cover, in cover-number order.

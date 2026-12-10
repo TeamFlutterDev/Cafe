@@ -6,6 +6,7 @@ import 'package:cafe/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 List<KotMaster> _sampleKots(DateTime now) => [
   KotMaster(
@@ -168,6 +169,12 @@ void main() {
     expect(find.text('ON THE FIRE'), findsOneWidget);
     expect(find.text('READY FOR PICKUP'), findsOneWidget);
 
+    for (final label in ['Start Preparing', 'Mark All Ready', 'Bump / Served']) {
+      final textWidget = tester.widget<Text>(find.text(label));
+      expect(textWidget.style?.color, Colors.white);
+      expect(textWidget.style?.fontSize, 14);
+    }
+
     // Bump KOT-103 off pass and Recall it back
     await tester.tap(find.text('Bump / Served'));
     await tester.pumpAndSettle();
@@ -242,6 +249,154 @@ void main() {
     expect(find.text('Kitchen Pass & KOT Monitor'), findsOneWidget);
     expect(find.text('KOT-102'), findsOneWidget);
     expect(find.text('KOT-101'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('computeKdsGridLayout enforces 4-10 cols and 150px minimum card width', () {
+    final normal = computeKdsGridLayout(
+      contentWidth: 1376,
+      compact: false,
+      targetCols: 7,
+    );
+    expect(normal.cols, 4);
+    expect(normal.gap, 14.0);
+
+    final compact7 = computeKdsGridLayout(
+      contentWidth: 1376,
+      compact: true,
+      targetCols: 7,
+    );
+    expect(compact7.cols, 7);
+    expect(compact7.gap, 8.0);
+    expect(compact7.cardWidth, closeTo(189.7, 0.2));
+    expect(compact7.isUltra, isFalse);
+
+    final compact8 = computeKdsGridLayout(
+      contentWidth: 1376,
+      compact: true,
+      targetCols: 8,
+    );
+    expect(compact8.cols, 8);
+    expect(compact8.cardWidth, closeTo(165.0, 0.2));
+    expect(compact8.isUltra, isTrue);
+
+    // 10 columns on 1376px clamps to 8 so cardWidth stays >= 150px.
+    final clamped10 = computeKdsGridLayout(
+      contentWidth: 1376,
+      compact: true,
+      targetCols: 10,
+    );
+    expect(clamped10.cols, 8);
+    expect(clamped10.cardWidth, greaterThanOrEqualTo(kKdsMinCompactCardWidth));
+
+    // On a 1920px wall display, 10 columns fit above 150px each.
+    final wall10 = computeKdsGridLayout(
+      contentWidth: 1896,
+      compact: true,
+      targetCols: 10,
+    );
+    expect(wall10.cols, 10);
+    expect(wall10.cardWidth, greaterThanOrEqualTo(kKdsMinCompactCardWidth));
+  });
+
+  testWidgets('Configurable Compact mode handles 24 orders, column stepper, and item cap', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final now = DateTime.now();
+    final manyKots = List.generate(24, (i) {
+      final n = 201 + i;
+      final itemCount = i == 0 ? 6 : 3;
+      return KotMaster(
+        id: 'mk-$n',
+        companyId: 'c1',
+        billId: 'mb-$n',
+        kotNumber: 'KOT-$n',
+        tableName: i.isEven ? 'T${i + 1}' : null,
+        status: KotStatus.pending,
+        createdBy: 'u1',
+        createdAt: now.subtract(Duration(minutes: i == 0 ? 9 : (i % 8) + 1)),
+        items: List.generate(
+          itemCount,
+          (j) => KotItem(
+            id: 'mi-$n-$j',
+            kotId: 'mk-$n',
+            billItemId: 'mbi-$n-$j',
+            itemNameSnapshot: 'Dish ${j + 1} Special',
+            qty: j == 0 ? 2 : 1,
+            notes: (i == 0 && j == 0) ? 'Less spicy' : null,
+            status: KotItemStatus.pending,
+          ),
+        ),
+      );
+    });
+
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeKotsProvider('c1').overrideWith((ref) async => manyKots),
+        ],
+        child: const MaterialApp(
+          home: KitchenScreen(companyId: 'c1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Compact starts off; config bar is hidden.
+    expect(find.text('COLUMNS PER ROW'), findsNothing);
+
+    // Enable Compact mode -> defaults to 7 cols and 4 + more cap.
+    await tester.tap(find.text('Compact'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('COLUMNS PER ROW'), findsOneWidget);
+    expect(find.text('ITEMS CAP / CARD'), findsOneWidget);
+    expect(find.text('Compact (7 cols)'), findsOneWidget);
+    expect(find.text('KOT-201'), findsOneWidget);
+    expect(find.text('KOT-224'), findsOneWidget);
+    expect(find.text('⚑ Less spicy'), findsOneWidget);
+
+    // 6-item KOT-201 is capped at 4 items with "+2 more items ▼" pill.
+    final moreTwo = find.text('+2 more items ▼');
+    expect(moreTwo, findsOneWidget);
+    await tester.ensureVisible(moreTwo);
+    await tester.tap(moreTwo);
+    await tester.pumpAndSettle();
+    expect(find.text('Show less ▲'), findsOneWidget);
+
+    // Collapse back, then switch cap to "3 + more" -> "+3 more items ▼".
+    await tester.tap(find.text('Show less ▲'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 + more'));
+    await tester.pumpAndSettle();
+    expect(find.text('+3 more items ▼'), findsOneWidget);
+
+    // Switch cap to "All" -> no more pill.
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('more items'), findsNothing);
+
+    // Close All-Day Prep and step up columns to 8 (ultra-compact <=185px), 9, and 10 (clamped to 9 at 150px min).
+    await tester.tap(find.byTooltip('Close All-Day Prep'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('More columns'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compact (8 cols)'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More columns'));
+    await tester.tap(find.byTooltip('More columns'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('clamped 10→9 cols at min 150px'), findsOneWidget);
+
+    // Step down back to 7 columns.
+    await tester.tap(find.byTooltip('Fewer columns'));
+    await tester.tap(find.byTooltip('Fewer columns'));
+    await tester.tap(find.byTooltip('Fewer columns'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compact (7 cols)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

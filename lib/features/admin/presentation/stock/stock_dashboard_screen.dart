@@ -598,7 +598,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                     children: [
                       Text(
                         'ADMIN MASTERS • INVENTORY COMMAND',
-                        style: t.body(11, weight: FontWeight.w700, color: t.muted),
+                        style: t.body(11.5, weight: FontWeight.w700, color: t.muted),
                       ),
                       StockPill(
                         label: isDemo ? '● Interactive Demo' : '● Live Ledger Synced',
@@ -608,11 +608,11 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('Stock & Inventory', style: t.heading(isCompact ? 22 : 28)),
+                  Text('Stock & Inventory', style: t.heading(isCompact ? 20 : 22)),
                   const SizedBox(height: 4),
                   Text(
                     'Perpetual dual-unit tracking · Purchase GRN → KOT Auto-Deduct → Waste → Shift Variance → Blind Audit',
-                    style: t.body(13, color: t.muted),
+                    style: t.body(14, color: t.muted),
                   ),
                 ],
               ),

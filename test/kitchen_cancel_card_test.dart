@@ -99,6 +99,8 @@ void main() {
       card(cancelKot(status: KotStatus.done), onBump: () => bumped = true),
     );
     expect(find.text('ACKNOWLEDGED'), findsOneWidget);
+    final clearText = t.widget<Text>(find.text('Clear'));
+    expect(clearText.style?.color, Colors.white);
     await t.tap(find.text('Clear'));
     expect(bumped, isTrue);
   });

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/network_error_view.dart';
 import '../../../core/widgets/pos_widgets.dart';
 import '../../../core/widgets/web_layout.dart';
@@ -164,6 +165,8 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: TextField(
                       controller: _searchController,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [FirstLetterCapsFormatter()],
                       onChanged: (v) =>
                           setState(() => _searchQuery = v.toLowerCase()),
                       decoration: InputDecoration(

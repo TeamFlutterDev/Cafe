@@ -7,11 +7,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/utils/network_check.dart' as net;
 import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
 import '../../../models/waiter.dart';
 import '../../../providers/providers.dart';
+import 'table_order_logic.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
 
@@ -21,7 +23,9 @@ import '../../../core/access/access_guard.dart';
 /// table can't be renamed/resized mid-service. Follows the app's standard
 /// network → loading → error-with-retry pattern.
 class TableMasterScreen extends ConsumerStatefulWidget {
-  const TableMasterScreen({super.key});
+  const TableMasterScreen({super.key, this.hasNetworkCheck});
+
+  final Future<bool> Function()? hasNetworkCheck;
 
   @override
   ConsumerState<TableMasterScreen> createState() => _TableMasterScreenState();
@@ -29,6 +33,7 @@ class TableMasterScreen extends ConsumerStatefulWidget {
 
 class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
   bool _isLoading = false;
+  bool _reordering = false;
   List<CafeTable> _tables = [];
   List<UserProfile> _waiters = [];
 
@@ -56,7 +61,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
 
   // ─── Network ───────────────────────────────────────────────────────────────
 
-  Future<bool> _hasNetwork() => net.hasNetwork();
+  Future<bool> _hasNetwork() =>
+      (widget.hasNetworkCheck ?? net.hasNetwork)();
 
   Future<bool> _checkNetworkAndWarn() async {
     if (!await _hasNetwork()) {
@@ -107,18 +113,33 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
   }
 
   /// Sort order first (when set), then numeric-aware so Table 2 comes before Table 10.
-  int _compareTables(CafeTable a, CafeTable b) {
-    final secA = (a.section ?? 'Main').toLowerCase();
-    final secB = (b.section ?? 'Main').toLowerCase();
-    final bySection = secA.compareTo(secB);
-    if (bySection != 0) return bySection;
-    final oa = a.sortOrder > 0 ? a.sortOrder : 999999;
-    final ob = b.sortOrder > 0 ? b.sortOrder : 999999;
-    if (oa != ob) return oa.compareTo(ob);
-    final na = int.tryParse(a.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
-    final nb = int.tryParse(b.tableNumber.replaceAll(RegExp(r'[^0-9]'), ''));
-    if (na != null && nb != null) return na.compareTo(nb);
-    return a.tableNumber.toLowerCase().compareTo(b.tableNumber.toLowerCase());
+  int _compareTables(CafeTable a, CafeTable b) =>
+      compareCafeTablesBySectionAndOrder(a, b);
+
+  bool _isDuplicateTableError(Object e) {
+    final msg = '$e'.toLowerCase();
+    return msg.contains('duplicate') ||
+        msg.contains('uq_table_company_number') ||
+        msg.contains('23505') ||
+        msg.contains('unique');
+  }
+
+  Future<void> _persistSortOrderUpdates(List<TableOrderShift> shifts) async {
+    if (shifts.isEmpty) return;
+    await Future.wait(
+      shifts.map(
+        (s) => Backend.updateTable(
+          id: s.table.id,
+          tableNumber: s.table.tableNumber,
+          section: normalizeTableSection(s.table.section),
+          sectionId:
+              s.table.sectionId ?? _sectionIdFor(normalizeTableSection(s.table.section)),
+          sortOrder: s.newOrder,
+          seatingCapacity: s.table.seatingCapacity,
+          isActive: s.table.isActive,
+        ).timeout(const Duration(seconds: 15)),
+      ),
+    );
   }
 
   String? _sectionIdFor(String name) {
@@ -163,6 +184,27 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
 
       final user = ref.read(authStateProvider).value;
       if (user == null) return false;
+
+      // Refresh latest tables so concurrent duplicate numbers & order shifts
+      // from other terminals are accounted for accurately.
+      final latestRows = await Backend.getTables(
+        user.companyId,
+      ).timeout(const Duration(seconds: 15));
+      final latestTables = latestRows.map(CafeTable.fromJson).toList()
+        ..sort(_compareTables);
+
+      final normalizedNumber = tableNumber.trim().toLowerCase();
+      final duplicate = latestTables.any(
+        (t) =>
+            t.id != existing?.id &&
+            t.tableNumber.trim().toLowerCase() == normalizedNumber,
+      );
+      if (duplicate) {
+        _showError('Table "$tableNumber" already exists.');
+        await _loadTables();
+        return false;
+      }
+
       // Re-verify occupancy server-side before editing — the table may have
       // been seated since the list was loaded.
       if (existing != null) {
@@ -177,14 +219,39 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
           await _loadTables(); // reflect the new occupancy in the list
           return false;
         }
+      }
+
+      final normalizedSection = normalizeTableSection(section);
+      var effectiveOrder = sortOrder;
+      if (existing == null && effectiveOrder <= 0) {
+        final secKey = normalizedSection.toLowerCase();
+        var maxOrder = 0;
+        for (final t in latestTables) {
+          if (normalizeTableSection(t.section).toLowerCase() == secKey &&
+              t.sortOrder > maxOrder) {
+            maxOrder = t.sortOrder;
+          }
+        }
+        if (maxOrder > 0) effectiveOrder = maxOrder + 1;
+      }
+
+      final shifts = computeTableOrderUpdates(
+        allTables: latestTables,
+        section: normalizedSection,
+        targetOrder: effectiveOrder,
+        existing: existing,
+      );
+      await _persistSortOrderUpdates(shifts);
+
+      if (existing != null) {
         await Backend.updateTable(
           id: existing.id,
           tableNumber: tableNumber,
-          section: section,
-          sectionId: _sectionIdFor(section),
+          section: normalizedSection,
+          sectionId: _sectionIdFor(normalizedSection),
           allocatedWaiterId: allocatedWaiterId,
           setAllocatedWaiter: true,
-          sortOrder: sortOrder,
+          sortOrder: effectiveOrder,
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
@@ -192,20 +259,23 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
         await Backend.createTable(
           companyId: user.companyId,
           tableNumber: tableNumber,
-          section: section,
-          sectionId: _sectionIdFor(section),
+          section: normalizedSection,
+          sectionId: _sectionIdFor(normalizedSection),
           allocatedWaiterId: allocatedWaiterId,
-          sortOrder: sortOrder,
+          sortOrder: effectiveOrder,
           seatingCapacity: capacity,
           isActive: isActive,
         ).timeout(const Duration(seconds: 15));
       }
 
       if (mounted) {
+        final shiftSuffix = shifts.isEmpty
+            ? ''
+            : ' Shifted ${shifts.length} ${shifts.length == 1 ? 'table' : 'tables'}.';
         _showSuccess(
           existing == null
-              ? 'Table "$tableNumber" added.'
-              : 'Table "$tableNumber" updated.',
+              ? 'Table "$tableNumber" added.$shiftSuffix'
+              : 'Table "$tableNumber" updated.$shiftSuffix',
         );
       }
       // Refresh both this screen and the live Tables screen.
@@ -217,11 +287,68 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     } on SocketException {
       _showError('Network error. Check your connection.');
     } catch (e) {
-      _showError('Failed to save: $e');
+      if (_isDuplicateTableError(e)) {
+        _showError('Table "$tableNumber" already exists.');
+      } else {
+        _showError('Failed to save: $e');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
     return false;
+  }
+
+  Future<void> _reorderSectionTable(
+    List<CafeTable> sectionTables,
+    CafeTable dragged,
+    int toIndex,
+  ) async {
+    if (_reordering || _isLoading) return;
+    final fromIndex = sectionTables.indexWhere((t) => t.id == dragged.id);
+    if (fromIndex < 0 || fromIndex == toIndex) return;
+
+    final shifts = computeSectionDragUpdates(
+      sectionTables: sectionTables,
+      fromIndex: fromIndex,
+      toIndex: toIndex,
+    );
+    if (shifts.isEmpty) return;
+
+    setState(() => _reordering = true);
+    final before = _tables;
+    try {
+      if (!await ensureAccess(context, 'tm.edit') || !mounted) return;
+      if (!await _checkNetworkAndWarn()) return;
+      final user = ref.read(authStateProvider).value;
+      if (user == null) return;
+
+      final byId = {for (final s in shifts) s.table.id: s.newOrder};
+      setState(() {
+        _tables = [
+          for (final t in before)
+            byId.containsKey(t.id) ? t.copyWith(sortOrder: byId[t.id]) : t,
+        ]..sort(_compareTables);
+      });
+
+      await _persistSortOrderUpdates(shifts);
+      ref.invalidate(tablesProvider(user.companyId));
+      if (mounted) {
+        _showSuccess(
+          '${dragged.tableNumber} moved to Order #${toIndex + 1}.',
+        );
+      }
+    } on TimeoutException {
+      if (mounted) setState(() => _tables = before);
+      _showError('Request timed out while saving table order.');
+    } on SocketException {
+      if (mounted) setState(() => _tables = before);
+      _showError('Network error while saving table order.');
+    } catch (e) {
+      if (mounted) setState(() => _tables = before);
+      _showError('Failed to save order: $e');
+    } finally {
+      if (mounted) setState(() => _reordering = false);
+    }
   }
 
   // ─── Feedback ──────────────────────────────────────────────────────────────
@@ -368,7 +495,12 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     final visible = _sectionFilter == null
         ? sections.keys.toList()
         : sections.keys.where((s) => s == _sectionFilter).toList();
+    final hasReorderableSection = sections.values.any((l) => l.length > 1);
     return [
+      if (hasReorderableSection) ...[
+        _dragHintBanner(),
+        const SizedBox(height: 14),
+      ],
       _sectionChips(sections),
       const SizedBox(height: 18),
       for (final s in visible) ...[
@@ -376,6 +508,36 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
         const SizedBox(height: 18),
       ],
     ];
+  }
+
+  Widget _dragHintBanner() {
+    final t = AdminTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.accentTint,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AdminTokens.primary.withValues(alpha: 0.30),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.drag_indicator_rounded, size: 18, color: t.accentText),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Drag to reorder: Drag any table card to the 1st spot (or any position in its section) — orders #1, #2, #3… update automatically.',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: t.accentText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _sectionChips(Map<String, List<CafeTable>> sections) {
@@ -426,7 +588,8 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
               ),
               Text(
                 '${tables.length} ${tables.length == 1 ? 'table' : 'tables'}'
-                ' · $seats seats',
+                ' · $seats seats'
+                '${tables.length > 1 ? ' · Drag to reorder' : ''}',
                 style: GoogleFonts.inter(fontSize: 12.5, color: t.muted),
               ),
             ],
@@ -444,8 +607,16 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
                 spacing: gap,
                 runSpacing: gap,
                 children: [
-                  for (final table in tables)
-                    SizedBox(width: w, child: _tableTile(table)),
+                  for (var i = 0; i < tables.length; i++)
+                    SizedBox(
+                      width: w,
+                      child: _draggableTableTile(
+                        tables[i],
+                        index: i,
+                        tileWidth: w,
+                        sectionTables: tables,
+                      ),
+                    ),
                   SizedBox(width: w, child: _addTile(section)),
                 ],
               );
@@ -456,9 +627,65 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     );
   }
 
-  Widget _tableTile(CafeTable table) {
+  Widget _draggableTableTile(
+    CafeTable table, {
+    required int index,
+    required double tileWidth,
+    required List<CafeTable> sectionTables,
+  }) {
+    final canDrag = !_reordering && !_isLoading && sectionTables.length > 1;
+    return DragTarget<CafeTable>(
+      onWillAcceptWithDetails: (details) =>
+          details.data.id != table.id &&
+          normalizeTableSection(details.data.section).toLowerCase() ==
+              normalizeTableSection(table.section).toLowerCase(),
+      onAcceptWithDetails: (details) =>
+          _reorderSectionTable(sectionTables, details.data, index),
+      builder: (context, candidateData, _) {
+        final dropTarget = candidateData.isNotEmpty;
+        final tile = _tableTile(
+          table,
+          index: index,
+          isDropTarget: dropTarget,
+        );
+        if (!canDrag) return tile;
+        return MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: Draggable<CafeTable>(
+            data: table,
+            maxSimultaneousDrags: 1,
+            feedback: Material(
+              color: Colors.transparent,
+              elevation: 10,
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: tileWidth,
+                child: Opacity(
+                  opacity: 0.94,
+                  child: _tableTile(table, index: index, interactive: false),
+                ),
+              ),
+            ),
+            childWhenDragging: Opacity(
+              opacity: 0.28,
+              child: _tableTile(table, index: index, interactive: false),
+            ),
+            child: tile,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tableTile(
+    CafeTable table, {
+    required int index,
+    bool isDropTarget = false,
+    bool interactive = true,
+  }) {
     final t = AdminTokens.of(context);
     final selected = _panelOpen && _editing?.id == table.id;
+    final displayOrder = table.sortOrder > 0 ? table.sortOrder : index + 1;
     final (Color dot, String state) = table.isOccupied
         ? (AppColors.tableOccupied, 'Occupied')
         : !table.isActive
@@ -467,23 +694,62 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
     return Opacity(
       opacity: table.isActive ? 1 : 0.55,
       child: Material(
-        color: selected ? t.selectedTint : t.subtle,
+        color: isDropTarget
+            ? t.accentTint
+            : (selected ? t.selectedTint : t.subtle),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: selected ? AdminTokens.primary : t.border,
-            width: selected ? 2 : 1,
+            color: isDropTarget || selected ? AdminTokens.primary : t.border,
+            width: isDropTarget || selected ? 2 : 1,
           ),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => _onEditTap(table),
+          onTap: interactive ? () => _onEditTap(table) : null,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 104),
-            padding: const EdgeInsets.all(14),
+            constraints: const BoxConstraints(minHeight: 112),
+            padding: const EdgeInsets.fromLTRB(13, 10, 13, 13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: table.sortOrder > 0 ? t.accentTint : t.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: table.sortOrder > 0
+                              ? AdminTokens.primary.withValues(alpha: 0.35)
+                              : t.border,
+                        ),
+                      ),
+                      child: Text(
+                        '#$displayOrder',
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: table.sortOrder > 0 ? t.accentText : t.muted,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Tooltip(
+                      message: 'Drag to reorder',
+                      child: Icon(
+                        Icons.drag_indicator_rounded,
+                        size: 16,
+                        color: t.muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -675,9 +941,10 @@ class _TableMasterScreenState extends ConsumerState<TableMasterScreen> {
             ],
       pickOnly: _sections.isNotEmpty,
       waiters: _waiters,
+      allTables: _tables,
       existingNumbers: _tables
           .where((x) => x.id != table?.id)
-          .map((x) => x.tableNumber.toLowerCase())
+          .map((x) => x.tableNumber.trim().toLowerCase())
           .toSet(),
       onCancel: onDone,
       onSave:
@@ -839,6 +1106,7 @@ class _TableEditor extends StatefulWidget {
     required this.sectionPresets,
     required this.pickOnly,
     required this.waiters,
+    required this.allTables,
     required this.existingNumbers,
     required this.onSave,
     required this.onCancel,
@@ -848,6 +1116,7 @@ class _TableEditor extends StatefulWidget {
   final String? initialSection;
   final List<String> sectionPresets;
   final List<UserProfile> waiters;
+  final List<CafeTable> allTables;
 
   /// True when sections come from the master list: pick a chip, no typing.
   final bool pickOnly;
@@ -925,6 +1194,51 @@ class _TableEditorState extends State<_TableEditor> {
     if (mounted) setState(() => _saving = false);
   }
 
+  List<Widget> _buildOrderShiftPreview(AdminTokens t) {
+    final targetOrder = int.tryParse(_orderController.text.trim()) ?? 0;
+    if (targetOrder <= 0) return const [];
+    final shifts = computeTableOrderUpdates(
+      allTables: widget.allTables,
+      section: _sectionController.text,
+      targetOrder: targetOrder,
+      existing: widget.existing,
+    );
+    if (shifts.isEmpty) return const [];
+    final summary = shifts
+        .map((s) => '${s.table.tableNumber} (${s.table.sortOrder} → ${s.newOrder})')
+        .join(', ');
+    return [
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: t.accentTint,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: AdminTokens.primary.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.swap_vert_rounded, size: 16, color: t.accentText),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                'Order $targetOrder is in use — will shift: $summary',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: t.accentText,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
@@ -994,10 +1308,12 @@ class _TableEditorState extends State<_TableEditor> {
                   label: 'Table name',
                   child: TextFormField(
                     controller: _numberController,
-                    textCapitalization: TextCapitalization.characters,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    textCapitalization: TextCapitalization.sentences,
                     inputFormatters: [
                       FilteringTextInputFormatter.deny(RegExp(r'\s')),
                       LengthLimitingTextInputFormatter(10),
+                      const FirstLetterCapsFormatter(),
                     ],
                     onChanged: (_) => setState(() {}),
                     style: GoogleFonts.inter(fontSize: 14, color: t.text),
@@ -1023,10 +1339,19 @@ class _TableEditorState extends State<_TableEditor> {
                   maxLength: 3,
                   keyboardType: TextInputType.number,
                   formatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) {
+                    final raw = (v ?? '').trim();
+                    if (raw.isEmpty) return null;
+                    final parsed = int.tryParse(raw);
+                    if (parsed == null || parsed < 1) return 'Min 1';
+                    return null;
+                  },
                 ),
               ),
             ],
           ),
+          ..._buildOrderShiftPreview(t),
           const SizedBox(height: 14),
           AdminField(
             label: 'Section',
@@ -1034,6 +1359,7 @@ class _TableEditorState extends State<_TableEditor> {
               controller: _sectionController,
               readOnly: widget.pickOnly,
               textCapitalization: TextCapitalization.words,
+              inputFormatters: const [FirstLetterCapsFormatter()],
               onChanged: (_) => setState(() {}),
               style: GoogleFonts.inter(fontSize: 14, color: t.text),
               decoration: adminInputDecoration(t),

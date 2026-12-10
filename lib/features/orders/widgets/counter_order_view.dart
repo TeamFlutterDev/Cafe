@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import '../../pos/widgets/menu_timing_chip.dart';
@@ -99,6 +100,8 @@ class CounterMenu extends StatelessWidget {
                   child: TextField(
                     controller: searchController,
                     focusNode: searchFocus,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [FirstLetterCapsFormatter()],
                     onChanged: (_) => onSearchChanged(),
                     // Keeps the cursor in the box after Enter.
                     onEditingComplete: () {},

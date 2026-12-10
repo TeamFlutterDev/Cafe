@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../../core/utils/api_helper.dart';
+import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
 
@@ -185,6 +186,8 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
                     children: [
                       TextFormField(
                         controller: _nameCtrl,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: const [FirstLetterCapsFormatter()],
                         style: t.body(13),
                         validator: (v) =>
                             v == null || v.trim().isEmpty ? 'Required' : null,
@@ -259,6 +262,10 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
                           Expanded(
                             child: TextFormField(
                               controller: _packUnitCtrl,
+                              textCapitalization: TextCapitalization.sentences,
+                              inputFormatters: const [
+                                FirstLetterCapsFormatter(),
+                              ],
                               style: t.body(13),
                               decoration: t.inputDecoration(
                                 label: 'Purchase Pack Name',
@@ -378,6 +385,10 @@ class _MaterialEditorDialogState extends State<MaterialEditorDialog> {
                             flex: 2,
                             child: TextFormField(
                               controller: _supplierCtrl,
+                              textCapitalization: TextCapitalization.sentences,
+                              inputFormatters: const [
+                                FirstLetterCapsFormatter(),
+                              ],
                               style: t.body(13),
                               decoration: t.inputDecoration(
                                 label: 'Preferred Supplier',

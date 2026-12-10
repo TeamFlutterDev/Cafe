@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../models/models.dart';
 import 'bills_style.dart';
 
@@ -118,6 +119,8 @@ class BillsLedgerPane extends StatelessWidget {
                 child: TextField(
                   controller: searchController,
                   focusNode: searchFocusNode,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: const [FirstLetterCapsFormatter()],
                   onChanged: onSearchChanged,
                   style: t.body(13),
                   decoration: InputDecoration(

@@ -797,12 +797,12 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                 child: Text(
                   'MODULES (${groups.length})',
                   style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
                     color: isDark
-                        ? AppColors.textWhiteMuted.withValues(alpha: 0.5)
-                        : AppColors.textDarkMuted.withValues(alpha: 0.55),
-                    letterSpacing: 1.4,
+                        ? AppColors.textWhiteMuted.withValues(alpha: 0.6)
+                        : AppColors.textDarkMuted.withValues(alpha: 0.65),
+                    letterSpacing: 1.2,
                   ),
                 ),
               ),
@@ -915,7 +915,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
-                                    fontSize: 13.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: isDark
                                         ? Colors.white
@@ -942,7 +942,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: isDark
                                   ? AppColors.textWhiteMuted
                                   : AppColors.textDarkMuted,
@@ -967,7 +967,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                       child: Text(
                         '${group.items.length}',
                         style: GoogleFonts.inter(
-                          fontSize: 10.5,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: isDark
                               ? AppColors.textWhiteMuted
@@ -1103,7 +1103,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: isSelected
                                 ? FontWeight.w600
                                 : FontWeight.w500,
@@ -1250,11 +1250,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   'Rasabhojan',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
+                  style: GoogleFonts.spaceGrotesk(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                     color: isDark ? Colors.white : AppColors.textDark,
-                    letterSpacing: -0.4,
+                    letterSpacing: -0.35,
                     height: 1.1,
                   ),
                 ),
@@ -1264,7 +1264,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: isDark
                         ? AppColors.textWhiteMuted
@@ -1360,7 +1360,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                fontSize: 12.5,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: isDark
                                     ? Colors.white
@@ -1375,7 +1375,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                fontSize: 9.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: accent,
                                 letterSpacing: 0.3,
@@ -1874,8 +1874,8 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                                     children: [
                                       Text(
                                         widget.group.name,
-                                        style: GoogleFonts.outfit(
-                                          fontSize: 14,
+                                        style: GoogleFonts.spaceGrotesk(
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           color: widget.isDark
                                               ? Colors.white
@@ -1886,7 +1886,7 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                                       Text(
                                         widget.group.subtitle,
                                         style: GoogleFonts.inter(
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: widget.isDark
                                               ? AppColors.textWhiteMuted
                                               : AppColors.textDarkMuted,
@@ -1907,7 +1907,7 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                                   child: Text(
                                     '${widget.group.items.length}',
                                     style: GoogleFonts.inter(
-                                      fontSize: 10.5,
+                                      fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       color: accent,
                                     ),
@@ -1978,7 +1978,7 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: GoogleFonts.inter(
-                                                  fontSize: 13,
+                                                  fontSize: 14,
                                                   fontWeight:
                                                       widget.selectedId ==
                                                           item.id
@@ -2015,7 +2015,7 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
                                                 child: Text(
                                                   'LOCAL',
                                                   style: GoogleFonts.inter(
-                                                    fontSize: 9,
+                                                    fontSize: 11,
                                                     fontWeight: FontWeight.w700,
                                                     color: AppColors.info,
                                                   ),
@@ -2131,10 +2131,10 @@ class _SyncNavItemBadge extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(5),
           ),
-          child: Text(
+            child: Text(
             text,
             style: GoogleFonts.inter(
-              fontSize: 9.5,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: fg,
             ),
@@ -2173,7 +2173,7 @@ class _RailLocalDeviceChip extends StatelessWidget {
                 onTap: onTap,
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  width: 52,
+                  width: 56,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 5,
                     vertical: 5,
@@ -2214,7 +2214,7 @@ class _RailLocalDeviceChip extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.jetBrainsMono(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: isDark
                                     ? Colors.white
@@ -2228,7 +2228,7 @@ class _RailLocalDeviceChip extends StatelessWidget {
                       Text(
                         'LOCAL',
                         style: GoogleFonts.inter(
-                          fontSize: 8,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.4,
                           color: isDark
@@ -2309,7 +2309,7 @@ class _DrawerLocalDeviceBar extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.jetBrainsMono(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: isDark ? Colors.white : AppColors.textDark,
                         ),
@@ -2339,7 +2339,7 @@ class _DrawerLocalDeviceBar extends StatelessWidget {
                           Text(
                             v.label,
                             style: GoogleFonts.inter(
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: v.fg,
                             ),

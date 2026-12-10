@@ -202,6 +202,7 @@ class _RegisterAdminScreenState extends State<RegisterAdminScreen> {
             label: 'Username',
             prefixIcon: Icons.alternate_email_rounded,
             textInputAction: TextInputAction.next,
+            capitalizeFirst: false,
           ),
           const SizedBox(height: 16),
           FocusableTextField(

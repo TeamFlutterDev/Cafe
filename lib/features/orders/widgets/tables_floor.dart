@@ -3,7 +3,190 @@ import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
 
-enum TableFilter { all, occupied, free }
+enum TableFilter { all, occupied, free, seatsFree }
+
+/// Computes responsive grid columns for a given [cardMinWidth].
+int tableGridColumns(
+  double availableWidth,
+  double cardMinWidth, {
+  double spacing = 12,
+  int minColumns = 2,
+  int maxColumns = 12,
+}) {
+  if (availableWidth <= 0) return minColumns;
+  return ((availableWidth + spacing) / (cardMinWidth + spacing))
+      .floor()
+      .clamp(minColumns, maxColumns);
+}
+
+/// Manual card-width adjuster shared by [TablesFloor] and [CounterFloor] so
+/// floors with 40+ tables can be scaled to fit on a single screen.
+class TableCardSizeControl extends StatelessWidget {
+  const TableCardSizeControl({
+    super.key,
+    required this.cardMinWidth,
+    required this.onChanged,
+    this.columns,
+  });
+
+  final double cardMinWidth;
+  final ValueChanged<double> onChanged;
+  final int? columns;
+
+  static const double minWidth = 116;
+  static const double maxWidth = 252;
+  static const List<(String, double)> _presets = [
+    ('XS', 120),
+    ('Compact', 148),
+    ('Std', 184),
+    ('Lg', 228),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = TablesStyle(context);
+    final current = cardMinWidth.clamp(minWidth, maxWidth);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: s.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: s.line),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'CARD SIZE',
+            style: s.text(10.5, weight: FontWeight.w700, color: s.mute),
+          ),
+          _stepBtn(
+            s,
+            icon: Icons.remove_rounded,
+            tooltip: 'Smaller cards (fit more tables)',
+            enabled: current > minWidth,
+            onTap: () => onChanged((current - 16).clamp(minWidth, maxWidth)),
+          ),
+          SizedBox(
+            width: 96,
+            height: 24,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                activeTrackColor: TablesStyle.brand,
+                inactiveTrackColor: s.line,
+                thumbColor: TablesStyle.brand,
+              ),
+              child: Slider(
+                value: current,
+                min: minWidth,
+                max: maxWidth,
+                divisions: 17,
+                onChanged: (v) => onChanged(v.roundToDouble()),
+              ),
+            ),
+          ),
+          _stepBtn(
+            s,
+            icon: Icons.add_rounded,
+            tooltip: 'Larger cards',
+            enabled: current < maxWidth,
+            onTap: () => onChanged((current + 16).clamp(minWidth, maxWidth)),
+          ),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: s.soft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (label, target) in _presets)
+                  InkWell(
+                    canRequestFocus: false,
+                    onTap: () => onChanged(target),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (current - target).abs() <= 10
+                            ? s.panel
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        label,
+                        style: s.text(
+                          11,
+                          weight: FontWeight.w700,
+                          color: (current - target).abs() <= 10
+                              ? s.ink
+                              : s.mute,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (columns != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: s.brandSoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${current.round()}px · $columns cols',
+                style: s.mono(
+                  10.5,
+                  color: s.dark
+                      ? const Color(0xFFFDBA74)
+                      : const Color(0xFF9A3412),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepBtn(
+    TablesStyle s, {
+    required IconData icon,
+    required String tooltip,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      canRequestFocus: false,
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(7),
+      child: Opacity(
+        opacity: enabled ? 1 : 0.35,
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: s.soft,
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: s.line),
+          ),
+          child: Icon(icon, size: 15, color: s.ink),
+        ),
+      ),
+    ),
+  );
+}
 
 /// The table the typed number means: an exact name, else the only table with
 /// that number ("t2" and "2" both open table 2). Null when unsure.
@@ -37,6 +220,9 @@ class TablesFloor extends StatelessWidget {
     this.waiterFilter,
     this.onWaiterFilter,
     this.isMainSystem = false,
+    this.showRunningTotal = false,
+    this.cardMinWidth = 176,
+    this.onCardMinWidthChanged,
     this.onJumpToTable,
     this.jumpController,
     this.jumpFocusNode,
@@ -53,21 +239,42 @@ class TablesFloor extends StatelessWidget {
   final String? waiterFilter;
   final ValueChanged<String?>? onWaiterFilter;
   final bool isMainSystem;
+  final bool showRunningTotal;
+  final double cardMinWidth;
+  final ValueChanged<double>? onCardMinWidthChanged;
   final ValueChanged<String>? onJumpToTable;
   final TextEditingController? jumpController;
   final FocusNode? jumpFocusNode;
 
-  bool _matches(CafeTable t) => switch (filter) {
-    TableFilter.all => true,
-    TableFilter.occupied => t.isOccupied,
-    TableFilter.free => t.isFree,
-  };
+  bool _matches(CafeTable t) {
+    final byStatus = switch (filter) {
+      TableFilter.all => true,
+      TableFilter.occupied => t.isOccupied,
+      TableFilter.free => t.isFree,
+      TableFilter.seatsFree => t.hasFreeSeats,
+    };
+    if (!byStatus) return false;
+    if (showWaiterControls && waiterFilter != null) {
+      final key = resolveTableWaiter(t, waiters).id ?? 'none';
+      if (key != waiterFilter) return false;
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final occupied = tables.where((t) => t.isOccupied).toList();
     final freeCount = tables.length - occupied.length;
+    final seatsFreeFilterCount = tables.where((t) => t.hasFreeSeats).length;
+    final totalSeatsFree = tables.fold<int>(
+      0,
+      (a, t) => a + t.remainingSeats,
+    );
+    final busySeatsFree = occupied.fold<int>(
+      0,
+      (a, t) => a + t.remainingSeats,
+    );
     final running = occupied.fold<double>(0, (a, t) => a + t.activeOrderTotal);
     final covers = occupied.fold<int>(0, (a, t) => a + t.activeCoverCount);
     final longest = occupied
@@ -81,59 +288,96 @@ class TablesFloor extends StatelessWidget {
       zones.putIfAbsent(section.isEmpty ? 'Tables' : section, () => []).add(t);
     }
 
-    final stats = [
-      (rupees(running), 'Running total'),
+    final stats = <(String, String)>[
+      if (showRunningTotal) (rupees(running), 'Running total'),
       ('$covers', 'Open covers'),
       ('$freeCount', 'Tables free'),
-      (longest == null ? '–' : seatedFor(longest), 'Longest seated'),
+      (
+        '$totalSeatsFree',
+        busySeatsFree > 0 ? 'Seats free ($busySeatsFree on busy)' : 'Seats free',
+      ),
+      if (!showRunningTotal)
+        (longest == null ? '–' : seatedFor(longest), 'Longest seated'),
     ];
 
     return ColoredBox(
       color: s.bg,
       child: LayoutBuilder(
         builder: (context, box) {
-          final pad = box.maxWidth < 600 ? 12.0 : 24.0;
+          final pad = box.maxWidth < 600 ? 12.0 : 20.0;
           final inner = box.maxWidth - pad * 2;
-          final statCols = inner < 640 ? 2 : 4;
+          final statCols = inner < 640 ? 2 : stats.length;
           final statWidth = (inner - 12 * (statCols - 1)) / statCols;
+          final gridSpacing = cardMinWidth <= 134 ? 8.0 : 12.0;
+          final gridCols = tableGridColumns(
+            inner,
+            cardMinWidth,
+            spacing: gridSpacing,
+          );
+          final isXs = cardMinWidth <= 134;
+          final isCompact = cardMinWidth <= 165;
+          final cardHeight = isXs
+              ? 104.0
+              : isCompact
+              ? (showWaiterControls ? 132.0 : 116.0)
+              : (showWaiterControls ? 164.0 : 144.0);
           return ListView(
             padding: EdgeInsets.all(pad),
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _chip(s, TableFilter.all, 'All', tables.length, null),
-                        _chip(
-                          s,
-                          TableFilter.occupied,
-                          'Occupied',
-                          occupied.length,
-                          s.occupied,
-                        ),
-                        _chip(
-                          s,
-                          TableFilter.free,
-                          'Available',
-                          freeCount,
-                          s.free,
-                        ),
-                      ],
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _chip(s, TableFilter.all, 'All', tables.length, null),
+                      _chip(
+                        s,
+                        TableFilter.occupied,
+                        'Occupied',
+                        occupied.length,
+                        s.occupied,
+                      ),
+                      _chip(
+                        s,
+                        TableFilter.free,
+                        'Available',
+                        freeCount,
+                        s.free,
+                      ),
+                      _chip(
+                        s,
+                        TableFilter.seatsFree,
+                        'Seats free',
+                        seatsFreeFilterCount,
+                        s.free,
+                      ),
+                    ],
                   ),
-                  if (isMainSystem && onJumpToTable != null) ...[
-                    const SizedBox(width: 10),
-                    _JumpToTableField(
-                      s: s,
-                      controller: jumpController,
-                      focusNode: jumpFocusNode,
-                      onSubmitted: onJumpToTable!,
-                    ),
-                  ],
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (onCardMinWidthChanged != null)
+                        TableCardSizeControl(
+                          cardMinWidth: cardMinWidth,
+                          onChanged: onCardMinWidthChanged!,
+                          columns: gridCols,
+                        ),
+                      if (isMainSystem && onJumpToTable != null)
+                        _JumpToTableField(
+                          s: s,
+                          controller: jumpController,
+                          focusNode: jumpFocusNode,
+                          onSubmitted: onJumpToTable!,
+                        ),
+                    ],
+                  ),
                 ],
               ),
               if (showWaiterControls) ...[
@@ -182,7 +426,7 @@ class TablesFloor extends StatelessWidget {
                 ),
               for (final zone in zones.entries) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 22, bottom: 10),
+                  padding: const EdgeInsets.only(top: 18, bottom: 10),
                   child: Row(
                     children: [
                       Text(
@@ -193,6 +437,26 @@ class TablesFloor extends StatelessWidget {
                           color: s.mute,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: s.soft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${zone.value.length} tables · '
+                          '${zone.value.fold<int>(0, (sum, t) => sum + t.remainingSeats)} seats free',
+                          style: s.text(
+                            11.5,
+                            weight: FontWeight.w600,
+                            color: s.mute,
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(child: Divider(color: s.line, height: 1)),
                     ],
@@ -201,20 +465,16 @@ class TablesFloor extends StatelessWidget {
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 250,
-                    mainAxisExtent: showWaiterControls ? 178 : 156,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridCols,
+                    mainAxisExtent: cardHeight,
+                    crossAxisSpacing: gridSpacing,
+                    mainAxisSpacing: gridSpacing,
                   ),
                   itemCount: zone.value.length,
                   itemBuilder: (context, i) {
                     final table = zone.value[i];
                     final resolved = resolveTableWaiter(table, waiters);
-                    final dimmed =
-                        showWaiterControls &&
-                        waiterFilter != null &&
-                        (resolved.id ?? 'none') != waiterFilter;
                     return _TableCard(
                       key: ValueKey(table.id),
                       table: table,
@@ -222,7 +482,8 @@ class TablesFloor extends StatelessWidget {
                       showWaiter: showWaiterControls,
                       waiterName: resolved.name,
                       waiterColor: resolved.color,
-                      dimmed: dimmed,
+                      compact: isCompact,
+                      xs: isXs,
                       onTap: () => onTap(table),
                     );
                   },
@@ -366,7 +627,8 @@ class _TableCard extends StatelessWidget {
     this.showWaiter = false,
     this.waiterName,
     this.waiterColor = kNoWaiterColor,
-    this.dimmed = false,
+    this.compact = false,
+    this.xs = false,
   });
 
   final CafeTable table;
@@ -375,7 +637,8 @@ class _TableCard extends StatelessWidget {
   final bool showWaiter;
   final String? waiterName;
   final Color waiterColor;
-  final bool dimmed;
+  final bool compact;
+  final bool xs;
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +651,10 @@ class _TableCard extends StatelessWidget {
     final since = table.occupiedSince;
     final late =
         since != null && DateTime.now().difference(since).inMinutes >= 90;
-    final used = busy ? table.activeCoverCount : 0;
+    final guests = busy ? table.effectiveActivePax : 0;
+    final seats = table.seatingCapacity;
+    final freeSeats = table.remainingSeats;
+    final over = table.overCapacityGuests;
     final hasWaiter = waiterName != null && waiterName!.trim().isNotEmpty;
 
     final cardFill = printed
@@ -398,149 +664,244 @@ class _TableCard extends StatelessWidget {
         ? TablesStyle.brand
         : (printed ? const Color(0xFFD97706) : s.line);
 
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 150),
-      opacity: dimmed ? 0.28 : 1.0,
-      child: Material(
-        color: cardFill,
-        elevation: busy ? 1 : 0,
-        shadowColor: Colors.black26,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: cardBorder,
-            width: (selected || printed) ? 2 : 1,
-          ),
+    final padV = xs ? 8.0 : (compact ? 10.0 : 12.0);
+    final padR = xs ? 8.0 : (compact ? 10.0 : 14.0);
+    final padL = showWaiter ? (xs ? 7.0 : 10.0) : padR;
+    final dotLimit = xs ? 6 : 10;
+    final dotSize = xs ? 7.5 : (compact ? 8.5 : 10.0);
+
+    final freeBg = over > 0
+        ? (s.dark ? const Color(0xFF3A2C0A) : const Color(0xFFFEF3C7))
+        : (freeSeats > 0
+              ? (s.dark ? const Color(0xFF12351F) : const Color(0xFFDCFCE7))
+              : s.soft);
+    final freeFg = over > 0
+        ? const Color(0xFFD97706)
+        : (freeSeats > 0 ? s.free : s.mute);
+    final freeLabel = over > 0
+        ? '$guests/$seats (+$over)'
+        : !busy
+        ? '$seats free'
+        : freeSeats > 0
+        ? (xs ? '$freeSeats free' : '$freeSeats free · $guests/$seats')
+        : (xs ? 'Full' : 'Full · $seats/$seats');
+
+    return Material(
+      color: cardFill,
+      elevation: busy ? 1 : 0,
+      shadowColor: Colors.black26,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(xs ? 12 : (compact ? 14 : 18)),
+        side: BorderSide(
+          color: cardBorder,
+          width: (selected || printed) ? 2 : 1,
         ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (showWaiter)
-                Container(
-                  width: 4,
-                  margin: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: hasWaiter ? waiterColor : Colors.transparent,
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(4),
-                    ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(xs ? 12 : (compact ? 14 : 18)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showWaiter)
+              Container(
+                width: 4,
+                margin: EdgeInsets.symmetric(vertical: xs ? 9 : 12),
+                decoration: BoxDecoration(
+                  color: hasWaiter ? waiterColor : Colors.transparent,
+                  borderRadius: const BorderRadius.horizontal(
+                    right: Radius.circular(4),
                   ),
                 ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    showWaiter ? 10 : 14,
-                    14,
-                    14,
-                    14,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              table.tableName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: s.text(24, weight: FontWeight.w800),
+              ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(padL, padV, padR, padV),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          flex: 2,
+                          child: Text(
+                            table.tableName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.text(
+                              xs ? 16 : (compact ? 18 : 20),
+                              weight: FontWeight.w800,
                             ),
                           ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          flex: 3,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: compact ? 6 : 8,
+                                vertical: compact ? 2 : 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: status.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                printed
+                                    ? (compact ? 'Bill' : '🖨 Bill printed')
+                                    : (busy
+                                          ? (compact ? 'Busy' : '● Occupied')
+                                          : (compact ? 'Free' : '● Available')),
+                                style: s.text(
+                                  xs ? 9.5 : 10.5,
+                                  weight: FontWeight.w700,
+                                  color: printed && !s.dark
+                                      ? const Color(0xFF92400E)
+                                      : status,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (showWaiter && !xs) ...[
+                      SizedBox(height: compact ? 3 : 5),
+                      Row(
+                        children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
+                            width: 7,
+                            height: 7,
                             decoration: BoxDecoration(
-                              color: status.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(99),
+                              color: hasWaiter
+                                  ? waiterColor
+                                  : Colors.transparent,
+                              shape: BoxShape.circle,
+                              border: hasWaiter
+                                  ? null
+                                  : Border.all(color: s.mute, width: 1.2),
                             ),
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
                             child: Text(
-                              printed
-                                  ? '🖨 Bill printed'
-                                  : (busy ? '● Occupied' : '● Available'),
+                              hasWaiter ? waiterName! : 'No waiter',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: s.text(
-                                11,
-                                weight: FontWeight.w700,
-                                color: printed && !s.dark
-                                    ? const Color(0xFF92400E)
-                                    : status,
+                                compact ? 11.5 : 12.5,
+                                weight: hasWaiter
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: hasWaiter ? s.ink : s.mute,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      if (showWaiter) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: hasWaiter
-                                    ? waiterColor
-                                    : Colors.transparent,
-                                shape: BoxShape.circle,
-                                border: hasWaiter
-                                    ? null
-                                    : Border.all(color: s.mute, width: 1.2),
+                    ],
+                    SizedBox(height: xs ? 4 : (compact ? 5 : 7)),
+                    Row(
+                      children: [
+                        if (!xs)
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < seats && i < dotLimit;
+                                    i++
+                                  )
+                                    Container(
+                                      width: dotSize,
+                                      height: dotSize,
+                                      margin: const EdgeInsets.only(right: 3),
+                                      decoration: BoxDecoration(
+                                        color: i < guests
+                                            ? (over > 0
+                                                  ? const Color(0xFFD97706)
+                                                  : TablesStyle.brand)
+                                            : (busy && freeSeats > 0
+                                                  ? s.free.withValues(
+                                                      alpha: 0.16,
+                                                    )
+                                                  : s.soft),
+                                        borderRadius: BorderRadius.circular(
+                                          2.5,
+                                        ),
+                                        border: Border.all(
+                                          color: i < guests
+                                              ? (over > 0
+                                                    ? const Color(0xFFD97706)
+                                                    : TablesStyle.brand)
+                                              : (busy && freeSeats > 0
+                                                    ? s.free
+                                                    : s.line),
+                                        ),
+                                      ),
+                                    ),
+                                  if (seats > dotLimit)
+                                    Text(
+                                      '+${seats - dotLimit}',
+                                      style: s.text(
+                                        10,
+                                        weight: FontWeight.w700,
+                                        color: s.mute,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Expanded(
+                          ),
+                        if (!xs) const SizedBox(width: 6),
+                        Flexible(
+                          fit: xs ? FlexFit.loose : FlexFit.tight,
+                          child: Align(
+                            alignment: xs
+                                ? Alignment.centerLeft
+                                : Alignment.centerRight,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: xs ? 6 : 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: freeBg,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
                               child: Text(
-                                hasWaiter ? waiterName! : 'No waiter',
+                                freeLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: s.text(
-                                  12.5,
-                                  weight: hasWaiter
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: hasWaiter ? s.ink : s.mute,
+                                  xs ? 10 : 11,
+                                  weight: FontWeight.w700,
+                                  color: freeFg,
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ],
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          for (
-                            var i = 0;
-                            i < table.seatingCapacity && i < 12;
-                            i++
-                          )
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: i < used ? TablesStyle.brand : s.soft,
-                                borderRadius: BorderRadius.circular(3),
-                                border: Border.all(
-                                  color: i < used ? TablesStyle.brand : s.line,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
+                    ),
+                    if (!xs && !compact) ...[
+                      const SizedBox(height: 5),
                       Row(
                         children: [
                           Flexible(
                             child: Text(
-                              '🪑 ${table.seatingCapacity} seats · ${tableSizeLabel(table)}',
+                              '🪑 $seats seats · ${tableSizeLabel(table)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: s.text(12, color: s.mute),
+                              style: s.text(11.5, color: s.mute),
                             ),
                           ),
                           if (busy && since != null) ...[
@@ -548,7 +909,7 @@ class _TableCard extends StatelessWidget {
                             Text(
                               seatedFor(since),
                               style: s.text(
-                                12,
+                                11.5,
                                 weight: late
                                     ? FontWeight.w700
                                     : FontWeight.w500,
@@ -558,30 +919,50 @@ class _TableCard extends StatelessWidget {
                           ],
                         ],
                       ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              busy
-                                  ? '$used cover${used == 1 ? '' : 's'}'
-                                  : 'Tap to seat',
-                              style: s.text(12, color: s.mute),
+                    ],
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            busy
+                                ? [
+                                    if (xs || compact)
+                                      '${table.activeCoverCount} cvr'
+                                    else
+                                      '${table.activeCoverCount} cover${table.activeCoverCount == 1 ? '' : 's'}',
+                                    if ((xs || compact) && since != null)
+                                      seatedFor(since),
+                                  ].join(' · ')
+                                : (xs ? '$seats seats' : 'Tap to seat'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.text(
+                              xs ? 10.5 : 12,
+                              weight: late && (xs || compact)
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: late && (xs || compact)
+                                  ? s.occupied
+                                  : s.mute,
                             ),
                           ),
-                          if (busy)
-                            Text(
-                              rupees(table.activeOrderTotal),
-                              style: s.text(18, weight: FontWeight.w800),
+                        ),
+                        if (busy)
+                          Text(
+                            rupees(table.activeOrderTotal),
+                            style: s.text(
+                              xs ? 13 : (compact ? 15 : 18),
+                              weight: FontWeight.w800,
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

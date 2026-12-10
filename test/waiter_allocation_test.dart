@@ -191,7 +191,7 @@ void main() {
       expect(find.text('Ravi'), findsNothing);
     });
 
-    testWidgets('main_system mode shows waiter chips and dims non-matching tables', (
+    testWidgets('main_system mode shows waiter chips and hides non-matching tables', (
       tester,
     ) async {
       String? selectedFilter;
@@ -222,19 +222,13 @@ void main() {
       expect(find.text('Priya'), findsNWidgets(2));
       expect(find.text('No waiter'), findsNWidgets(2));
 
-      // Tap Ravi chip -> T1 stays full opacity, T2 & T3 dim to 0.28 (not hidden).
+      // Tap Ravi chip -> T1 stays visible; T2 & T3 are hidden (not greyed out).
       await tester.tap(find.text('Ravi').first);
       await tester.pumpAndSettle();
 
       expect(find.text('T1'), findsOneWidget);
-      expect(find.text('T2'), findsOneWidget);
-      expect(find.text('T3'), findsOneWidget);
-
-      final opacities = tester
-          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
-          .map((w) => w.opacity)
-          .toList();
-      expect(opacities, [1.0, 0.28, 0.28]);
+      expect(find.text('T2'), findsNothing);
+      expect(find.text('T3'), findsNothing);
     });
 
     testWidgets('TablePanel & CartPane show waiter row and respect canChangeWaiter', (
