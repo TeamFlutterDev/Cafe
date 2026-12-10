@@ -381,6 +381,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                   AdminPageHeader(
                     title: 'Item Variant',
                     subtitle: 'Selling items inside each group.',
+                    showLeading: widget.onClose == null,
                     actions: [
                       AdminButton(
                         label: 'Refresh',

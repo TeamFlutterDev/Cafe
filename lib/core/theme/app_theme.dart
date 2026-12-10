@@ -151,14 +151,11 @@ class AppTheme {
       chipTheme: _buildChipTheme(
         backgroundColor: AppColors.darkCard,
         selectedColor: AppColors.primaryAmber.withValues(alpha: 0.2),
-        labelStyle: GoogleFonts.inter(
-          fontSize: AppTypography.subtitleSize,
-          fontWeight: FontWeight.w600,
-        ),
-        side: BorderSide(color: AppColors.darkBorder.withValues(alpha: 0.3)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        disabledColor: AppColors.darkCard.withValues(alpha: 0.5),
+        borderColor: AppColors.darkBorder.withValues(alpha: 0.3),
+        textColor: AppColors.textWhite,
+        mutedColor: AppColors.textWhiteMuted,
+        selectedTextColor: AppColors.primaryAmber,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.darkSurface,
@@ -278,14 +275,11 @@ class AppTheme {
       chipTheme: _buildChipTheme(
         backgroundColor: AppColors.lightCard,
         selectedColor: AppColors.primaryOrange.withValues(alpha: 0.15),
-        labelStyle: GoogleFonts.inter(
-          fontSize: AppTypography.subtitleSize,
-          fontWeight: FontWeight.w600,
-        ),
-        side: BorderSide(color: AppColors.lightBorder.withValues(alpha: 0.4)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        disabledColor: AppColors.lightBorder.withValues(alpha: 0.25),
+        borderColor: AppColors.lightBorder.withValues(alpha: 0.4),
+        textColor: AppColors.textDark,
+        mutedColor: AppColors.textDarkMuted,
+        selectedTextColor: const Color(0xFFC44500),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.lightSurface,
@@ -339,12 +333,12 @@ class AppTheme {
       selectedColor: selectedColor,
       disabledColor: disabledColor,
       labelStyle: GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
+        fontSize: AppTypography.subtitleSize,
+        fontWeight: FontWeight.w600,
         color: WidgetStateColor.resolveWith(resolveLabel),
       ),
       secondaryLabelStyle: GoogleFonts.inter(
-        fontSize: 13,
+        fontSize: AppTypography.subtitleSize,
         fontWeight: FontWeight.w600,
         color: WidgetStateColor.resolveWith(resolveLabel),
       ),

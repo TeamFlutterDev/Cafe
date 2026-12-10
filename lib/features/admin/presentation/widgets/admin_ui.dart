@@ -62,6 +62,7 @@ class AdminPageHeader extends StatelessWidget {
     this.eyebrow = 'ADMIN MASTERS',
     this.statusBadge,
     this.actions = const [],
+    this.showLeading = true,
   });
 
   final String title;
@@ -69,6 +70,7 @@ class AdminPageHeader extends StatelessWidget {
   final String eyebrow;
   final Widget? statusBadge;
   final List<Widget> actions;
+  final bool showLeading;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +85,7 @@ class AdminPageHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ShellMenuButton(color: t.text),
+            if (showLeading) ShellMenuButton(color: t.text),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
