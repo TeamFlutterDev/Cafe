@@ -261,6 +261,75 @@ void main() {
     expect(find.text('₹640'), findsWidgets);
   });
 
+  testWidgets('TablesFloor and CounterFloor place Card Size control above Running total', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final tables = [
+      mkTable(
+        id: 't4',
+        no: 'T4',
+        seats: 6,
+        occupied: true,
+        covers: 1,
+        pax: 5,
+        total: 1450,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CounterFloor(
+            tables: tables,
+            waiters: const [],
+            waiterFilter: null,
+            onWaiterFilter: (_) {},
+            selectedId: null,
+            onTap: (_) {},
+            onJump: (_) {},
+            adminExtras: true,
+            cardMinWidth: 148,
+            onCardMinWidthChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final cardSizeY = tester.getCenter(find.text('CARD SIZE')).dy;
+    final statusChipY = tester.getCenter(find.text('Occupied')).dy;
+    final runningTotalY = tester.getCenter(find.text('Running total')).dy;
+    expect(cardSizeY, lessThan(runningTotalY));
+    expect((cardSizeY - statusChipY).abs(), lessThan(24));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TablesFloor(
+            tables: tables,
+            filter: TableFilter.all,
+            onFilter: (_) {},
+            selectedId: null,
+            onTap: (_) {},
+            showRunningTotal: true,
+            cardMinWidth: 148,
+            onCardMinWidthChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getCenter(find.text('CARD SIZE')).dy,
+      lessThan(tester.getCenter(find.text('Running total')).dy),
+    );
+  });
+
   testWidgets('CounterFloor hides non-matching tables when Available is clicked and shows free seats', (
     tester,
   ) async {
@@ -402,9 +471,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Seats free'), findsOneWidget);
+    expect(find.text('Total'), findsNWidgets(2));
+    expect(find.text('Covers'), findsNWidgets(2));
+    expect(find.text('Seats free'), findsNWidgets(2));
     expect(find.text('New cover for another guest (2 free)'), findsOneWidget);
-    expect(find.text('2 seats free'), findsOneWidget);
+    expect(find.text('2 seats free'), findsNWidgets(2));
+    expect(find.text('2 seated out of 4 available seats'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 }

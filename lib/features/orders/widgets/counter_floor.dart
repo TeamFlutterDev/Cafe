@@ -69,43 +69,32 @@ class CounterFloor extends StatelessWidget {
     }
     return Material(
       color: s.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _filterBar(s),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final isXs = cardMinWidth <= 134;
-                final isCompact = cardMinWidth <= 165;
-                final spacing = isXs ? 8.0 : 12.0;
-                final columns = tableGridColumns(
-                  box.maxWidth - 36,
-                  cardMinWidth,
-                  spacing: spacing,
-                );
-                final width =
-                    (box.maxWidth - 36 - spacing * (columns - 1)) / columns;
-                final tileHeight = isXs
-                    ? 106.0
-                    : isCompact
-                    ? 116.0
-                    : 124.0;
-                return ListView(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final isXs = cardMinWidth <= 134;
+          final isCompact = cardMinWidth <= 165;
+          final spacing = isXs ? 8.0 : 12.0;
+          final innerWidth = (box.maxWidth - 36).clamp(0.0, double.infinity);
+          final columns = tableGridColumns(
+            innerWidth,
+            cardMinWidth,
+            spacing: spacing,
+          );
+          final width = (innerWidth - spacing * (columns - 1)) / columns;
+          final tileHeight = isXs
+              ? 106.0
+              : isCompact
+              ? 116.0
+              : 124.0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _filterBar(s, columns: columns),
+              Expanded(
+                child: ListView(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                   children: [
-                    if (adminExtras) ..._adminExtras(s, box.maxWidth - 36),
-                    if (onCardMinWidthChanged != null) ...[
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TableCardSizeControl(
-                          cardMinWidth: cardMinWidth,
-                          onChanged: onCardMinWidthChanged!,
-                          columns: columns,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                    if (adminExtras) ..._adminStats(s, innerWidth),
                     if (sections.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(40),
@@ -164,75 +153,146 @@ class CounterFloor extends StatelessWidget {
                       const SizedBox(height: 18),
                     ],
                   ],
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _filterBar(CounterStyle s) {
+  Widget _filterBar(CounterStyle s, {required int columns}) {
     int count(String id) => tables
         .where((t) => (resolveTableWaiter(t, waiters).id ?? '') == id)
         .length;
+    final occupiedCount = tables.where((t) => t.isOccupied).length;
+    final waiterChips = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        CounterChip(
+          label: 'All tables',
+          selected: waiterFilter == null,
+          onTap: () => onWaiterFilter(null),
+        ),
+        for (final w in waiters)
+          CounterChip(
+            label: w.fullName,
+            leading: WaiterDot(effectiveWaiterColor(w, waiters)),
+            count: count(w.id),
+            selected: waiterFilter == w.id,
+            onTap: () => onWaiterFilter(waiterFilter == w.id ? null : w.id),
+          ),
+        CounterChip(
+          label: 'No waiter',
+          leading: const WaiterDot(kNoWaiterColor, hollow: true),
+          count: count(''),
+          selected: waiterFilter == '',
+          onTap: () => onWaiterFilter(waiterFilter == '' ? null : ''),
+        ),
+      ],
+    );
+
+    final sizeControl = onCardMinWidthChanged == null
+        ? null
+        : TableCardSizeControl(
+            cardMinWidth: cardMinWidth,
+            onChanged: onCardMinWidthChanged!,
+            columns: columns,
+          );
+
+    final jumpGroup = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Table no.', style: s.body(13, color: s.muted)),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 130,
+          child: _JumpField(
+            controller: jumpController,
+            focusNode: jumpFocusNode,
+            onSubmitted: onJump,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const KeyCap('Enter'),
+      ],
+    );
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: s.border)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+      child: adminExtras
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CounterChip(
-                  label: 'All tables',
-                  selected: waiterFilter == null,
-                  onTap: () => onWaiterFilter(null),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (value, label, n) in [
+                          (TableFilter.all, 'All', tables.length),
+                          (TableFilter.occupied, 'Occupied', occupiedCount),
+                          (
+                            TableFilter.free,
+                            'Available',
+                            tables.length - occupiedCount,
+                          ),
+                          (
+                            TableFilter.seatsFree,
+                            'Seats free',
+                            tables.where((t) => t.hasFreeSeats).length,
+                          ),
+                        ])
+                          CounterChip(
+                            label: label,
+                            count: n,
+                            selected: filter == value,
+                            onTap: () => onFilter?.call(value),
+                          ),
+                      ],
+                    ),
+                    ?sizeControl,
+                  ],
                 ),
-                for (final w in waiters)
-                  CounterChip(
-                    label: w.fullName,
-                    leading: WaiterDot(effectiveWaiterColor(w, waiters)),
-                    count: count(w.id),
-                    selected: waiterFilter == w.id,
-                    onTap: () =>
-                        onWaiterFilter(waiterFilter == w.id ? null : w.id),
-                  ),
-                CounterChip(
-                  label: 'No waiter',
-                  leading: const WaiterDot(kNoWaiterColor, hollow: true),
-                  count: count(''),
-                  selected: waiterFilter == '',
-                  onTap: () =>
-                      onWaiterFilter(waiterFilter == '' ? null : ''),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [waiterChips, jumpGroup],
+                ),
+              ],
+            )
+          : Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                waiterChips,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [?sizeControl, jumpGroup],
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 12),
-          Text('Table no.', style: s.body(13, color: s.muted)),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 130,
-            child: _JumpField(
-              controller: jumpController,
-              focusNode: jumpFocusNode,
-              onSubmitted: onJump,
-            ),
-          ),
-          const SizedBox(width: 8),
-          const KeyCap('Enter'),
-        ],
-      ),
     );
   }
 
-  List<Widget> _adminExtras(CounterStyle s, double width) {
+  List<Widget> _adminStats(CounterStyle s, double width) {
     final occupied = tables.where((t) => t.isOccupied).toList();
     final oldest = occupied
         .map((t) => t.occupiedSince)
@@ -251,29 +311,6 @@ class CounterFloor extends StatelessWidget {
     final columns = width >= 640 ? 4 : 2;
     final box = (width - 12 * (columns - 1)) / columns;
     return [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (value, label, n) in [
-            (TableFilter.all, 'All', tables.length),
-            (TableFilter.occupied, 'Occupied', occupied.length),
-            (TableFilter.free, 'Available', tables.length - occupied.length),
-            (
-              TableFilter.seatsFree,
-              'Seats free',
-              tables.where((t) => t.hasFreeSeats).length,
-            ),
-          ])
-            CounterChip(
-              label: label,
-              count: n,
-              selected: filter == value,
-              onTap: () => onFilter?.call(value),
-            ),
-        ],
-      ),
-      const SizedBox(height: 12),
       Wrap(
         spacing: 12,
         runSpacing: 12,
