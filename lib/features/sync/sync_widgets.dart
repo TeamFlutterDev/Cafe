@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/local/app_bootstrap.dart';
+import '../../core/local/local_connectivity.dart';
 import '../../core/local/offline_sync_models.dart';
 import '../../core/local/sync_engine.dart';
+import '../../core/utils/api_helper.dart';
 import '../../core/widgets/shell_notifications.dart';
 import '../admin/presentation/widgets/admin_ui.dart';
 
@@ -141,44 +143,105 @@ class SyncStatusPill extends StatelessWidget {
   }
 }
 
-/// Compact Local-mode sync status pill for screen headers (`PosTopBar`,
-/// `CounterAppBar`, etc.). Renders nothing in Cloud mode and dispatches
-/// [OpenSyncNotification] on tap so the shell opens Sync in-place without
-/// covering the navigation rail.
+/// Compact Local-mode sync / connection status pill for screen headers
+/// (`PosTopBar`, `CounterAppBar`, etc.). Renders nothing in Cloud mode.
+///
+/// - On the Main Server (`SyncEngine` active), shows `Synced`/`N waiting`/
+///   `Offline` and dispatches [OpenSyncNotification] on tap.
+/// - On Remote IP devices (`LocalServerMonitor` active), shows `Connected`/
+///   `Disconnected` and re-checks server connectivity on tap.
 class LocalSyncStatusChip extends StatelessWidget {
   const LocalSyncStatusChip({
     super.key,
     this.engineOverride,
+    this.monitorOverride,
     this.onTap,
     this.compact = true,
     this.margin,
   });
 
   final SyncEngine? engineOverride;
+  final LocalServerMonitor? monitorOverride;
   final VoidCallback? onTap;
   final bool compact;
   final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<SyncEngine?>(
-      valueListenable: AppBootstrap.syncEngineNotifier,
-      builder: (context, activeEngine, _) {
-        final engine = engineOverride ?? activeEngine;
-        if (engine == null) return const SizedBox.shrink();
-        return ValueListenableBuilder<SyncSnapshot>(
-          valueListenable: engine.status,
-          builder: (context, snap, _) {
-            final pill = Tooltip(
-              message:
-                  'Local · ${engine.store.effectiveDeviceCode} — Open Sync & Offline',
-              child: SyncStatusPill(
-                snapshot: snap,
-                compact: compact,
-                onTap: onTap ?? () => const OpenSyncNotification().dispatch(context),
-              ),
+    return ValueListenableBuilder<LocalServerMonitor?>(
+      valueListenable: AppBootstrap.serverMonitorNotifier,
+      builder: (context, activeMonitor, _) {
+        final monitor = monitorOverride ?? activeMonitor;
+        if (monitor != null) {
+          return ValueListenableBuilder<bool>(
+            valueListenable: monitor.connected,
+            builder: (context, isConnected, _) => ValueListenableBuilder<bool>(
+              valueListenable: monitor.checking,
+              builder: (context, isChecking, _) {
+                final snap = SyncSnapshot(
+                  state: isConnected
+                      ? SyncConnectionState.synced
+                      : SyncConnectionState.offline,
+                  syncing: isChecking,
+                );
+                final pill = Tooltip(
+                  message: isConnected
+                      ? 'Remote · ${monitor.host}:${monitor.port} — Connected (tap to re-check)'
+                      : 'Remote · ${monitor.host}:${monitor.port} — Disconnected (tap to retry)',
+                  child: _RemoteStatusPill(
+                    connected: isConnected,
+                    checking: isChecking,
+                    compact: compact,
+                    onTap:
+                        onTap ??
+                        () async {
+                          final ok = await monitor.checkNow();
+                          if (!context.mounted) return;
+                          if (ok) {
+                            AppFeedback.success(
+                              context,
+                              'Connected to main server (${monitor.host})',
+                            );
+                          } else {
+                            AppFeedback.warn(
+                              context,
+                              monitor.disconnectedMessage,
+                            );
+                          }
+                        },
+                  ),
+                );
+                assert(snap.state != SyncConnectionState.waiting);
+                return margin == null ? pill : Padding(padding: margin!, child: pill);
+              },
+            ),
+          );
+        }
+
+        return ValueListenableBuilder<SyncEngine?>(
+          valueListenable: AppBootstrap.syncEngineNotifier,
+          builder: (context, activeEngine, _) {
+            final engine = engineOverride ?? activeEngine;
+            if (engine == null) return const SizedBox.shrink();
+            return ValueListenableBuilder<SyncSnapshot>(
+              valueListenable: engine.status,
+              builder: (context, snap, _) {
+                final pill = Tooltip(
+                  message:
+                      'Local · ${engine.store.effectiveDeviceCode} — Open Sync & Offline',
+                  child: SyncStatusPill(
+                    snapshot: snap,
+                    compact: compact,
+                    onTap:
+                        onTap ??
+                        () => const OpenSyncNotification().dispatch(context),
+                  ),
+                );
+                return margin == null
+                    ? pill
+                    : Padding(padding: margin!, child: pill);
+              },
             );
-            return margin == null ? pill : Padding(padding: margin!, child: pill);
           },
         );
       },
@@ -186,41 +249,201 @@ class LocalSyncStatusChip extends StatelessWidget {
   }
 }
 
-/// Shell wrapper in Local mode that surfaces the critical schema-mismatch
-/// "Update app" notice above content without adding a separate full-width bar.
+class _RemoteStatusPill extends StatelessWidget {
+  const _RemoteStatusPill({
+    required this.connected,
+    required this.checking,
+    required this.compact,
+    this.onTap,
+  });
+
+  final bool connected;
+  final bool checking;
+  final bool compact;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = connected ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
+    final fg = connected ? const Color(0xFF166534) : const Color(0xFF991B1B);
+    final dot = connected ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    final label = connected ? 'Connected' : 'Disconnected';
+    final radius = BorderRadius.circular(compact ? 9 : 999);
+
+    return Material(
+      color: bg,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Container(
+          height: compact ? 33 : null,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 11,
+            vertical: compact ? 0 : 5,
+          ),
+          decoration: compact
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: dot.withValues(alpha: 0.28)),
+                )
+              : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: compact ? 7 : 8,
+                height: compact ? 7 : 8,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+              if (checking) ...[
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 11,
+                  height: 11,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Persistent non-blocking top banner shown on Remote IP devices when the
+/// main server cannot be reached. Includes an inline Retry button.
+class RemoteServerStatusBanner extends StatelessWidget {
+  const RemoteServerStatusBanner({
+    super.key,
+    this.monitorOverride,
+  });
+
+  final LocalServerMonitor? monitorOverride;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<LocalServerMonitor?>(
+      valueListenable: AppBootstrap.serverMonitorNotifier,
+      builder: (context, activeMonitor, _) {
+        final monitor = monitorOverride ?? activeMonitor;
+        if (monitor == null) return const SizedBox.shrink();
+        return ValueListenableBuilder<bool>(
+          valueListenable: monitor.connected,
+          builder: (context, isConnected, _) {
+            if (isConnected) return const SizedBox.shrink();
+            return ValueListenableBuilder<bool>(
+              valueListenable: monitor.checking,
+              builder: (context, isChecking, _) => OfflineNoticeBanner(
+                kind: OfflineBannerKind.error,
+                icon: Icons.wifi_off_rounded,
+                message:
+                    'No connection to main server (${monitor.host}:${monitor.port}) — orders & actions are paused until connected.',
+                trailing: OutlinedButton(
+                  onPressed: isChecking ? null : () => monitor.checkNow(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF991B1B),
+                    side: const BorderSide(color: Color(0xFFFCA5A5)),
+                    backgroundColor: Colors.white.withValues(alpha: 0.7),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: isChecking
+                      ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            color: Color(0xFF991B1B),
+                          ),
+                        )
+                      : const Text(
+                          'Retry now',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Shell wrapper in Local mode that surfaces:
+/// - the critical schema-mismatch "Update app" notice on the Main Server, and
+/// - the persistent non-blocking disconnected banner on Remote IP devices.
 class LocalSyncShellBar extends StatelessWidget {
   const LocalSyncShellBar({
     super.key,
     required this.child,
     this.engineOverride,
+    this.monitorOverride,
     this.onOpenSync,
   });
 
   final Widget child;
   final SyncEngine? engineOverride;
+  final LocalServerMonitor? monitorOverride;
   final VoidCallback? onOpenSync;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<SyncEngine?>(
-      valueListenable: AppBootstrap.syncEngineNotifier,
-      builder: (context, activeEngine, _) {
-        final engine = engineOverride ?? activeEngine;
-        if (engine == null) return child;
-        return ValueListenableBuilder<SyncSnapshot>(
-          valueListenable: engine.status,
-          builder: (context, snap, _) {
-            if (!snap.schemaMismatch) return child;
-            return Column(
-              children: [
-                const OfflineNoticeBanner(
-                  kind: OfflineBannerKind.error,
-                  icon: Icons.system_update_rounded,
-                  message:
-                      'Update app — the restaurant database uses a newer schema version. Syncing is paused until this device is updated.',
-                ),
-                Expanded(child: child),
-              ],
+    return ValueListenableBuilder<LocalServerMonitor?>(
+      valueListenable: AppBootstrap.serverMonitorNotifier,
+      builder: (context, activeMonitor, _) {
+        final monitor = monitorOverride ?? activeMonitor;
+        if (monitor != null) {
+          return Column(
+            children: [
+              RemoteServerStatusBanner(monitorOverride: monitor),
+              Expanded(child: child),
+            ],
+          );
+        }
+
+        return ValueListenableBuilder<SyncEngine?>(
+          valueListenable: AppBootstrap.syncEngineNotifier,
+          builder: (context, activeEngine, _) {
+            final engine = engineOverride ?? activeEngine;
+            if (engine == null) return child;
+            return ValueListenableBuilder<SyncSnapshot>(
+              valueListenable: engine.status,
+              builder: (context, snap, _) {
+                if (!snap.schemaMismatch) return child;
+                return Column(
+                  children: [
+                    const OfflineNoticeBanner(
+                      kind: OfflineBannerKind.error,
+                      icon: Icons.system_update_rounded,
+                      message:
+                          'Update app — the restaurant database uses a newer schema version. Syncing is paused until this device is updated.',
+                    ),
+                    Expanded(child: child),
+                  ],
+                );
+              },
             );
           },
         );
@@ -237,11 +460,13 @@ class OfflineNoticeBanner extends StatelessWidget {
     required this.kind,
     required this.message,
     this.icon,
+    this.trailing,
   });
 
   final OfflineBannerKind kind;
   final String message;
   final IconData? icon;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -287,6 +512,10 @@ class OfflineNoticeBanner extends StatelessWidget {
               ),
             ),
           ),
+          if (trailing != null) ...[
+            const SizedBox(width: 10),
+            trailing!,
+          ],
         ],
       ),
     );

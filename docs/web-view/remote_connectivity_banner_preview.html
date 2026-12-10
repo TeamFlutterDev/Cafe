@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Remote IP Connectivity Banner &amp; Guard Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FDF8F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F3EEE7;
+      --surface-card: #FFFDF9;
+      --border: #E6DDD1;
+      --border-strong: #D4C8B8;
+      --ink: #1D1B19;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+
+      --brand: #EA580C;
+      --brand-soft: #FFF1E6;
+      --brand-ink: #9A3412;
+
+      --ok: #16A34A;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #166534;
+
+      --warn: #D97706;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #92400E;
+      --warn-border: #FCD34D;
+
+      --err: #DC2626;
+      --err-bg: #FEE2E2;
+      --err-fg: #991B1B;
+      --err-border: #FCA5A5;
+
+      --info: #0284C7;
+      --info-bg: #E0F2FE;
+      --info-fg: #075985;
+      --info-border: #7DD3FC;
+
+      --shadow-md: 0 12px 28px -8px rgba(28, 25, 23, 0.14);
+      --shadow-lg: 0 24px 54px -14px rgba(28, 25, 23, 0.28);
+    }
+
+    body.dark {
+      --bg: #121110;
+      --surface: #1D1B19;
+      --surface-soft: #272421;
+      --surface-card: #221F1D;
+      --border: #322E2A;
+      --border-strong: #46403B;
+      --ink: #F5F2EE;
+      --ink-muted: #A8A29E;
+      --ink-subtle: #78716C;
+      --brand: #FB923C;
+      --brand-soft: rgba(251, 146, 60, 0.15);
+      --brand-ink: #FDBA74;
+      --ok-bg: rgba(22, 163, 74, 0.2);
+      --ok-fg: #86EFAC;
+      --warn-bg: rgba(217, 119, 6, 0.22);
+      --warn-fg: #FCD34D;
+      --warn-border: rgba(252, 211, 77, 0.45);
+      --err-bg: rgba(220, 38, 38, 0.22);
+      --err-fg: #FCA5A5;
+      --err-border: rgba(252, 165, 165, 0.45);
+      --info-bg: rgba(2, 132, 199, 0.2);
+      --info-fg: #7DD3FC;
+      --info-border: rgba(125, 211, 252, 0.4);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: #141210;
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .heading { font-family: Outfit, Inter, sans-serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+
+    /* ── Top Preview Controls ── */
+    .pv-bar {
+      background: #1C1917;
+      color: #F5F2EE;
+      border-bottom: 1px solid #2E2A27;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .pv-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pv-tag {
+      background: rgba(234, 88, 12, 0.2);
+      color: #FDBA74;
+      border: 1px solid rgba(234, 88, 12, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .pv-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pv-seg {
+      display: inline-flex;
+      background: #292524;
+      border: 1px solid #3F3A36;
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .pv-btn {
+      border: 0;
+      background: transparent;
+      color: #D6D3D1;
+      font: 600 12px Inter, sans-serif;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 140ms ease;
+      white-space: nowrap;
+    }
+    .pv-btn:hover { color: #FFF; background: rgba(255,255,255,0.06); }
+    .pv-btn.active {
+      background: #EA580C;
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
+    }
+    .pv-btn.active.bad { background: #DC2626; box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35); }
+    .pv-btn.active.ok { background: #16A34A; box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35); }
+
+    /* ── Diagnostic Explainer Strip ── */
+    .diag-bar {
+      background: #221E1B;
+      color: #E7E5E4;
+      border-bottom: 1px solid #352F2A;
+      padding: 10px 18px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .diag-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .diag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #2C2723;
+      border: 1px solid #403A35;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .diag-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* ── Stage & Device Frame ── */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 22px 16px 36px;
+      gap: 16px;
+    }
+    .device-frame {
+      width: 100%;
+      max-width: 1080px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      transition: max-width 220ms ease;
+    }
+    .device-frame.mobile {
+      max-width: 410px;
+      border-width: 8px;
+      border-color: #292524;
+      border-radius: 34px;
+    }
+
+    /* ── App Shell Layout ── */
+    .app-shell {
+      display: flex;
+      min-height: 600px;
+      position: relative;
+    }
+    .device-frame.mobile .app-shell {
+      min-height: 680px;
+    }
+    .nav-rail {
+      width: 230px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .device-frame.mobile .nav-rail { display: none; }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #EA580C, #F59E0B);
+      color: #FFF;
+      font: 800 14px Outfit, sans-serif;
+      display: grid;
+      place-items: center;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+    }
+    .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-item.active {
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      font-weight: 700;
+    }
+
+    .main-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* ── App Top Bar ── */
+    .app-topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .menu-btn {
+      display: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .device-frame.mobile .menu-btn { display: inline-flex; }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .role-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .status-pill.ok {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      border-color: rgba(22, 163, 74, 0.28);
+    }
+    .status-pill.err {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: var(--err-border);
+    }
+    .status-pill.warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-color: var(--warn-border);
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .status-pill.ok .pulse-dot {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    /* ── Persistent Offline / Disconnected Banner (Matches OfflineNoticeBanner) ── */
+    .conn-banner {
+      width: 100%;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--err-border);
+      background: var(--err-bg);
+      color: var(--err-fg);
+      animation: slideDown 180ms ease-out;
+    }
+    .conn-banner.warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-bottom-color: var(--warn-border);
+    }
+    .conn-banner.flash {
+      animation: shake 320ms ease-in-out;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .banner-icon {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      display: grid;
+      place-items: center;
+    }
+    .banner-msg {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .banner-sub {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.85;
+      margin-top: 1px;
+    }
+    .banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .retry-btn {
+      border: 1px solid currentColor;
+      background: rgba(255, 255, 255, 0.55);
+      color: inherit;
+      font: 700 11.5px Inter, sans-serif;
+      padding: 5px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    body.dark .retry-btn { background: rgba(0, 0, 0, 0.28); }
+    .retry-btn:hover { filter: brightness(0.95); }
+
+    /* ── Mobile Module Tabs ── */
+    .mobile-tabs {
+      display: none;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .device-frame.mobile .mobile-tabs { display: flex; }
+    .m-tab {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      font: 600 11.5px Inter, sans-serif;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .m-tab.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand-ink);
+      font-weight: 700;
+    }
+
+    /* ── App Content Body ── */
+    .content-area {
+      flex: 1;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 14px;
+    }
+    .device-frame.mobile .grid-2 {
+      grid-template-columns: 1fr;
+    }
+
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .device-frame.mobile .table-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .t-tile {
+      background: var(--surface-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 140ms ease, transform 120ms ease;
+    }
+    .t-tile:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .t-tile.busy { border-left: 4px solid var(--brand); }
+    .t-tile.free { border-left: 4px solid var(--ok); }
+    .t-name { font-weight: 800; font-size: 14px; }
+    .t-meta { font-size: 11.5px; color: var(--ink-muted); margin-top: 4px; }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 13px;
+    }
+    .item-row:last-child { border-bottom: 0; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .act-btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font: 700 12.5px Inter, sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 140ms ease, transform 100ms ease;
+    }
+    .act-btn:active { transform: scale(0.98); }
+    .act-btn.primary {
+      background: var(--brand);
+      color: #FFF;
+    }
+    .act-btn.secondary {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .act-btn.danger {
+      background: var(--err);
+      color: #FFF;
+    }
+    .act-btn.blocked {
+      opacity: 0.58;
+    }
+
+    /* ── Floating Toast (Matches AppFeedback) ── */
+    .toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #FFF;
+      box-shadow: var(--shadow-md);
+      max-width: calc(100% - 28px);
+      animation: slideDown 160ms ease-out;
+    }
+    .toast.err { background: #EF4444; }
+    .toast.ok { background: #22C55E; }
+    .toast.warn { background: #F59E0B; color: #1C1917; }
+    .toast-retry {
+      background: rgba(255,255,255,0.22);
+      border: 0;
+      color: #FFF;
+      font: 800 11px Inter, sans-serif;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* ── Bottom Simulation & Verification Strip ── */
+    .sim-panel {
+      width: 100%;
+      max-width: 1080px;
+      background: #1C1917;
+      color: #E7E5E4;
+      border: 1px solid #2E2A27;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .sim-box {
+      background: #24201D;
+      border: 1px solid #35302B;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .sim-k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: #A8A29E; font-weight: 700; }
+    .sim-v { font-size: 14px; font-weight: 800; margin-top: 4px; color: #FFF; }
+    .sim-sub { font-size: 11.5px; color: #A8A29E; margin-top: 3px; line-height: 1.35; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Interactive Preview Controls -->
+  <div class="pv-bar">
+    <div class="pv-title">
+      <span class="pv-tag">UI Preview · No App Code Changed</span>
+      <span>Remote IP Connectivity Banner &amp; Guard</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-seg" aria-label="Device Role">
+        <button class="pv-btn active" id="roleRemote" onclick="setRole('remote')">Other IP (192.168.1.10)</button>
+        <button class="pv-btn" id="roleMain" onclick="setRole('main')">Main PC (127.0.0.1)</button>
+      </div>
+      <div class="pv-seg" aria-label="Connection State">
+        <button class="pv-btn active ok" id="connOnline" onclick="setConnected(true)">Connected</button>
+        <button class="pv-btn" id="connOffline" onclick="setConnected(false)">Disconnected</button>
+        <button class="pv-btn" id="simIdleDropBtn" onclick="simulateIdleDrop()">Simulate Idle Wi-Fi Drop (4s)</button>
+      </div>
+      <div class="pv-seg" aria-label="Viewport and Theme">
+        <button class="pv-btn active" id="vpMobile" onclick="setViewport('mobile')">Mobile</button>
+        <button class="pv-btn" id="vpDesktop" onclick="setViewport('desktop')">Desktop</button>
+        <button class="pv-btn" id="themeBtn" onclick="toggleTheme()">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Behavior Explainer -->
+  <div class="diag-bar">
+    <div class="diag-pills">
+      <span class="diag-pill">
+        <span class="diag-dot" id="diagDot" style="background:#16A34A"></span>
+        <span id="diagRoleText">Other IP Device: Strict Live Server Only (Zero Local Storage)</span>
+      </span>
+      <span class="diag-pill">
+        <span>Idle Heartbeat:</span>
+        <span class="mono" id="heartbeatCountdown">Every 4s</span>
+      </span>
+      <span class="diag-pill">
+        <span>Local SQLite Outbox Queue:</span>
+        <span class="mono" id="outboxCounter">0 items</span>
+      </span>
+    </div>
+    <div style="color:#A8A29E;font-size:12px;">
+      Try tapping any action button below while <b>Disconnected</b> — notice: no full-screen lock, persistent banner appears, nothing saves locally.
+    </div>
+  </div>
+
+  <!-- App Preview Frame -->
+  <div class="stage">
+    <div class="device-frame mobile" id="deviceFrame">
+      <div class="toast err" id="toastEl" hidden>
+        <span id="toastMsg">Can't reach main server (192.168.1.10). Connect to restaurant Wi-Fi.</span>
+        <button class="toast-retry" id="toastRetry" onclick="retryConnection()">RETRY</button>
+      </div>
+
+      <div class="app-shell">
+        <!-- Desktop Navigation Rail -->
+        <aside class="nav-rail">
+          <div class="brand-row">
+            <div class="brand-logo">R</div>
+            <div>
+              <div class="heading" style="font-size:14px;font-weight:800;">RasaBhojan</div>
+              <div class="mono" style="font-size:10.5px;color:var(--ink-muted);" id="railHost">192.168.1.10:3306</div>
+            </div>
+          </div>
+          <button class="nav-item active" data-mod="pos" onclick="setModule('pos')">POS Terminal</button>
+          <button class="nav-item" data-mod="tables" onclick="setModule('tables')">Tables &amp; KOT</button>
+          <button class="nav-item" data-mod="kitchen" onclick="setModule('kitchen')">Kitchen Monitor</button>
+          <button class="nav-item" data-mod="bills" onclick="setModule('bills')">Bills &amp; Cash</button>
+          <button class="nav-item" data-mod="admin" onclick="setModule('admin')">Stock &amp; Admin</button>
+        </aside>
+
+        <div class="main-col">
+          <!-- App Top Bar -->
+          <header class="app-topbar">
+            <div class="topbar-left">
+              <button class="menu-btn" title="Menu">&#9776;</button>
+              <div>
+                <div class="heading" style="font-size:15px;font-weight:800;" id="screenTitle">POS Terminal</div>
+                <div style="font-size:11px;color:var(--ink-muted);" id="screenSub">Device P1 · Waiter Mobile</div>
+              </div>
+            </div>
+            <div class="topbar-right">
+              <span class="role-chip mono" id="roleChip">Remote IP · 192.168.1.10</span>
+              <span class="status-pill ok" id="statusPill">
+                <span class="pulse-dot"></span>
+                <span id="statusText">Connected</span>
+              </span>
+            </div>
+          </header>
+
+          <!-- PERSISTENT TOP BANNER (Appears automatically on Idle Heartbeat OR Action Failure) -->
+          <div class="conn-banner" id="connBanner" hidden>
+            <div class="banner-left">
+              <div class="banner-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="2" y1="2" x2="22" y2="22"></line>
+                  <path d="M8.5 16.5a5 5 0 0 1 7 0"></path>
+                  <path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path>
+                  <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"></path>
+                  <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"></path>
+                  <path d="M5 13a10 10 0 0 1 5.24-2.76"></path>
+                  <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                </svg>
+              </div>
+              <div>
+                <div class="banner-msg" id="bannerTitle">No connection to main server (192.168.1.10) — orders &amp; actions paused.</div>
+                <div class="banner-sub" id="bannerSub">Nothing is stored locally so Kitchen Monitor never misses an order. Checking every 4s…</div>
+              </div>
+            </div>
+            <div class="banner-actions">
+              <button class="retry-btn" id="bannerRetryBtn" onclick="retryConnection()">Retry now</button>
+            </div>
+          </div>
+
+          <!-- Mobile Module Switcher -->
+          <div class="mobile-tabs">
+            <button class="m-tab active" data-mod="pos" onclick="setModule('pos')">POS</button>
+            <button class="m-tab" data-mod="tables" onclick="setModule('tables')">Tables &amp; KOT</button>
+            <button class="m-tab" data-mod="kitchen" onclick="setModule('kitchen')">Kitchen</button>
+            <button class="m-tab" data-mod="bills" onclick="setModule('bills')">Bills &amp; Cash</button>
+            <button class="m-tab" data-mod="admin" onclick="setModule('admin')">Stock &amp; Admin</button>
+          </div>
+
+          <!-- Module Content (Notice: NEVER covered by a full-screen lock!) -->
+          <main class="content-area">
+            <!-- POS -->
+            <section id="mod-pos">
+              <div class="grid-2">
+                <div class="card">
+                  <div class="card-head">
+                    <span class="card-title">Table T4 · Active Order Cart</span>
+                    <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">3 items</span>
+                  </div>
+                  <div class="item-row"><span>2 × Masala Dosa</span><b>₹240</b></div>
+                  <div class="item-row"><span>1 × Filter Coffee</span><b>₹60</b></div>
+                  <div class="item-row"><span>1 × Paneer Tikka</span><b>₹220</b></div>
+                  <div class="btn-row">
+                    <button class="act-btn primary guardable" onclick="attemptAction('Send KOT to Kitchen Monitor', 'KOT #1042 sent directly to Main Server & Kitchen Monitor')">
+                      Send KOT to Kitchen
+                    </button>
+                    <button class="act-btn secondary guardable" onclick="attemptAction('Settle & Print Bill', 'Bill #B-209 saved on Main Server')">
+                      Pay &amp; Settle Bill
+                    </button>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title" style="margin-bottom:8px;">What happens on tap?</div>
+                  <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.5;">
+                    • <b>Connected:</b> Writes directly to Main Server MySQL → Kitchen Monitor rings immediately.<br/>
+                    • <b>Disconnected:</b> Action is <b>blocked</b> immediately, red banner stays visible, toast alerts waiter, <b>0 rows</b> saved locally.
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- TABLES -->
+            <section id="mod-tables" hidden>
+              <div class="card">
+                <div class="card-head">
+                  <span class="card-title">Dining Floor</span>
+                  <span style="font-size:11.5px;color:var(--ink-muted);">Tap a table or action</span>
+                </div>
+                <div class="table-grid">
+                  <div class="t-tile busy guardable" onclick="attemptAction('Open Table T1 Cover', 'Loaded live Table T1 covers from Main Server')">
+                    <div class="t-name">T1 · Occupied</div>
+                    <div class="t-meta">₹680 · 2 Covers</div>
+                  </div>
+                  <div class="t-tile free guardable" onclick="attemptAction('Start New Order on T2', 'Table T2 opened on Main Server')">
+                    <div class="t-name">T2 · Free</div>
+                    <div class="t-meta">4 Seats</div>
+                  </div>
+                  <div class="t-tile busy guardable" onclick="attemptAction('Edit / Cancel Sent Item on T3', 'Cancel KOT sent to Kitchen Monitor')">
+                    <div class="t-name">T3 · Occupied</div>
+                    <div class="t-meta">₹1,140 · 1 Cover</div>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button class="act-btn primary guardable" onclick="attemptAction('Create New Cover & KOT', 'Cover + KOT sent to Kitchen Monitor')">
+                    Add Cover &amp; Fire KOT
+                  </button>
+                  <button class="act-btn secondary guardable" onclick="attemptAction('Pre-Bill / Settle Table', 'Table settled on Main Server')">
+                    Settle Table
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- KITCHEN -->
+            <section id="mod-kitchen" hidden>
+              <div class="card">
+                <div class="card-head">
+                  <span class="card-title">Ticket KOT-1041 · Table T3</span>
+                  <span class="mono" style="font-size:11.5px;color:var(--warn);">4m 12s</span>
+                </div>
+                <div class="item-row"><span>2 × Chicken Biryani</span><span class="mono">Pending</span></div>
+                <div class="item-row"><span>2 × Butter Naan</span><span class="mono">Pending</span></div>
+                <div class="btn-row">
+                  <button class="act-btn primary guardable" onclick="attemptAction('Bump KOT to Preparing', 'KOT-1041 marked Preparing on Main Server')">
+                    Start Preparing
+                  </button>
+                  <button class="act-btn secondary guardable" onclick="attemptAction('Mark KOT Done', 'KOT-1041 marked Done on Main Server')">
+                    Mark Done
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- BILLS & CASH -->
+            <section id="mod-bills" hidden>
+              <div class="card">
+                <div class="card-head">
+                  <span class="card-title">Bills &amp; Cash Register</span>
+                  <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">Live MySQL only</span>
+                </div>
+                <div class="item-row"><span>Bill #B-208 · Table T1 · UPI</span><b>₹680</b></div>
+                <div class="item-row"><span>Bill #B-207 · Takeaway · Cash</span><b>₹310</b></div>
+                <div class="btn-row">
+                  <button class="act-btn danger guardable" onclick="attemptAction('Cancel Bill #B-208', 'Bill cancelled on Main Server')">
+                    Cancel Bill
+                  </button>
+                  <button class="act-btn secondary guardable" onclick="attemptAction('Close Cash Register Shift', 'Register shift closed against Main Server bills')">
+                    Close Shift
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- STOCK & ADMIN -->
+            <section id="mod-admin" hidden>
+              <div class="card">
+                <div class="card-head">
+                  <span class="card-title">Stock &amp; Store Admin</span>
+                  <span style="font-size:11.5px;color:var(--ink-muted);">Requires server connection</span>
+                </div>
+                <div class="item-row"><span>Milk (Liters) — Stock Adjustment</span><span class="mono">24.0 L</span></div>
+                <div class="item-row"><span>Table Master / Item Price Edit</span><span class="mono">Live</span></div>
+                <div class="btn-row">
+                  <button class="act-btn primary guardable" onclick="attemptAction('Save Stock Adjustment', 'Stock ledger updated on Main Server')">
+                    Save Stock Count
+                  </button>
+                  <button class="act-btn secondary guardable" onclick="attemptAction('Update Menu Item Price', 'Item updated on Main Server')">
+                    Save Item Edit
+                  </button>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Live Diagnostic Log -->
+    <div class="sim-panel">
+      <div class="sim-box">
+        <div class="sim-k">1. Detection Rule</div>
+        <div class="sim-v" id="simMode">Remote IP Client</div>
+        <div class="sim-sub" id="simModeSub">Non-loopback host (192.168.1.10). Strict server check enforced before every action.</div>
+      </div>
+      <div class="sim-box">
+        <div class="sim-k">2. Idle Disconnect Handling</div>
+        <div class="sim-v" id="simIdle">Heartbeat every 4s + App Resume</div>
+        <div class="sim-sub">Even with zero taps, banner appears within 4s of Wi-Fi/server loss and clears automatically on reconnect.</div>
+      </div>
+      <div class="sim-box">
+        <div class="sim-k">3. Last Action Result</div>
+        <div class="sim-v" id="simLast">Ready</div>
+        <div class="sim-sub" id="simLastSub">Tap any button inside the preview frame to test Connected vs Disconnected behavior.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let role = 'remote';
+    let connected = true;
+    let currentMod = 'pos';
+    let mainOfflineCount = 0;
+    let idleTimer = null;
+    let toastTimer = null;
+
+    const titles = {
+      pos: 'POS Terminal',
+      tables: 'Tables & KOT',
+      kitchen: 'Kitchen Monitor',
+      bills: 'Bills & Cash',
+      admin: 'Stock & Admin',
+    };
+
+    function render() {
+      const isRemote = role === 'remote';
+      const banner = document.getElementById('connBanner');
+      const statusPill = document.getElementById('statusPill');
+      const statusText = document.getElementById('statusText');
+      const roleChip = document.getElementById('roleChip');
+      const railHost = document.getElementById('railHost');
+      const screenSub = document.getElementById('screenSub');
+      const diagDot = document.getElementById('diagDot');
+      const diagRoleText = document.getElementById('diagRoleText');
+      const outboxCounter = document.getElementById('outboxCounter');
+
+      document.getElementById('roleRemote').classList.toggle('active', isRemote);
+      document.getElementById('roleMain').classList.toggle('active', !isRemote);
+      document.getElementById('connOnline').classList.toggle('active', connected);
+      document.getElementById('connOffline').classList.toggle('active', !connected);
+      document.getElementById('connOffline').classList.toggle('bad', !connected);
+
+      roleChip.textContent = isRemote ? 'Remote IP · 192.168.1.10' : 'Main PC · 127.0.0.1';
+      railHost.textContent = isRemote ? '192.168.1.10:3306' : '127.0.0.1:3306';
+      screenSub.textContent = isRemote ? 'Device P1 · Waiter Mobile' : 'Device D1 · Counter Server';
+
+      if (isRemote) {
+        diagRoleText.textContent = 'Other IP Device: Strict Live Server Only (Zero Local Storage)';
+        document.getElementById('simMode').textContent = 'Remote IP Client';
+        document.getElementById('simModeSub').textContent = 'Non-loopback host (192.168.1.10). Strict server check enforced before every action.';
+        outboxCounter.textContent = '0 items (disabled)';
+      } else {
+        diagRoleText.textContent = 'Main Server PC (127.0.0.1): Unchanged Offline-First Mode';
+        document.getElementById('simMode').textContent = 'Main Server PC';
+        document.getElementById('simModeSub').textContent = 'Loopback host (127.0.0.1). Existing offline-first behavior preserved.';
+        outboxCounter.textContent = `${mainOfflineCount} waiting`;
+      }
+
+      if (connected) {
+        banner.hidden = true;
+        statusPill.className = 'status-pill ok';
+        statusText.textContent = 'Connected';
+        diagDot.style.background = '#16A34A';
+      } else if (isRemote) {
+        banner.hidden = false;
+        banner.className = 'conn-banner';
+        document.getElementById('bannerTitle').textContent =
+          'No connection to main server (192.168.1.10) — orders & actions paused.';
+        document.getElementById('bannerSub').textContent =
+          'Nothing is stored locally so Kitchen Monitor never misses an order. Checking every 4s…';
+        statusPill.className = 'status-pill err';
+        statusText.textContent = 'Disconnected';
+        diagDot.style.background = '#DC2626';
+      } else {
+        banner.hidden = false;
+        banner.className = 'conn-banner warn';
+        document.getElementById('bannerTitle').textContent =
+          'Main System local offline mode — actions continue saving to local queue.';
+        document.getElementById('bannerSub').textContent =
+          'Only the Main System retains local storage when disconnected.';
+        statusPill.className = 'status-pill warn';
+        statusText.textContent = 'Local Queue';
+        diagDot.style.background = '#D97706';
+      }
+
+      document.querySelectorAll('.guardable').forEach((el) => {
+        el.classList.toggle('blocked', isRemote && !connected);
+      });
+    }
+
+    function setRole(next) {
+      role = next;
+      hideToast();
+      render();
+    }
+
+    function setConnected(next) {
+      clearInterval(idleTimer);
+      document.getElementById('heartbeatCountdown').textContent = 'Every 4s';
+      connected = next;
+      hideToast();
+      if (next) {
+        showToast('ok', 'Connected to main server — live data refreshed.', false);
+      }
+      render();
+    }
+
+    function setModule(mod) {
+      currentMod = mod;
+      document.getElementById('screenTitle').textContent = titles[mod];
+      document.querySelectorAll('[id^="mod-"]').forEach((s) => {
+        s.hidden = s.id !== `mod-${mod}`;
+      });
+      document.querySelectorAll('.nav-item, .m-tab').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mod === mod);
+      });
+    }
+
+    function setViewport(vp) {
+      const f = document.getElementById('deviceFrame');
+      f.classList.toggle('mobile', vp === 'mobile');
+      document.getElementById('vpMobile').classList.toggle('active', vp === 'mobile');
+      document.getElementById('vpDesktop').classList.toggle('active', vp === 'desktop');
+    }
+
+    function toggleTheme() {
+      const dark = document.body.classList.toggle('dark');
+      document.getElementById('themeBtn').classList.toggle('active', dark);
+    }
+
+    function attemptAction(actionName, successMsg) {
+      if (role === 'remote' && !connected) {
+        const banner = document.getElementById('connBanner');
+        banner.classList.remove('flash');
+        void banner.offsetWidth;
+        banner.classList.add('flash');
+        showToast('err', `Blocked "${actionName}" — main server (192.168.1.10) unreachable.`, true);
+        document.getElementById('simLast').textContent = `BLOCKED: ${actionName}`;
+        document.getElementById('simLastSub').textContent =
+          'Connectivity check failed. 0 rows written to SQLite/outbox; user notified.';
+        return;
+      }
+
+      if (role === 'main' && !connected) {
+        mainOfflineCount++;
+        render();
+        showToast('warn', `Saved locally on Main PC (${mainOfflineCount} in outbox).`, false);
+        document.getElementById('simLast').textContent = `Queued Locally: ${actionName}`;
+        document.getElementById('simLastSub').textContent =
+          'Main System keeps existing offline-first outbox behavior.';
+        return;
+      }
+
+      showToast('ok', successMsg, false);
+      document.getElementById('simLast').textContent = `ALLOWED: ${actionName}`;
+      document.getElementById('simLastSub').textContent =
+        'Connectivity confirmed → written directly to Main Server MySQL.';
+    }
+
+    function simulateIdleDrop() {
+      clearInterval(idleTimer);
+      connected = true;
+      role = 'remote';
+      hideToast();
+      render();
+
+      let secs = 4;
+      const cd = document.getElementById('heartbeatCountdown');
+      cd.textContent = `Wi-Fi lost while idle… probe in ${secs}s`;
+      document.getElementById('simLast').textContent = 'Simulating Idle Phone (No Taps)';
+      document.getElementById('simLastSub').textContent =
+        'User is not touching the screen. Background 4s heartbeat detects server loss automatically…';
+
+      idleTimer = setInterval(() => {
+        secs--;
+        if (secs > 0) {
+          cd.textContent = `Wi-Fi lost while idle… probe in ${secs}s`;
+          return;
+        }
+        clearInterval(idleTimer);
+        connected = false;
+        cd.textContent = 'Probe failed (Disconnected)';
+        render();
+        document.getElementById('simLast').textContent = 'Idle Disconnect Detected!';
+        document.getElementById('simLastSub').textContent =
+          'Top banner appeared automatically after 4s without any button tap or full-screen lock.';
+      }, 1000);
+    }
+
+    function retryConnection() {
+      const btn = document.getElementById('bannerRetryBtn');
+      btn.textContent = 'Checking…';
+      setTimeout(() => {
+        btn.textContent = 'Retry now';
+        setConnected(true);
+        document.getElementById('simLast').textContent = 'Reconnected & Refreshed';
+        document.getElementById('simLastSub').textContent =
+          'Server ping succeeded → banner cleared and live table/KOT state refreshed.';
+      }, 650);
+    }
+
+    function showToast(kind, msg, showRetry) {
+      clearTimeout(toastTimer);
+      const t = document.getElementById('toastEl');
+      t.className = `toast ${kind}`;
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastRetry').hidden = !showRetry;
+      t.hidden = false;
+      toastTimer = setTimeout(hideToast, 3400);
+    }
+
+    function hideToast() {
+      document.getElementById('toastEl').hidden = true;
+    }
+
+    render();
+  </script>
+</body>
+</html>

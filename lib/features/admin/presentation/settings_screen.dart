@@ -342,7 +342,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String get _serverSummary {
     final cfg = activeLocalDb?.config;
     if (cfg == null) return 'Cloud (Supabase)';
-    return 'Local MySQL · ${cfg.host}:${cfg.port} / ${cfg.database}';
+    if (activeLocalServerMonitor != null) {
+      return 'Remote Terminal · ${cfg.host}:${cfg.port} / ${cfg.database} (live server required)';
+    }
+    return 'Main Server · ${cfg.host}:${cfg.port} / ${cfg.database}';
   }
 
   Future<void> _changeServer() async {
@@ -568,6 +571,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _buildDevicesTab(AdminTokens t) {
+    final monitor = activeLocalServerMonitor;
+    if (monitor != null) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: monitor.connected,
+        builder: (context, ok, _) => ValueListenableBuilder<bool>(
+          valueListenable: monitor.checking,
+          builder: (context, checking, _) => AdminCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Remote Terminal (Live Connection Required)',
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  ok
+                      ? 'Connected directly to Main Server at ${monitor.host}:${monitor.port}. Nothing is stored locally.'
+                      : 'Disconnected from Main Server at ${monitor.host}:${monitor.port}. All orders and edits are paused until connected.',
+                  style: GoogleFonts.inter(fontSize: 13.5, color: t.muted),
+                ),
+                const SizedBox(height: 14),
+                AdminButton(
+                  label: checking ? 'Checking…' : 'Check server connection',
+                  icon: Icons.wifi_tethering_rounded,
+                  onPressed: checking
+                      ? null
+                      : () async {
+                          final reachable = await monitor.checkNow();
+                          if (!context.mounted) return;
+                          if (reachable) {
+                            AppFeedback.success(
+                              context,
+                              'Connected to ${monitor.host}:${monitor.port}',
+                            );
+                          } else {
+                            AppFeedback.warn(context, monitor.disconnectedMessage);
+                          }
+                        },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final engine = activeSyncEngine;
     if (engine == null) {
       return const AdminCard(
