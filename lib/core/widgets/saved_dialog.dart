@@ -16,13 +16,15 @@ import '../../features/printing/receipt_rasterizer.dart';
 
 /// "Congratulations" flash + printable slip, shown after something is saved.
 ///
-/// The slip reads: the [table] (first row is its header; the first column is
-/// the item name), [summary], the bold [total] row, then [details].
+/// The slip reads: optional [headerDetails] at the top, the [table] (first row
+/// is its header; the first column is the item name), [summary], the bold
+/// [total] row, then [details].
 Future<void> showSavedDialog(
   BuildContext context, {
   required String message,
   required String slipTitle,
   required (String, String) total,
+  List<(String, String)> headerDetails = const [],
   List<List<String>> table = const [],
   List<(String, String)> summary = const [],
   List<(String, String)> details = const [],
@@ -37,6 +39,7 @@ Future<void> showSavedDialog(
       message: message,
       slipTitle: slipTitle,
       total: total,
+      headerDetails: headerDetails,
       table: table,
       summary: summary,
       details: details,
@@ -87,6 +90,7 @@ class _SavedDialog extends StatefulWidget {
     required this.message,
     required this.slipTitle,
     required this.total,
+    required this.headerDetails,
     required this.table,
     required this.summary,
     required this.details,
@@ -95,6 +99,7 @@ class _SavedDialog extends StatefulWidget {
   final String message;
   final String slipTitle;
   final (String, String) total;
+  final List<(String, String)> headerDetails;
   final List<List<String>> table;
   final List<(String, String)> summary;
   final List<(String, String)> details;
@@ -192,6 +197,11 @@ class _SavedDialogState extends State<_SavedDialog>
             ),
             pw.Text(widget.slipTitle, textAlign: pw.TextAlign.center),
             pw.Divider(borderStyle: pw.BorderStyle.dashed),
+            if (widget.headerDetails.isNotEmpty) ...[
+              for (final (label, value) in widget.headerDetails)
+                row(label, value),
+              pw.Divider(borderStyle: pw.BorderStyle.dashed),
+            ],
             for (final (i, cells) in widget.table.indexed) ...[
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -372,6 +382,11 @@ class _SavedDialogState extends State<_SavedDialog>
             Text('RASABHOJAN', textAlign: TextAlign.center, style: bold),
             Text(widget.slipTitle, textAlign: TextAlign.center, style: ink),
             rule,
+            if (widget.headerDetails.isNotEmpty) ...[
+              for (final (label, value) in widget.headerDetails)
+                row(label, value, ink),
+              rule,
+            ],
             for (final (i, cells) in widget.table.indexed) ...[
               _tableRow(
                 cells,

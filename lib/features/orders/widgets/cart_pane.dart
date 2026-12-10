@@ -444,6 +444,7 @@ class CartPane extends StatelessWidget {
           TableSeatBanner(
             seats: safeSeats,
             seatedGuests: totalSeated,
+            otherSeatedGuests: otherSeatedGuests,
             note: over
                 ? 'More guests than seats — still allowed to save.'
                 : null,

@@ -727,6 +727,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           context,
           message: '$title paid.',
           slipTitle: 'Bill',
+          headerDetails: [
+            if (billNo.isNotEmpty) ('Bill #', billNo),
+          ],
           table: slipTable,
           summary: [
             ('Subtotal', rupees(subtotal)),
@@ -734,7 +737,6 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           ],
           total: ('TOTAL', rupees(total)),
           details: [
-            if (billNo.isNotEmpty) ('Bill #', billNo),
             ('For', title),
             ('Payment', mode),
           ],

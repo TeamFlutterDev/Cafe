@@ -456,6 +456,7 @@ class CounterTicket extends StatelessWidget {
                     TableSeatBanner(
                       seats: safeSeats,
                       seatedGuests: totalSeated,
+                      otherSeatedGuests: otherSeatedGuests,
                       note: overSeats
                           ? 'More guests than seats — still allowed to save.'
                           : null,

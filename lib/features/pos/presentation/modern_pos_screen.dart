@@ -1713,7 +1713,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             table: table,
             tokenNumber: tokenNumber,
             billNumber: billNumber,
-            cashTendered: cashTendered,
           );
         }
       }
@@ -1774,7 +1773,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required CafeTable? table,
     required int tokenNumber,
     String? billNumber,
-    double? cashTendered,
   }) {
     String money(double v) => '₹${v.toStringAsFixed(2)}';
     final slipTable = [
@@ -1796,21 +1794,16 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   ? 'Takeaway #Q-$tokenNumber'
                   : 'Quick #Q-$tokenNumber'),
       ),
-      if (billNumber != null) ('Bill #', billNumber),
       if (_customerName.trim().isNotEmpty) ('Guest', _customerName.trim()),
       ('Payment', paymentMode),
-      if (paymentMode == 'CASH' && cashTendered != null) ...[
-        ('Cash Tendered', money(cashTendered)),
-        (
-          'Change Return',
-          money((cashTendered - totals.total).clamp(0, double.infinity)),
-        ),
-      ],
     ];
     return showSavedDialog(
       context,
       message: message,
       slipTitle: title,
+      headerDetails: [
+        if (billNumber != null) ('Bill #', billNumber),
+      ],
       table: slipTable,
       summary: [
         ('Subtotal', money(totals.subtotal)),

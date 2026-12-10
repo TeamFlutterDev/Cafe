@@ -54,8 +54,8 @@ dependencies:
   http: ^1.2.0
   cached_network_image: ^3.4.1
   fl_chart: ^1.2.0
-  firebase_core: 2.10.0
-  firebase_messaging: 14.4.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
   flutter_local_notifications: ^18.0.1
   flutter_secure_storage: ^10.3.4
   data_table_2: ^2.7.2
