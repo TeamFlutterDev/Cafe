@@ -288,6 +288,8 @@ void main() {
       expect(find.textContaining('Paid · UPI'), findsOneWidget);
 
       await tester.tap(find.text('✎ Edit'));
+      await tester.ensureVisible(find.text('Reprint'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Reprint'));
       expect(edited?.cover.id, 'c1');
       expect(reprinted?.cover.id, 'c2');

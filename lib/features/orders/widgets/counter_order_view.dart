@@ -10,6 +10,7 @@ import '../../../models/models.dart';
 import '../../pos/widgets/menu_timing_chip.dart';
 import 'counter_style.dart';
 import 'menu_tile.dart';
+import 'table_panel.dart' show TableSeatBanner;
 import 'tables_style.dart';
 import 'waiter_picker_dialog.dart';
 
@@ -304,6 +305,8 @@ class CounterTicket extends StatelessWidget {
     required this.onSend,
     required this.onBill,
     this.seatingCapacity,
+    this.otherSeatedGuests = 0,
+    this.hasPaxChange = false,
     this.outOfTimeItemIds = const {},
   });
 
@@ -334,6 +337,8 @@ class CounterTicket extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onBill;
   final int? seatingCapacity;
+  final int otherSeatedGuests;
+  final bool hasPaxChange;
   final Set<String> outOfTimeItemIds;
 
   int _targetOf(CoverLine l) =>
@@ -359,12 +364,18 @@ class CounterTicket extends StatelessWidget {
     final s = CounterStyle(context);
     final hasEdits = diff.hasChanges;
     final hasNew = cart.isNotEmpty;
-    final showBill = !isNewCover && sent.isNotEmpty && !hasEdits && !hasNew;
+    final canSave = hasEdits || hasNew || hasPaxChange;
+    final showBill = !isNewCover && sent.isNotEmpty && !canSave;
     final sendLabel = hasEdits && hasNew
         ? 'Save & send KOT'
-        : hasEdits
+        : (hasEdits || hasPaxChange)
         ? 'Save changes'
         : 'Send KOT';
+    final totalSeated = otherSeatedGuests + pax;
+    final safeSeats = seatingCapacity == null
+        ? null
+        : (seatingCapacity! < 1 ? 1 : seatingCapacity!);
+    final overSeats = safeSeats != null && totalSeated > safeSeats;
     final (badge, badgeBg, badgeFg) = editingSent
         ? ('Editing', s.warningBg, s.warning)
         : isNewCover
@@ -392,15 +403,13 @@ class CounterTicket extends StatelessWidget {
                   children: [
                     Text(title, style: s.head(20)),
                     CounterBadge(badge, background: badgeBg, color: badgeFg),
-                    if (seatingCapacity != null)
+                    if (safeSeats != null)
                       CounterBadge(
-                        pax > seatingCapacity!
-                            ? '🪑 $pax/$seatingCapacity seats'
-                            : '🪑 $seatingCapacity seats',
-                        background: pax > seatingCapacity!
-                            ? s.warningBg
-                            : s.soft,
-                        color: pax > seatingCapacity! ? s.warning : s.muted,
+                        overSeats
+                            ? '🪑 $totalSeated/$safeSeats seats'
+                            : '🪑 $safeSeats seats',
+                        background: overSeats ? s.warningBg : s.soft,
+                        color: overSeats ? s.warning : s.muted,
                       ),
                   ],
                 ),
@@ -427,37 +436,29 @@ class CounterTicket extends StatelessWidget {
                             ? null
                             : () => onChangePax!(pax + 1),
                       ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          seatingCapacity == null
-                              ? 'optional'
-                              : '($pax of $seatingCapacity seats)',
-                          overflow: TextOverflow.ellipsis,
-                          style: s.body(12, color: s.muted),
+                      if (seatingCapacity == null ||
+                          otherSeatedGuests > 0) ...[
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            seatingCapacity == null
+                                ? 'optional'
+                                : '+ $otherSeatedGuests on other cover${otherSeatedGuests == 1 ? '' : 's'}',
+                            overflow: TextOverflow.ellipsis,
+                            style: s.body(12, color: s.muted),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
-                  if (seatingCapacity != null && pax > seatingCapacity!) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: s.warningBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '⚠ More guests ($pax) than table\'s $seatingCapacity seats allowed — still allowed to save.',
-                        style: s.body(
-                          12,
-                          weight: FontWeight.w600,
-                          color: const Color(0xFF92400E),
-                        ),
-                      ),
+                  if (safeSeats != null) ...[
+                    const SizedBox(height: 10),
+                    TableSeatBanner(
+                      seats: safeSeats,
+                      seatedGuests: totalSeated,
+                      note: overSeats
+                          ? 'More guests than seats — still allowed to save.'
+                          : null,
                     ),
                   ],
                 ],
@@ -543,7 +544,7 @@ class CounterTicket extends StatelessWidget {
                         label: sendLabel,
                         height: 52,
                         busy: saving,
-                        onPressed: hasEdits || hasNew ? onSend : null,
+                        onPressed: canSave ? onSend : null,
                         background: CounterStyle.brand,
                         foreground: Colors.white,
                       ),

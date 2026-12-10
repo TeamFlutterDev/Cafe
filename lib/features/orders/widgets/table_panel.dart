@@ -445,6 +445,134 @@ class _TablePanelState extends State<TablePanel> {
   }
 }
 
+/// Seat-occupancy banner showing free/full/over-capacity status and visual
+/// per-seat squares, shared by [TableSeatSummary], [CounterTicket], and [CartPane].
+class TableSeatBanner extends StatelessWidget {
+  const TableSeatBanner({
+    super.key,
+    required this.seats,
+    required this.seatedGuests,
+    this.subtitle,
+    this.note,
+  });
+
+  final int seats;
+  final int seatedGuests;
+  final String? subtitle;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = TablesStyle(context);
+    final safeSeats = seats < 1 ? 1 : seats;
+    final safeSeated = seatedGuests < 0 ? 0 : seatedGuests;
+    final over = safeSeated > safeSeats;
+    final freeSeats = (safeSeats - safeSeated).clamp(0, safeSeats);
+
+    final Color bannerBg;
+    final Color bannerBorder;
+    final Color titleColor;
+    final String bannerTitle;
+
+    if (over) {
+      bannerBg = s.dark ? const Color(0xFF3A2D10) : const Color(0xFFFEF3C7);
+      bannerBorder = s.dark ? const Color(0xFFD97706) : const Color(0xFFFCD34D);
+      titleColor = s.dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+      bannerTitle = 'Over capacity ($safeSeated of $safeSeats seats)';
+    } else if (freeSeats > 0) {
+      bannerBg = s.dark ? const Color(0xFF142E1E) : const Color(0xFFDCFCE7);
+      bannerBorder = s.dark
+          ? const Color(0xFF22C55E).withValues(alpha: 0.35)
+          : const Color(0xFF86EFAC);
+      titleColor = s.free;
+      bannerTitle = '$freeSeats seat${freeSeats == 1 ? '' : 's'} free';
+    } else {
+      bannerBg = s.soft;
+      bannerBorder = s.line;
+      titleColor = s.ink;
+      bannerTitle = 'Table full (0 seats free)';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bannerBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: bannerBorder),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bannerTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.text(
+                    13.5,
+                    weight: FontWeight.w800,
+                    color: titleColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle ??
+                      '$safeSeated seated out of $safeSeats available seats',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.text(12, color: s.mute),
+                ),
+                if (note != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    note!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: s.text(
+                      11.5,
+                      weight: FontWeight.w600,
+                      color: titleColor,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 105),
+            child: Wrap(
+              spacing: 3,
+              runSpacing: 3,
+              alignment: WrapAlignment.end,
+              children: [
+                for (var i = 0; i < safeSeats; i++)
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: i < safeSeated
+                          ? (over
+                                ? const Color(0xFFD97706)
+                                : TablesStyle.brand)
+                          : s.free.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(3),
+                      border: i < safeSeated
+                          ? null
+                          : Border.all(color: s.free, width: 1.3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Seat-occupancy banner and 3-card summary (Total, Covers, Seats free)
 /// shared by the right-side table drawers ([TablePanel] and [CounterTablePanel]).
 class TableSeatSummary extends StatelessWidget {
@@ -467,99 +595,13 @@ class TableSeatSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final safeSeats = seats < 1 ? 1 : seats;
-    final over = seatedGuests > safeSeats;
-    final freeSeats = (safeSeats - seatedGuests).clamp(0, safeSeats);
-
-    final Color bannerBg;
-    final Color bannerBorder;
-    final Color titleColor;
-    final String bannerTitle;
-
-    if (over) {
-      bannerBg = s.dark ? const Color(0xFF3A2D10) : const Color(0xFFFEF3C7);
-      bannerBorder = s.dark ? const Color(0xFFD97706) : const Color(0xFFFCD34D);
-      titleColor = s.dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
-      bannerTitle = 'Over capacity ($seatedGuests of $safeSeats seats)';
-    } else if (freeSeats > 0) {
-      bannerBg = s.dark ? const Color(0xFF142E1E) : const Color(0xFFDCFCE7);
-      bannerBorder = s.dark
-          ? const Color(0xFF22C55E).withValues(alpha: 0.35)
-          : const Color(0xFF86EFAC);
-      titleColor = s.free;
-      bannerTitle = '$freeSeats seat${freeSeats == 1 ? '' : 's'} free';
-    } else {
-      bannerBg = s.soft;
-      bannerBorder = s.line;
-      titleColor = s.ink;
-      bannerTitle = 'Table full (0 seats free)';
-    }
+    final safeSeated = seatedGuests < 0 ? 0 : seatedGuests;
+    final freeSeats = (safeSeats - safeSeated).clamp(0, safeSeats);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: bannerBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: bannerBorder),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      bannerTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.text(
-                        13.5,
-                        weight: FontWeight.w800,
-                        color: titleColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$seatedGuests seated out of $safeSeats available seats',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.text(12, color: s.mute),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
-                child: Wrap(
-                  spacing: 3,
-                  runSpacing: 3,
-                  alignment: WrapAlignment.end,
-                  children: [
-                    for (var i = 0; i < safeSeats; i++)
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: i < seatedGuests
-                              ? (over
-                                    ? const Color(0xFFD97706)
-                                    : TablesStyle.brand)
-                              : s.free.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(3),
-                          border: i < seatedGuests
-                              ? null
-                              : Border.all(color: s.free, width: 1.3),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        TableSeatBanner(seats: safeSeats, seatedGuests: safeSeated),
         const SizedBox(height: 10),
         Row(
           children: [
