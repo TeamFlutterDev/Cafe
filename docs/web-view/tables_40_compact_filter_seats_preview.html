@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Tables &amp; KOT: Card Size Adjuster, Clean Filter &amp; Free Seats (Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2;
+      --panel: #FFFFFF;
+      --soft: #F1EDE8;
+      --tint: #FFF8F0;
+      --line: #E8E2DA;
+      --line-strong: #D9CFC2;
+      --ink: #1C1917;
+      --mute: #78716C;
+      --subtle: #A8A29E;
+      --brand: #EA580C;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --busy-border: #FBD5BA;
+      --occupied: #DC2626;
+      --occupied-bg: #FEE2E2;
+      --free: #15803D;
+      --free-bg: #DCFCE7;
+      --free-border: #86EFAC;
+      --printed: #D97706;
+      --printed-bg: #FEF3C7;
+      --printed-border: #FCD34D;
+      --shadow-sm: 0 1px 2px rgba(28, 25, 23, .05);
+      --shadow-lg: 0 18px 40px -14px rgba(28, 25, 23, .18);
+      /* Dynamic card size variables controlled by manual size adjuster */
+      --card-min: 146px;
+      --card-pad: 10px;
+      --card-radius: 14px;
+      --title-size: 17px;
+      --meta-size: 11px;
+      --dot-size: 8px;
+      --gap: 9px;
+    }
+
+    body.dark {
+      --bg: #141210;
+      --panel: #1D1A17;
+      --soft: #26221E;
+      --tint: #28201A;
+      --line: #332E29;
+      --line-strong: #474039;
+      --ink: #F3EFE9;
+      --mute: #A8A29E;
+      --subtle: #78716C;
+      --brand-soft: #3A2214;
+      --brand-ink: #FDBA74;
+      --busy-border: #6B3A1F;
+      --occupied: #F87171;
+      --occupied-bg: rgba(248, 113, 113, 0.14);
+      --free: #4ADE80;
+      --free-bg: rgba(74, 222, 128, 0.14);
+      --free-border: rgba(74, 222, 128, 0.35);
+      --printed: #FBBF24;
+      --printed-bg: #3A2D10;
+      --printed-border: #D97706;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, .3);
+      --shadow-lg: 0 20px 44px -12px rgba(0, 0, 0, .55);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .head-font { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    button, input { font-family: inherit; }
+
+    /* Sticky Preview Controls Bar (only for preview testing) */
+    .preview-strip {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: #0F0E0D;
+      color: #F5F5F4;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #292524;
+      font-size: 12px;
+    }
+    .pv-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .pv-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+    }
+    .pv-sub {
+      color: #A8A29E;
+      font-weight: 500;
+      font-size: 11.5px;
+    }
+    .pv-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pv-seg {
+      display: inline-flex;
+      background: #1C1917;
+      border: 1px solid #292524;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .pv-btn {
+      border: 0;
+      background: transparent;
+      color: #A8A29E;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.on { background: var(--brand); color: #FFF; }
+    .pv-btn.warn.on { background: #57534E; color: #FFF; }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - 44px);
+    }
+
+    /* Existing AppBar (Tables & KOT / Main System) */
+    .appbar {
+      height: 54px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .appbar-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--brand);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .appbar-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .mode-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+    }
+    .appbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--mute);
+    }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .sync-pill i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--free);
+      display: inline-block;
+    }
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #57534E;
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* Main Workspace with optional Side Panel */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+    .floor-col {
+      flex: 1;
+      min-width: 0;
+      padding: 12px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Top Filter + Manual Card Size Toolbar */
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .chips-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 120ms, border-color 120ms, color 120ms;
+    }
+    .chip:hover { border-color: var(--line-strong); }
+    .chip.on {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .chip .cnt {
+      font-size: 11.5px;
+      opacity: 0.72;
+      font-weight: 700;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot.hollow {
+      background: transparent !important;
+      border: 1.5px solid var(--mute);
+    }
+
+    /* Right tools: Card Size Manual Adjuster + Jump field */
+    .right-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+
+    /* NEW: Manual Card Size Adjuster */
+    .size-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 4px 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .size-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--mute);
+      white-space: nowrap;
+    }
+    .step-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--soft);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .step-btn:hover:not(:disabled) {
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+    .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .size-slider {
+      width: 96px;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+    .size-presets {
+      display: inline-flex;
+      gap: 3px;
+      background: var(--soft);
+      padding: 2px;
+      border-radius: 7px;
+    }
+    .preset-btn {
+      border: 0;
+      background: transparent;
+      color: var(--mute);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .preset-btn.on {
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+    .size-readout {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand-ink);
+      background: var(--brand-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .jump-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 4px 8px;
+    }
+    .jump-box input {
+      width: 98px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .jump-box input::placeholder { color: var(--mute); font-weight: 500; }
+    .kbd {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--mute);
+      background: var(--soft);
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    /* Waiter bar */
+    .waiter-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    /* Stats strip (4 cards for Admin, 3 cards when Running total is hidden for other roles) */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .stats-grid.non-admin {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 760px) {
+      .stats-grid, .stats-grid.non-admin { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 13px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stat-val { font-size: 19px; font-weight: 800; line-height: 1.15; }
+    .stat-lbl { font-size: 12px; color: var(--mute); font-weight: 500; }
+
+    /* Section Header */
+    .section-block { margin-top: 4px; }
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0 8px;
+    }
+    .section-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--mute);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .section-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--mute);
+      border: 1px solid var(--line);
+    }
+    .section-badge.has-free {
+      background: var(--free-bg);
+      color: var(--free);
+      border-color: var(--free-border);
+    }
+    .section-line {
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    /* Responsive Manual-Sized Grid */
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+      gap: var(--gap);
+    }
+
+    /* Table Card */
+    .tcard {
+      position: relative;
+      text-align: left;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--card-radius);
+      padding: var(--card-pad);
+      padding-left: calc(var(--card-pad) + 4px);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease, opacity 150ms ease;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .tcard:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -6px rgba(28, 25, 23, .16);
+      border-color: var(--line-strong);
+    }
+    .tcard.free { background: transparent; }
+    body.dark .tcard.free { background: rgba(255,255,255,0.015); }
+    .tcard.busy {
+      background: var(--panel);
+      box-shadow: var(--shadow-sm);
+    }
+    .app-shell.counter-mode .tcard.busy {
+      background: var(--tint);
+      border-color: var(--busy-border);
+    }
+    .tcard.printed {
+      background: var(--printed-bg);
+      border-color: var(--printed-border);
+      border-width: 1.5px;
+    }
+    .tcard.selected {
+      border-color: var(--brand);
+      border-width: 2px;
+      box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+    /* Only used when "Old Bug: Greyed out" preview mode is toggled on */
+    .tcard.greyed-bug {
+      opacity: 0.25;
+      filter: grayscale(0.6);
+    }
+
+    .waiter-stripe {
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .tcard-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+    .tcard-name {
+      font-size: var(--title-size);
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-tag.free { background: var(--free-bg); color: var(--free); }
+    .status-tag.busy { background: var(--occupied-bg); color: var(--occupied); }
+    .app-shell.counter-mode .status-tag.busy { background: var(--brand-soft); color: var(--brand); }
+    .status-tag.printed { background: var(--printed-bg); color: var(--printed); border: 1px solid var(--printed-border); }
+
+    .tcard-waiter {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: var(--meta-size);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tcard-waiter.none {
+      color: var(--mute);
+      font-weight: 500;
+      font-style: italic;
+    }
+
+    /* Seat dots + remaining free seats highlight */
+    .seats-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .seat-dots {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .sdot {
+      width: var(--dot-size);
+      height: var(--dot-size);
+      border-radius: 2.5px;
+      background: var(--soft);
+      border: 1px solid var(--line-strong);
+    }
+    .sdot.used {
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+    .sdot.over {
+      background: var(--printed);
+      border-color: var(--printed);
+    }
+    .sdot.avail {
+      background: var(--free-bg);
+      border-color: var(--free);
+    }
+    .seat-more {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--mute);
+    }
+
+    /* Free Seats Pill — Table-wise remaining seats */
+    .free-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .free-pill.has-free {
+      background: var(--free-bg);
+      color: var(--free);
+      border-color: var(--free-border);
+    }
+    .free-pill.full {
+      background: var(--soft);
+      color: var(--mute);
+      border-color: var(--line);
+    }
+    .free-pill.over {
+      background: var(--printed-bg);
+      color: var(--printed);
+      border-color: var(--printed-border);
+    }
+
+    .tcard-foot {
+      margin-top: auto;
+      padding-top: 2px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: var(--meta-size);
+      color: var(--mute);
+    }
+    .tcard-foot-left {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tcard-total {
+      font-size: calc(var(--title-size) - 2px);
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .late-time {
+      color: var(--occupied);
+      font-weight: 700;
+    }
+
+    /* Ultra-compact density refinements (<= 132px card min) */
+    .density-xs .tcard { gap: 4px; }
+    .density-xs .status-tag { padding: 1px 5px; font-size: 9.5px; }
+    .density-xs .tcard-waiter { display: none; }
+    .density-xs .free-pill { padding: 1px 6px; font-size: 10px; }
+    .density-xs .tcard-foot { font-size: 10.5px; }
+    .density-xs .tcard-total { font-size: 13px; }
+
+    .density-compact .status-tag { padding: 2px 6px; font-size: 9.5px; }
+    .density-compact .free-pill { font-size: 10px; padding: 1.5px 6px; }
+
+    /* Empty state */
+    .empty-state {
+      padding: 44px 20px;
+      text-align: center;
+      color: var(--mute);
+      font-size: 14px;
+      background: var(--panel);
+      border: 1px dashed var(--line-strong);
+      border-radius: 16px;
+    }
+
+    /* Slide-over Table Panel (existing UI + Free Seats clarity) */
+    .side-panel {
+      width: 370px;
+      max-width: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      box-shadow: var(--shadow-lg);
+      display: none;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .side-panel.open { display: flex; }
+    @media (max-width: 900px) {
+      .side-panel.open {
+        position: fixed;
+        right: 0;
+        top: 44px;
+        bottom: 0;
+        z-index: 80;
+      }
+    }
+    .sp-head {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .sp-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sp-title { font-size: 21px; font-weight: 800; }
+    .sp-sub { font-size: 12.5px; color: var(--mute); margin-top: 2px; }
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--soft);
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sp-seat-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sp-seat-banner.has-free {
+      background: var(--free-bg);
+      border-color: var(--free-border);
+    }
+    .sp-seat-banner.over {
+      background: var(--printed-bg);
+      border-color: var(--printed-border);
+    }
+    .sp-stats {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .sp-stat {
+      background: var(--soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .sp-stat b { display: block; font-size: 15px; font-weight: 800; }
+    .sp-stat span { font-size: 11px; color: var(--mute); }
+
+    .sp-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cover-card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 12px;
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cover-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cover-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      font-weight: 800;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .cover-meta { flex: 1; min-width: 0; }
+    .cover-meta b { font-size: 13.5px; display: block; }
+    .cover-meta span { font-size: 11.5px; color: var(--mute); }
+    .pax-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 2px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .pax-stepper button {
+      border: 0;
+      background: var(--panel);
+      color: var(--ink);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-outline {
+      width: 100%;
+      height: 42px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line-strong);
+      background: transparent;
+      color: var(--brand);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-outline:hover { background: var(--brand-soft); border-color: var(--brand); }
+    .sp-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--line);
+    }
+    .btn-primary {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: 0;
+      background: var(--brand);
+      color: #FFF;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Preview Switcher Bar -->
+  <div class="preview-strip">
+    <div class="pv-title">
+      <span class="pv-dot"></span>
+      <span>Tables &amp; KOT Preview (44 Tables)</span>
+      <span class="pv-sub">Manual card sizing · Available hides occupied · Table-wise free seats</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-seg" title="Running total is visible only for Admin">
+        <button class="pv-btn" id="roleAdminBtn" onclick="setRole('admin')">Role: Admin</button>
+        <button class="pv-btn on" id="roleCashierBtn" onclick="setRole('cashier')">Role: Cashier</button>
+        <button class="pv-btn" id="roleWaiterBtn" onclick="setRole('waiter')">Role: Waiter</button>
+      </div>
+      <div class="pv-seg" title="Switch between standard Tables & KOT and Main System Counter layout">
+        <button class="pv-btn on" id="modeTablesBtn" onclick="setLayoutMode('tables')">Tables &amp; KOT</button>
+        <button class="pv-btn" id="modeCounterBtn" onclick="setLayoutMode('counter')">Main System (Counter)</button>
+      </div>
+      <div class="pv-seg" title="Compare fixed filter hiding vs old greyed-out behavior">
+        <button class="pv-btn on" id="filterFixedBtn" onclick="setFilterBehavior('hide')">Filter: Hide Others (Fixed)</button>
+        <button class="pv-btn warn" id="filterOldBtn" onclick="setFilterBehavior('grey')">Old: Greyed Out</button>
+      </div>
+      <div class="pv-seg">
+        <button class="pv-btn on" id="themeLightBtn" onclick="setTheme('light')">Light</button>
+        <button class="pv-btn" id="themeDarkBtn" onclick="setTheme('dark')">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell" id="appShell">
+    <!-- AppBar -->
+    <header class="appbar">
+      <div class="appbar-icon" id="appIcon">🍽</div>
+      <div class="appbar-title head-font" id="appTitle">Tables &amp; KOT</div>
+      <span class="mode-badge" id="modeBadge" style="display:none;">Main system</span>
+      <div class="appbar-right">
+        <span class="sync-pill"><i></i> Local · Synced</span>
+        <span>Logged in: <b id="loggedInUser">Arun (Cashier)</b></span>
+        <div class="avatar" id="userAvatar">A</div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main class="floor-col">
+        <!-- Filter Chips + Manual Card Size Adjuster + Jump -->
+        <div class="toolbar-row">
+          <div class="chips-wrap" id="statusChips"></div>
+
+          <div class="right-tools">
+            <!-- Manual Table Card Size Adjuster -->
+            <div class="size-control" title="Manually adjust table card size to fit 40+ tables on screen">
+              <span class="size-lbl">Card Size</span>
+              <button class="step-btn" id="sizeDownBtn" onclick="stepCardSize(-12)" title="Smaller cards (more per row)">−</button>
+              <input type="range" class="size-slider" id="cardSizeSlider" min="112" max="244" step="4" value="140" oninput="setCardSize(Number(this.value))" />
+              <button class="step-btn" id="sizeUpBtn" onclick="stepCardSize(12)" title="Larger cards (fewer per row)">+</button>
+              <div class="size-presets">
+                <button class="preset-btn" data-size="116" onclick="setCardSize(116)">XS</button>
+                <button class="preset-btn on" data-size="140" onclick="setCardSize(140)">Compact</button>
+                <button class="preset-btn" data-size="184" onclick="setCardSize(184)">Standard</button>
+                <button class="preset-btn" data-size="232" onclick="setCardSize(232)">Large</button>
+              </div>
+              <span class="size-readout mono" id="sizeReadout">140px · ~8 cols</span>
+            </div>
+
+            <div class="jump-box">
+              <span style="color:var(--mute);font-weight:700;">#</span>
+              <input type="text" id="jumpInput" placeholder="Table no." onkeydown="if(event.key==='Enter') jumpToTable()" />
+              <span class="kbd">/</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waiter Filter Bar -->
+        <div class="waiter-row" id="waiterChips"></div>
+
+        <!-- Summary Stats -->
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <!-- Grouped Table Sections -->
+        <div id="floorSections"></div>
+      </main>
+
+      <!-- Side Panel (opens on table tap) -->
+      <aside class="side-panel" id="sidePanel">
+        <div class="sp-head">
+          <div class="sp-top">
+            <div>
+              <div class="sp-title head-font" id="spTitle">Table T4</div>
+              <div class="sp-sub" id="spSub">AC Hall · Small · 4 seats</div>
+            </div>
+            <button class="close-btn" onclick="closePanel()" title="Close">✕</button>
+          </div>
+          <div class="sp-seat-banner" id="spSeatBanner"></div>
+          <div class="sp-stats" id="spStats"></div>
+        </div>
+        <div class="sp-body" id="spBody"></div>
+        <div class="sp-foot" id="spFoot"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const WAITERS = [
+      { id: 'w1', name: 'Ravi', color: '#257DE0' },
+      { id: 'w2', name: 'Priya', color: '#F47230' },
+      { id: 'w3', name: 'Karthik', color: '#00B894' },
+      { id: 'w4', name: 'Meena', color: '#F2A600' },
+    ];
+
+    // 44 tables across 4 sections so 40+ tables on one screen can be tested directly.
+    const TABLES = [
+      // AC Hall (14 tables)
+      { id: 't1', name: 'T1', section: 'AC Hall', seats: 4, waiter: 'w1', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 't2', name: 'T2', section: 'AC Hall', seats: 4, waiter: 'w1', occupied: true, printed: false, mins: 24, covers: [{ num: 1, pax: 4, total: 920 }] },
+      { id: 't3', name: 'T3', section: 'AC Hall', seats: 2, waiter: 'w1', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 't4', name: 'T4', section: 'AC Hall', seats: 4, waiter: 'w1', occupied: true, printed: false, mins: 18, covers: [{ num: 1, pax: 2, total: 640 }] }, // User's exact example: 4 seats, 1 cover with 2 guests -> 2 free!
+      { id: 't5', name: 'T5', section: 'AC Hall', seats: 6, waiter: 'w2', occupied: true, printed: false, mins: 35, covers: [{ num: 1, pax: 2, total: 480 }, { num: 2, pax: 1, total: 210 }] },
+      { id: 't6', name: 'T6', section: 'AC Hall', seats: 4, waiter: 'w2', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 't7', name: 'T7', section: 'AC Hall', seats: 6, waiter: 'w2', occupied: true, printed: true, mins: 52, covers: [{ num: 1, pax: 4, total: 1450 }] },
+      { id: 't8', name: 'T8', section: 'AC Hall', seats: 2, waiter: 'w2', occupied: true, printed: false, mins: 12, covers: [{ num: 1, pax: 1, total: 190 }] },
+      { id: 't9', name: 'T9', section: 'AC Hall', seats: 4, waiter: 'w3', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 't10', name: 'T10', section: 'AC Hall', seats: 4, waiter: 'w3', occupied: true, printed: false, mins: 41, covers: [{ num: 1, pax: 3, total: 780 }] },
+      { id: 't11', name: 'T11', section: 'AC Hall', seats: 8, waiter: 'w3', occupied: true, printed: false, mins: 29, covers: [{ num: 1, pax: 5, total: 1860 }] },
+      { id: 't12', name: 'T12', section: 'AC Hall', seats: 4, waiter: 'w4', occupied: true, printed: false, mins: 96, covers: [{ num: 1, pax: 4, total: 1120 }] },
+      { id: 't13', name: 'T13', section: 'AC Hall', seats: 2, waiter: 'w4', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 't14', name: 'T14', section: 'AC Hall', seats: 4, waiter: null, occupied: false, printed: false, mins: 0, covers: [] },
+
+      // Garden (12 tables)
+      { id: 'g1', name: 'G1', section: 'Garden', seats: 4, waiter: 'w2', occupied: true, printed: false, mins: 14, covers: [{ num: 1, pax: 2, total: 510 }] },
+      { id: 'g2', name: 'G2', section: 'Garden', seats: 4, waiter: 'w2', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'g3', name: 'G3', section: 'Garden', seats: 6, waiter: 'w3', occupied: true, printed: false, mins: 33, covers: [{ num: 1, pax: 3, total: 890 }] },
+      { id: 'g4', name: 'G4', section: 'Garden', seats: 4, waiter: 'w3', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'g5', name: 'G5', section: 'Garden', seats: 4, waiter: 'w1', occupied: true, printed: true, mins: 61, covers: [{ num: 1, pax: 4, total: 1320 }] },
+      { id: 'g6', name: 'G6', section: 'Garden', seats: 8, waiter: 'w4', occupied: true, printed: false, mins: 22, covers: [{ num: 1, pax: 4, total: 1090 }, { num: 2, pax: 2, total: 540 }] },
+      { id: 'g7', name: 'G7', section: 'Garden', seats: 2, waiter: 'w4', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'g8', name: 'G8', section: 'Garden', seats: 4, waiter: 'w1', occupied: true, printed: false, mins: 19, covers: [{ num: 1, pax: 1, total: 240 }] },
+      { id: 'g9', name: 'G9', section: 'Garden', seats: 4, waiter: null, occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'g10', name: 'G10', section: 'Garden', seats: 6, waiter: 'w3', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'g11', name: 'G11', section: 'Garden', seats: 4, waiter: 'w2', occupied: true, printed: false, mins: 45, covers: [{ num: 1, pax: 5, total: 1410 }] }, // over-capacity example
+      { id: 'g12', name: 'G12', section: 'Garden', seats: 4, waiter: 'w4', occupied: false, printed: false, mins: 0, covers: [] },
+
+      // Patio (10 tables)
+      { id: 'p1', name: 'P1', section: 'Patio', seats: 2, waiter: 'w1', occupied: true, printed: false, mins: 16, covers: [{ num: 1, pax: 1, total: 260 }] },
+      { id: 'p2', name: 'P2', section: 'Patio', seats: 2, waiter: 'w1', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'p3', name: 'P3', section: 'Patio', seats: 4, waiter: 'w2', occupied: true, printed: false, mins: 28, covers: [{ num: 1, pax: 2, total: 580 }] },
+      { id: 'p4', name: 'P4', section: 'Patio', seats: 4, waiter: 'w2', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'p5', name: 'P5', section: 'Patio', seats: 4, waiter: 'w3', occupied: true, printed: true, mins: 49, covers: [{ num: 1, pax: 3, total: 940 }] },
+      { id: 'p6', name: 'P6', section: 'Patio', seats: 6, waiter: 'w3', occupied: true, printed: false, mins: 11, covers: [{ num: 1, pax: 2, total: 430 }] },
+      { id: 'p7', name: 'P7', section: 'Patio', seats: 4, waiter: 'w4', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'p8', name: 'P8', section: 'Patio', seats: 4, waiter: 'w4', occupied: true, printed: false, mins: 37, covers: [{ num: 1, pax: 4, total: 1020 }] },
+      { id: 'p9', name: 'P9', section: 'Patio', seats: 2, waiter: null, occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'p10', name: 'P10', section: 'Patio', seats: 4, waiter: 'w1', occupied: false, printed: false, mins: 0, covers: [] },
+
+      // Rooftop (8 tables)
+      { id: 'r1', name: 'R1', section: 'Rooftop', seats: 4, waiter: 'w3', occupied: true, printed: false, mins: 26, covers: [{ num: 1, pax: 2, total: 670 }] },
+      { id: 'r2', name: 'R2', section: 'Rooftop', seats: 6, waiter: 'w3', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'r3', name: 'R3', section: 'Rooftop', seats: 4, waiter: 'w4', occupied: true, printed: false, mins: 15, covers: [{ num: 1, pax: 2, total: 490 }] },
+      { id: 'r4', name: 'R4', section: 'Rooftop', seats: 4, waiter: 'w4', occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'r5', name: 'R5', section: 'Rooftop', seats: 8, waiter: 'w2', occupied: true, printed: false, mins: 44, covers: [{ num: 1, pax: 5, total: 1980 }] },
+      { id: 'r6', name: 'R6', section: 'Rooftop', seats: 2, waiter: 'w1', occupied: true, printed: true, mins: 58, covers: [{ num: 1, pax: 2, total: 530 }] },
+      { id: 'r7', name: 'R7', section: 'Rooftop', seats: 4, waiter: null, occupied: false, printed: false, mins: 0, covers: [] },
+      { id: 'r8', name: 'R8', section: 'Rooftop', seats: 4, waiter: 'w2', occupied: false, printed: false, mins: 0, covers: [] },
+    ];
+
+    const state = {
+      statusFilter: 'all',      // all | occupied | available | hasFreeSeats
+      waiterFilter: null,       // null | w1..w4 | 'none'
+      selectedId: 't4',         // start with T4 open so user sees 4 seats / 2 guests / 2 free right away
+      cardMinWidth: 140,
+      layoutMode: 'tables',     // tables | counter
+      filterBehavior: 'hide',   // hide (fixed) | grey (old bug comparison)
+      theme: 'light',
+      role: 'cashier',          // admin | cashier | waiter
+    };
+
+    function guestCount(t) {
+      if (!t.occupied) return 0;
+      return t.covers.reduce((s, c) => s + c.pax, 0);
+    }
+
+    function freeSeats(t) {
+      return Math.max(0, t.seats - guestCount(t));
+    }
+
+    function tableTotal(t) {
+      if (!t.occupied) return 0;
+      return t.covers.reduce((s, c) => s + c.total, 0);
+    }
+
+    function fmtTime(mins) {
+      if (mins < 60) return `${mins}m`;
+      return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+    }
+
+    function waiterInfo(id) {
+      return WAITERS.find(w => w.id === id) || null;
+    }
+
+    function matchesFilter(t) {
+      const byStatus =
+        state.statusFilter === 'all' ? true :
+        state.statusFilter === 'occupied' ? t.occupied :
+        state.statusFilter === 'available' ? !t.occupied :
+        freeSeats(t) > 0; // hasFreeSeats (both free tables + partially-occupied tables)
+
+      const wKey = t.waiter || 'none';
+      const byWaiter = state.waiterFilter === null || wKey === state.waiterFilter;
+      return byStatus && byWaiter;
+    }
+
+    function setStatusFilter(f) {
+      state.statusFilter = f;
+      render();
+    }
+
+    function setWaiterFilter(w) {
+      state.waiterFilter = (state.waiterFilter === w && w !== null) ? null : w;
+      render();
+    }
+
+    function setLayoutMode(mode) {
+      state.layoutMode = mode;
+      document.getElementById('modeTablesBtn').classList.toggle('on', mode === 'tables');
+      document.getElementById('modeCounterBtn').classList.toggle('on', mode === 'counter');
+      const shell = document.getElementById('appShell');
+      shell.classList.toggle('counter-mode', mode === 'counter');
+      document.getElementById('appTitle').textContent = mode === 'counter' ? 'Tables' : 'Tables & KOT';
+      document.getElementById('appIcon').textContent = mode === 'counter' ? 'R' : '🍽';
+      document.getElementById('modeBadge').style.display = mode === 'counter' ? 'inline-flex' : 'none';
+      render();
+    }
+
+    function setFilterBehavior(b) {
+      state.filterBehavior = b;
+      document.getElementById('filterFixedBtn').classList.toggle('on', b === 'hide');
+      document.getElementById('filterOldBtn').classList.toggle('on', b === 'grey');
+      render();
+    }
+
+    function setTheme(theme) {
+      state.theme = theme;
+      document.body.classList.toggle('dark', theme === 'dark');
+      document.getElementById('themeLightBtn').classList.toggle('on', theme === 'light');
+      document.getElementById('themeDarkBtn').classList.toggle('on', theme === 'dark');
+    }
+
+    function setRole(role) {
+      state.role = role;
+      document.getElementById('roleAdminBtn').classList.toggle('on', role === 'admin');
+      document.getElementById('roleCashierBtn').classList.toggle('on', role === 'cashier');
+      document.getElementById('roleWaiterBtn').classList.toggle('on', role === 'waiter');
+
+      const labels = {
+        admin: { text: 'Owner (Admin)', avatar: 'O' },
+        cashier: { text: 'Arun (Cashier)', avatar: 'A' },
+        waiter: { text: 'Ravi (Waiter)', avatar: 'R' },
+      };
+      document.getElementById('loggedInUser').textContent = labels[role].text;
+      document.getElementById('userAvatar').textContent = labels[role].avatar;
+      render();
+    }
+
+    function setCardSize(px) {
+      const clamped = Math.max(112, Math.min(244, px));
+      state.cardMinWidth = clamped;
+
+      const root = document.documentElement;
+      root.style.setProperty('--card-min', clamped + 'px');
+
+      // Scale padding, title size, dots & gap smoothly with manual size
+      let pad = 10, title = 17, meta = 11, dot = 8, gap = 9, radius = 14;
+      if (clamped <= 128) {
+        pad = 7; title = 14.5; meta = 10.5; dot = 7; gap = 7; radius = 11;
+      } else if (clamped <= 160) {
+        pad = 9; title = 16.5; meta = 11; dot = 8; gap = 9; radius = 13;
+      } else if (clamped <= 205) {
+        pad = 12; title = 19; meta = 12; dot = 9; gap = 11; radius = 15;
+      } else {
+        pad = 14; title = 22; meta = 12.5; dot = 10; gap = 13; radius = 18;
+      }
+
+      root.style.setProperty('--card-pad', pad + 'px');
+      root.style.setProperty('--title-size', title + 'px');
+      root.style.setProperty('--meta-size', meta + 'px');
+      root.style.setProperty('--dot-size', dot + 'px');
+      root.style.setProperty('--gap', gap + 'px');
+      root.style.setProperty('--card-radius', radius + 'px');
+
+      const shell = document.getElementById('appShell');
+      shell.classList.toggle('density-xs', clamped <= 128);
+      shell.classList.toggle('density-compact', clamped > 128 && clamped <= 160);
+
+      document.getElementById('cardSizeSlider').value = clamped;
+      document.getElementById('sizeDownBtn').disabled = clamped <= 112;
+      document.getElementById('sizeUpBtn').disabled = clamped >= 244;
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const target = Number(btn.dataset.size);
+        btn.classList.toggle('on', Math.abs(target - clamped) <= 8);
+      });
+
+      updateSizeReadout();
+    }
+
+    function stepCardSize(delta) {
+      setCardSize(state.cardMinWidth + delta);
+    }
+
+    function updateSizeReadout() {
+      const grid = document.querySelector('.tables-grid');
+      let cols = Math.max(1, Math.floor((window.innerWidth - (state.selectedId ? 410 : 40)) / (state.cardMinWidth + 9)));
+      if (grid) {
+        const style = getComputedStyle(grid);
+        const tracks = style.gridTemplateColumns.split(' ').filter(Boolean).length;
+        if (tracks > 0) cols = tracks;
+      }
+      document.getElementById('sizeReadout').textContent = `${state.cardMinWidth}px · ${cols} cols`;
+    }
+
+    function jumpToTable() {
+      const q = document.getElementById('jumpInput').value.trim().toLowerCase();
+      if (!q) return;
+      const found = TABLES.find(t => t.name.toLowerCase() === q || t.name.toLowerCase().replace(/\D/g, '') === q.replace(/\D/g, ''));
+      if (found) {
+        selectTable(found.id);
+        document.getElementById('jumpInput').value = '';
+      }
+    }
+
+    function selectTable(id) {
+      state.selectedId = state.selectedId === id ? null : id;
+      render();
+      setTimeout(updateSizeReadout, 0);
+    }
+
+    function closePanel() {
+      state.selectedId = null;
+      render();
+      setTimeout(updateSizeReadout, 0);
+    }
+
+    function changeCoverPax(tableId, coverIdx, delta) {
+      const t = TABLES.find(x => x.id === tableId);
+      if (!t || !t.covers[coverIdx]) return;
+      t.covers[coverIdx].pax = Math.max(1, t.covers[coverIdx].pax + delta);
+      render();
+    }
+
+    function addCover(tableId) {
+      const t = TABLES.find(x => x.id === tableId);
+      if (!t) return;
+      if (!t.occupied) {
+        t.occupied = true;
+        t.mins = 1;
+      }
+      const nextNum = t.covers.length ? t.covers[t.covers.length - 1].num + 1 : 1;
+      t.covers.push({ num: nextNum, pax: 1, total: 180 });
+      render();
+    }
+
+    function render() {
+      const occupiedList = TABLES.filter(t => t.occupied);
+      const availableList = TABLES.filter(t => !t.occupied);
+      const hasFreeSeatsList = TABLES.filter(t => freeSeats(t) > 0);
+      const totalFreeSeatsAll = TABLES.reduce((s, t) => s + freeSeats(t), 0);
+      const totalCapacityAll = TABLES.reduce((s, t) => s + t.seats, 0);
+
+      // Status chips
+      const statusDefs = [
+        { id: 'all', label: 'All', count: TABLES.length, dot: null },
+        { id: 'occupied', label: 'Occupied', count: occupiedList.length, dot: 'var(--occupied)' },
+        { id: 'available', label: 'Available', count: availableList.length, dot: 'var(--free)' },
+        { id: 'hasFreeSeats', label: 'Seats Free', count: hasFreeSeatsList.length, dot: '#16A34A' },
+      ];
+      document.getElementById('statusChips').innerHTML = statusDefs.map(c => `
+        <button class="chip ${state.statusFilter === c.id ? 'on' : ''}" onclick="setStatusFilter('${c.id}')">
+          ${c.dot ? `<span class="dot" style="background:${c.dot}"></span>` : ''}
+          <span>${c.label}</span>
+          <span class="cnt">${c.count}</span>
+        </button>
+      `).join('');
+
+      // Waiter chips
+      const wCounts = { none: 0 };
+      WAITERS.forEach(w => wCounts[w.id] = 0);
+      TABLES.forEach(t => { const k = t.waiter || 'none'; wCounts[k] = (wCounts[k] || 0) + 1; });
+
+      document.getElementById('waiterChips').innerHTML = [
+        `<button class="chip ${state.waiterFilter === null ? 'on' : ''}" onclick="setWaiterFilter(null)">All waiters</button>`,
+        ...WAITERS.map(w => `
+          <button class="chip ${state.waiterFilter === w.id ? 'on' : ''}" onclick="setWaiterFilter('${w.id}')">
+            <span class="dot" style="background:${w.color}"></span>
+            <span>${w.name}</span>
+            <span class="cnt">${wCounts[w.id]}</span>
+          </button>
+        `),
+        `<button class="chip ${state.waiterFilter === 'none' ? 'on' : ''}" onclick="setWaiterFilter('none')">
+          <span class="dot hollow"></span>
+          <span>No waiter</span>
+          <span class="cnt">${wCounts.none}</span>
+        </button>`
+      ].join('');
+
+      // Stats strip (Running total shown ONLY for Admin)
+      const isAdmin = state.role === 'admin';
+      const runningTotal = occupiedList.reduce((s, t) => s + tableTotal(t), 0);
+      const openCovers = occupiedList.reduce((s, t) => s + t.covers.length, 0);
+      const partialFreeSeats = occupiedList.reduce((s, t) => s + freeSeats(t), 0);
+      const statsEl = document.getElementById('statsGrid');
+      statsEl.classList.toggle('non-admin', !isAdmin);
+      statsEl.innerHTML = `
+        ${isAdmin ? `<div class="stat-card"><span class="stat-val mono">₹${runningTotal.toLocaleString('en-IN')}</span><span class="stat-lbl">Running total</span></div>` : ''}
+        <div class="stat-card"><span class="stat-val mono">${openCovers}</span><span class="stat-lbl">Open covers</span></div>
+        <div class="stat-card"><span class="stat-val mono">${availableList.length} <small style="font-size:12px;color:var(--mute);font-weight:600;">(${TABLES.length} total)</small></span><span class="stat-lbl">Tables available</span></div>
+        <div class="stat-card"><span class="stat-val mono" style="color:var(--free);">${totalFreeSeatsAll} <small style="font-size:12px;color:var(--mute);font-weight:600;">/ ${totalCapacityAll} (+${partialFreeSeats} on busy)</small></span><span class="stat-lbl">Total seats free</span></div>
+      `;
+
+      // Sections
+      const sections = new Map();
+      TABLES.forEach(t => {
+        const ok = matchesFilter(t);
+        if (state.filterBehavior === 'hide' && !ok) return;
+        if (!sections.has(t.section)) sections.set(t.section, []);
+        sections.get(t.section).push({ table: t, ok });
+      });
+
+      const container = document.getElementById('floorSections');
+      if (sections.size === 0) {
+        container.innerHTML = `<div class="empty-state">No tables match this filter.</div>`;
+      } else {
+        container.innerHTML = Array.from(sections.entries()).map(([secName, list]) => {
+          const secFreeSeats = list.reduce((s, x) => s + freeSeats(x.table), 0);
+          return `
+            <section class="section-block">
+              <div class="section-head">
+                <span class="section-name">${secName}</span>
+                <span class="section-badge">${list.length} tables</span>
+                <span class="section-badge ${secFreeSeats > 0 ? 'has-free' : ''}">${secFreeSeats} seats free</span>
+                <span class="section-line"></span>
+              </div>
+              <div class="tables-grid">
+                ${list.map(({ table: t, ok }) => renderCard(t, ok)).join('')}
+              </div>
+            </section>
+          `;
+        }).join('');
+      }
+
+      renderSidePanel();
+      requestAnimationFrame(updateSizeReadout);
+    }
+
+    function renderCard(t, ok) {
+      const w = waiterInfo(t.waiter);
+      const guests = guestCount(t);
+      const rem = freeSeats(t);
+      const over = t.occupied && guests > t.seats;
+      const total = tableTotal(t);
+      const late = t.occupied && t.mins >= 90;
+      const selected = state.selectedId === t.id;
+      const greyBug = state.filterBehavior === 'grey' && !ok;
+
+      const statusClass = t.printed ? 'printed' : (t.occupied ? 'busy' : 'free');
+      const statusText = t.printed ? 'Bill' : (t.occupied ? 'Busy' : 'Free');
+
+      // Seat dots (show up to 6 dots compactly, +N if larger)
+      const shownDots = Math.min(t.seats, 6);
+      const dotsHtml = Array.from({ length: shownDots }, (_, i) => {
+        if (t.occupied && i < guests) {
+          return `<span class="sdot ${over ? 'over' : 'used'}"></span>`;
+        }
+        return `<span class="sdot ${t.occupied && rem > 0 ? 'avail' : ''}"></span>`;
+      }).join('') + (t.seats > 6 ? `<span class="seat-more">+${t.seats - 6}</span>` : '');
+
+      // Clear remaining-seats pill
+      let freePill = '';
+      if (over) {
+        freePill = `<span class="free-pill over">${guests}/${t.seats} (+${guests - t.seats})</span>`;
+      } else if (!t.occupied) {
+        freePill = `<span class="free-pill has-free">${t.seats} free</span>`;
+      } else if (rem > 0) {
+        freePill = `<span class="free-pill has-free">${rem} free · ${guests}/${t.seats}</span>`;
+      } else {
+        freePill = `<span class="free-pill full">Full · ${t.seats}/${t.seats}</span>`;
+      }
+
+      const footLeft = t.occupied
+        ? `${t.covers.length} cvr · <span class="${late ? 'late-time' : ''}">${fmtTime(t.mins)}</span>`
+        : `${t.seats} seats · Tap`;
+
+      return `
+        <button class="tcard ${t.occupied ? 'busy' : 'free'} ${t.printed ? 'printed' : ''} ${selected ? 'selected' : ''} ${greyBug ? 'greyed-bug' : ''}" onclick="selectTable('${t.id}')">
+          <span class="waiter-stripe" style="background:${w ? w.color : 'transparent'}"></span>
+          <div class="tcard-top">
+            <span class="tcard-name head-font">${t.name}</span>
+            <span class="status-tag ${statusClass}">${statusText}</span>
+          </div>
+          <div class="tcard-waiter ${w ? '' : 'none'}">
+            <span class="dot ${w ? '' : 'hollow'}" style="background:${w ? w.color : 'transparent'}"></span>
+            <span>${w ? w.name : 'No waiter'}</span>
+          </div>
+          <div class="seats-row">
+            <div class="seat-dots">${dotsHtml}</div>
+            ${freePill}
+          </div>
+          <div class="tcard-foot">
+            <span class="tcard-foot-left">${footLeft}</span>
+            ${t.occupied ? `<span class="tcard-total mono">₹${total}</span>` : ''}
+          </div>
+        </button>
+      `;
+    }
+
+    function renderSidePanel() {
+      const panel = document.getElementById('sidePanel');
+      const t = TABLES.find(x => x.id === state.selectedId);
+      if (!t) {
+        panel.classList.remove('open');
+        return;
+      }
+      panel.classList.add('open');
+
+      const guests = guestCount(t);
+      const rem = freeSeats(t);
+      const over = t.occupied && guests > t.seats;
+      const total = tableTotal(t);
+      const sizeLbl = t.seats <= 4 ? 'Small' : t.seats <= 6 ? 'Medium' : 'Large';
+
+      document.getElementById('spTitle').textContent = `Table ${t.name}`;
+      document.getElementById('spSub').textContent = `${t.section} · ${sizeLbl} · ${t.seats} total seats`;
+
+      const banner = document.getElementById('spSeatBanner');
+      banner.className = 'sp-seat-banner ' + (over ? 'over' : (rem > 0 ? 'has-free' : ''));
+      banner.innerHTML = `
+        <div>
+          <div style="font-size:13px;font-weight:800;color:${over ? 'var(--printed)' : rem > 0 ? 'var(--free)' : 'var(--ink)'};">
+            ${over ? `Over capacity (${guests} of ${t.seats} seats)` : rem > 0 ? `${rem} seat${rem === 1 ? '' : 's'} free` : 'Table full (0 seats free)'}
+          </div>
+          <div style="font-size:11.5px;color:var(--mute);margin-top:2px;">
+            ${guests} seated out of ${t.seats} available seats
+          </div>
+        </div>
+        <div class="seat-dots">
+          ${Array.from({ length: t.seats }, (_, i) =>
+            `<span class="sdot ${i < guests ? (over ? 'over' : 'used') : 'avail'}" style="width:12px;height:12px;"></span>`
+          ).join('')}
+        </div>
+      `;
+
+      document.getElementById('spStats').innerHTML = `
+        <div class="sp-stat"><b class="mono">₹${total}</b><span>Total</span></div>
+        <div class="sp-stat"><b class="mono">${t.covers.length}</b><span>Covers</span></div>
+        <div class="sp-stat"><b class="mono" style="color:${rem > 0 ? 'var(--free)' : 'var(--ink)'};">${rem}</b><span>Seats free</span></div>
+      `;
+
+      const body = document.getElementById('spBody');
+      if (t.covers.length === 0) {
+        body.innerHTML = `
+          <div style="text-align:center;color:var(--mute);padding:20px 8px;font-size:13px;">
+            Table is empty — all <b>${t.seats} seats</b> are free.
+          </div>
+          <button class="btn-outline" onclick="addCover('${t.id}')">+ Start Cover 1 (${t.seats} seats free)</button>
+        `;
+      } else {
+        body.innerHTML = t.covers.map((c, idx) => `
+          <div class="cover-card">
+            <div class="cover-top">
+              <div class="cover-num">C${c.num}</div>
+              <div class="cover-meta">
+                <b>Cover ${c.num}</b>
+                <span>${c.pax} guest${c.pax === 1 ? '' : 's'} seated</span>
+              </div>
+              <div class="pax-stepper" title="Test changing guests to see table free seats update">
+                <button onclick="changeCoverPax('${t.id}', ${idx}, -1)">−</button>
+                <span>${c.pax} pax</span>
+                <button onclick="changeCoverPax('${t.id}', ${idx}, 1)">+</button>
+              </div>
+              <b class="mono" style="font-size:14px;">₹${c.total}</b>
+            </div>
+          </div>
+        `).join('') + `
+          <button class="btn-outline" onclick="addCover('${t.id}')">
+            + New cover for another guest ${rem > 0 ? `(${rem} seat${rem === 1 ? '' : 's'} free)` : '(table full)'}
+          </button>
+        `;
+      }
+
+      document.getElementById('spFoot').innerHTML = total > 0
+        ? `<button class="btn-primary">Bill whole table · ₹${total}</button>`
+        : `<button class="btn-primary" onclick="addCover('${t.id}')">Seat Guests on ${t.name}</button>`;
+    }
+
+    // Keyboard shortcut "/" for jump field
+    window.addEventListener('keydown', e => {
+      if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        document.getElementById('jumpInput').focus();
+      }
+    });
+    window.addEventListener('resize', updateSizeReadout);
+
+    setCardSize(140);
+    render();
+  </script>
+</body>
+</html>

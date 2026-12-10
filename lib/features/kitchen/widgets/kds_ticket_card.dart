@@ -21,6 +21,10 @@ class KdsTicketCard extends StatelessWidget {
     this.busyItemIds = const {},
     this.lateMinutes = 10,
     this.onSeen,
+    this.itemCap = 0,
+    this.isUltra = false,
+    this.isExpanded = false,
+    this.onToggleExpand,
   });
 
   final KotMaster kot;
@@ -40,6 +44,18 @@ class KdsTicketCard extends StatelessWidget {
 
   /// Called when the kitchen taps the ticket (stops a repeating chime).
   final VoidCallback? onSeen;
+
+  /// Maximum items shown in compact mode before "+N more" (0 = show all).
+  final int itemCap;
+
+  /// Extra-dense mode when compact card width <= 185px (hides non-critical pills).
+  final bool isUltra;
+
+  /// Whether capped items on this card are currently expanded.
+  final bool isExpanded;
+
+  /// Called when the "+N more items" / "Show less" pill is tapped.
+  final VoidCallback? onToggleExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +99,7 @@ class KdsTicketCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: t.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(compact ? 11 : 16),
               border: Border.all(
                 color: borderColor,
                 width: (hasMatch || isUrgent || isCancel) ? 1.6 : 1.0,
@@ -93,8 +109,8 @@ class KdsTicketCard extends StatelessWidget {
                   color: (isUrgent || isCancel)
                       ? t.urgent.withValues(alpha: t.isDark ? 0.16 : 0.1)
                       : Colors.black.withValues(alpha: t.isDark ? 0.35 : 0.06),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
+                  blurRadius: compact ? 8 : 14,
+                  offset: Offset(0, compact ? 3 : 5),
                 ),
               ],
             ),
@@ -103,7 +119,7 @@ class KdsTicketCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildHeader(now, tier),
+                _buildHeader(now, tier, doneLines, totalLines, allDone),
                 if (isCancel) ...[
                   _buildCancelBody(),
                   _buildCancelFooter(),
@@ -121,7 +137,13 @@ class KdsTicketCard extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(DateTime now, SlaTier tier) {
+  Widget _buildHeader(
+    DateTime now,
+    SlaTier tier,
+    int doneLines,
+    int totalLines,
+    bool allDone,
+  ) {
     final isUrgent = tier == SlaTier.urgent;
     final isCancel = kot.isCancel;
     final topColor = (isUrgent || isCancel)
@@ -168,15 +190,20 @@ class KdsTicketCard extends StatelessWidget {
 
     final hasTable = kot.tableName != null && kot.tableName!.isNotEmpty;
     final sourceLabel = hasTable
-        ? 'Table ${kot.tableName}${kot.coverNumber != null ? ' · Cover ${kot.coverNumber}' : ''}'
-        : 'Takeaway Counter';
+        ? (compact
+            ? 'Table ${kot.tableName}${kot.coverNumber != null ? ' · C${kot.coverNumber}' : ''}'
+            : 'Table ${kot.tableName}${kot.coverNumber != null ? ' · Cover ${kot.coverNumber}' : ''}')
+        : (compact ? 'Takeaway' : 'Takeaway Counter');
+    final showStatusPill = !compact || !isUltra || isCancel;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(14, compact ? 10 : 12, 14, compact ? 10 : 12),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(8, 6, 8, 6)
+          : const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: headBg,
         border: Border(
-          top: BorderSide(color: topColor, width: 4),
+          top: BorderSide(color: topColor, width: compact ? 3 : 4),
           bottom: BorderSide(color: t.border),
         ),
       ),
@@ -187,68 +214,99 @@ class KdsTicketCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Wrap(
-                  spacing: 8,
+                  spacing: compact ? 5 : 8,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       kot.kotNumber,
-                      style: t.mono(compact ? 14.5 : 16, weight: FontWeight.w800),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.mono(compact ? 12.5 : 16, weight: FontWeight.w800),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: pillBg,
-                        borderRadius: BorderRadius.circular(6),
+                    if (showStatusPill)
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 5 : 8,
+                          vertical: compact ? 1.5 : 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius: BorderRadius.circular(compact ? 5 : 6),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: t
+                              .body(
+                                compact ? 8.5 : 11.5,
+                                weight: FontWeight.w800,
+                                color: pillColor,
+                              )
+                              .copyWith(letterSpacing: 0.5),
+                        ),
                       ),
-                      child: Text(
-                        statusLabel,
-                        style: t.body(11.5, weight: FontWeight.w800, color: pillColor)
-                            .copyWith(letterSpacing: 0.5),
-                      ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: compact ? 4 : 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 5 : 9,
+                  vertical: compact ? 2 : 4,
+                ),
                 decoration: BoxDecoration(
                   color: timerBg,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(compact ? 5 : 8),
                   border: Border.all(color: timerBorder),
                 ),
                 child: Text(
                   '${isUrgent ? '▲ ' : ''}$timerText',
-                  style: t.mono(12.5, weight: FontWeight.w800, color: timerFg),
+                  style: t.mono(
+                    compact ? 10.5 : 12.5,
+                    weight: FontWeight.w800,
+                    color: timerFg,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 6 : 9,
+                    vertical: compact ? 2 : 4,
+                  ),
                   decoration: BoxDecoration(
                     color: hasTable ? t.dineInBg : t.takeawayBg,
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(compact ? 5 : 7),
                   ),
                   child: Text(
                     sourceLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.body(
-                      12.5,
+                      compact ? 10.5 : 12.5,
                       weight: FontWeight.w700,
                       color: hasTable ? t.dineIn : t.takeaway,
                     ),
                   ),
                 ),
               ),
-              if (kot.isPrinted) ...[
+              if (compact && !isCancel) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '$doneLines/$totalLines',
+                  style: t.mono(
+                    10.5,
+                    weight: FontWeight.w700,
+                    color: allDone ? t.ready : t.muted,
+                  ),
+                ),
+              ] else if (kot.isPrinted) ...[
                 const SizedBox(width: 8),
                 Icon(Icons.print_rounded, size: 14, color: t.subtle),
               ],
@@ -270,6 +328,15 @@ class KdsTicketCard extends StatelessWidget {
         : kot.status == KotStatus.inProgress
         ? t.fire
         : t.pending;
+
+    if (compact) {
+      return LinearProgressIndicator(
+        value: progress.clamp(0.0, 1.0),
+        minHeight: 3,
+        backgroundColor: t.surface3,
+        valueColor: AlwaysStoppedAnimation<Color>(fillColor),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
@@ -305,15 +372,48 @@ class KdsTicketCard extends StatelessWidget {
   }
 
   Widget _buildItemsList(bool cardMatched) {
+    final canCap = compact && itemCap > 0 && kot.items.length > itemCap;
+    final visibleItems = (canCap && !isExpanded)
+        ? kot.items.take(itemCap).toList()
+        : kot.items;
+    final hiddenCount = kot.items.length - visibleItems.length;
+
     return Padding(
-      padding: EdgeInsets.all(compact ? 8 : 10),
+      padding: EdgeInsets.all(compact ? 6 : 10),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < kot.items.length; i++) ...[
-            _buildItemButton(kot.items[i]),
-            if (i < kot.items.length - 1) SizedBox(height: compact ? 4 : 6),
+          for (var i = 0; i < visibleItems.length; i++) ...[
+            _buildItemButton(visibleItems[i]),
+            if (i < visibleItems.length - 1 || canCap)
+              SizedBox(height: compact ? 3 : 6),
           ],
+          if (canCap)
+            _buildMoreItemsButton(hiddenCount),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMoreItemsButton(int hiddenCount) {
+    final label = isExpanded ? 'Show less ▲' : '+$hiddenCount more items ▼';
+    return InkWell(
+      onTap: onToggleExpand,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: t.borderStrong),
+          color: isExpanded ? t.brandSoft : Colors.transparent,
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t.body(10.5, weight: FontWeight.w700, color: t.brandInk),
+        ),
       ),
     );
   }
@@ -346,6 +446,10 @@ class KdsTicketCard extends StatelessWidget {
         ? t.fire
         : t.ink;
 
+    final itemRadius = compact ? 6.0 : 11.0;
+    final hasNote = item.notes != null && item.notes!.trim().isNotEmpty;
+    final showItemTag = !compact || !isUltra;
+
     return Opacity(
       opacity: (isDone || isVoid) ? 0.56 : 1.0,
       child: Material(
@@ -355,7 +459,7 @@ class KdsTicketCard extends StatelessWidget {
             ? Colors.transparent
             : t.surface2,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(itemRadius),
           side: BorderSide(
             color: dishMatch
                 ? t.brand
@@ -366,11 +470,11 @@ class KdsTicketCard extends StatelessWidget {
         ),
         child: InkWell(
           onTap: (isVoid || itemBusy) ? null : () => onCycleItem(item),
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(itemRadius),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: compact ? 7 : 10,
+              horizontal: compact ? 6 : 10,
+              vertical: compact ? 4 : 10,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -378,62 +482,101 @@ class KdsTicketCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      constraints: const BoxConstraints(minWidth: 34),
-                      height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      constraints: BoxConstraints(minWidth: compact ? 22 : 34),
+                      height: compact ? 20 : 30,
+                      padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 6),
                       decoration: BoxDecoration(
                         color: t.surface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: qtyBorder),
+                        borderRadius: BorderRadius.circular(compact ? 4 : 8),
+                        border: Border.all(
+                          color: qtyBorder,
+                          width: compact ? 1.2 : 1.0,
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         '${item.qty}×',
-                        style: t.mono(13.5, weight: FontWeight.w800, color: qtyColor),
+                        style: t.mono(
+                          compact ? 10.5 : 13.5,
+                          weight: FontWeight.w800,
+                          color: qtyColor,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: compact ? 5 : 10),
                     Expanded(
-                      child: Text(
-                        item.itemNameSnapshot,
-                        style: t
-                            .body(
-                              compact ? 14 : 15,
-                              weight: FontWeight.w700,
-                              color: (isDone || isVoid) ? t.muted : t.ink,
-                            )
-                            .copyWith(
-                              decoration: (isDone || isVoid)
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: stateBg,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: busyItemIds.contains(item.id)
-                          ? SizedBox(
-                              width: 12,
-                              height: 12,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.8,
-                                color: stateColor,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.itemNameSnapshot,
+                            maxLines: compact ? 1 : null,
+                            overflow: compact ? TextOverflow.ellipsis : null,
+                            style: t
+                                .body(
+                                  compact ? 11.5 : 15,
+                                  weight: compact
+                                      ? FontWeight.w600
+                                      : FontWeight.w700,
+                                  color: (isDone || isVoid) ? t.muted : t.ink,
+                                )
+                                .copyWith(
+                                  decoration: (isDone || isVoid)
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                          ),
+                          if (compact && hasNote) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              '⚑ ${item.notes!.trim()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.body(
+                                9.5,
+                                weight: FontWeight.w600,
+                                color: t.brandInk,
                               ),
-                            )
-                          : Text(
-                              stateLabel,
-                              style: t.body(11.5, weight: FontWeight.w800, color: stateColor)
-                                  .copyWith(letterSpacing: 0.4),
                             ),
+                          ],
+                        ],
+                      ),
                     ),
+                    if (showItemTag) ...[
+                      SizedBox(width: compact ? 4 : 8),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 4 : 8,
+                          vertical: compact ? 1.5 : 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: stateBg,
+                          borderRadius: BorderRadius.circular(compact ? 5 : 7),
+                        ),
+                        child: busyItemIds.contains(item.id)
+                            ? SizedBox(
+                                width: compact ? 10 : 12,
+                                height: compact ? 10 : 12,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.8,
+                                  color: stateColor,
+                                ),
+                              )
+                            : Text(
+                                stateLabel,
+                                style: t
+                                    .body(
+                                      compact ? 8.5 : 11.5,
+                                      weight: FontWeight.w800,
+                                      color: stateColor,
+                                    )
+                                    .copyWith(letterSpacing: 0.4),
+                              ),
+                      ),
+                    ],
                   ],
                 ),
-                if (item.notes != null && item.notes!.trim().isNotEmpty) ...[
+                if (!compact && hasNote) ...[
                   const SizedBox(height: 6),
                   Container(
                     margin: const EdgeInsets.only(left: 44),
@@ -513,14 +656,18 @@ class KdsTicketCard extends StatelessWidget {
 
   Widget _buildCancelFooter() {
     final acknowledged = kot.status == KotStatus.done;
+    final btnHeight = compact ? 28.0 : 42.0;
+    final btnRadius = compact ? 7.0 : 10.0;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(6, 5, 6, 5)
+          : const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: t.surface2,
         border: Border(top: BorderSide(color: t.border)),
       ),
       child: SizedBox(
-        height: 42,
+        height: btnHeight,
         child: ElevatedButton(
           onPressed: isBusy
               ? null
@@ -529,13 +676,16 @@ class KdsTicketCard extends StatelessWidget {
             backgroundColor: acknowledged ? t.readyBtn : t.urgent,
             foregroundColor: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(btnRadius),
+            ),
           ),
           child: isBusy
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
+              ? SizedBox(
+                  width: compact ? 13 : 16,
+                  height: compact ? 13 : 16,
+                  child: const CircularProgressIndicator(
                     strokeWidth: 2,
                     color: Colors.white,
                   ),
@@ -545,7 +695,7 @@ class KdsTicketCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: t.body(
-                    14,
+                    compact ? 11 : 14,
                     weight: FontWeight.w800,
                     color: Colors.white,
                   ),
@@ -577,8 +727,14 @@ class KdsTicketCard extends StatelessWidget {
       ),
     };
 
+    final btnHeight = compact ? 28.0 : 42.0;
+    final undoSize = compact ? 28.0 : 40.0;
+    final btnRadius = compact ? 7.0 : 10.0;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(6, 5, 6, 5)
+          : const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: t.surface2,
         border: Border(top: BorderSide(color: t.border)),
@@ -587,8 +743,8 @@ class KdsTicketCard extends StatelessWidget {
         children: [
           if (kot.status != KotStatus.pending) ...[
             SizedBox(
-              width: 40,
-              height: 40,
+              width: undoSize,
+              height: undoSize,
               child: OutlinedButton(
                 onPressed: isBusy ? null : onStepBackKot,
                 style: OutlinedButton.styleFrom(
@@ -596,38 +752,50 @@ class KdsTicketCard extends StatelessWidget {
                   backgroundColor: t.surface,
                   foregroundColor: t.muted,
                   side: BorderSide(color: t.border),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(btnRadius),
+                  ),
                 ),
-                child: const Tooltip(
+                child: Tooltip(
                   message: 'Step ticket back',
-                  child: Icon(Icons.undo_rounded, size: 17),
+                  child: Icon(Icons.undo_rounded, size: compact ? 14 : 17),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: compact ? 4 : 8),
           ],
           Expanded(
             child: SizedBox(
-              height: 42,
+              height: btnHeight,
               child: ElevatedButton(
                 onPressed: isBusy ? null : onCta,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: ctaBg,
                   foregroundColor: ctaFg,
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(btnRadius),
+                  ),
                 ),
                 child: isBusy
                     ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: ctaFg),
+                        width: compact ? 13 : 16,
+                        height: compact ? 13 : 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: ctaFg,
+                        ),
                       )
                     : Text(
                         ctaLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t.body(14, weight: FontWeight.w800, color: ctaFg),
+                        style: t.body(
+                          compact ? 11 : 14,
+                          weight: FontWeight.w800,
+                          color: ctaFg,
+                        ),
                       ),
               ),
             ),

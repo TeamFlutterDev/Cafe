@@ -993,6 +993,20 @@ class CafeTable {
   /// `active_pax` wasn't populated).
   int get effectiveActivePax => activePax > 0 ? activePax : activeCoverCount;
 
+  /// Remaining unseated seats on this table (0 when full or over capacity).
+  int get remainingSeats => isOccupied
+      ? (seatingCapacity - effectiveActivePax).clamp(0, seatingCapacity)
+      : seatingCapacity;
+
+  /// Whether at least one seat is still free on this table.
+  bool get hasFreeSeats => remainingSeats > 0;
+
+  /// Extra guests seated beyond [seatingCapacity], if any.
+  int get overCapacityGuests =>
+      isOccupied && effectiveActivePax > seatingCapacity
+      ? effectiveActivePax - seatingCapacity
+      : 0;
+
   factory CafeTable.fromJson(Map<String, dynamic> json) => CafeTable(
     id: json['id'] as String,
     companyId: json['company_id'] as String,
