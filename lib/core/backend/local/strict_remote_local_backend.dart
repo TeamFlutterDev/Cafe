@@ -85,6 +85,24 @@ class StrictRemoteLocalBackend implements PosBackend {
   // ─── USERS & ROLES ─────────────────────────────────────────────────────────
 
   @override
+  Future<List<Map<String, dynamic>>> getRoles(String companyId) =>
+      _online(() => remote.getRoles(companyId));
+
+  @override
+  Future<Map<String, dynamic>?> getRoleByName(
+    String companyId,
+    String roleName,
+  ) => _online(() => remote.getRoleByName(companyId, roleName));
+
+  @override
+  Future<void> upsertRole(Map<String, dynamic> data) =>
+      _online(() => remote.upsertRole(data));
+
+  @override
+  Future<void> deleteRole(String roleId) =>
+      _online(() => remote.deleteRole(roleId));
+
+  @override
   Future<List<Map<String, dynamic>>> getUsersForCompany(String companyId) =>
       _online(() => remote.getUsersForCompany(companyId));
 
