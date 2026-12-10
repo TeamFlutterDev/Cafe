@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import 'counter_style.dart';
+import 'table_panel.dart' show TableSeatSummary;
 import 'tables_floor.dart' show seatedFor;
 import 'tables_style.dart';
 import 'waiter_picker_dialog.dart';
@@ -106,8 +107,10 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
       (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
     );
     final seats = widget.table.seatingCapacity;
-    final overSeats = open.isNotEmpty && openGuests > seats;
-    final freeSeats = (seats - openGuests).clamp(0, seats);
+    final seatedGuests = !widget.loading && widget.covers.isNotEmpty
+        ? openGuests
+        : (widget.table.isOccupied ? widget.table.effectiveActivePax : 0);
+    final overSeats = seatedGuests > seats && (open.isNotEmpty || widget.table.isOccupied);
     final section = widget.table.section?.trim() ?? '';
     return Material(
       color: s.surface,
@@ -143,14 +146,6 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                               background: s.brandSoft,
                               color: s.brandInk,
                             ),
-                          if (!widget.loading && !overSeats)
-                            CounterBadge(
-                              freeSeats > 0
-                                  ? '$freeSeats seat${freeSeats == 1 ? '' : 's'} free'
-                                  : 'Table full',
-                              background: freeSeats > 0 ? s.successBg : s.soft,
-                              color: freeSeats > 0 ? s.success : s.muted,
-                            ),
                         ],
                       ),
                     ),
@@ -182,6 +177,14 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                   waiterColor: widget.waiterColor,
                   canChange: widget.canChangeWaiter && !widget.busy,
                   onChange: widget.onChangeWaiter,
+                ),
+                const SizedBox(height: 10),
+                TableSeatSummary(
+                  seats: seats,
+                  seatedGuests: seatedGuests,
+                  total: widget.total,
+                  coverCount: widget.covers.length,
+                  loading: widget.loading,
                 ),
               ],
             ),

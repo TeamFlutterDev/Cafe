@@ -107,6 +107,8 @@ class _TablePanelState extends State<TablePanel> {
                                 table.section!,
                               tableSizeLabel(table),
                               '🪑 ${table.seatingCapacity} seats',
+                              if (table.isOccupied && since != null)
+                                'Seated ${seatedFor(since)}',
                             ].join(' · '),
                             style: s.text(13, color: s.mute),
                           ),
@@ -133,27 +135,12 @@ class _TablePanelState extends State<TablePanel> {
                 ],
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Row(
-                    children: [
-                      _stat(s, rupees(widget.total), 'Total'),
-                      const SizedBox(width: 8),
-                      _stat(s, '${covers.length}', 'Covers'),
-                      const SizedBox(width: 8),
-                      _stat(
-                        s,
-                        '$freeSeats',
-                        'Seats free',
-                        valueColor: freeSeats > 0 ? s.free : null,
-                      ),
-                      const SizedBox(width: 8),
-                      _stat(
-                        s,
-                        since == null || !table.isOccupied
-                            ? '–'
-                            : seatedFor(since),
-                        'Seated',
-                      ),
-                    ],
+                  child: TableSeatSummary(
+                    seats: table.seatingCapacity,
+                    seatedGuests: seatedGuests,
+                    total: widget.total,
+                    coverCount: covers.length,
+                    loading: widget.loading,
                   ),
                 ),
               ],
@@ -225,33 +212,6 @@ class _TablePanelState extends State<TablePanel> {
       ),
     );
   }
-
-  Widget _stat(
-    TablesStyle s,
-    String value,
-    String label, {
-    Color? valueColor,
-  }) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: s.soft,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: s.text(16, weight: FontWeight.w800, color: valueColor),
-          ),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: s.text(12, color: s.mute)),
-        ],
-      ),
-    ),
-  );
 
   /// Fixed-height card; the dish list opens inside it and scrolls.
   Widget _coverCard(TablesStyle s, CoverSummary c) {
@@ -483,4 +443,180 @@ class _TablePanelState extends State<TablePanel> {
       ),
     );
   }
+}
+
+/// Seat-occupancy banner and 3-card summary (Total, Covers, Seats free)
+/// shared by the right-side table drawers ([TablePanel] and [CounterTablePanel]).
+class TableSeatSummary extends StatelessWidget {
+  const TableSeatSummary({
+    super.key,
+    required this.seats,
+    required this.seatedGuests,
+    required this.total,
+    required this.coverCount,
+    this.loading = false,
+  });
+
+  final int seats;
+  final int seatedGuests;
+  final double total;
+  final int coverCount;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = TablesStyle(context);
+    final safeSeats = seats < 1 ? 1 : seats;
+    final over = seatedGuests > safeSeats;
+    final freeSeats = (safeSeats - seatedGuests).clamp(0, safeSeats);
+
+    final Color bannerBg;
+    final Color bannerBorder;
+    final Color titleColor;
+    final String bannerTitle;
+
+    if (over) {
+      bannerBg = s.dark ? const Color(0xFF3A2D10) : const Color(0xFFFEF3C7);
+      bannerBorder = s.dark ? const Color(0xFFD97706) : const Color(0xFFFCD34D);
+      titleColor = s.dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+      bannerTitle = 'Over capacity ($seatedGuests of $safeSeats seats)';
+    } else if (freeSeats > 0) {
+      bannerBg = s.dark ? const Color(0xFF142E1E) : const Color(0xFFDCFCE7);
+      bannerBorder = s.dark
+          ? const Color(0xFF22C55E).withValues(alpha: 0.35)
+          : const Color(0xFF86EFAC);
+      titleColor = s.free;
+      bannerTitle = '$freeSeats seat${freeSeats == 1 ? '' : 's'} free';
+    } else {
+      bannerBg = s.soft;
+      bannerBorder = s.line;
+      titleColor = s.ink;
+      bannerTitle = 'Table full (0 seats free)';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bannerBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: bannerBorder),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bannerTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: s.text(
+                        13.5,
+                        weight: FontWeight.w800,
+                        color: titleColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$seatedGuests seated out of $safeSeats available seats',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: s.text(12, color: s.mute),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: Wrap(
+                  spacing: 3,
+                  runSpacing: 3,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    for (var i = 0; i < safeSeats; i++)
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: i < seatedGuests
+                              ? (over
+                                    ? const Color(0xFFD97706)
+                                    : TablesStyle.brand)
+                              : s.free.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(3),
+                          border: i < seatedGuests
+                              ? null
+                              : Border.all(color: s.free, width: 1.3),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            _statCard(
+              s,
+              value: loading ? '–' : rupees(total),
+              label: 'Total',
+            ),
+            const SizedBox(width: 8),
+            _statCard(
+              s,
+              value: loading ? '–' : '$coverCount',
+              label: 'Covers',
+            ),
+            const SizedBox(width: 8),
+            _statCard(
+              s,
+              value: '$freeSeats',
+              label: 'Seats free',
+              valueColor: freeSeats > 0 ? s.free : s.ink,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _statCard(
+    TablesStyle s, {
+    required String value,
+    required String label,
+    Color? valueColor,
+  }) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: s.soft,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: s.mono(15.5, weight: FontWeight.w800, color: valueColor),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: s.text(11.5, color: s.mute),
+          ),
+        ],
+      ),
+    ),
+  );
 }
