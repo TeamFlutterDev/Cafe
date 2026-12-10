@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/backend/backend.dart';
+import '../../../core/local/onboarding_store.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/india_data.dart';
 import '../../../core/widgets/shell_menu_button.dart';
@@ -206,6 +207,11 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
       ).timeout(const Duration(seconds: 15));
       // Refresh the cached company so screens (e.g. POS image toggle) update.
       ref.invalidate(companyProvider(_company!.id));
+      unawaited(
+        OnboardingStore.markCompanyProfileCompleted(
+          _company!.id,
+        ).catchError((Object _) {}),
+      );
       if (mounted) {
         setState(() => _dirty = false);
         _showSuccess('Company details updated successfully.');

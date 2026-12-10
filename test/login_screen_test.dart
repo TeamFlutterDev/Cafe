@@ -42,6 +42,7 @@ Future<ProviderContainer> _pumpLoginScreen(
   WidgetTester tester, {
   _FakeAuthNotifier? authNotifier,
   bool? isLocalMode,
+  bool? isLocalConfigured,
   String? localServerLabel,
   Future<void> Function()? onSwitchServer,
 }) async {
@@ -61,6 +62,7 @@ Future<ProviderContainer> _pumpLoginScreen(
             themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
             home: LoginScreen(
               isLocalMode: isLocalMode,
+              isLocalConfigured: isLocalConfigured,
               localServerLabel: localServerLabel,
               onSwitchServer: onSwitchServer,
             ),
@@ -81,23 +83,22 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('Desktop (1280x800) renders editorial stage and login card', (
-    tester,
-  ) async {
-    _setViewport(tester, const Size(1280, 800));
-    await _pumpLoginScreen(tester);
+  testWidgets(
+    'Desktop (1280x800) shows Local Storage setup bar and locks sign-in until configured',
+    (tester) async {
+      _setViewport(tester, const Size(1280, 800));
+      await _pumpLoginScreen(tester, isLocalConfigured: false);
 
-    expect(find.byType(BrandIntroductionPanel), findsOneWidget);
-    expect(find.byType(MobileHeroBanner), findsNothing);
-    expect(find.text('POS • KDS • Dining'), findsOneWidget);
-    expect(find.text('Floor & Tables'), findsOneWidget);
-    expect(find.text('Kitchen Sync'), findsOneWidget);
-    expect(find.text('Instant Billing'), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
-    expect(find.text('Register your company'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.byType(BrandIntroductionPanel), findsOneWidget);
+      expect(find.byType(MobileHeroBanner), findsNothing);
+      expect(find.text('Local Storage Configuration Required'), findsOneWidget);
+      expect(find.text('Configure Local Storage'), findsOneWidget);
+      expect(find.text('Sign In (Setup Required)'), findsOneWidget);
+      // Cloud registration is temporarily commented out for Local-first setup.
+      expect(find.text('Register your company'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Short desktop viewport (1000x520) avoids orbital overflow', (
     tester,
@@ -139,12 +140,16 @@ void main() {
     expect(container.read(isDarkModeProvider), isFalse);
   });
 
-  testWidgets('Form validates empty input, toggles password, and signs in', (
+  testWidgets('Form validates empty input, toggles password, and signs in when configured', (
     tester,
   ) async {
     _setViewport(tester, const Size(1280, 800));
     final fakeAuth = _FakeAuthNotifier();
-    await _pumpLoginScreen(tester, authNotifier: fakeAuth);
+    await _pumpLoginScreen(
+      tester,
+      authNotifier: fakeAuth,
+      isLocalConfigured: true,
+    );
 
     // Empty submit triggers validation toast & does not call signIn.
     await tester.tap(find.text('Sign In'));
@@ -203,7 +208,7 @@ void main() {
     );
 
     expect(find.text('Register your company'), findsNothing);
-    expect(find.text('127.0.0.1:3306 / cafe'), findsOneWidget);
+    expect(find.text('127.0.0.1:3306 / cafe'), findsNWidgets(2));
     await tester.tap(find.text('Change server'));
     await tester.pump();
     expect(switched, isTrue);

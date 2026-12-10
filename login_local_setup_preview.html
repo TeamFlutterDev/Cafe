@@ -464,6 +464,17 @@
       border: 1px solid var(--card-border); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
     }
     .prefix-code { font-size: 20px; font-weight: 800; color: var(--brand); }
+    .db-choice-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .db-choice-card {
+      width: 100%; text-align: left; padding: 11px 13px; border-radius: 13px;
+      border: 1.5px solid var(--card-border); background: var(--input-bg); color: var(--ink);
+      font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      transition: all 0.16s ease;
+    }
+    .db-choice-card:hover { border-color: var(--brand); background: var(--brand-soft); }
+    .db-choice-card.selected { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 2px var(--brand-soft); }
+    .db-choice-meta { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+    .db-choice-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--success-soft); color: var(--success); white-space: nowrap; }
     .wizard-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
 
     .toast {
@@ -473,6 +484,905 @@
       box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; transition: all 0.22s; z-index: 200;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ====================================================================== */
+    /* PHASE 1.5: 15-SECOND FIRST-LOGIN PRODUCT PROMO                         */
+    /* ====================================================================== */
+    .promo-stage {
+      display: none;
+      position: relative; z-index: 2;
+      max-width: 1120px; margin: 18px auto 34px; padding: 0 20px;
+    }
+    .promo-stage.active { display: block; animation: modalIn 0.3s ease-out; }
+    .promo-stage.mobile-mode { max-width: 430px; padding: 0 12px; }
+    .promo-stage.mobile-mode .promo-grid { grid-template-columns: 1fr; }
+
+    .promo-shell {
+      border-radius: 30px;
+      background: var(--card-bg);
+      backdrop-filter: blur(26px);
+      border: 1.5px solid var(--card-border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .promo-progress-track { height: 5px; background: rgba(255, 255, 255, 0.08); width: 100%; }
+    .promo-progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #ff8f00, #ffd180, #ea580c, #34c759);
+      transition: width 0.25s linear;
+    }
+
+    .promo-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 14px 22px; border-bottom: 1px solid var(--card-border);
+    }
+    .promo-brand { display: flex; align-items: center; gap: 10px; }
+    .promo-pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: var(--brand-soft); color: var(--brand); border: 1px solid rgba(255, 143, 0, 0.35);
+      letter-spacing: 0.4px; text-transform: uppercase;
+    }
+    .promo-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .promo-body { padding: 24px 26px 26px; }
+    .promo-scene { display: none; }
+    .promo-scene.active { display: block; animation: sceneFade 0.36s ease-out; }
+    @keyframes sceneFade {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .promo-grid {
+      display: grid; grid-template-columns: 1.05fr 1.15fr; gap: 24px; align-items: center;
+    }
+    .promo-kicker {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      background: var(--brand-soft); color: var(--brand-gold); margin-bottom: 10px;
+    }
+    .promo-headline { font-size: 32px; line-height: 1.14; font-weight: 800; letter-spacing: -0.6px; margin-bottom: 10px; }
+    .promo-copy { font-size: 14.5px; line-height: 1.58; color: var(--ink-muted); margin-bottom: 16px; }
+    .promo-points { display: flex; flex-direction: column; gap: 8px; }
+    .promo-point {
+      display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600;
+      padding: 8px 12px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--card-border);
+    }
+
+    .promo-visual-card {
+      border-radius: 24px; padding: 18px;
+      background: radial-gradient(circle at 30% 20%, rgba(255, 143, 0, 0.14), rgba(15, 12, 11, 0.72));
+      border: 1px solid var(--card-border);
+      position: relative; overflow: hidden; min-height: 310px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    body.light .promo-visual-card {
+      background: radial-gradient(circle at 30% 20%, rgba(255, 183, 77, 0.24), rgba(255, 250, 243, 0.96));
+    }
+
+    /* Scene 1: Fast POS + Receipt Slide */
+    .promo-pos-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .promo-tile {
+      padding: 10px; border-radius: 13px; background: var(--card-solid);
+      border: 1px solid var(--card-border); font-size: 12px;
+      animation: tilePop 2.4s ease-in-out infinite;
+    }
+    .promo-tile:nth-child(2) { animation-delay: 0.4s; }
+    .promo-tile:nth-child(3) { animation-delay: 0.8s; }
+    @keyframes tilePop {
+      0%, 100% { transform: translateY(0); border-color: var(--card-border); }
+      50% { transform: translateY(-3px); border-color: var(--brand); }
+    }
+    .receipt-slip {
+      background: #fffdf7; color: #231812; border-radius: 12px; padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+      border-top: 4px dashed #ea580c;
+      animation: receiptSlide 2.8s ease-in-out infinite;
+    }
+    @keyframes receiptSlide {
+      0%, 15% { transform: translateY(8px); opacity: 0.85; }
+      45%, 85% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(8px); opacity: 0.85; }
+    }
+
+    /* Scene 2: Floor Tables + Covers + Edit Sent */
+    .floor-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .floor-mini-tile {
+      padding: 12px 10px; border-radius: 14px; border: 1.5px solid var(--card-border);
+      background: var(--card-solid); text-align: center; font-size: 12px;
+    }
+    .floor-mini-tile.free { border-color: rgba(52, 199, 89, 0.48); }
+    .floor-mini-tile.busy { border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.08); }
+    .floor-mini-tile.printed { border-color: rgba(255, 209, 128, 0.65); background: rgba(255, 149, 0, 0.14); }
+
+    /* Scene 3: Wok / Pan Tossing Food + Flames + Live Kitchen Monitor + Bell! */
+    .kitchen-stage {
+      display: grid; grid-template-columns: 1fr 1.08fr; gap: 14px; align-items: stretch;
+    }
+    @media (max-width: 680px) { .kitchen-stage { grid-template-columns: 1fr; } }
+    .wok-box {
+      border-radius: 18px; padding: 12px;
+      background: radial-gradient(circle at 50% 82%, rgba(255, 110, 0, 0.34), rgba(16, 12, 10, 0.85) 70%);
+      border: 1px solid rgba(255, 171, 0, 0.32);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; min-height: 225px; overflow: hidden;
+    }
+    .kds-card {
+      border-radius: 18px; padding: 14px;
+      background: var(--card-solid); border: 1.5px solid rgba(255, 143, 0, 0.45);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
+    }
+    .kds-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .bell-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(255, 149, 0, 0.2); border: 1px solid rgba(255, 183, 77, 0.55);
+      color: #ffd180; font-size: 11.5px; font-weight: 800;
+    }
+    .bell-ring {
+      display: inline-block; transform-origin: 50% 15%;
+      animation: bellSwing 0.55s ease-in-out infinite;
+    }
+    @keyframes bellSwing {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(22deg); }
+      40% { transform: rotate(-20deg); }
+      60% { transform: rotate(15deg); }
+      80% { transform: rotate(-12deg); }
+    }
+    .kds-ticket {
+      padding: 10px 12px; border-radius: 12px; background: var(--input-bg);
+      border-left: 4px solid var(--brand); font-size: 12.5px;
+      animation: ticketFlash 1.8s ease-in-out infinite;
+    }
+    @keyframes ticketFlash {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 143, 0, 0.0); }
+      50% { box-shadow: 0 0 0 4px rgba(255, 143, 0, 0.22); }
+    }
+
+    /* SVG Pan Toss & Fire Keyframes */
+    .pan-group {
+      transform-origin: 175px 136px;
+      animation: panToss 1.35s ease-in-out infinite;
+    }
+    @keyframes panToss {
+      0%, 100% { transform: rotate(0deg) translateY(0px); }
+      35% { transform: rotate(-11deg) translateY(-8px); }
+      55% { transform: rotate(6deg) translateY(3px); }
+    }
+    .toss-food-1 { animation: foodArc1 1.35s ease-in-out infinite; }
+    .toss-food-2 { animation: foodArc2 1.35s ease-in-out infinite; }
+    .toss-food-3 { animation: foodArc3 1.35s ease-in-out infinite; }
+    @keyframes foodArc1 {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
+      45% { transform: translate(-14px, -54px) rotate(140deg); opacity: 1; }
+      75% { transform: translate(-4px, -10px) rotate(260deg); }
+    }
+    @keyframes foodArc2 {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      48% { transform: translate(8px, -66px) rotate(-180deg); }
+      78% { transform: translate(2px, -8px) rotate(-320deg); }
+    }
+    @keyframes foodArc3 {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      52% { transform: translate(20px, -48px) rotate(160deg); }
+      80% { transform: translate(5px, -6px) rotate(290deg); }
+    }
+    .flame-outer {
+      transform-origin: 110px 176px;
+      animation: flameDance 0.48s ease-in-out infinite alternate;
+    }
+    .flame-inner {
+      transform-origin: 110px 176px;
+      animation: flameDance 0.36s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes flameDance {
+      from { transform: scaleY(0.92) scaleX(1.03) skewX(-2deg); }
+      to { transform: scaleY(1.14) scaleX(0.96) skewX(3deg); }
+    }
+
+    /* Scene 4 Bento */
+    .bento-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .bento-item {
+      padding: 13px; border-radius: 15px; background: var(--card-solid);
+      border: 1px solid var(--card-border); font-size: 12.5px;
+    }
+    .bento-item strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+    .bento-item span { color: var(--ink-muted); font-size: 12px; line-height: 1.4; display: block; }
+
+    .promo-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 14px 24px; border-top: 1px solid var(--card-border);
+      background: rgba(0, 0, 0, 0.14);
+    }
+    .scene-dots { display: flex; gap: 8px; flex-wrap: wrap; }
+    .scene-pill-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-border);
+      background: var(--input-bg); color: var(--ink-muted); font-family: inherit;
+      font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.16s;
+    }
+    .scene-pill-btn.active {
+      background: var(--brand-soft); border-color: var(--brand); color: var(--brand);
+    }
+
+    /* Option A / B Video Commercial Player */
+    .promo-mode-tabs {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 12px 22px 0;
+    }
+    .promo-mode-tab {
+      padding: 8px 14px; border-radius: 12px; border: 1px solid var(--card-border);
+      background: var(--input-bg); color: var(--ink-muted); font-family: inherit;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; transition: all 0.16s;
+    }
+    .promo-mode-tab.active {
+      background: var(--brand-soft); border-color: var(--brand); color: var(--brand);
+    }
+    .video-cinema-wrap {
+      position: relative; border-radius: 22px; overflow: hidden;
+      background: #070504; border: 1.5px solid var(--card-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      aspect-ratio: 16 / 9; max-height: 520px; width: 100%; margin: 0 auto;
+    }
+    .video-cinema-wrap video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .video-lower-third {
+      position: absolute; left: 20px; bottom: 54px; z-index: 4;
+      background: rgba(12, 9, 8, 0.80); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 183, 77, 0.38); border-left: 4px solid var(--brand);
+      border-radius: 14px; padding: 10px 16px; color: #fff;
+      pointer-events: none; transition: opacity 0.25s ease;
+    }
+    .video-lower-third small {
+      display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.7px; color: #ffd180;
+    }
+    .video-lower-third strong { font-size: 16px; font-weight: 800; }
+    .video-audio-pill {
+      position: absolute; top: 14px; right: 14px; z-index: 5;
+      padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(255, 209, 128, 0.5);
+      background: rgba(12, 9, 8, 0.78); backdrop-filter: blur(10px);
+      color: #ffd180; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .prompt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
+    @media (max-width: 780px) { .prompt-grid { grid-template-columns: 1fr; } }
+    .prompt-card {
+      padding: 14px; border-radius: 16px; background: var(--input-bg);
+      border: 1px solid var(--card-border); display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .prompt-card p { font-size: 12px; color: var(--ink-muted); line-height: 1.48; }
+
+    /* ====================================================================== */
+    /* APPLE-REVEAL 3D CINEMA PROMO (ENVATO @gerak_visual STYLE)              */
+    /* ====================================================================== */
+    .apple-stage {
+      position: relative; border-radius: 24px; overflow: hidden;
+      background-color: #FFFFFF;
+      background-image:
+        linear-gradient(to right, rgba(214, 199, 182, 0.48) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(214, 199, 182, 0.48) 1px, transparent 1px);
+      background-size: 34px 34px;
+      border: 1.5px solid #E0D5C8;
+      box-shadow: 0 24px 60px rgba(28, 25, 23, 0.14);
+      height: 540px; width: 100%;
+      perspective: 1400px;
+      color: #1C1917;
+      animation: gridDrift 16s linear infinite;
+    }
+    @keyframes gridDrift {
+      from { background-position: 0 0, 0 0; }
+      to { background-position: 34px 34px, 34px 34px; }
+    }
+    .apple-glow-bottom {
+      position: absolute; left: 50%; bottom: -130px; transform: translateX(-50%);
+      width: 82%; height: 290px; border-radius: 999px;
+      background: radial-gradient(circle, rgba(255, 143, 0, 0.18) 0%, rgba(79, 70, 229, 0.10) 48%, transparent 72%);
+      filter: blur(50px); pointer-events: none;
+    }
+    .apple-orbit-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.45;
+    }
+    .apple-scene {
+      position: absolute; inset: 0; padding: 22px 30px;
+      display: none; align-items: center; justify-content: center;
+    }
+    .apple-scene.active { display: flex; animation: appleFadeIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes appleFadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* Split Layout: Animated Colorful Text Explanation (Left or Right) + Desktop/Mobile Devices */
+    .promo-split-stage {
+      display: grid; grid-template-columns: 0.85fr 1.35fr; gap: 26px; align-items: center;
+      width: 100%; max-width: 1020px;
+    }
+    .promo-split-stage.text-right { grid-template-columns: 1.35fr 0.85fr; }
+    .promo-text-col {
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .promo-text-col.from-left { animation: slideFromLeft 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .promo-text-col.from-right { animation: slideFromRight 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes slideFromLeft {
+      from { opacity: 0; transform: translateX(-34px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes slideFromRight {
+      from { opacity: 0; transform: translateX(34px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .promo-badge-light {
+      display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+      padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: #FFF1E8; color: #EA580C; border: 1px solid #FDBA74; letter-spacing: 0.4px;
+    }
+    .promo-badge-light.indigo { background: #EEF2FF; color: #4F46E5; border-color: #C7D2FE; }
+    .promo-badge-light.green { background: #DCFCE7; color: #15803D; border-color: #86EFAC; }
+    .promo-badge-light.rose { background: #FEF2F2; color: #DC2626; border-color: #FECACA; }
+
+    .promo-exp-title {
+      font-size: 31px; font-weight: 800; line-height: 1.18; letter-spacing: -0.6px; color: #1C1917;
+    }
+    .c-orange { color: #EA580C; }
+    .c-indigo { color: #4F46E5; }
+    .c-green { color: #15803D; }
+    .c-rose { color: #DC2626; }
+    .c-amber { color: #D97706; }
+
+    .promo-exp-lines { display: flex; flex-direction: column; gap: 11px; }
+    .promo-exp-line {
+      font-size: 13.5px; line-height: 1.5; color: #57534E; font-weight: 500;
+      padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #E8E2DA; box-shadow: 0 4px 12px rgba(28, 25, 23, 0.04);
+      opacity: 0; animation: linePopIn 0.55s ease forwards;
+    }
+    .promo-exp-line:nth-child(1) { animation-delay: 0.18s; }
+    .promo-exp-line:nth-child(2) { animation-delay: 0.36s; }
+    .promo-exp-line:nth-child(3) { animation-delay: 0.54s; }
+    @keyframes linePopIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .promo-devices-col {
+      display: flex; align-items: center; justify-content: center; position: relative;
+    }
+
+    /* Realistic 3D Desktop Monitor Mockup */
+    .desktop-3d-wrap {
+      display: flex; flex-direction: column; align-items: center; flex-shrink: 0;
+      transform-style: preserve-3d; position: relative;
+    }
+    .desktop-bezel {
+      width: 410px; height: 268px; border-radius: 16px; padding: 6px;
+      background: linear-gradient(145deg, #3f434c, #181a20 50%, #32363f);
+      box-shadow: 0 24px 48px rgba(28, 25, 23, 0.28), inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+      position: relative;
+    }
+    .desktop-bezel.wide { width: 445px; height: 282px; }
+    .desktop-screen {
+      width: 100%; height: 100%; border-radius: 11px;
+      background: #F7F5F2; color: #1C1917; overflow: hidden; display: flex; flex-direction: column;
+      border: 1px solid #E0D5C8; font-size: 9px;
+    }
+    .desktop-stand-neck {
+      width: 48px; height: 18px; background: linear-gradient(180deg, #9ca3af, #d1d5db);
+      clip-path: polygon(15% 0%, 85% 0%, 100% 100%, 0% 100%);
+    }
+    .desktop-stand-base {
+      width: 118px; height: 6px; border-radius: 999px;
+      background: linear-gradient(90deg, #9ca3af, #e5e7eb, #9ca3af);
+      box-shadow: 0 8px 18px rgba(28, 25, 23, 0.22);
+    }
+
+    /* Exact Light-Theme RasaBhojan UI Primitives Inside 3D Screens */
+    .rb-app-layout { display: grid; grid-template-columns: 78px 1fr; flex: 1; min-height: 0; }
+    .rb-side {
+      background: #FFFFFF; border-right: 1px solid #E8E2DA; padding: 6px 5px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .rb-side-brand {
+      font-weight: 800; font-size: 8.5px; color: #1C1917; padding: 3px 4px 5px;
+      border-bottom: 1px solid #E8E2DA; margin-bottom: 2px;
+    }
+    .rb-side-brand span { color: #EA580C; }
+    .rb-side-item {
+      padding: 4px 5px; border-radius: 6px; font-size: 7.5px; font-weight: 600; color: #78716C;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rb-side-item.active { background: #FFF1E8; color: #EA580C; font-weight: 800; }
+    .rb-main { display: flex; flex-direction: column; min-width: 0; background: #F7F5F2; position: relative; }
+
+    .rb-shell-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 9px; background: #FFFFFF; border-bottom: 1px solid #E8E2DA;
+      font-size: 9px; font-weight: 700; color: #1C1917;
+    }
+    .rb-timing-bar {
+      display: flex; gap: 4px; padding: 4px 9px; background: #FFFFFF;
+      border-bottom: 1px solid #E8E2DA; align-items: center;
+    }
+    .rb-chip {
+      padding: 2px 6px; border-radius: 999px; font-size: 7.5px; font-weight: 700;
+      background: #F1EDE8; color: #78716C; border: 1px solid #E8E2DA;
+    }
+    .rb-chip.on { background: #FFF1E8; color: #EA580C; border-color: #FDBA74; }
+    .rb-pos-split { display: grid; grid-template-columns: 1.45fr 1fr; flex: 1; min-height: 0; }
+    .rb-pos-grid {
+      padding: 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-content: start;
+    }
+    .rb-item-card {
+      border-radius: 8px; padding: 5px; background: #FFFFFF; border: 1px solid #E8E2DA;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 3px;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .rb-item-thumb {
+      height: 22px; border-radius: 5px; background: #FFF8F0; border: 1px solid #F1EDE8;
+      display: grid; place-items: center; font-size: 12px;
+    }
+    .rb-item-card strong { font-size: 8px; color: #1C1917; }
+    .rb-item-card span { font-size: 8px; color: #EA580C; font-weight: 800; }
+    .rb-cart {
+      background: #FFFFFF; border-left: 1px solid #E8E2DA;
+      padding: 6px 7px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .rb-cart-line { display: flex; justify-content: space-between; font-size: 8px; color: #1C1917; padding: 3px 0; border-bottom: 1px dashed #E8E2DA; }
+    .rb-settle-btn {
+      padding: 5px; border-radius: 7px; text-align: center; font-weight: 800; font-size: 8.5px; color: #fff;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+    }
+
+    /* Tables & KOT Floor Mini Light UI */
+    .rb-floor-grid { padding: 7px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; flex: 1; align-content: start; }
+    .rb-table-tile {
+      border-radius: 8px; padding: 6px; background: #FFFFFF; border: 1px solid #E8E2DA;
+      display: flex; flex-direction: column; gap: 2px; color: #1C1917;
+    }
+    .rb-table-tile.free { border-color: #86EFAC; background: #F0FDF4; }
+    .rb-table-tile.busy { border-color: #FCA5A5; background: #FEF2F2; }
+    .rb-table-tile.printed { border-color: #FCD34D; background: #FFFBEB; }
+
+    /* Kitchen Monitor Mini Light UI */
+    .rb-kds-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 7px; flex: 1; }
+    .rb-kds-col { background: #FFFFFF; border-radius: 8px; padding: 5px; border: 1px solid #E8E2DA; display: flex; flex-direction: column; gap: 4px; }
+    .rb-kds-kot { padding: 5px 6px; border-radius: 6px; background: #FFF8F0; border: 1px solid #F1EDE8; border-left: 3px solid #EA580C; font-size: 8px; color: #1C1917; }
+    .rb-kds-kot.cancel { border-left-color: #DC2626; background: #FEF2F2; border-color: #FECACA; }
+    .rb-kds-kot.ready { border-left-color: #15803D; background: #DCFCE7; border-color: #BBF7D0; }
+
+    /* Reports Mini Light UI — Real Column & Row Data Table */
+    .rb-rep-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 6px 8px 4px; }
+    .rb-rep-stat { padding: 5px 6px; border-radius: 7px; background: #FFFFFF; border: 1px solid #E8E2DA; }
+    .rb-rep-stat small { font-size: 7px; color: #78716C; display: block; }
+    .rb-rep-stat strong { font-size: 9.5px; color: #EA580C; }
+    .rb-rep-table-wrap { padding: 4px 8px 6px; flex: 1; display: flex; flex-direction: column; }
+    .rb-rep-table {
+      width: 100%; border-collapse: separate; border-spacing: 0 4px;
+      background: #FFFFFF; border: 1px solid #E8E2DA; border-radius: 8px; padding: 4px 6px;
+    }
+    .rb-rep-table th {
+      text-align: left; font-size: 7.2px; color: #78716C; text-transform: uppercase;
+      padding: 4px 6px; border-bottom: 1px solid #E8E2DA; letter-spacing: 0.3px;
+    }
+    .rb-rep-table td {
+      font-size: 8px; color: #1C1917; padding: 5px 6px; border-bottom: 1px solid #F1EDE8;
+    }
+    .rb-rep-table tr:last-child td { border-bottom: none; }
+    .rb-bar-track { width: 52px; height: 6px; border-radius: 999px; background: #E8E2DA; overflow: hidden; display: inline-block; vertical-align: middle; }
+    .rb-bar-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #EA580C, #15803D); }
+    .apple-scene.active .rb-bar-fill { animation: rbBarGrow 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; }
+    @keyframes rbBarGrow {
+      from { width: 0%; }
+      to { width: var(--w, 75%); }
+    }
+
+    /* Interactive Promo Animations: Click Ripple, Bill Print Outside, Table Order Dialog */
+    .click-target { position: relative; }
+    .tap-ripple {
+      position: absolute; right: 12px; top: 50%; width: 16px; height: 16px;
+      border-radius: 999px; pointer-events: none; z-index: 8; opacity: 0;
+      border: 2px solid #EA580C; background: rgba(234, 88, 12, 0.24);
+      transform: translate(50%, -50%) scale(0.4);
+    }
+    .tap-finger {
+      position: absolute; right: 6px; top: 58%; font-size: 13px; line-height: 1;
+      pointer-events: none; z-index: 9; opacity: 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.28));
+    }
+    .apple-scene.active .tap-ripple.loop-print { animation: tapRippleLoop 2.5s ease-out infinite; }
+    .apple-scene.active .tap-finger.loop-print { animation: tapFingerLoop 2.5s ease-in-out infinite; }
+    .apple-scene.active .btn-click-anim { animation: btnPressLoop 2.5s ease-in-out infinite; }
+    @keyframes tapRippleLoop {
+      0%, 10% { opacity: 0; transform: translate(50%, -50%) scale(0.4); }
+      14% { opacity: 1; transform: translate(50%, -50%) scale(1.1); }
+      22% { opacity: 0; transform: translate(50%, -50%) scale(2.1); }
+      100% { opacity: 0; transform: translate(50%, -50%) scale(2.1); }
+    }
+    @keyframes tapFingerLoop {
+      0%, 6% { opacity: 0; transform: translate(6px, 6px) scale(1); }
+      12% { opacity: 1; transform: translate(0, 0) scale(0.86); }
+      20% { opacity: 1; transform: translate(0, 0) scale(1); }
+      28%, 100% { opacity: 0; transform: translate(4px, 5px) scale(1); }
+    }
+    @keyframes btnPressLoop {
+      0%, 11% { transform: scale(1); }
+      15% { transform: scale(0.92); filter: brightness(1.08); }
+      21%, 100% { transform: scale(1); filter: none; }
+    }
+
+    /* External Thermal 80mm Printer + Bill Printing Outside (Desktop & Mobile) */
+    .thermal-printer-ext {
+      position: absolute; z-index: 10; width: 108px; display: flex; flex-direction: column; align-items: center;
+      pointer-events: none;
+    }
+    .thermal-printer-ext.desktop-printer { bottom: -66px; right: 86px; }
+    .thermal-printer-ext.mobile-printer { bottom: -64px; left: 50%; transform: translateX(-50%); }
+    .printer-mouth {
+      width: 100%; height: 15px; border-radius: 7px 7px 4px 4px;
+      background: linear-gradient(180deg, #334155, #0F172A);
+      border: 1px solid #475569; box-shadow: 0 5px 12px rgba(15, 23, 42, 0.35);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 7px;
+      position: relative; z-index: 2;
+    }
+    .printer-mouth span { font-size: 6.5px; font-weight: 800; color: #E2E8F0; letter-spacing: 0.4px; text-transform: uppercase; }
+    .printer-led { width: 5px; height: 5px; border-radius: 999px; background: #22C55E; box-shadow: 0 0 6px #22C55E; }
+    .printer-slot-mask {
+      width: 88px; overflow: hidden; margin-top: -2px; position: relative; z-index: 1;
+    }
+    .printed-bill-slip {
+      background: #FFFFFF; color: #1C1917; border: 1px solid #D6D3D1; border-top: none;
+      border-radius: 0 0 4px 4px; padding: 5px 6px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 6.4px; line-height: 1.32;
+      box-shadow: 0 10px 20px rgba(28, 25, 23, 0.20);
+      background-image: linear-gradient(180deg, #F5F5F4 0%, #FFFFFF 14%);
+      transform: translateY(-105%); opacity: 0;
+    }
+    .printed-bill-slip::after {
+      content: ""; display: block; height: 4px; margin: 4px -6px -6px;
+      background: radial-gradient(circle at 4px 4px, transparent 3px, #E7E5E4 3.5px);
+      background-size: 8px 4px; opacity: 0.7;
+    }
+    .apple-scene.active .printed-bill-slip { animation: billSlideOutLoop 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    @keyframes billSlideOutLoop {
+      0%, 16% { transform: translateY(-105%); opacity: 0; }
+      22% { opacity: 1; }
+      44%, 90% { transform: translateY(0%); opacity: 1; }
+      98%, 100% { transform: translateY(-105%); opacity: 0; }
+    }
+
+    /* Scene 2: Table Click -> Order Dialog Popup Animation (Desktop & Mobile) */
+    .apple-scene.active .t2-click-target { animation: t2PulseClick 2.5s ease-in-out infinite; position: relative; }
+    @keyframes t2PulseClick {
+      0%, 10% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0); transform: scale(1); }
+      15% { box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.45); transform: scale(0.95); }
+      22%, 100% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0); transform: scale(1); }
+    }
+    .rb-dialog-backdrop, .mob-dialog-backdrop {
+      position: absolute; inset: 0; background: rgba(28, 25, 23, 0.34);
+      backdrop-filter: blur(1.5px); z-index: 12;
+      display: flex; align-items: center; justify-content: center; padding: 8px;
+      opacity: 0; pointer-events: none;
+    }
+    .apple-scene.active .rb-dialog-backdrop,
+    .apple-scene.active .mob-dialog-backdrop {
+      animation: dialogBackdropLoop 2.5s ease-in-out infinite;
+    }
+    @keyframes dialogBackdropLoop {
+      0%, 18% { opacity: 0; }
+      25%, 91% { opacity: 1; }
+      97%, 100% { opacity: 0; }
+    }
+    .rb-order-dialog, .mob-order-dialog {
+      width: 100%; max-width: 245px; background: #FFFFFF; border: 1.5px solid #FDBA74;
+      border-radius: 10px; box-shadow: 0 14px 30px rgba(28, 25, 23, 0.25);
+      overflow: hidden; transform: scale(0.86) translateY(8px);
+    }
+    .mob-order-dialog { max-width: 100%; border-radius: 11px; }
+    .apple-scene.active .rb-order-dialog,
+    .apple-scene.active .mob-order-dialog {
+      animation: dialogPopLoop 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes dialogPopLoop {
+      0%, 18% { transform: scale(0.86) translateY(8px); }
+      27%, 91% { transform: scale(1) translateY(0); }
+      97%, 100% { transform: scale(0.86) translateY(8px); }
+    }
+    .dlg-head {
+      padding: 5px 8px; background: #FFF8F0; border-bottom: 1px solid #FDBA74;
+      display: flex; justify-content: space-between; align-items: center; font-size: 8px; font-weight: 800; color: #9A3412;
+    }
+    .dlg-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    .dlg-add-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 6px; border-radius: 6px; background: #F7F5F2; border: 1px solid #E8E2DA; font-size: 7.5px; color: #1C1917;
+    }
+    .dlg-add-badge { font-size: 6.8px; font-weight: 800; padding: 1px 5px; border-radius: 999px; background: #FFF1E8; color: #EA580C; }
+    .apple-scene.active .dlg-row-1 { animation: dlgItemAdd1 2.5s ease infinite; }
+    .apple-scene.active .dlg-row-2 { animation: dlgItemAdd2 2.5s ease infinite; }
+    @keyframes dlgItemAdd1 {
+      0%, 33% { background: #F7F5F2; border-color: #E8E2DA; }
+      38%, 92% { background: #ECFDF5; border-color: #86EFAC; }
+      100% { background: #F7F5F2; border-color: #E8E2DA; }
+    }
+    @keyframes dlgItemAdd2 {
+      0%, 48% { background: #F7F5F2; border-color: #E8E2DA; }
+      53%, 92% { background: #ECFDF5; border-color: #86EFAC; }
+      100% { background: #F7F5F2; border-color: #E8E2DA; }
+    }
+    .dlg-foot {
+      padding: 5px 8px; border-top: 1px solid #E8E2DA; background: #FFFFFF;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 7.8px;
+    }
+    .apple-scene.active .kot-send-btn { animation: kotBtnSendLoop 2.5s ease-in-out infinite; }
+    @keyframes kotBtnSendLoop {
+      0%, 64% { background: linear-gradient(135deg, #FF8F00, #EA580C); transform: scale(1); }
+      69% { transform: scale(0.92); }
+      74%, 92% { background: #15803D; transform: scale(1); }
+      100% { background: linear-gradient(135deg, #FF8F00, #EA580C); transform: scale(1); }
+    }
+
+    /* Scene 0: Rich Light Command Reveal Animations */
+    .reveal-hero-head {
+      padding: 8px 10px; background: linear-gradient(135deg, #FFF8F0 0%, #FFFFFF 70%);
+      border-bottom: 1px solid #E8E2DA; display: flex; align-items: center; justify-content: space-between;
+    }
+    .reveal-brand-pill { display: flex; align-items: center; gap: 6px; }
+    .reveal-crest {
+      width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 13px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C); box-shadow: 0 4px 10px rgba(234,88,12,0.28);
+    }
+    .reveal-status-dot {
+      font-size: 7.2px; font-weight: 800; color: #15803D; background: #DCFCE7;
+      border: 1px solid #86EFAC; padding: 2px 6px; border-radius: 999px;
+      animation: glowBadgePulse 1.8s ease-in-out infinite;
+    }
+    @keyframes glowBadgePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(21,128,61,0.25); }
+      50% { box-shadow: 0 0 0 4px rgba(21,128,61,0); }
+    }
+    .reveal-grid-4 {
+      padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; align-content: center;
+    }
+    .reveal-mod-card {
+      background: #FFFFFF; border: 1px solid #E8E2DA; border-radius: 8px; padding: 6px 7px;
+      display: flex; align-items: flex-start; gap: 6px; box-shadow: 0 2px 6px rgba(28,25,23,0.04);
+      opacity: 0; transform: translateY(10px) scale(0.94);
+    }
+    .apple-scene.active .reveal-mod-card { animation: revealPopCard 0.42s cubic-bezier(0.22,1,0.36,1) forwards; }
+    .apple-scene.active .reveal-mod-card:nth-child(1) { animation-delay: 0.08s; }
+    .apple-scene.active .reveal-mod-card:nth-child(2) { animation-delay: 0.16s; }
+    .apple-scene.active .reveal-mod-card:nth-child(3) { animation-delay: 0.24s; }
+    .apple-scene.active .reveal-mod-card:nth-child(4) { animation-delay: 0.32s; }
+    @keyframes revealPopCard {
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .reveal-mod-ico {
+      width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
+      font-size: 11px; flex-shrink: 0; background: #FFF8F0; border: 1px solid #FDBA74;
+    }
+    .reveal-mod-card strong { font-size: 8.2px; display: block; color: #1C1917; }
+    .reveal-mod-card span { font-size: 7px; color: #78716C; display: block; margin-top: 1px; }
+    .reveal-mesh-bar {
+      padding: 5px 10px; background: #FFFFFF; border-top: 1px solid #E8E2DA;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 7.2px; font-weight: 700; color: #57534E;
+    }
+    .reveal-mesh-line {
+      flex: 1; height: 3px; border-radius: 999px; background: #F1EDE8; position: relative; overflow: hidden;
+    }
+    .reveal-mesh-pulse {
+      position: absolute; top: 0; left: -30%; width: 32%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #EA580C, #15803D, transparent);
+    }
+    .apple-scene.active .reveal-mesh-pulse { animation: meshDotTravel 1.8s linear infinite; }
+    @keyframes meshDotTravel {
+      from { left: -32%; }
+      to { left: 105%; }
+    }
+    .mob-reveal-tile {
+      background: #FFFFFF; border: 1px solid #E8E2DA; border-radius: 8px; padding: 6px;
+      display: flex; flex-direction: column; gap: 2px; opacity: 0; transform: translateY(8px);
+    }
+    .apple-scene.active .mob-reveal-tile { animation: revealPopCard 0.4s cubic-bezier(0.22,1,0.36,1) forwards; }
+    .apple-scene.active .mob-reveal-tile:nth-child(1) { animation-delay: 0.10s; }
+    .apple-scene.active .mob-reveal-tile:nth-child(2) { animation-delay: 0.18s; }
+    .apple-scene.active .mob-reveal-tile:nth-child(3) { animation-delay: 0.26s; }
+    .apple-scene.active .mob-reveal-tile:nth-child(4) { animation-delay: 0.34s; }
+
+    /* Realistic 3D Titanium Phone Mockup — RICH MOBILE LIGHT UI */
+    .iphone-3d {
+      width: 176px; height: 344px; border-radius: 32px; padding: 7px;
+      background: linear-gradient(145deg, #4b4f58, #1c1e24 45%, #3b3f48);
+      box-shadow: 0 24px 50px rgba(28, 25, 23, 0.30), inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+      position: relative; flex-shrink: 0; transform-style: preserve-3d;
+    }
+    .iphone-3d.sm { width: 158px; height: 312px; border-radius: 28px; padding: 6px; }
+    .iphone-overlap { margin-left: -44px; margin-top: 38px; z-index: 4; }
+    .iphone-screen {
+      width: 100%; height: 100%; border-radius: 25px;
+      background: #F7F5F2; color: #1C1917;
+      overflow: hidden; position: relative; padding: 20px 0 0;
+      display: flex; flex-direction: column;
+      border: 1px solid #E0D5C8;
+    }
+    .iphone-3d.sm .iphone-screen { border-radius: 22px; padding: 18px 0 0; }
+    .dynamic-island {
+      position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+      width: 48px; height: 11px; border-radius: 999px; background: #111; z-index: 3;
+    }
+    .mob-appbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 8px; background: #FFFFFF; border-bottom: 1px solid #E8E2DA;
+      font-size: 8px; font-weight: 800; color: #1C1917;
+    }
+    .mob-pills { display: flex; gap: 3px; padding: 4px 7px; background: #FFFFFF; border-bottom: 1px solid #E8E2DA; overflow: hidden; }
+    .mob-body { flex: 1; padding: 6px 7px; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+    .mob-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .mob-card {
+      background: #FFFFFF; border: 1px solid #E8E2DA; border-radius: 7px; padding: 5px;
+      font-size: 7.5px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .mob-card strong { font-size: 7.8px; color: #1C1917; }
+    .mob-sticky-bar {
+      padding: 6px 8px; background: #FFFFFF; border-top: 1px solid #E8E2DA;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+
+    .apple-title {
+      font-size: 34px; font-weight: 800; letter-spacing: -0.9px; line-height: 1.12; color: #1C1917;
+    }
+    .apple-title em { font-style: italic; font-weight: 600; color: #EA580C; }
+    .apple-sub { font-size: 14.5px; color: #57534E; margin-top: 8px; font-weight: 500; }
+
+    /* Scene motions */
+    .apple-s0-wrap { display: flex; align-items: center; gap: 36px; max-width: 920px; width: 100%; justify-content: center; }
+    .desktop-closeup {
+      transform: rotateY(16deg) rotateX(6deg) rotateZ(-3deg);
+      animation: floatDesktopCloseup 4s ease-in-out infinite alternate;
+    }
+    @keyframes floatDesktopCloseup {
+      from { transform: rotateY(18deg) rotateX(7deg) rotateZ(-3deg) translateY(6px); }
+      to { transform: rotateY(10deg) rotateX(3deg) rotateZ(-1deg) translateY(-6px); }
+    }
+    .phone-overlap-s0 {
+      margin-left: -62px; margin-top: 60px; z-index: 3;
+      transform: rotateY(-18deg) rotateZ(6deg);
+      animation: floatCloseup 3.6s ease-in-out infinite alternate;
+    }
+    @keyframes floatCloseup {
+      from { transform: rotateY(-20deg) rotateZ(7deg) translateY(8px); }
+      to { transform: rotateY(-12deg) rotateZ(3deg) translateY(-8px); }
+    }
+    .ios-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .ios-app {
+      aspect-ratio: 1; border-radius: 11px; background: rgba(255,255,255,0.09);
+      display: grid; place-items: center; font-size: 16px;
+    }
+    .ios-app.hero-icon {
+      background: linear-gradient(135deg, #ff8f00, #7c3aed);
+      box-shadow: 0 0 22px rgba(255, 143, 0, 0.75);
+      animation: iconPulse 1.6s ease-in-out infinite;
+    }
+    @keyframes iconPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+    }
+    .type-reveal {
+      display: inline-block; overflow: hidden; white-space: nowrap;
+      border-right: 2px solid #818cf8;
+      animation: typingReveal 1.6s steps(10, end) forwards, blinkCaret 0.7s step-end infinite;
+    }
+    @keyframes typingReveal { from { width: 0; } to { width: 100%; } }
+    @keyframes blinkCaret { 50% { border-color: transparent; } }
+
+    .desktop-tilt-left {
+      transform: rotateY(14deg) rotateX(4deg) rotateZ(-2deg);
+      animation: driftDesktopLeft 3.5s ease-in-out infinite alternate;
+    }
+    @keyframes driftDesktopLeft {
+      from { transform: rotateY(16deg) rotateX(5deg) rotateZ(-2.5deg) translateY(6px); }
+      to { transform: rotateY(9deg) rotateX(2deg) rotateZ(-1deg) translateY(-6px); }
+    }
+    .phone-tilt-right {
+      transform: rotateY(-20deg) rotateZ(9deg);
+      animation: driftRight 3.5s ease-in-out infinite alternate;
+    }
+    @keyframes driftRight {
+      from { transform: rotateY(-22deg) rotateZ(10deg) translateY(-8px); }
+      to { transform: rotateY(-14deg) rotateZ(5deg) translateY(8px); }
+    }
+
+    .apple-s3-wrap { display: flex; flex-direction: column; align-items: center; text-align: center; height: 100%; justify-content: flex-start; padding-top: 8px; width: 100%; }
+    .desktop-rise {
+      margin-top: 14px; display: flex; align-items: flex-end; justify-content: center;
+      animation: riseFromBottom 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes riseFromBottom {
+      from { transform: translateY(180px) scale(0.95); opacity: 0; }
+      to { transform: translateY(4px) scale(1); opacity: 1; }
+    }
+
+    /* Scene 4: 3D Tilted Desktop + Mobile Wall Montage */
+    .phone-wall-stage {
+      display: grid; grid-template-columns: repeat(4, 175px); gap: 14px;
+      transform: rotateX(34deg) rotateZ(-18deg) scale(1.02);
+      animation: wallGlide 4s ease-in-out infinite alternate;
+    }
+    @keyframes wallGlide {
+      from { transform: rotateX(36deg) rotateZ(-20deg) translate(-18px, 14px) scale(1.00); }
+      to { transform: rotateX(30deg) rotateZ(-14deg) translate(18px, -14px) scale(1.06); }
+    }
+    .wall-card {
+      height: 155px; border-radius: 18px; padding: 13px;
+      background: linear-gradient(155deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.16);
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .wall-card strong { font-size: 13.5px; color: #fff; }
+    .wall-card span { font-size: 10.5px; color: #a5b4fc; }
+
+    .mini-ui-chip {
+      padding: 5px 7px; border-radius: 8px; background: #FFFFFF;
+      border: 1px solid #E8E2DA; font-size: 9px; color: #1C1917; font-weight: 600;
+    }
+
+    .promo-stage.mobile-mode { max-width: 430px; padding: 0 10px; margin: 12px auto 24px; }
+    .promo-stage.mobile-mode .promo-topbar { padding: 12px 14px; }
+    .promo-stage.mobile-mode .promo-mode-tabs { padding: 10px 14px 0; gap: 6px; }
+    .promo-stage.mobile-mode .promo-mode-tab { width: 100%; text-align: left; font-size: 11.5px; padding: 7px 10px; }
+    .promo-stage.mobile-mode .promo-body { padding: 14px; }
+    .promo-stage.mobile-mode .promo-footer { padding: 12px 14px; }
+    .promo-stage.mobile-mode .promo-split-stage,
+    .promo-stage.mobile-mode .promo-split-stage.text-right {
+      grid-template-columns: 1fr; gap: 14px;
+    }
+    .promo-stage.mobile-mode .promo-text-col { order: 1; gap: 8px; }
+    .promo-stage.mobile-mode .promo-devices-col { order: 2; }
+    .promo-stage.mobile-mode .apple-stage { height: auto; min-height: 0; }
+    .promo-stage.mobile-mode .apple-scene.active { position: relative; padding: 16px 14px 72px; }
+    .promo-stage.mobile-mode .desktop-3d-wrap { display: none; }
+    .promo-stage.mobile-mode .iphone-overlap { margin-left: 0; margin-top: 0; }
+    .promo-stage.mobile-mode .iphone-3d,
+    .promo-stage.mobile-mode .iphone-3d.sm {
+      width: 224px !important; height: 390px !important; border-radius: 32px;
+      transform: none !important; animation: none !important; margin: 0 auto;
+    }
+    .promo-stage.mobile-mode .promo-exp-title { font-size: 22px; }
+    .promo-stage.mobile-mode .promo-exp-lines { gap: 7px; }
+    .promo-stage.mobile-mode .promo-exp-line { font-size: 12px; padding: 7px 10px; }
+    .promo-stage.mobile-mode .apple-title { font-size: 26px; }
+
+    /* Mobile-mode fixes for Login & Workspace too */
+    .stage-wrap.mobile-mode .flow-roadmap { font-size: 10.5px; padding: 8px 10px; gap: 5px; }
+    .stage-wrap.mobile-mode .top-setup-banner { padding: 12px 14px; border-radius: 16px; }
+    .stage-wrap.mobile-mode .card-body { padding: 20px 18px; }
+    .app-shell.mobile-mode .onboarding-banner { margin: 12px 12px 0; padding: 14px; border-radius: 16px; }
+    .app-shell.mobile-mode .ob-progress-wrap { text-align: left; width: 100%; }
+    .app-shell.mobile-mode .progress-track { margin-left: 0; width: 100%; }
+    .app-shell.mobile-mode .workspace-content { padding: 14px 12px 26px; }
+    .app-shell.mobile-mode .grid-2 { grid-template-columns: 1fr; }
+
+    @media (max-width: 820px) {
+      .promo-topbar, .promo-footer { padding: 12px 14px; }
+      .promo-body { padding: 14px; }
+      .promo-mode-tabs { padding: 10px 14px 0; }
+      .promo-mode-tab { width: 100%; text-align: left; font-size: 12px; }
+      .apple-stage { height: auto; min-height: 0; }
+      .apple-scene.active { position: relative; padding: 18px 14px 72px; }
+      .promo-split-stage, .promo-split-stage.text-right { grid-template-columns: 1fr; gap: 16px; }
+      .promo-text-col { order: 1; }
+      .promo-devices-col { order: 2; }
+      .desktop-3d-wrap { display: none; }
+      .iphone-overlap { margin-left: 0; margin-top: 0; }
+      .iphone-3d, .iphone-3d.sm {
+        width: 224px !important; height: 390px !important; border-radius: 32px;
+        transform: none !important; animation: none !important; margin: 0 auto;
+      }
+      .promo-exp-title { font-size: 23px; }
+      .onboarding-banner { margin: 12px 12px 0; padding: 14px; }
+      .ob-progress-wrap { text-align: left; width: 100%; }
+      .progress-track { margin-left: 0; width: 100%; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
 
     @media (max-width: 860px) {
       .desktop-grid { grid-template-columns: 1fr; }
@@ -496,7 +1406,8 @@
       <select class="mini-select" id="scenarioSelect" onchange="changeScenario()">
         <option value="blank_mysql">Scenario 1A: Brand-New PC (MySQL Installed, DB Not Created Yet → Error 1049 → Create DB &amp; Tables)</option>
         <option value="empty_db">Scenario 1B: Empty DB Exists (0 Tables → Install Tables → Minimal Company/Admin)</option>
-        <option value="existing">Scenario 2: Existing Server (2nd Counter / Reuse Existing Restaurant)</option>
+        <option value="existing">Scenario 2: Existing Server (1 Restaurant Auto-Detected — No DB Name Needed)</option>
+        <option value="multi_db">Scenario 3: Multiple DBs in MySQL (2 Restaurants + Unrelated DBs → Pick or Create New)</option>
       </select>
     </div>
     <div class="preview-actions">
@@ -504,8 +1415,9 @@
       <button class="mini-btn" id="btnMobile" onclick="setViewport('mobile')">Mobile</button>
       <button class="mini-btn" id="btnTheme" onclick="toggleTheme()">Light Mode</button>
       <button class="mini-btn" onclick="jumpToLogin()">1. Login Page</button>
-      <button class="mini-btn" onclick="jumpToWorkspace(true)">2. Post-Login (New Client)</button>
-      <button class="mini-btn" onclick="jumpToWorkspace(false)">3. Post-Login (Existing Cafe)</button>
+      <button class="mini-btn" onclick="jumpToPromo()">2. 15s Product Promo</button>
+      <button class="mini-btn" onclick="jumpToWorkspace(true)">3. Post-Login (New Client)</button>
+      <button class="mini-btn" onclick="jumpToWorkspace(false)">4. Post-Login (Existing Cafe)</button>
       <button class="mini-btn" onclick="resetAll()">Reset</button>
     </div>
   </div>
@@ -577,10 +1489,11 @@
             <div class="step-num" id="step2Badge">2</div>
             <div>
               <strong>Top Bar &rarr; Connect MySQL &rarr; Create DB / Install Tables</strong>
-              <span>Enter MySQL IP/User/Pass &rarr; Click <em>Test Connection</em>:<br>
+              <span>Enter MySQL IP/Port/User/Pass &rarr; App queries <code>information_schema</code>:<br>
               &bull; <b>No DB yet (Error 1049):</b> 1-click <em>"Create Database &amp; Install Tables"</em><br>
-              &bull; <b>Empty DB (0 tables):</b> 1-click <em>"Install Tables"</em><br>
-              &bull; <b>Existing cafe:</b> <em>"Use This Restaurant"</em> (preserves previous flow!)</span>
+              &bull; <b>Empty DB (0 tables):</b> Pick empty DB &rarr; 1-click <em>"Install Tables"</em><br>
+              &bull; <b>1 Existing cafe:</b> Auto-selected! (unrelated DBs ignored)<br>
+              &bull; <b>Multiple cafes on server:</b> Shows picker list (or <em>+ Create New DB</em>)</span>
             </div>
           </div>
           <div class="step-item">
@@ -595,6 +1508,13 @@
             <div>
               <strong>After Login: Marketing Onboarding Banner (New Cafes Only)</strong>
               <span>Guides new clients step-by-step to fill Company Master &rarr; Menu Items &rarr; Tables &rarr; Staff/Printer. Existing cafes never see it.</span>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num" id="step5Badge">5</div>
+            <div>
+              <strong>After Logout &amp; Next Login: Setup Never Repeats!</strong>
+              <span>Logout only clears the user session — Local Storage config stays saved on this device. Next login opens directly with an unlocked form; if items &amp; company are done, the onboarding banner also disappears.</span>
             </div>
           </div>
         </div>
@@ -619,6 +1539,14 @@
             <div class="ready-hint" id="readyHint">
               <span>&#9989;</span>
               <span id="readyHintText">Setup complete! Sign in below to enter your workspace.</span>
+            </div>
+
+            <div id="afterLogoutQuickFill" style="display:none; margin-bottom:12px; padding:9px 11px; border-radius:12px; background:var(--info-soft); border:1px solid rgba(56,189,248,0.28); font-size:12px;">
+              <div style="margin-bottom:6px;"><strong>After Logout Demo:</strong> Local Storage config stays saved — initial setup will <b>not</b> show again. Try signing back in as:</div>
+              <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                <button type="button" class="mini-btn" style="color:var(--ink); border-color:var(--card-border);" onclick="fillLoginRole('admin')">Admin (${'admin'})</button>
+                <button type="button" class="mini-btn" style="color:var(--ink); border-color:var(--card-border);" onclick="fillLoginRole('cashier')">Cashier (ananya)</button>
+              </div>
             </div>
 
             <div class="form-area locked" id="formArea">
@@ -652,6 +1580,740 @@
       </section>
     </div>
   </main>
+
+  <!-- ====================================================================== -->
+  <!-- PHASE 1.5: 15-SECOND FIRST-LOGIN PRODUCT PROMO (WITH SKIP & BELL!)     -->
+  <!-- ====================================================================== -->
+  <section class="promo-stage" id="phasePromo">
+    <div class="promo-shell">
+      <div class="promo-progress-track">
+        <div class="promo-progress-fill" id="promoProgressFill"></div>
+      </div>
+
+      <div class="promo-topbar">
+        <div class="promo-brand">
+          <div class="crest" style="width:38px; height:38px; font-size:18px; border-radius:11px;">&#127835;</div>
+          <div>
+            <div style="font-weight:800; font-size:15px;">RasaBhojan POS &bull; Commercial Promo Preview</div>
+            <div style="font-size:12px; color:var(--ink-muted);" id="promoTimerLabel">Compare Option A (Generated Video) vs Option B (Live-Action Veo/Runway)</div>
+          </div>
+          <span class="promo-pill">Plays Once on First Setup</span>
+        </div>
+
+        <div class="promo-controls">
+          <button class="btn-primary" style="padding:8px 16px; font-size:12.5px;" onclick="finishPromoToWorkspace()">Skip Promo &rarr; Setup Guide</button>
+        </div>
+      </div>
+
+      <!-- OPTION A / B / APPLE-REVEAL COMPARISON TABS -->
+      <div class="promo-mode-tabs">
+        <button type="button" class="promo-mode-tab active" id="tabPromoApple" onclick="switchPromoMode('apple')">
+          &#10024; Light-UI Desktop &amp; Mobile 15s Promo (Live Actions + Ding-Dong Bell)
+        </button>
+        <button type="button" class="promo-mode-tab" id="tabPromoOptA" onclick="switchPromoMode('video')">
+          &#127916; Option A: Generated Human Commercial (15s MP4)
+        </button>
+        <button type="button" class="promo-mode-tab" id="tabPromoOptB" onclick="switchPromoMode('live_prompts')">
+          &#127909; Option B: Live-Action Veo/Runway Prompts + Custom MP4
+        </button>
+      </div>
+
+      <!-- NEW DEFAULT PANEL: APPLE-REVEAL 3D CINEMA PROMO (@gerak_visual STYLE) -->
+      <div class="promo-body" id="promoPanelApple">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <span style="font-size:12.5px; color:var(--ink-muted);" id="promoAppleTimerLabel">
+            Apple-Reveal 3D Showcase &bull; 15s left
+          </span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-secondary" style="padding:6px 12px; font-size:12px;" id="promoSoundBtn" onclick="togglePromoSound()">&#128276; Ding-Dong: ON</button>
+            <button class="btn-secondary" style="padding:6px 12px; font-size:12px;" onclick="playKitchenBell(true)">&#128266; Test Ding-Dong</button>
+            <button class="btn-secondary" style="padding:6px 12px; font-size:12px;" id="promoPauseBtn" onclick="togglePromoPause()">&#10074;&#10074; Pause</button>
+            <button class="btn-secondary" style="padding:6px 12px; font-size:12px;" onclick="switchPromoMode('apple')">&#8635; Replay</button>
+          </div>
+        </div>
+
+        <div class="apple-stage">
+          <div class="apple-glow-bottom" id="appleGlow"></div>
+
+          <!-- APPLE SCENE 0 (0-5s): Rich Interactive Reveal (Desktop Command Hub + Mobile Companion LEFT, Bold Kinetic Text RIGHT) -->
+          <div class="apple-scene active" id="appleScene0">
+            <div class="promo-split-stage text-right">
+              <div class="promo-devices-col">
+                <div class="desktop-3d-wrap desktop-tilt-left">
+                  <div class="desktop-bezel">
+                    <div class="desktop-screen">
+                      <div class="rb-app-layout">
+                        <div class="rb-side">
+                          <div class="rb-side-brand">Rasa<span>Bhojan</span></div>
+                          <div class="rb-side-item active">&#10024; Workspace</div>
+                          <div class="rb-side-item">&#128179; POS Terminal</div>
+                          <div class="rb-side-item">&#129681; Tables &amp; KOT</div>
+                          <div class="rb-side-item">&#127859; Kitchen Monitor</div>
+                          <div class="rb-side-item">&#128202; Reports</div>
+                        </div>
+                        <div class="rb-main">
+                          <div class="reveal-hero-head">
+                            <div class="reveal-brand-pill">
+                              <div class="reveal-crest">&#127835;</div>
+                              <div>
+                                <div style="font-size:10px; font-weight:800; color:#1C1917; line-height:1.1;">Rasa<span style="color:#EA580C;">Bhojan</span> POS</div>
+                                <div style="font-size:7px; color:#78716C;">Local MySQL &bull; Multi-Device Ready</div>
+                              </div>
+                            </div>
+                            <span class="reveal-status-dot">&#9679; LAN Active (D1)</span>
+                          </div>
+
+                          <div class="reveal-grid-4">
+                            <div class="reveal-mod-card">
+                              <div class="reveal-mod-ico">&#128179;</div>
+                              <div><strong>3-Sec Quick Bill</strong><span>Tap items &bull; 80mm Print</span></div>
+                            </div>
+                            <div class="reveal-mod-card">
+                              <div class="reveal-mod-ico" style="background:#EEF2FF; border-color:#C7D2FE;">&#129681;</div>
+                              <div><strong>Tables &amp; Covers</strong><span>Split covers &bull; Edit KOT</span></div>
+                            </div>
+                            <div class="reveal-mod-card">
+                              <div class="reveal-mod-ico" style="background:#FFFBEB; border-color:#FCD34D;">&#128276;</div>
+                              <div><strong>KDS + Ding-Dong</strong><span>Live bell alert &bull; Cancels</span></div>
+                            </div>
+                            <div class="reveal-mod-card">
+                              <div class="reveal-mod-ico" style="background:#ECFDF5; border-color:#86EFAC;">&#128202;</div>
+                              <div><strong>Reports &amp; Print</strong><span>Waiter/Table PDF &amp; XLSX</span></div>
+                            </div>
+                          </div>
+
+                          <div class="reveal-mesh-bar">
+                            <span>&#128187; Counter D1</span>
+                            <div class="reveal-mesh-line"><div class="reveal-mesh-pulse"></div></div>
+                            <span>&#128241; Waiter P1</span>
+                            <div class="reveal-mesh-line"><div class="reveal-mesh-pulse" style="animation-delay:0.6s;"></div></div>
+                            <span>&#127859; Kitchen</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="desktop-stand-neck"></div>
+                  <div class="desktop-stand-base"></div>
+                </div>
+
+                <!-- Rich Light Mobile Companion Reveal -->
+                <div class="iphone-3d sm iphone-overlap phone-tilt-right">
+                  <div class="iphone-screen">
+                    <div class="dynamic-island"></div>
+                    <div class="mob-appbar">
+                      <span>Rasa<span style="color:#EA580C;">Bhojan</span></span>
+                      <span class="reveal-status-dot" style="font-size:6.5px; padding:1px 5px;">P1 &#9679;</span>
+                    </div>
+                    <div class="mob-body">
+                      <div class="mob-card" style="background:linear-gradient(135deg,#FFF8F0,#FFFFFF); border-color:#FDBA74;">
+                        <strong style="font-size:8.5px; color:#9A3412;">&#9889; Counter + Waiter Sync</strong>
+                        <span style="font-size:7px; color:#57534E;">Instant offline-safe LAN billing</span>
+                      </div>
+                      <div class="mob-grid2">
+                        <div class="mob-reveal-tile"><strong>&#128179; Quick Bill</strong><span style="font-size:6.8px; color:#EA580C;">3-sec print</span></div>
+                        <div class="mob-reveal-tile"><strong>&#129681; Floor</strong><span style="font-size:6.8px; color:#4F46E5;">Multi-cover</span></div>
+                        <div class="mob-reveal-tile"><strong>&#128276; KDS Bell</strong><span style="font-size:6.8px; color:#D97706;">Ding-dong</span></div>
+                        <div class="mob-reveal-tile"><strong>&#128202; Reports</strong><span style="font-size:6.8px; color:#15803D;">Live stats</span></div>
+                      </div>
+                      <div class="mob-card" style="background:#ECFDF5; border-color:#86EFAC; align-items:center; text-align:center;">
+                        <strong style="color:#15803D; font-size:7.2px;">&#10003; MySQL Connected &bull; 0ms Lag</strong>
+                      </div>
+                    </div>
+                    <div class="mob-sticky-bar">
+                      <div class="rb-settle-btn" style="width:100%;">Explore Features &rarr;</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="promo-text-col from-right">
+                <span class="promo-badge-light">&#10024; INTRODUCING RASABHOJAN v2</span>
+                <div class="promo-exp-title">One Cafe POS.<br><span class="c-orange">Every Counter.</span> <span class="c-indigo">Zero Lag.</span></div>
+                <div class="promo-exp-lines">
+                  <div class="promo-exp-line">&#128187; <strong class="c-orange">Windows .exe</strong> at Counter + <strong class="c-indigo">Waiter Phones</strong> synced live</div>
+                  <div class="promo-exp-line">&#128424; Fast <strong class="c-green">80mm Printing</strong>, Cover KOT &amp; Kitchen <strong class="c-amber">Ding-Dong &#128276;</strong></div>
+                  <div class="promo-exp-line">&#128274; Runs 100% on your <strong class="c-indigo">Local MySQL</strong> — never stops offline</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- APPLE SCENE 1 (5-10s): POS Terminal (Text LEFT, Desktop + Rich Mobile RIGHT) -->
+          <div class="apple-scene" id="appleScene1">
+            <div class="promo-split-stage">
+              <div class="promo-text-col from-left">
+                <span class="promo-badge-light">&#9889; 01 &bull; POS TERMINAL</span>
+                <div class="promo-exp-title"><span class="c-orange">3-Second</span> Quick Bill &amp; <span class="c-indigo">POS</span></div>
+                <div class="promo-exp-lines">
+                  <div class="promo-exp-line">&#9200; Auto-switches <strong class="c-orange">Morning / Afternoon / Dinner</strong> menus</div>
+                  <div class="promo-exp-line">&#128179; Instant <strong class="c-indigo">CGST / SGST</strong>, discounts &amp; Hold order</div>
+                  <div class="promo-exp-line">&#128424; One-tap <strong class="c-green">Settle &amp; Print</strong> — even offline</div>
+                </div>
+              </div>
+
+              <div class="promo-devices-col">
+                <div class="desktop-3d-wrap desktop-tilt-left">
+                  <div class="desktop-bezel">
+                    <div class="desktop-screen">
+                      <div class="rb-app-layout">
+                        <div class="rb-side">
+                          <div class="rb-side-brand">Rasa<span>Bhojan</span></div>
+                          <div class="rb-side-item active">&#128179; POS Terminal</div>
+                          <div class="rb-side-item">&#129681; Tables &amp; KOT</div>
+                          <div class="rb-side-item">&#129534; Bills &amp; History</div>
+                          <div class="rb-side-item">&#128202; Reports</div>
+                          <div class="rb-side-item">&#127859; Kitchen Monitor</div>
+                        </div>
+                        <div class="rb-main">
+                          <div class="rb-shell-bar">
+                            <span>POS Terminal &bull; Search [ / ]</span>
+                            <span style="color:#15803D;">&#9679; Local Sync</span>
+                          </div>
+                          <div class="rb-timing-bar">
+                            <span class="rb-chip on">Auto &bull; Afternoon</span>
+                            <span class="rb-chip">Morning</span>
+                            <span class="rb-chip">Dinner</span>
+                          </div>
+                          <div class="rb-pos-split">
+                            <div class="rb-pos-grid">
+                              <div class="rb-item-card"><div class="rb-item-thumb">&#129374;</div><strong>Masala Dosa</strong><span>&#8377;110</span></div>
+                              <div class="rb-item-card"><div class="rb-item-thumb">&#9749;</div><strong>Filter Coffee</strong><span>&#8377;45</span></div>
+                              <div class="rb-item-card"><div class="rb-item-thumb">&#129368;</div><strong>Idli Vada</strong><span>&#8377;75</span></div>
+                              <div class="rb-item-card"><div class="rb-item-thumb">&#127835;</div><strong>Veg Biryani</strong><span>&#8377;180</span></div>
+                              <div class="rb-item-card"><div class="rb-item-thumb">&#129369;</div><strong>Paneer Naan</strong><span>&#8377;210</span></div>
+                              <div class="rb-item-card"><div class="rb-item-thumb">&#129380;</div><strong>Cold Coffee</strong><span>&#8377;130</span></div>
+                            </div>
+                            <div class="rb-cart">
+                              <div>
+                                <div style="font-weight:800; font-size:8.5px; margin-bottom:4px; color:#EA580C;">Current Order</div>
+                                <div class="rb-cart-line"><span>2x Masala Dosa</span><span>&#8377;220</span></div>
+                                <div class="rb-cart-line"><span>2x Filter Coffee</span><span>&#8377;90</span></div>
+                                <div class="rb-cart-line" style="color:#78716C;"><span>CGST + SGST</span><span>&#8377;15.50</span></div>
+                              </div>
+                              <div>
+                                <div style="display:flex; justify-content:space-between; font-weight:800; font-size:9px; margin-bottom:4px;">
+                                  <span>Total</span><span style="color:#EA580C;">&#8377;326</span>
+                                </div>
+                                <div class="rb-settle-btn click-target btn-click-anim">
+                                  Settle &amp; Print
+                                  <span class="tap-ripple loop-print"></span>
+                                  <span class="tap-finger loop-print">&#128070;</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="desktop-stand-neck"></div>
+                  <div class="desktop-stand-base"></div>
+                  <!-- 80mm Bill Printing Outside Desktop POS -->
+                  <div class="thermal-printer-ext desktop-printer">
+                    <div class="printer-mouth">
+                      <span>80mm Thermal</span>
+                      <i class="printer-led"></i>
+                    </div>
+                    <div class="printer-slot-mask">
+                      <div class="printed-bill-slip">
+                        <div style="text-align:center; font-weight:800; border-bottom:1px dashed #A8A29E; padding-bottom:2px; margin-bottom:2px;">RASABHOJAN #D1-104</div>
+                        <div style="display:flex; justify-content:space-between;"><span>2x Masala Dosa</span><span>220</span></div>
+                        <div style="display:flex; justify-content:space-between;"><span>2x Filter Coffee</span><span>90</span></div>
+                        <div style="display:flex; justify-content:space-between; font-weight:800; border-top:1px dashed #A8A29E; margin-top:2px; padding-top:2px; color:#15803D;"><span>PAID &#10003;</span><span>&#8377;326</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rich Light Mobile POS UI -->
+                <div class="iphone-3d sm iphone-overlap phone-tilt-right">
+                  <div class="iphone-screen">
+                    <div class="dynamic-island"></div>
+                    <div class="mob-appbar"><span>&#128179; Quick Bill</span><span class="rb-chip on">Auto</span></div>
+                    <div class="mob-pills"><span class="rb-chip on">All</span><span class="rb-chip">Dosa</span><span class="rb-chip">Coffee</span></div>
+                    <div class="mob-body">
+                      <div class="mob-grid2">
+                        <div class="mob-card"><strong>Masala Dosa</strong><span style="color:#EA580C; font-weight:800;">&#8377;110 &bull; &times;2</span></div>
+                        <div class="mob-card"><strong>Filter Coffee</strong><span style="color:#EA580C; font-weight:800;">&#8377;45 &bull; &times;2</span></div>
+                        <div class="mob-card"><strong>Idli Vada</strong><span style="color:#78716C;">&#8377;75</span></div>
+                        <div class="mob-card"><strong>Veg Biryani</strong><span style="color:#78716C;">&#8377;180</span></div>
+                      </div>
+                      <div class="mob-card" style="background:#FFF8F0; border-color:#FDBA74;">
+                        <div style="display:flex; justify-content:space-between;"><span>Cash / UPI</span><strong>GST &#8377;15.50</strong></div>
+                      </div>
+                    </div>
+                    <div class="mob-sticky-bar">
+                      <strong style="font-size:8.5px;">&#8377;326</strong>
+                      <div class="rb-settle-btn click-target btn-click-anim" style="padding:4px 8px; font-size:7.5px;">
+                        Settle &amp; Print
+                        <span class="tap-ripple loop-print"></span>
+                        <span class="tap-finger loop-print">&#128070;</span>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- 80mm Bill Printing Outside Mobile POS -->
+                  <div class="thermal-printer-ext mobile-printer">
+                    <div class="printer-mouth">
+                      <span>BT/LAN Print</span>
+                      <i class="printer-led"></i>
+                    </div>
+                    <div class="printer-slot-mask">
+                      <div class="printed-bill-slip">
+                        <div style="text-align:center; font-weight:800; border-bottom:1px dashed #A8A29E; padding-bottom:2px; margin-bottom:2px;">RASABHOJAN #P1-088</div>
+                        <div style="display:flex; justify-content:space-between;"><span>2x Masala Dosa</span><span>220</span></div>
+                        <div style="display:flex; justify-content:space-between;"><span>2x Filter Coffee</span><span>90</span></div>
+                        <div style="display:flex; justify-content:space-between; font-weight:800; border-top:1px dashed #A8A29E; margin-top:2px; padding-top:2px; color:#15803D;"><span>PAID &#10003;</span><span>&#8377;326</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- APPLE SCENE 2 (10-15s): Tables & KOT (Desktop + Rich Mobile LEFT, Text RIGHT) -->
+          <div class="apple-scene" id="appleScene2">
+            <div class="promo-split-stage text-right">
+              <div class="promo-devices-col">
+                <div class="desktop-3d-wrap desktop-tilt-left">
+                  <div class="desktop-bezel">
+                    <div class="desktop-screen">
+                      <div class="rb-app-layout">
+                        <div class="rb-side">
+                          <div class="rb-side-brand">Rasa<span>Bhojan</span></div>
+                          <div class="rb-side-item">&#128179; POS Terminal</div>
+                          <div class="rb-side-item active">&#129681; Tables &amp; KOT</div>
+                          <div class="rb-side-item">&#129534; Bills &amp; History</div>
+                          <div class="rb-side-item">&#128202; Reports</div>
+                          <div class="rb-side-item">&#127859; Kitchen Monitor</div>
+                        </div>
+                        <div class="rb-main">
+                          <div class="rb-shell-bar">
+                            <span>Tables &amp; KOT &bull; Main Hall (26 seats)</span>
+                            <span style="color:#78716C;">Table no. [ / ]</span>
+                          </div>
+                          <div class="rb-timing-bar">
+                            <span class="rb-chip on">All (6)</span>
+                            <span class="rb-chip">Occupied (3)</span>
+                            <span class="rb-chip">Free (3)</span>
+                            <span class="rb-chip">Seats free</span>
+                          </div>
+                          <div class="rb-floor-grid">
+                            <div class="rb-table-tile free">
+                              <div style="display:flex; justify-content:space-between;"><strong>T1</strong><span style="color:#15803D; font-size:7.5px; font-weight:700;">Free</span></div>
+                              <span style="font-size:7px; color:#78716C;">&#129681; 4 seats</span>
+                            </div>
+                            <div class="rb-table-tile busy t2-click-target">
+                              <div style="display:flex; justify-content:space-between;"><strong>T2</strong><span style="color:#DC2626; font-size:7.5px; font-weight:700;">Cover 1&amp;2</span></div>
+                              <span style="font-size:7px; color:#9A3412; font-weight:700;">&#129681; 4/4 &bull; &#8377;640</span>
+                              <span class="tap-ripple loop-print"></span>
+                              <span class="tap-finger loop-print">&#128070;</span>
+                            </div>
+                            <div class="rb-table-tile printed">
+                              <div style="display:flex; justify-content:space-between;"><strong>T3</strong><span style="color:#D97706; font-size:7.5px; font-weight:700;">&#128424; Printed</span></div>
+                              <span style="font-size:7px; color:#78716C;">&#129681; 2/4 &bull; &#8377;420</span>
+                            </div>
+                            <div class="rb-table-tile free"><strong>T4</strong><span style="font-size:7px; color:#15803D;">Free &bull; &#129681; 6</span></div>
+                            <div class="rb-table-tile busy"><strong>T5</strong><span style="font-size:7px; color:#DC2626;">Cover 1 &bull; &#8377;290</span></div>
+                            <div class="rb-table-tile free"><strong>T6</strong><span style="font-size:7px; color:#15803D;">Free &bull; &#129681; 4</span></div>
+                          </div>
+                          <!-- Table Click -> Dialog Open -> Order Flow (Desktop) -->
+                          <div class="rb-dialog-backdrop">
+                            <div class="rb-order-dialog">
+                              <div class="dlg-head">
+                                <span>&#129681; Table T2 &bull; Cover 1</span>
+                                <span style="color:#78716C;">&times;</span>
+                              </div>
+                              <div class="dlg-body">
+                                <div class="dlg-add-row dlg-row-1">
+                                  <span><strong>1x Masala Dosa</strong> <small style="color:#78716C;">&#8377;110</small></span>
+                                  <span class="dlg-add-badge">+ Added &#10003;</span>
+                                </div>
+                                <div class="dlg-add-row dlg-row-2">
+                                  <span><strong>1x Filter Coffee</strong> <small style="color:#78716C;">&#8377;45</small></span>
+                                  <span class="dlg-add-badge">+ Added &#10003;</span>
+                                </div>
+                              </div>
+                              <div class="dlg-foot">
+                                <strong style="color:#1C1917;">Order: <span style="color:#EA580C;">&#8377;575</span></strong>
+                                <div class="rb-settle-btn kot-send-btn" style="padding:3px 8px; font-size:7.5px;">Send KOT &#10003;</div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="desktop-stand-neck"></div>
+                  <div class="desktop-stand-base"></div>
+                </div>
+
+                <!-- Rich Light Mobile Waiter Floor + Cover UI -->
+                <div class="iphone-3d sm iphone-overlap phone-tilt-right">
+                  <div class="iphone-screen">
+                    <div class="dynamic-island"></div>
+                    <div class="mob-appbar"><span>&#129681; Floor &amp; Covers</span><span style="color:#EA580C;">T2</span></div>
+                    <div class="mob-pills"><span class="rb-chip on">All</span><span class="rb-chip">Busy</span><span class="rb-chip">Free</span></div>
+                    <div class="mob-body">
+                      <div class="mob-grid2">
+                        <div class="mob-card" style="background:#F0FDF4; border-color:#86EFAC;"><strong>T1</strong><span style="color:#15803D;">Free &bull; &#129681;4</span></div>
+                        <div class="mob-card t2-click-target" style="background:#FEF2F2; border-color:#FCA5A5;">
+                          <strong>T2</strong><span style="color:#DC2626;">Cover 1&amp;2</span>
+                          <span class="tap-ripple loop-print"></span>
+                          <span class="tap-finger loop-print">&#128070;</span>
+                        </div>
+                        <div class="mob-card" style="background:#FFFBEB; border-color:#FCD34D;"><strong>T3</strong><span style="color:#D97706;">&#128424; Printed</span></div>
+                        <div class="mob-card" style="background:#F0FDF4; border-color:#86EFAC;"><strong>T4</strong><span style="color:#15803D;">Free &bull; &#129681;6</span></div>
+                      </div>
+                      <div class="mob-card" style="background:#FFF8F0;">
+                        <strong>T2 &bull; Cover 1 (&#8377;420)</strong>
+                        <span style="color:#78716C;">&#9998; Edit Sent / Split Bill</span>
+                      </div>
+                    </div>
+                    <div class="mob-sticky-bar">
+                      <span style="font-size:7.5px; color:#78716C;">+ New Cover</span>
+                      <div class="rb-settle-btn" style="padding:4px 8px; font-size:7.5px;">Send KOT</div>
+                    </div>
+                    <!-- Table Click -> Dialog Open -> Order Flow (Mobile) -->
+                    <div class="mob-dialog-backdrop">
+                      <div class="mob-order-dialog">
+                        <div class="dlg-head">
+                          <span>T2 &bull; Add Order</span>
+                          <span style="color:#15803D; font-size:7px;">Cover 1</span>
+                        </div>
+                        <div class="dlg-body">
+                          <div class="dlg-add-row dlg-row-1">
+                            <span><strong>Masala Dosa</strong></span>
+                            <span class="dlg-add-badge">+1 &#10003;</span>
+                          </div>
+                          <div class="dlg-add-row dlg-row-2">
+                            <span><strong>Filter Coffee</strong></span>
+                            <span class="dlg-add-badge">+1 &#10003;</span>
+                          </div>
+                        </div>
+                        <div class="dlg-foot">
+                          <strong>&#8377;575</strong>
+                          <div class="rb-settle-btn kot-send-btn" style="padding:3px 7px; font-size:7px;">Send KOT &#10003;</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="promo-text-col from-right">
+                <span class="promo-badge-light indigo">&#129681; 02 &bull; TABLES &amp; COVERS</span>
+                <div class="promo-exp-title">Smart <span class="c-indigo">Table Floor</span> &amp; <span class="c-orange">Split Covers</span></div>
+                <div class="promo-exp-lines">
+                  <div class="promo-exp-line">&#129681; Live <strong class="c-green">Free</strong>, <strong class="c-rose">Occupied</strong> &amp; <strong class="c-amber">Bill Printed</strong> seats view</div>
+                  <div class="promo-exp-line">&#9998; <strong class="c-orange">Edit sent items</strong> anytime — sends Cancel KOT automatically</div>
+                  <div class="promo-exp-line">&#128178; Combine multiple covers or settle <strong class="c-indigo">separate bills</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- APPLE SCENE 3 (15-20s): Kitchen Pass & KOT Monitor (NO Pan SVG! Text LEFT, Desktop + Mobile RIGHT) -->
+          <div class="apple-scene" id="appleScene3">
+            <div class="promo-split-stage">
+              <div class="promo-text-col from-left">
+                <span class="promo-badge-light rose">&#128276; 03 &bull; KITCHEN MONITOR</span>
+                <div class="promo-exp-title">Instant <span class="c-orange">KOT Pass</span> &amp; <span class="c-rose">Bell Alert</span></div>
+                <div class="promo-exp-lines">
+                  <div class="promo-exp-line">&#128276; Plays <strong class="c-orange">Kitchen Bell chime</strong> the second an order arrives</div>
+                  <div class="promo-exp-line">&#128680; Bright red <strong class="c-rose">CANCEL slips</strong> so chefs stop cancelled items immediately</div>
+                  <div class="promo-exp-line">&#9989; Track <strong class="c-indigo">Pending &rarr; Preparing</strong> &rarr; <strong class="c-green">Ready / Pass</strong></div>
+                </div>
+              </div>
+
+              <div class="promo-devices-col">
+                <div class="desktop-3d-wrap desktop-tilt-left">
+                  <div class="desktop-bezel">
+                    <div class="desktop-screen">
+                      <div class="rb-app-layout">
+                        <div class="rb-side">
+                          <div class="rb-side-brand">Rasa<span>Bhojan</span></div>
+                          <div class="rb-side-item">&#128179; POS Terminal</div>
+                          <div class="rb-side-item">&#129681; Tables &amp; KOT</div>
+                          <div class="rb-side-item">&#129534; Bills &amp; History</div>
+                          <div class="rb-side-item">&#128202; Reports</div>
+                          <div class="rb-side-item active">&#127859; Kitchen Monitor</div>
+                        </div>
+                        <div class="rb-main">
+                          <div class="rb-shell-bar">
+                            <span>Kitchen Pass &amp; KOT Monitor</span>
+                            <span style="color:#EA580C;"><span class="bell-ring">&#128276;</span> Bell ON</span>
+                          </div>
+                          <div class="rb-timing-bar">
+                            <span class="rb-chip on">All (5)</span>
+                            <span class="rb-chip">Pending (2)</span>
+                            <span class="rb-chip">Preparing (2)</span>
+                            <span class="rb-chip">Ready (1)</span>
+                          </div>
+                          <div class="rb-kds-cols">
+                            <div class="rb-kds-col">
+                              <strong style="font-size:8px; color:#EA580C;">Pending (2)</strong>
+                              <div class="rb-kds-kot">
+                                <strong>K-0014 &bull; T2</strong><br>
+                                <span style="color:#78716C;">2x Schezwan Noodles<br>1x Filter Coffee</span>
+                                <div style="margin-top:3px; padding:2px 5px; border-radius:4px; background:#EA580C; color:#fff; text-align:center; font-weight:700; font-size:7px;">Start Cooking</div>
+                              </div>
+                              <div class="rb-kds-kot cancel">
+                                <strong style="color:#DC2626;">CANCEL K-0012</strong><br>
+                                <span style="color:#991B1B;">Stop: 1x Cold Coffee</span>
+                              </div>
+                            </div>
+                            <div class="rb-kds-col">
+                              <strong style="font-size:8px; color:#2563EB;">Preparing (2)</strong>
+                              <div class="rb-kds-kot" style="border-left-color:#2563EB; background:#EFF6FF;">
+                                <strong>K-0013 &bull; Quick</strong><br>
+                                <span style="color:#475569;">2x Masala Dosa<br>1x Idli Vada</span>
+                                <div style="margin-top:3px; padding:2px 5px; border-radius:4px; background:#2563EB; color:#fff; text-align:center; font-weight:700; font-size:7px;">Mark Ready</div>
+                              </div>
+                              <div class="rb-kds-kot" style="border-left-color:#2563EB; background:#EFF6FF;">
+                                <strong>K-0015 &bull; T5</strong><br>
+                                <span style="color:#475569;">1x Veg Biryani</span>
+                              </div>
+                            </div>
+                            <div class="rb-kds-col">
+                              <strong style="font-size:8px; color:#15803D;">Ready / Pass</strong>
+                              <div class="rb-kds-kot ready">
+                                <strong>K-0011 &bull; T3</strong><br>
+                                <span style="color:#166534;">Ready to serve &#10003;</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="desktop-stand-neck"></div>
+                  <div class="desktop-stand-base"></div>
+                </div>
+
+                <!-- Rich Light Mobile Kitchen / Waiter Pass UI -->
+                <div class="iphone-3d sm iphone-overlap phone-tilt-right">
+                  <div class="iphone-screen">
+                    <div class="dynamic-island"></div>
+                    <div class="mob-appbar"><span>&#127859; KDS Pass</span><span class="bell-ring">&#128276;</span></div>
+                    <div class="mob-pills"><span class="rb-chip on">Pending</span><span class="rb-chip">Ready</span></div>
+                    <div class="mob-body">
+                      <div class="mob-card" style="border-left:3px solid #EA580C; background:#FFF8F0;">
+                        <strong>K-0014 &bull; Table T2</strong>
+                        <span style="color:#78716C;">2x Noodles, 1x Coffee</span>
+                      </div>
+                      <div class="mob-card" style="border-left:3px solid #DC2626; background:#FEF2F2;">
+                        <strong style="color:#DC2626;">CANCEL K-0012</strong>
+                        <span style="color:#991B1B;">1x Cold Coffee</span>
+                      </div>
+                      <div class="mob-card" style="border-left:3px solid #15803D; background:#DCFCE7;">
+                        <strong style="color:#15803D;">K-0011 &bull; T3 Ready &#10003;</strong>
+                        <span style="color:#166534;">Tap to Serve</span>
+                      </div>
+                    </div>
+                    <div class="mob-sticky-bar">
+                      <span style="font-size:7px; color:#78716C;">Repeat Bell ON</span>
+                      <div class="rb-settle-btn" style="padding:4px 8px; font-size:7.5px;">Mark Seen</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- APPLE SCENE 4 (20-25s): Exact Light Reports Table (Desktop + Mobile LEFT, Text RIGHT) -->
+          <div class="apple-scene" id="appleScene4">
+            <div class="promo-split-stage text-right">
+              <div class="promo-devices-col">
+                <div class="desktop-3d-wrap desktop-tilt-left">
+                  <div class="desktop-bezel wide">
+                    <div class="desktop-screen">
+                      <div class="rb-app-layout">
+                        <div class="rb-side">
+                          <div class="rb-side-brand">Rasa<span>Bhojan</span></div>
+                          <div class="rb-side-item">&#128179; POS Terminal</div>
+                          <div class="rb-side-item">&#129681; Tables &amp; KOT</div>
+                          <div class="rb-side-item">&#129534; Bills &amp; History</div>
+                          <div class="rb-side-item active">&#128202; Reports</div>
+                          <div class="rb-side-item">&#128424; Printing</div>
+                        </div>
+                        <div class="rb-main">
+                          <div class="rb-shell-bar">
+                            <span>Sales Reports &bull; Today</span>
+                            <div style="display:flex; gap:4px;">
+                              <span class="rb-chip on">Print A4/A5</span>
+                              <span class="rb-chip" style="color:#15803D; border-color:#86EFAC; background:#DCFCE7;">Excel .XLSX</span>
+                            </div>
+                          </div>
+                          <div class="rb-timing-bar">
+                            <span class="rb-chip on">Waiter Report</span>
+                            <span class="rb-chip">Table Report</span>
+                            <span class="rb-chip">Outside Timing</span>
+                          </div>
+                          <div class="rb-rep-cards">
+                            <div class="rb-rep-stat"><small>Net Sales</small><strong data-count="28450" data-prefix="&#8377;">&#8377;28,450</strong></div>
+                            <div class="rb-rep-stat"><small>Gross</small><strong data-count="31200" data-prefix="&#8377;">&#8377;31,200</strong></div>
+                            <div class="rb-rep-stat"><small>Bills</small><strong data-count="94">94</strong></div>
+                            <div class="rb-rep-stat"><small>Avg Bill</small><strong data-count="302" data-prefix="&#8377;">&#8377;302</strong></div>
+                          </div>
+                          <div class="rb-rep-table-wrap">
+                            <table class="rb-rep-table">
+                              <thead>
+                                <tr><th>Waiter</th><th>Bills</th><th>Covers</th><th>Net Sales</th><th>Share</th></tr>
+                              </thead>
+                              <tbody>
+                                <tr><td><strong>Rajesh (W1)</strong></td><td>46</td><td>68</td><td><strong style="color:#EA580C;" data-count="14200" data-prefix="&#8377;">&#8377;14,200</strong></td><td><span class="rb-bar-track"><span class="rb-bar-fill" style="--w:86%; display:block;"></span></span> <small style="color:#15803D; font-weight:700;" data-count="86" data-suffix="%">86%</small></td></tr>
+                                <tr><td><strong>Ananya (W2)</strong></td><td>32</td><td>44</td><td><strong style="color:#EA580C;" data-count="9850" data-prefix="&#8377;">&#8377;9,850</strong></td><td><span class="rb-bar-track"><span class="rb-bar-fill" style="--w:62%; display:block;"></span></span> <small style="color:#15803D; font-weight:700;" data-count="62" data-suffix="%">62%</small></td></tr>
+                                <tr><td><strong>Counter Direct</strong></td><td>16</td><td>16</td><td><strong style="color:#EA580C;" data-count="4400" data-prefix="&#8377;">&#8377;4,400</strong></td><td><span class="rb-bar-track"><span class="rb-bar-fill" style="--w:30%; display:block;"></span></span> <small style="color:#15803D; font-weight:700;" data-count="30" data-suffix="%">30%</small></td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="desktop-stand-neck"></div>
+                  <div class="desktop-stand-base"></div>
+                </div>
+
+                <!-- Rich Light Mobile Reports UI -->
+                <div class="iphone-3d sm iphone-overlap phone-tilt-right">
+                  <div class="iphone-screen">
+                    <div class="dynamic-island"></div>
+                    <div class="mob-appbar"><span>&#128202; Reports</span><span style="color:#15803D;">XLSX</span></div>
+                    <div class="mob-pills"><span class="rb-chip on">Waiter</span><span class="rb-chip">Table</span><span class="rb-chip">Timing</span></div>
+                    <div class="mob-body">
+                      <div class="mob-grid2">
+                        <div class="mob-card"><span style="color:#78716C;">Net Sales</span><strong style="color:#EA580C;" data-count="28450" data-prefix="&#8377;">&#8377;28,450</strong></div>
+                        <div class="mob-card"><span style="color:#78716C;">Bills</span><strong data-count="94" data-suffix=" bills">94 bills</strong></div>
+                      </div>
+                      <div class="mob-card">
+                        <div style="display:flex; justify-content:space-between;"><strong>Rajesh (W1)</strong><span style="color:#EA580C; font-weight:800;" data-count="14200" data-prefix="&#8377;">&#8377;14,200</span></div>
+                        <div class="rb-bar-track" style="width:100%;"><span class="rb-bar-fill" style="--w:86%; display:block;"></span></div>
+                      </div>
+                      <div class="mob-card">
+                        <div style="display:flex; justify-content:space-between;"><strong>Ananya (W2)</strong><span style="color:#EA580C; font-weight:800;" data-count="9850" data-prefix="&#8377;">&#8377;9,850</span></div>
+                        <div class="rb-bar-track" style="width:100%;"><span class="rb-bar-fill" style="--w:62%; display:block;"></span></div>
+                      </div>
+                    </div>
+                    <div class="mob-sticky-bar">
+                      <span style="font-size:7.5px; color:#78716C;">A4/A5 Print</span>
+                      <div class="rb-settle-btn" style="padding:4px 8px; font-size:7.5px;">Export Excel</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="promo-text-col from-right">
+                <span class="promo-badge-light green">&#128202; 04 &bull; REPORTS &amp; PRINT</span>
+                <div class="promo-exp-title">Live <span class="c-green">Waiter &amp; Table</span> Sales Reports</div>
+                <div class="promo-exp-lines">
+                  <div class="promo-exp-line">&#128200; Column-by-column <strong class="c-orange">Waiter, Cover &amp; GST</strong> breakdown</div>
+                  <div class="promo-exp-line">&#128424; 1-click <strong class="c-indigo">Print A4/A5 PDF</strong> &amp; formatted <strong class="c-green">Excel (.xlsx)</strong></div>
+                  <div class="promo-exp-line">&#128260; 80mm LAN/USB/BT thermal print + <strong class="c-amber">Offline LAN Sync</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- APPLE SCENE 5 (25-30s): Centered White-Stage End Card -->
+          <div class="apple-scene" id="appleScene5">
+            <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px;">
+              <div style="width:74px; height:74px; border-radius:22px; background:linear-gradient(135deg,#FF8F00,#EA580C); display:grid; place-items:center; font-size:36px; box-shadow:0 16px 38px rgba(234,88,12,0.35);">
+                &#127835;
+              </div>
+              <div class="apple-title">Rasa<em>Bhojan</em> POS</div>
+              <p class="apple-sub" style="margin-top:0;">POS Terminal &bull; Tables &amp; KOT &bull; Kitchen Monitor &bull; Reports &bull; Light UI</p>
+              <button type="button" class="btn-primary" style="margin-top:6px; padding:12px 24px; font-size:14.5px;" onclick="finishPromoToWorkspace()">
+                Start My Caf&eacute; Setup &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OPTION A PANEL: REAL 15-SECOND MP4 VIDEO COMMERCIAL -->
+      <div class="promo-body" id="promoPanelVideo" style="display:none;">
+        <div class="video-cinema-wrap">
+          <video id="promoVideo" src="promo_commercial.mp4" playsinline controls ontimeupdate="syncVideoCaption()" onended="onPromoVideoEnded()"></video>
+          <button type="button" class="video-audio-pill" id="videoMuteBtn" onclick="toggleVideoMute()">&#128266; Sound ON (Kitchen Bell @ 7s)</button>
+          <div class="video-lower-third" id="videoLowerThird">
+            <small id="vCaptionSub">01 / 04 &bull; Counter POS</small>
+            <strong id="vCaptionTitle">3-Second Quick Bill</strong>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:14px;">
+          <span style="font-size:12.5px; color:var(--ink-muted);">
+            <strong>Option A:</strong> Built from 4 photorealistic human scenes + real <code>assets/sounds/bell.wav</code> (no text clutter — just crisp video!).
+          </span>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-secondary" onclick="replayCommercialVideo()">&#8635; Replay 15s Commercial</button>
+            <button type="button" class="btn-primary" onclick="finishPromoToWorkspace()">Continue to Cafe Setup &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- OPTION B PANEL: LIVE-ACTION VIDEO PROMPTS + CUSTOM MP4 UPLOAD TESTER -->
+      <div class="promo-body" id="promoPanelLivePrompts" style="display:none;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:12px 16px; border-radius:16px; background:var(--info-soft); border:1px solid rgba(56,189,248,0.32);">
+          <div style="font-size:12.5px; line-height:1.45;">
+            <strong>Option B (True Live-Action Human Motion):</strong> Generate these 4 clips in <b>Google Veo / Flow / Runway / Kling</b> (4s each, merge into 15s MP4), then test your <code>.mp4</code> right here:
+          </div>
+          <label class="btn-primary" style="cursor:pointer; padding:8px 14px; font-size:12px;">
+            &#128193; Load Your Live-Action .MP4
+            <input type="file" accept="video/mp4,video/webm" style="display:none;" onchange="loadCustomPromoMp4(event)" />
+          </label>
+        </div>
+
+        <div class="prompt-grid">
+          <div class="prompt-card">
+            <div>
+              <strong>Clip 1 (0–4s) &bull; Quick Bill &amp; Counter POS</strong>
+              <p id="veoPrompt1">Cinematic 4-second live-action shot in a warm modern Indian cafe. A smiling young cashier taps a touchscreen POS terminal while a happy customer receives a freshly brewed filter coffee and a paper bill smoothly prints from an 80mm thermal printer. Warm golden-amber lighting, smooth dolly-in camera movement, 4K realistic film look, no text.</p>
+            </div>
+            <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:11.5px;" onclick="copyVeoPrompt('veoPrompt1')">Copy Clip 1 Prompt</button>
+          </div>
+
+          <div class="prompt-card">
+            <div>
+              <strong>Clip 2 (4–8s) &bull; Waiter Table-Wise &amp; Cover Order</strong>
+              <p id="veoPrompt2">Cinematic 4-second live-action tracking shot inside an upscale cafe. A friendly waiter holding a black tablet taps items while smiling guests at a wooden table enjoy masala dosa and coffee. Natural motion, warm copper pendant lighting, shallow depth of field, no text.</p>
+            </div>
+            <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:11.5px;" onclick="copyVeoPrompt('veoPrompt2')">Copy Clip 2 Prompt</button>
+          </div>
+
+          <div class="prompt-card">
+            <div>
+              <strong>Clip 3 (8–12s) &bull; Chef Pan Toss + Fire + Kitchen Bell</strong>
+              <p id="veoPrompt3">High-energy 4-second commercial live-action shot in a modern restaurant kitchen. A chef dynamically tosses a sizzling wok pan as bright orange flames flare up and noodles fly into the air; behind him a dark-mode kitchen monitor flashes a new order card and a brass kitchen service bell rings on the counter. 60fps cinematic motion, no text.</p>
+            </div>
+            <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:11.5px;" onclick="copyVeoPrompt('veoPrompt3')">Copy Clip 3 Prompt</button>
+          </div>
+
+          <div class="prompt-card">
+            <div>
+              <strong>Clip 4 (12–15s) &bull; Owner Reports &amp; Brand Finale</strong>
+              <p id="veoPrompt4">Cinematic 3-second shot of a proud smiling cafe owner behind a wooden counter glancing at colorful sales charts on a modern monitor beside a thermal printer and latte art cups, warm amber glow, gentle pull-back camera motion, no text.</p>
+            </div>
+            <button type="button" class="btn-secondary" style="padding:6px 10px; font-size:11.5px;" onclick="copyVeoPrompt('veoPrompt4')">Copy Clip 4 Prompt</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="promo-footer" id="promoAppleFooter">
+        <div class="scene-dots">
+          <button type="button" class="scene-pill-btn active" id="pillApple0" onclick="selectAppleScene(0)">1. Reveal</button>
+          <button type="button" class="scene-pill-btn" id="pillApple1" onclick="selectAppleScene(1)">2. POS Terminal</button>
+          <button type="button" class="scene-pill-btn" id="pillApple2" onclick="selectAppleScene(2)">3. Tables &amp; KOT</button>
+          <button type="button" class="scene-pill-btn" id="pillApple3" onclick="selectAppleScene(3)">4. Kitchen Monitor</button>
+          <button type="button" class="scene-pill-btn" id="pillApple4" onclick="selectAppleScene(4)">5. Reports &amp; Print</button>
+          <button type="button" class="scene-pill-btn" id="pillApple5" onclick="selectAppleScene(5)">6. End Card</button>
+        </div>
+        <button class="btn-ghost" onclick="finishPromoToWorkspace()">Skip Tour &rarr;</button>
+      </div>
+    </div>
+  </section>
 
   <!-- ====================================================================== -->
   <!-- PHASE 2: POST-LOGIN WORKSPACE + MARKETING ONBOARDING BANNER            -->
@@ -695,7 +2357,7 @@
       </button>
 
       <div style="margin-top:auto; padding-top:14px; border-top:1px solid var(--card-border);">
-        <button class="nav-btn" onclick="jumpToLogin()">&#128682; Sign Out to Login</button>
+        <button class="nav-btn" onclick="jumpToLogin(true)">&#128682; Sign Out to Login</button>
       </div>
     </aside>
 
@@ -707,7 +2369,7 @@
         </div>
         <div class="user-chip">
           <span id="topbarUser">Admin (admin)</span>
-          <button class="mini-btn" style="color:var(--ink); border-color:var(--card-border);" onclick="jumpToLogin()">Sign Out</button>
+          <button class="mini-btn" style="color:var(--ink); border-color:var(--card-border);" onclick="jumpToLogin(true)">Sign Out</button>
         </div>
       </header>
 
@@ -780,6 +2442,7 @@
         <div class="ob-footer">
           <span>&#128161; <strong>Flow Note:</strong> Existing restaurants that already have menu items never see this banner — previous workflows stay 100% untouched.</span>
           <div style="display:flex; gap:8px;">
+            <button class="btn-ghost" onclick="jumpToPromo()">&#9654; Watch 15s Promo</button>
             <button class="btn-ghost" onclick="collapseBanner()">Minimize</button>
             <button class="btn-ghost" onclick="dismissBanner()">Skip guide for now</button>
           </div>
@@ -941,16 +2604,33 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    // scenario: 'blank_mysql' | 'empty_db' | 'existing'
+    // scenario: 'blank_mysql' | 'empty_db' | 'existing' | 'multi_db'
     let scenario = 'blank_mysql';
     let dbExists = false;
     let schemaInstalled = false;
+    let selectedMultiIdx = 0;
+    let multiCreateNewMode = false;
     let pinBuffer = '';
     let isDesktopDevice = true;
     let isConfigured = false;
     let activeTab = 'pos';
     let bannerCollapsed = false;
     let bannerDismissed = false;
+    let loggedOutOnce = false;
+    let currentRole = 'admin'; // 'admin' | 'cashier'
+    let promoSeen = false;
+    let promoTimer = null;
+    let promoPaused = false;
+    let promoSoundOn = true;
+    let promoElapsedMs = 0;
+    const promoDurationMs = 15000;
+    let lastPromoScene = -1;
+    let kdsCounter = 14;
+
+    const multiRestaurants = [
+      { db: 'branch_koramangala_pos', name: 'RasaBhojan Koramangala', code: 'RBK', tables: 8, items: 42 },
+      { db: 'branch_indiranagar_pos', name: 'RasaBhojan Indiranagar', code: 'RBI', tables: 6, items: 36 }
+    ];
 
     const state = {
       host: '127.0.0.1',
@@ -981,6 +2661,7 @@
       document.getElementById('btnDesktop').classList.toggle('active', mode === 'desktop');
       document.getElementById('btnMobile').classList.toggle('active', mode === 'mobile');
       document.getElementById('phaseLogin').classList.toggle('mobile-mode', mode === 'mobile');
+      document.getElementById('phasePromo').classList.toggle('mobile-mode', mode === 'mobile');
       document.getElementById('phaseWorkspace').classList.toggle('mobile-mode', mode === 'mobile');
     }
 
@@ -995,7 +2676,8 @@
       const labels = {
         blank_mysql: 'Scenario 1A: Blank MySQL (DB not created yet → Error 1049 → 1-Click Create DB & Tables)',
         empty_db: 'Scenario 1B: Empty DB exists (0 tables → 1-Click Install Tables)',
-        existing: 'Scenario 2: Existing Server (2nd Counter joining existing restaurant)'
+        existing: 'Scenario 2: Existing Server (1 Restaurant auto-detected, unrelated DBs ignored)',
+        multi_db: 'Scenario 3: Multiple DBs in MySQL (2 Restaurants + unrelated DBs → Picker)'
       };
       showToast(labels[scenario]);
     }
@@ -1012,7 +2694,9 @@
       pinBuffer = '';
       renderPin();
       dbExists = scenario !== 'blank_mysql';
-      schemaInstalled = scenario === 'existing';
+      schemaInstalled = scenario === 'existing' || scenario === 'multi_db';
+      selectedMultiIdx = 0;
+      multiCreateNewMode = false;
       document.getElementById('pinError').innerHTML = '';
       document.getElementById('connStatusArea').innerHTML = '';
       document.getElementById('serverNextSlot').innerHTML = '';
@@ -1035,7 +2719,7 @@
       const dots = ['dotPin', 'dotServer', 'dotCompany'];
       dots.forEach((id, i) => {
         const el = document.getElementById(id);
-        if (i === 2 && scenario === 'existing') el.style.display = 'none';
+        if (i === 2 && (scenario === 'existing' || (scenario === 'multi_db' && !multiCreateNewMode))) el.style.display = 'none';
         else el.style.display = 'inline-block';
         el.className = 'step-dot ' + (i === idx ? 'active' : (i < idx ? 'done' : ''));
       });
@@ -1071,7 +2755,7 @@
         return;
       }
 
-      // Scenario 2 (Existing Client / 2nd Counter): Auto-discovers existing DB without asking DB name!
+      // Scenario 2 (Existing Client / 2nd Counter): Auto-discovers 1 restaurant (ignores unrelated DBs!)
       if (scenario === 'existing') {
         state.db = manualDb || 'flagship_pos';
         state.companyName = 'RasaBhojan Flagship';
@@ -1079,8 +2763,9 @@
         document.getElementById('connStatusArea').innerHTML = `
           <div class="msg-box ok">
             &#10003; Connected to MySQL 8.0 (${state.host}:${state.port}) in 12 ms.<br>
-            <strong>Auto-detected existing restaurant:</strong> <strong>RasaBhojan Flagship (RBF)</strong>
-            <span style="opacity:0.85;">(DB: <code>${state.db}</code>)</span> — no database name entry needed!
+            <span style="font-size:11.5px; opacity:0.85;">(Scanned <code>information_schema</code> — unrelated DBs like <code>wordpress</code> ignored)</span><br>
+            <strong>Auto-detected restaurant:</strong> <strong>RasaBhojan Flagship (RBF)</strong>
+            <span style="opacity:0.85;">(DB: <code>${state.db}</code>)</span> — no DB name entry needed!
           </div>
         `;
         document.getElementById('serverNextSlot').innerHTML =
@@ -1088,13 +2773,19 @@
         return;
       }
 
-      // Scenario 1A: Brand-new PC — connected to MySQL, no RasaBhojan DB exists yet
-      if (!dbExists) {
+      // Scenario 3: Multiple RasaBhojan Databases on the same MySQL server -> Show picker + Create New option
+      if (scenario === 'multi_db' && !multiCreateNewMode) {
+        renderMultiDbPicker(user);
+        return;
+      }
+
+      // Scenario 1A (or "+ Create New DB" chosen in Scenario 3): No RasaBhojan DB selected/created yet
+      if (!dbExists || (scenario === 'multi_db' && multiCreateNewMode && !schemaInstalled)) {
         document.getElementById('connStatusArea').innerHTML = `
           <div class="msg-box ok">&#10003; Connected to MySQL 8.0 at <strong>${state.host}:${state.port}</strong> (user: <code>${user}</code>).</div>
           <div class="msg-box warn">
-            <strong>No existing RasaBhojan database found on this MySQL server.</strong><br>
-            Since this is a brand-new installation, choose a new Database Name below and click Create &amp; Install Tables:
+            <strong>${scenario === 'multi_db' ? 'Create an additional RasaBhojan database on this server:' : 'No existing RasaBhojan database found on this MySQL server.'}</strong><br>
+            Choose a new Database Name below and click Create &amp; Install Tables:
           </div>
           <div class="field-group" style="margin-top:8px;">
             <label class="field-label">New Database Name (Client / Technician chooses)</label>
@@ -1103,18 +2794,29 @@
           <button class="btn-primary" style="width:100%;" onclick="createDbAndInstallTables()">
             &#9889; Create Database &amp; Install All Tables (1-Click)
           </button>
+          ${scenario === 'multi_db' ? `<button class="btn-ghost" style="margin-top:6px;" onclick="cancelMultiCreateNew()">&larr; Back to detected restaurants</button>` : ''}
         `;
         document.getElementById('serverNextSlot').innerHTML = '';
         return;
       }
 
-      // Scenario 1B: Empty database already exists on MySQL (0 tables)
+      // Scenario 1B: Empty database(s) already exist on MySQL (0 tables)
       if (!schemaInstalled) {
         state.db = manualDb || state.db || 'client_pos_db';
         document.getElementById('connStatusArea').innerHTML = `
-          <div class="msg-box ok">&#10003; Connected to MySQL 8.0 (${state.host}:${state.port}). Found empty database: <strong><code>${state.db}</code></strong>.</div>
+          <div class="msg-box ok">&#10003; Connected to MySQL 8.0 (${state.host}:${state.port}). Scanned <code>information_schema</code> &amp; found empty schema (0 tables): <strong><code>${state.db}</code></strong>.</div>
           <div class="msg-box warn">
-            <strong>0 tables installed in <code>${state.db}</code>!</strong> Run the bundled <code>local_schema.sql</code> to install all tables.
+            <strong>0 tables installed in <code>${state.db}</code>!</strong> Run the bundled <code>local_schema.sql</code> to install all tables (or switch to another empty DB / create a new one).
+          </div>
+          <div class="db-choice-list" style="margin-bottom:10px;">
+            <button type="button" class="db-choice-card ${state.db === 'client_pos_db' ? 'selected' : ''}" onclick="pickEmptyDb('client_pos_db')">
+              <div><strong><code>client_pos_db</code></strong><div class="db-choice-meta">Empty schema &bull; 0 tables</div></div>
+              <span class="db-choice-badge">Empty DB</span>
+            </button>
+            <button type="button" class="db-choice-card ${state.db === 'cafe_branch_2' ? 'selected' : ''}" onclick="pickEmptyDb('cafe_branch_2')">
+              <div><strong><code>cafe_branch_2</code></strong><div class="db-choice-meta">Empty schema &bull; 0 tables</div></div>
+              <span class="db-choice-badge">Empty DB</span>
+            </button>
           </div>
           <button class="btn-primary" style="width:100%;" onclick="installTablesOnly()">&#128230; Install Database Tables in "${state.db}" (1-Click)</button>
         `;
@@ -1131,6 +2833,63 @@
       `;
       document.getElementById('serverNextSlot').innerHTML =
         `<button class="btn-primary" onclick="goStep('company')">Next: Company &amp; Admin &rarr;</button>`;
+    }
+
+    function pickEmptyDb(dbName) {
+      state.db = dbName;
+      testConnection();
+    }
+
+    function renderMultiDbPicker(user) {
+      const chosen = multiRestaurants[selectedMultiIdx];
+      state.db = chosen.db;
+      state.companyName = chosen.name;
+      state.companyCode = chosen.code;
+      document.getElementById('connStatusArea').innerHTML = `
+        <div class="msg-box ok">
+          &#10003; Connected to MySQL 8.0 (${state.host}:${state.port}, user: <code>${user}</code>).<br>
+          Ignored unrelated DBs (<code>wordpress</code>, <code>test_db</code>). Found <strong>2 RasaBhojan restaurants</strong> — choose which one this device connects to:
+        </div>
+        <div class="db-choice-list">
+          ${multiRestaurants.map((r, i) => `
+            <button type="button" class="db-choice-card ${selectedMultiIdx === i ? 'selected' : ''}" onclick="selectMultiRestaurant(${i})">
+              <div>
+                <strong>${r.name} (${r.code})</strong>
+                <div class="db-choice-meta">DB: <code>${r.db}</code> &bull; ${r.items} items, ${r.tables} tables</div>
+              </div>
+              <span class="db-choice-badge">${selectedMultiIdx === i ? 'Selected ✓' : 'Select'}</span>
+            </button>
+          `).join('')}
+          <button type="button" class="db-choice-card" onclick="startMultiCreateNew()">
+            <div>
+              <strong>+ Create a New Database</strong>
+              <div class="db-choice-meta">Set up a brand-new restaurant schema on this same MySQL server</div>
+            </div>
+            <span class="db-choice-badge" style="background:var(--brand-soft); color:var(--brand);">New DB</span>
+          </button>
+        </div>
+      `;
+      document.getElementById('serverNextSlot').innerHTML =
+        `<button class="btn-primary" onclick="finishLocalSetup()">Use "${chosen.name}" &amp; Unlock Login &rarr;</button>`;
+    }
+
+    function selectMultiRestaurant(idx) {
+      selectedMultiIdx = idx;
+      testConnection();
+    }
+
+    function startMultiCreateNew() {
+      multiCreateNewMode = true;
+      schemaInstalled = false;
+      goStep('server');
+      testConnection();
+    }
+
+    function cancelMultiCreateNew() {
+      multiCreateNewMode = false;
+      schemaInstalled = true;
+      goStep('server');
+      testConnection();
     }
 
     function createDbAndInstallTables() {
@@ -1173,17 +2932,18 @@
     }
 
     function finishLocalSetup() {
+      const joiningExisting = scenario === 'existing' || (scenario === 'multi_db' && !multiCreateNewMode);
       // Auto-detect OS/platform silently -> D1/D2 on PC, P1/P2 on Phone/Tablet (editable in Settings later)
       if (isDesktopDevice) {
-        state.prefix = scenario === 'existing' ? 'D2' : 'D1';
-        state.devName = scenario === 'existing' ? 'Counter 2' : 'Counter 1';
+        state.prefix = joiningExisting ? 'D2' : 'D1';
+        state.devName = joiningExisting ? 'Counter 2' : 'Counter 1';
       } else {
         state.prefix = 'P1';
         state.devName = 'Waiter Phone';
       }
       isConfigured = true;
 
-      if (scenario !== 'existing') {
+      if (!joiningExisting) {
         state.companyCompleted = false;
         state.items = [];
         state.tables = [];
@@ -1230,9 +2990,17 @@
 
         lockCallout.style.display = 'none';
         readyHint.style.display = 'flex';
-        document.getElementById('readyHintText').textContent = scenario !== 'existing'
-          ? `Company "${state.companyName}" & user "${state.adminUser}" created! Sign in to see the guided Master Setup banner.`
-          : `Connected to existing "${state.companyName}" on ${state.host}. Sign in with your staff account.`;
+        const quickFill = document.getElementById('afterLogoutQuickFill');
+        if (loggedOutOnce) {
+          document.getElementById('readyHintText').textContent =
+            `Signed out cleanly. Local Storage (${state.db}) stays saved — enter any staff login below without re-running setup.`;
+          quickFill.style.display = 'block';
+        } else {
+          quickFill.style.display = 'none';
+          document.getElementById('readyHintText').textContent = (scenario === 'existing' || (scenario === 'multi_db' && !multiCreateNewMode))
+            ? `Connected to existing "${state.companyName}" on ${state.host}. Sign in with your staff account.`
+            : `Company "${state.companyName}" & user "${state.adminUser}" created! Sign in to see the guided Master Setup banner.`;
+        }
 
         formArea.classList.remove('locked');
         u.disabled = false; p.disabled = false;
@@ -1259,6 +3027,7 @@
 
         lockCallout.style.display = 'flex';
         readyHint.style.display = 'none';
+        document.getElementById('afterLogoutQuickFill').style.display = 'none';
         formArea.classList.add('locked');
         u.disabled = true; p.disabled = true; u.value = ''; p.value = '';
         btn.disabled = true; btn.innerHTML = '&#128274; Sign In (Setup Required)';
@@ -1274,17 +3043,310 @@
       }
     }
 
+    function fillLoginRole(role) {
+      currentRole = role;
+      if (role === 'cashier') {
+        document.getElementById('usernameInput').value = 'ananya';
+        document.getElementById('passwordInput').value = 'cashier123';
+      } else {
+        document.getElementById('usernameInput').value = state.adminUser || 'admin';
+        document.getElementById('passwordInput').value = 'admin123';
+      }
+    }
+
     function handleSignIn() {
       const u = document.getElementById('usernameInput').value.trim();
       const p = document.getElementById('passwordInput').value;
       if (!u || !p) { showToast('Enter username and password.'); return; }
-      state.adminUser = u;
+      currentRole = u.toLowerCase().includes('ananya') || u.toLowerCase().includes('cashier') ? 'cashier' : 'admin';
+      if (currentRole === 'admin') state.adminUser = u;
+      // Show 15-second Product Promo ONLY on first-ever login after fresh DB setup!
+      if (!promoSeen && scenario !== 'existing' && currentRole === 'admin' && !loggedOutOnce) {
+        startPromo();
+      } else {
+        openWorkspace();
+      }
+    }
+
+    function jumpToPromo() {
+      isConfigured = true;
+      state.db = state.db || 'spice_garden_pos';
+      applyLoginUI();
+      startPromo();
+    }
+
+    let promoMode = 'apple'; // 'apple' | 'video' | 'live_prompts'
+
+    function startPromo() {
+      stopPromoTimer();
+      document.getElementById('phaseLogin').style.display = 'none';
+      document.getElementById('phaseWorkspace').classList.remove('active');
+      document.getElementById('phasePromo').classList.add('active');
+      switchPromoMode('apple');
+    }
+
+    function switchPromoMode(mode) {
+      promoMode = mode;
+      stopPromoTimer();
+      const vid = document.getElementById('promoVideo');
+      document.getElementById('tabPromoApple').classList.toggle('active', mode === 'apple');
+      document.getElementById('tabPromoOptA').classList.toggle('active', mode === 'video');
+      document.getElementById('tabPromoOptB').classList.toggle('active', mode === 'live_prompts');
+
+      document.getElementById('promoPanelApple').style.display = mode === 'apple' ? 'block' : 'none';
+      document.getElementById('promoPanelVideo').style.display = mode === 'video' ? 'block' : 'none';
+      document.getElementById('promoPanelLivePrompts').style.display = mode === 'live_prompts' ? 'block' : 'none';
+      document.getElementById('promoAppleFooter').style.display = mode === 'apple' ? 'flex' : 'none';
+
+      if (mode === 'video') {
+        vid.currentTime = 0;
+        vid.muted = false;
+        vid.play().catch(() => {
+          vid.muted = true;
+          updateMuteBtn();
+          vid.play().catch(() => {});
+        });
+        updateMuteBtn();
+        syncVideoCaption();
+      } else {
+        vid.pause();
+      }
+
+      if (mode === 'apple') {
+        promoPaused = false;
+        promoElapsedMs = 0;
+        lastPromoScene = -1;
+        document.getElementById('promoPauseBtn').innerHTML = '&#10074;&#10074; Pause';
+        updateAppleTick();
+        promoTimer = setInterval(() => {
+          if (promoPaused) return;
+          promoElapsedMs += 100;
+          if (promoElapsedMs >= promoDurationMs) {
+            finishPromoToWorkspace();
+            return;
+          }
+          updateAppleTick();
+        }, 100);
+      } else if (mode === 'live_prompts') {
+        document.getElementById('promoProgressFill').style.width = '100%';
+      }
+    }
+
+    function updateMuteBtn() {
+      const vid = document.getElementById('promoVideo');
+      const btn = document.getElementById('videoMuteBtn');
+      btn.innerHTML = vid.muted ? '&#128263; Unmute (Hear Kitchen Bell)' : '&#128266; Sound ON (Kitchen Bell @ 7s)';
+    }
+
+    function toggleVideoMute() {
+      const vid = document.getElementById('promoVideo');
+      vid.muted = !vid.muted;
+      updateMuteBtn();
+    }
+
+    function replayCommercialVideo() {
+      const vid = document.getElementById('promoVideo');
+      vid.currentTime = 0;
+      vid.muted = false;
+      updateMuteBtn();
+      vid.play().catch(() => {});
+    }
+
+    function syncVideoCaption() {
+      const vid = document.getElementById('promoVideo');
+      const t = vid.currentTime || 0;
+      const pct = Math.min(100, (t / 15) * 100);
+      document.getElementById('promoProgressFill').style.width = `${pct}%`;
+
+      const sub = document.getElementById('vCaptionSub');
+      const title = document.getElementById('vCaptionTitle');
+      if (t < 3.8) {
+        sub.textContent = '01 / 04 • Counter POS';
+        title.textContent = '3-Second Quick Bill';
+      } else if (t < 7.3) {
+        sub.textContent = '02 / 04 • Floor & Waiter';
+        title.textContent = 'Table & Cover Split';
+      } else if (t < 11.2) {
+        sub.textContent = '03 / 04 • Live Kitchen';
+        title.textContent = 'Instant KOT + Bell Alert 🔔';
+      } else {
+        sub.textContent = '04 / 04 • Owner View';
+        title.textContent = 'Reports, Print & Offline Sync';
+      }
+    }
+
+    function onPromoVideoEnded() {
+      showToast('15s Promo finished! Ready to set up your cafe.');
+    }
+
+    function copyVeoPrompt(id) {
+      const txt = document.getElementById(id).textContent.trim();
+      navigator.clipboard?.writeText(txt);
+      showToast('Video prompt copied to clipboard!');
+    }
+
+    function loadCustomPromoMp4(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const vid = document.getElementById('promoVideo');
+      vid.src = url;
+      switchPromoMode('video');
+      showToast(`Loaded "${file.name}" into promo player!`);
+    }
+
+    function stopPromoTimer() {
+      if (promoTimer) {
+        clearInterval(promoTimer);
+        promoTimer = null;
+      }
+      const vid = document.getElementById('promoVideo');
+      if (vid) vid.pause();
+    }
+
+    function updateAppleTick() {
+      const pct = Math.min(100, (promoElapsedMs / promoDurationMs) * 100);
+      document.getElementById('promoProgressFill').style.width = `${pct}%`;
+      const secsLeft = Math.max(0, Math.ceil((promoDurationMs - promoElapsedMs) / 1000));
+      document.getElementById('promoAppleTimerLabel').textContent = `Apple-Reveal 3D Showcase • ${secsLeft}s left`;
+
+      const sceneIdx = Math.min(5, Math.floor((promoElapsedMs / promoDurationMs) * 6));
+      if (sceneIdx !== lastPromoScene) {
+        lastPromoScene = sceneIdx;
+        showAppleSceneDom(sceneIdx);
+        if (sceneIdx === 3) playKitchenBell(false);
+      }
+    }
+
+    let reportAnimRaf = null;
+    function animateReportCounters() {
+      if (reportAnimRaf) cancelAnimationFrame(reportAnimRaf);
+      const els = document.querySelectorAll('#appleScene4 [data-count]');
+      const duration = 1100;
+      const start = performance.now();
+      function frame(now) {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        els.forEach((el) => {
+          const target = Number(el.dataset.count || 0);
+          const prefix = el.dataset.prefix || '';
+          const suffix = el.dataset.suffix || '';
+          const val = Math.round(target * eased).toLocaleString('en-IN');
+          el.textContent = `${prefix}${val}${suffix}`;
+        });
+        if (p < 1) reportAnimRaf = requestAnimationFrame(frame);
+      }
+      reportAnimRaf = requestAnimationFrame(frame);
+    }
+
+    function showAppleSceneDom(idx) {
+      for (let i = 0; i < 6; i++) {
+        document.getElementById('appleScene' + i).classList.toggle('active', i === idx);
+        document.getElementById('pillApple' + i).classList.toggle('active', i === idx);
+      }
+      if (idx === 4) animateReportCounters();
+    }
+
+    function selectAppleScene(idx) {
+      promoElapsedMs = idx * (promoDurationMs / 6);
+      lastPromoScene = idx;
+      showAppleSceneDom(idx);
+      const pct = Math.min(100, (promoElapsedMs / promoDurationMs) * 100);
+      document.getElementById('promoProgressFill').style.width = `${pct}%`;
+      const secsLeft = Math.max(0, Math.ceil((promoDurationMs - promoElapsedMs) / 1000));
+      document.getElementById('promoAppleTimerLabel').textContent = `Apple-Reveal 3D Showcase • ${secsLeft}s left`;
+      if (idx === 3) playKitchenBell(false);
+    }
+
+    function togglePromoPause() {
+      promoPaused = !promoPaused;
+      document.getElementById('promoPauseBtn').innerHTML = promoPaused ? '&#9654; Resume' : '&#10074;&#10074; Pause';
+    }
+
+    function togglePromoSound() {
+      promoSoundOn = !promoSoundOn;
+      document.getElementById('promoSoundBtn').innerHTML = promoSoundOn ? '&#128276; Ding-Dong: ON' : '&#128263; Ding-Dong: OFF';
+      if (promoSoundOn) playKitchenBell(true);
+    }
+
+    function triggerPromoOrder(kind) {
+      kdsCounter += 1;
+      document.getElementById('kdsKotNo').textContent = `KOT #K-00${kdsCounter}`;
+      if (kind === 'quick') {
+        document.getElementById('kdsKotSource').textContent = 'Quick Bill • Counter';
+        document.getElementById('kdsKotItems').innerHTML = '&bull; 2x Veg Hakka Noodles<br>&bull; 1x Cold Coffee<br>&bull; 1x Crispy Paneer';
+      } else {
+        document.getElementById('kdsKotSource').textContent = 'Table T2 • Dine-In';
+        document.getElementById('kdsKotItems').innerHTML = '&bull; 2x Masala Dosa<br>&bull; 1x Chicken Burger<br>&bull; 2x Filter Coffee';
+      }
+      playKitchenBell(true);
+      showToast(kind === 'quick' ? 'Quick Bill KOT sent to Kitchen Monitor!' : 'Table T2 KOT sent to Kitchen Monitor!');
+    }
+
+    // Plays the real app assets/sounds/ding_dong.wav, with a classic descending Ding-Dong Web Audio fallback
+    function playKitchenBell(forceFeedback) {
+      if (!promoSoundOn) return;
+      try {
+        const audio = new Audio('assets/sounds/ding_dong.wav');
+        audio.volume = 0.9;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => playSynthDingDong(forceFeedback));
+        }
+      } catch (_) {
+        playSynthDingDong(forceFeedback);
+      }
+    }
+
+    function playSynthDingDong(forceFeedback) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const strike = (startTime, fundamental, decaySec) => {
+          [1, 2, 3].forEach((mult, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = i === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(fundamental * mult, startTime);
+            const amp = i === 0 ? 0.28 : (i === 1 ? 0.11 : 0.04);
+            gain.gain.setValueAtTime(0.001, startTime);
+            gain.gain.exponentialRampToValueAtTime(amp, startTime + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, startTime + decaySec);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + decaySec + 0.04);
+          });
+        };
+        // Classic two-tone "Ding... Dong!" (G5 -> E5)
+        strike(now, 783.99, 0.75);
+        strike(now + 0.38, 659.25, 1.15);
+      } catch (_) {
+        if (forceFeedback) showToast('Ding-Dong triggered (enable browser audio to hear chime).');
+      }
+    }
+
+    function finishPromoToWorkspace() {
+      stopPromoTimer();
+      promoSeen = true;
+      document.getElementById('phasePromo').classList.remove('active');
       openWorkspace();
     }
 
-    function jumpToLogin() {
+    function jumpToLogin(fromSignOut = false) {
+      stopPromoTimer();
+      document.getElementById('phasePromo').classList.remove('active');
+      if (fromSignOut) {
+        loggedOutOnce = true;
+        document.getElementById('usernameInput').value = '';
+        document.getElementById('passwordInput').value = '';
+        showToast('Signed out. Local Storage config stays saved — ready for next login.');
+      }
       document.getElementById('phaseWorkspace').classList.remove('active');
       document.getElementById('phaseLogin').style.display = 'flex';
+      applyLoginUI();
     }
 
     function jumpToWorkspace(isNewClient) {
@@ -1320,7 +3382,9 @@
       document.getElementById('phaseWorkspace').classList.add('active');
       document.getElementById('sideCompanyName').textContent = state.companyName;
       document.getElementById('sideDeviceInfo').textContent = `${state.devName} (${state.prefix}) • Local MySQL`;
-      document.getElementById('topbarUser').textContent = `${state.adminName} (${state.adminUser})`;
+      document.getElementById('topbarUser').textContent = currentRole === 'cashier'
+        ? 'Ananya (Cashier)'
+        : `${state.adminName} (${state.adminUser})`;
       switchTab('pos');
       updateOnboardingState();
     }
@@ -1351,7 +3415,10 @@
       const banner = document.getElementById('onboardingBanner');
       const mini = document.getElementById('onboardingMiniBar');
 
-      if (bannerDismissed || (scenario === 'existing' && hasItems && hasCompany)) {
+      const joiningExisting = scenario === 'existing' || (scenario === 'multi_db' && !multiCreateNewMode);
+      // Hide banner when dismissed, OR on next login once Company Master + Menu Items are already completed,
+      // OR for non-admin cashiers (they don't configure Admin Masters)
+      if (bannerDismissed || (joiningExisting && hasItems && hasCompany) || (loggedOutOnce && isExistingOrDone) || currentRole === 'cashier') {
         banner.style.display = 'none';
         mini.style.display = 'none';
         return;
@@ -1424,7 +3491,16 @@
 
       if (activeTab === 'pos') {
         if (state.items.length === 0) {
-          root.innerHTML = `
+          root.innerHTML = currentRole === 'cashier' ? `
+            <div class="pos-empty">
+              <div style="font-size:40px; margin-bottom:10px;">&#9749;</div>
+              <h3 style="font-size:20px; font-weight:800; margin-bottom:6px;">No Menu Items Added Yet</h3>
+              <p style="font-size:13.5px; color:var(--ink-muted); max-width:460px; margin:0 auto 18px;">
+                Your device is connected to <strong>${state.companyName}</strong>, but the Admin hasn't added menu items yet. Please ask your Admin to sign in and register items in <strong>Item Master</strong>.
+              </p>
+              <button class="btn-secondary" onclick="jumpToLogin(true)">Sign Out for Admin Login</button>
+            </div>
+          ` : `
             <div class="pos-empty">
               <div style="font-size:40px; margin-bottom:10px;">&#9749;</div>
               <h3 style="font-size:20px; font-weight:800; margin-bottom:6px;">Your POS Menu is Empty</h3>
@@ -1592,9 +3668,16 @@
     }
 
     function resetAll() {
+      stopPromoTimer();
+      document.getElementById('phasePromo').classList.remove('active');
       isConfigured = false;
+      promoSeen = false;
+      loggedOutOnce = false;
+      currentRole = 'admin';
       dbExists = scenario !== 'blank_mysql';
-      schemaInstalled = scenario === 'existing';
+      schemaInstalled = scenario === 'existing' || scenario === 'multi_db';
+      selectedMultiIdx = 0;
+      multiCreateNewMode = false;
       bannerDismissed = false;
       bannerCollapsed = false;
       state.db = '';
