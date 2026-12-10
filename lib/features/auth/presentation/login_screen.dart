@@ -10,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../providers/providers.dart';
 import '../../setup/setup_pin_dialog.dart';
+import '../../sync/sync_widgets.dart';
 import 'company_registration_screen.dart';
 import 'widgets/login_visuals.dart';
 
@@ -231,21 +232,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       body: AmbientBackground(
-        child: Stack(
+        child: Column(
           children: [
-            if (isDesktop)
-              _buildDesktopLayout(p)
-            else
-              _buildMobileLayout(p),
-            Positioned(
-              top: 14,
-              right: 18,
-              child: SafeArea(
-                child: ThemeModePill(
-                  isDark: isDark,
-                  onToggle: () =>
-                      ref.read(isDarkModeProvider.notifier).toggle(),
-                ).animate().fadeIn(delay: 250.ms, duration: 350.ms),
+            const RemoteServerStatusBanner(),
+            Expanded(
+              child: Stack(
+                children: [
+                  if (isDesktop)
+                    _buildDesktopLayout(p)
+                  else
+                    _buildMobileLayout(p),
+                  Positioned(
+                    top: 14,
+                    right: 18,
+                    child: SafeArea(
+                      child: ThemeModePill(
+                        isDark: isDark,
+                        onToggle: () =>
+                            ref.read(isDarkModeProvider.notifier).toggle(),
+                      ).animate().fadeIn(delay: 250.ms, duration: 350.ms),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -597,8 +605,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _buildLocalServerFooter(LoginPalette p) {
     final cfg = activeLocalDb?.config;
+    final prefix = activeLocalServerMonitor != null
+        ? 'Remote · '
+        : (cfg != null ? 'Main · ' : '');
     final label = widget.localServerLabel ??
-        (cfg != null ? '${cfg.host}:${cfg.port} / ${cfg.database}' : 'Local server');
+        (cfg != null ? '$prefix${cfg.host}:${cfg.port} / ${cfg.database}' : 'Local server');
     return Center(
       child: Wrap(
         alignment: WrapAlignment.center,

@@ -8,6 +8,7 @@ import 'core/theme/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/utils/api_helper.dart';
 import 'core/local/app_bootstrap.dart';
+import 'core/local/local_connectivity.dart';
 import 'core/local/local_media_store.dart';
 import 'core/local/offline_sync_models.dart';
 import 'core/local/sync_engine.dart';
@@ -19,8 +20,10 @@ import 'features/sync/sync_screen.dart';
 import 'features/sync/sync_widgets.dart';
 import 'models/access.dart';
 import 'models/models.dart';
+import 'providers/cash_register_provider.dart';
 import 'providers/inventory_providers.dart';
 import 'providers/providers.dart';
+import 'providers/report_provider.dart';
 import 'features/printing/printing_providers.dart';
 import 'features/pos/presentation/modern_pos_screen.dart';
 import 'features/pos/presentation/quick_bill_screen.dart';
@@ -68,6 +71,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   Timer? _sessionTimer;
   static const _sessionCheckInterval = Duration(seconds: 20);
   SyncEngine? _boundSyncEngine;
+  LocalServerMonitor? _boundServerMonitor;
   bool _prefetchedMedia = false;
 
   // Wide-window nav: expanded (full panel) or collapsed (icon rail). The
@@ -97,7 +101,48 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     );
     _bindSyncEngine();
     AppBootstrap.syncEngineNotifier.addListener(_bindSyncEngine);
+    _bindServerMonitor();
+    AppBootstrap.serverMonitorNotifier.addListener(_bindServerMonitor);
     unawaited(_loadNavCollapsed());
+  }
+
+  void _bindServerMonitor() {
+    final next = AppBootstrap.serverMonitorNotifier.value;
+    if (identical(next, _boundServerMonitor)) return;
+    _boundServerMonitor?.reconnectVersion.removeListener(
+      _onRemoteServerReconnected,
+    );
+    _boundServerMonitor = next;
+    _boundServerMonitor?.reconnectVersion.addListener(
+      _onRemoteServerReconnected,
+    );
+  }
+
+  void _onRemoteServerReconnected() {
+    if (!mounted) return;
+    final cid = widget.user.companyId;
+    ref.invalidate(tablesProvider(cid));
+    ref.invalidate(activeKotsProvider(cid));
+    ref.invalidate(billsProvider(cid));
+    ref.invalidate(itemGroupsProvider(cid));
+    ref.invalidate(allItemsProvider(cid));
+    ref.invalidate(itemCategoriesProvider(cid));
+    ref.invalidate(menuTimingProvider(cid));
+    ref.invalidate(companySettingsProvider(cid));
+    ref.invalidate(companyProvider(cid));
+    ref.invalidate(companyUsersProvider(cid));
+    ref.invalidate(rawMaterialsProvider(cid));
+    ref.invalidate(companyRecipesProvider(cid));
+    ref.invalidate(currentStockProvider(cid));
+    ref.invalidate(printersProvider(cid));
+    ref.invalidate(printSetupProvider(cid));
+    if (ref.exists(reportProvider(cid))) {
+      unawaited(ref.read(reportProvider(cid).notifier).fetchReport());
+    }
+    if (ref.exists(cashRegisterProvider(cid))) {
+      unawaited(ref.read(cashRegisterProvider(cid).notifier).load());
+    }
+    unawaited(ref.read(authStateProvider.notifier).validateSession());
   }
 
   void _bindSyncEngine() {
@@ -196,15 +241,25 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     _openRecipeVariantRequest.dispose();
     AppBootstrap.syncEngineNotifier.removeListener(_bindSyncEngine);
     _boundSyncEngine?.masterVersion.removeListener(_onMasterSyncChanged);
+    AppBootstrap.serverMonitorNotifier.removeListener(_bindServerMonitor);
+    _boundServerMonitor?.reconnectVersion.removeListener(
+      _onRemoteServerReconnected,
+    );
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Re-check the moment the app returns to the foreground.
+    // Re-check connectivity and session the moment the app returns to focus;
+    // pause idle background probes when backgrounded to save mobile battery.
     if (state == AppLifecycleState.resumed) {
+      activeLocalServerMonitor?.resume();
       ref.read(authStateProvider.notifier).validateSession();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      activeLocalServerMonitor?.pause();
     }
   }
 
@@ -619,8 +674,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               ),
               isMaster: true,
             ),
-          if (AppBootstrap.isLocalMode ||
-              AppBootstrap.syncEngineNotifier.value != null)
+          if (AppBootstrap.syncEngineNotifier.value != null)
             const _NavItem(
               id: 'sync',
               icon: Icons.sync_rounded,

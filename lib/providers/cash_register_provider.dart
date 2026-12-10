@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/backend/backend.dart';
 import '../core/local/app_bootstrap.dart';
+import '../core/local/local_db.dart';
 import '../core/local/offline_sync_models.dart';
 import '../core/services/cash_register_store.dart';
 import '../models/cash_register.dart';
@@ -31,32 +32,49 @@ final cashRegisterBillsFetcherProvider =
               'SELECT $cols FROM bill_master WHERE company_id = :c '
               'AND bill_date >= :a AND bill_date <= :b ORDER BY bill_date DESC';
           List<Map<String, dynamic>> rows;
-          final useOffline = sync != null &&
-              (sync.isOffline ||
-                  (offlineDb != null &&
-                      (sync.status.value.waitingCount > 0)));
-          if (!useOffline && localDb != null) {
+          final monitor = activeLocalServerMonitor;
+          if (monitor != null && localDb != null) {
+            await monitor.ensureConnected();
             try {
               rows = await localDb
                   .rows(sql, {'c': companyId, 'a': from, 'b': to})
                   .timeout(const Duration(seconds: 15));
+              monitor.noteServerActivity();
             } on Object catch (e) {
-              if (!isOfflineError(e) || offlineDb == null) rethrow;
-              sync?.markOffline();
+              if (isOfflineError(e)) {
+                monitor.markDisconnected(e.toString());
+                throw LocalDbException(monitor.disconnectedMessage, cause: e);
+              }
+              rethrow;
+            }
+          } else {
+            final useOffline = sync != null &&
+                (sync.isOffline ||
+                    (offlineDb != null &&
+                        (sync.status.value.waitingCount > 0)));
+            if (!useOffline && localDb != null) {
+              try {
+                rows = await localDb
+                    .rows(sql, {'c': companyId, 'a': from, 'b': to})
+                    .timeout(const Duration(seconds: 15));
+              } on Object catch (e) {
+                if (!isOfflineError(e) || offlineDb == null) rethrow;
+                sync?.markOffline();
+                rows = await offlineDb
+                    .rows(sql, {'c': companyId, 'a': from, 'b': to})
+                    .timeout(const Duration(seconds: 10));
+              }
+            } else if (offlineDb != null) {
               rows = await offlineDb
                   .rows(sql, {'c': companyId, 'a': from, 'b': to})
                   .timeout(const Duration(seconds: 10));
+            } else {
+              rows = await Backend.getBills(
+                companyId,
+                startDate: from,
+                endDate: to,
+              ).timeout(const Duration(seconds: 15));
             }
-          } else if (offlineDb != null) {
-            rows = await offlineDb
-                .rows(sql, {'c': companyId, 'a': from, 'b': to})
-                .timeout(const Duration(seconds: 10));
-          } else {
-            rows = await Backend.getBills(
-              companyId,
-              startDate: from,
-              endDate: to,
-            ).timeout(const Duration(seconds: 15));
           }
           return [for (final r in rows) Bill.fromJson(r)];
         }
@@ -241,6 +259,13 @@ class CashRegisterNotifier extends StateNotifier<CashRegisterState> {
     return 'REG-$next';
   }
 
+  Future<void> _requireRemoteServerIfNeeded() async {
+    final monitor = activeLocalServerMonitor;
+    if (monitor != null) {
+      await monitor.ensureConnected();
+    }
+  }
+
   Future<void> openRegister({
     required double openingFloat,
     required String shiftLabel,
@@ -248,6 +273,7 @@ class CashRegisterNotifier extends StateNotifier<CashRegisterState> {
     required String staffName,
     String? note,
   }) async {
+    await _requireRemoteServerIfNeeded();
     final now = DateTime.now();
     final session = CashRegisterSession(
       id: _uuid.v4(),
@@ -273,6 +299,7 @@ class CashRegisterNotifier extends StateNotifier<CashRegisterState> {
     required String note,
     required String staffName,
   }) async {
+    await _requireRemoteServerIfNeeded();
     final active = state.openSession;
     if (active == null || amount <= 0) return;
 
@@ -305,6 +332,7 @@ class CashRegisterNotifier extends StateNotifier<CashRegisterState> {
     String? note,
     String? targetSessionId,
   }) async {
+    await _requireRemoteServerIfNeeded();
     final target = targetSessionId != null
         ? state.sessions.where((s) => s.id == targetSessionId).firstOrNull
         : state.liveOpenSession;
@@ -348,6 +376,7 @@ class CashRegisterNotifier extends StateNotifier<CashRegisterState> {
   }
 
   Future<void> toggleStrictMode() async {
+    await _requireRemoteServerIfNeeded();
     final nextMode = !state.strictMode;
     state = state.copyWith(strictMode: nextMode);
     await CashRegisterStore.saveStrictMode(companyId, nextMode);
