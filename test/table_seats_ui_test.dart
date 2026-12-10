@@ -156,7 +156,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('CounterTicket shows seat limit and non-blocking warning when guests exceed seats', (
+  testWidgets('CounterTicket shows TableSeatBanner and non-blocking warning when guests exceed seats', (
     tester,
   ) async {
     int pax = 3;
@@ -200,46 +200,117 @@ void main() {
     );
 
     expect(find.text('🪑 4 seats'), findsOneWidget);
-    expect(find.text('(3 of 4 seats)'), findsOneWidget);
+    expect(find.text('1 seat free'), findsOneWidget);
+    expect(find.text('3 seated out of 4 available seats'), findsOneWidget);
     expect(find.textContaining('More guests'), findsNothing);
 
     await tester.tap(find.text('+'));
     await tester.pump();
+    expect(find.text('Table full (0 seats free)'), findsOneWidget);
+    expect(find.text('4 seated out of 4 available seats'), findsOneWidget);
+
     await tester.tap(find.text('+'));
     await tester.pump();
 
     expect(find.text('🪑 5/4 seats'), findsOneWidget);
-    expect(find.text('(5 of 4 seats)'), findsOneWidget);
+    expect(find.text('Over capacity (5 of 4 seats)'), findsOneWidget);
+    expect(find.text('5 seated out of 4 available seats'), findsOneWidget);
     expect(
-      find.text(
-        '⚠ More guests (5) than table\'s 4 seats allowed — still allowed to save.',
-      ),
+      find.text('More guests than seats — still allowed to save.'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('CartPane shows chair icon seat count and over-seat hint', (
+  testWidgets('CounterTicket includes otherSeatedGuests and allows saving pax-only edits', (
     tester,
   ) async {
+    int pax = 1;
+    bool saved = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => SizedBox(
+              width: 360,
+              child: CounterTicket(
+                title: 'T2 · Cover 2',
+                isNewCover: false,
+                waiterName: 'Arun',
+                waiterColor: Colors.blue,
+                canChangeWaiter: false,
+                onChangeWaiter: () {},
+                pax: pax,
+                seatingCapacity: 2,
+                otherSeatedGuests: 1,
+                hasPaxChange: pax != 1,
+                onChangePax: (v) => setState(() => pax = v),
+                cart: const [],
+                sent: const [CoverLine('Chai', 1, 40)],
+                sentTotal: 40,
+                editingSent: false,
+                editedSentQty: const {},
+                diff: const SentItemDiff(
+                  cancelledLines: [],
+                  addedLines: [],
+                  updatedLines: [],
+                ),
+                saving: false,
+                onChangeQty: (_, _) {},
+                onEditSent: null,
+                onChangeSentQty: (_, _) {},
+                onSend: () => saved = true,
+                onBill: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('+ 1 on other cover'), findsOneWidget);
+    expect(find.text('Table full (0 seats free)'), findsOneWidget);
+    expect(find.text('2 seated out of 2 available seats'), findsOneWidget);
+    expect(find.text('Bill this cover'), findsOneWidget);
+
+    await tester.tap(find.text('+'));
+    await tester.pump();
+
+    expect(find.text('🪑 3/2 seats'), findsOneWidget);
+    expect(find.text('Over capacity (3 of 2 seats)'), findsOneWidget);
+    expect(find.text('3 seated out of 2 available seats'), findsOneWidget);
+    expect(find.text('Save changes'), findsOneWidget);
+
+    await tester.tap(find.text('Save changes'));
+    await tester.pump();
+    expect(saved, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CartPane shows TableSeatBanner, otherSeatedGuests, and over-seat hint', (
+    tester,
+  ) async {
+    bool saved = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SizedBox(
-            width: 380,
+            width: 330,
             child: CartPane(
-              title: 'Table T2 · Cover 1',
+              title: 'Table T2 · Cover 2',
               cart: const [],
-              sent: const [],
-              sentTotal: 0,
+              sent: const [CoverLine('Chai', 1, 40)],
+              sentTotal: 40,
               saving: false,
               onChangeQty: (_, _) {},
               onClear: () {},
-              onSend: () {},
+              onSend: () => saved = true,
               onSendAndBill: () {},
               showPaxControl: true,
-              pax: 5,
+              pax: 2,
               seatingCapacity: 4,
+              otherSeatedGuests: 3,
+              hasPaxChange: true,
               onChangePax: (_) {},
             ),
           ),
@@ -247,12 +318,19 @@ void main() {
       ),
     );
 
-    expect(find.text('Table T2 · Cover 1 · 🪑 4 seats'), findsOneWidget);
-    expect(find.text('· 🪑 5/4'), findsOneWidget);
+    expect(find.text('Table T2 · Cover 2 · 🪑 4 seats'), findsOneWidget);
+    expect(find.text('+ 3 on other covers'), findsOneWidget);
+    expect(find.text('Over capacity (5 of 4 seats)'), findsOneWidget);
+    expect(find.text('5 seated out of 4 available seats'), findsOneWidget);
     expect(
-      find.text('⚠ More guests (5) than table\'s 4 seats allowed'),
+      find.text('More guests than seats — still allowed to save.'),
       findsOneWidget,
     );
+    expect(find.text('Save changes'), findsOneWidget);
+
+    await tester.tap(find.text('Save changes'));
+    await tester.pump();
+    expect(saved, isTrue);
     expect(tester.takeException(), isNull);
   });
 

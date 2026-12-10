@@ -456,12 +456,26 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                     ) +
                   1);
 
+      final resolvedTable = (forTable ?? _table) ?? table;
+      final otherSeatedGuests = forTable != null
+          ? 0
+          : _summaries.isNotEmpty
+          ? _summaries
+                .where((c) => !c.paid && c.cover.id != existing?.cover.id)
+                .fold<int>(
+                  0,
+                  (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
+                )
+          : (existing == null && resolvedTable.isOccupied
+                ? resolvedTable.effectiveActivePax
+                : 0);
+
       ref.read(cartProvider(table.id).notifier).clear();
       result = await Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<OrderResult>(
           builder: (_) => OrderComposerScreen(
             companyId: widget.companyId,
-            table: (forTable ?? _table) ?? table,
+            table: resolvedTable,
             coverNumber: number,
             coverLabel: existing?.cover.displayName ?? 'Cover $number',
             coverId: existing?.cover.id,
@@ -475,6 +489,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             waiters: waiters,
             canChangeWaiter: canChange,
             initialPax: existing?.cover.pax ?? 1,
+            otherSeatedGuests: otherSeatedGuests,
             startInEditSent: editSent,
             canEditSent: canEditSent,
             askPax: settings?.askPax ?? true,
