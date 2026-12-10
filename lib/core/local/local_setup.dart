@@ -11,6 +11,90 @@ import 'local_db.dart';
 import 'local_schema.dart';
 import 'password_hasher.dart';
 
+enum DatabaseDiscoveryOutcome {
+  /// Scenario 2: 1 RasaBhojan database with an active restaurant found.
+  singleRestaurant,
+
+  /// Scenario 3: 2+ RasaBhojan databases found on this MySQL server.
+  multipleRestaurants,
+
+  /// Schema installed (`schema_version > 0`), 0 companies registered yet.
+  schemaInstalledNoCompany,
+
+  /// Scenario 1B: One or more user databases exist with 0 tables.
+  emptyDatabase,
+
+  /// Scenario 1A / Error 1049: No RasaBhojan database or empty DB found yet.
+  noDatabaseFound,
+}
+
+class DiscoveredDatabase {
+  const DiscoveredDatabase({
+    required this.name,
+    required this.tableCount,
+    this.schemaVersion = 0,
+    this.companyCount = 0,
+    this.companyId,
+    this.companyName,
+    this.companyCode,
+    this.itemCount = 0,
+    this.tableMasterCount = 0,
+  });
+
+  final String name;
+  final int tableCount;
+  final int schemaVersion;
+  final int companyCount;
+  final String? companyId;
+  final String? companyName;
+  final String? companyCode;
+  final int itemCount;
+  final int tableMasterCount;
+
+  bool get isEmptySchema => tableCount == 0;
+  bool get isRasaBhojan => schemaVersion > 0;
+  bool get schemaOutdated => isRasaBhojan && schemaVersion < kLocalSchemaVersion;
+  bool get hasRestaurant => companyCount > 0;
+}
+
+class ServerDiscoveryReport {
+  const ServerDiscoveryReport({
+    required this.serverVersion,
+    required this.latencyMs,
+    this.rasaBhojanDbs = const [],
+    this.emptyDbs = const [],
+    this.ignoredOtherDbs = const [],
+    this.requestedManualDatabase,
+    this.manualDatabaseMissing = false,
+  });
+
+  final String serverVersion;
+  final int latencyMs;
+  final List<DiscoveredDatabase> rasaBhojanDbs;
+  final List<DiscoveredDatabase> emptyDbs;
+  final List<String> ignoredOtherDbs;
+  final String? requestedManualDatabase;
+  final bool manualDatabaseMissing;
+
+  DatabaseDiscoveryOutcome get outcome {
+    if (manualDatabaseMissing) return DatabaseDiscoveryOutcome.noDatabaseFound;
+    if (rasaBhojanDbs.length > 1) {
+      return DatabaseDiscoveryOutcome.multipleRestaurants;
+    }
+    if (rasaBhojanDbs.length == 1) {
+      final only = rasaBhojanDbs.first;
+      return only.hasRestaurant
+          ? DatabaseDiscoveryOutcome.singleRestaurant
+          : DatabaseDiscoveryOutcome.schemaInstalledNoCompany;
+    }
+    if (emptyDbs.isNotEmpty) return DatabaseDiscoveryOutcome.emptyDatabase;
+    return DatabaseDiscoveryOutcome.noDatabaseFound;
+  }
+
+  DiscoveredDatabase? get primaryDb =>
+      rasaBhojanDbs.isNotEmpty ? rasaBhojanDbs.first : null;
+}
+
 class ConnectionReport {
   const ConnectionReport({
     required this.serverVersion,
@@ -501,6 +585,298 @@ class LocalSetup {
         text.contains('1142') ||
         text.contains('1044') ||
         text.contains('access denied');
+  }
+
+  static const _systemSchemas = {
+    'mysql',
+    'information_schema',
+    'performance_schema',
+    'sys',
+  };
+
+  /// Connects using [config] (without requiring a database name unless supplied)
+  /// and classifies the MySQL server into one of the preview scenarios
+  /// (`noDatabaseFound`, `emptyDatabase`, `singleRestaurant`, `multipleRestaurants`,
+  /// or `schemaInstalledNoCompany`).
+  static Future<ServerDiscoveryReport> discoverServer(LocalDbConfig config) async {
+    final manualDb = config.database.trim();
+    if (manualDb.isNotEmpty) {
+      try {
+        final report = await testConnection(config);
+        String? coId;
+        var itemCount = 0;
+        var tableCount = 0;
+        if (report.schemaInstalled) {
+          final db = LocalDb(config, poolSize: 1);
+          try {
+            if (report.hasRestaurant) {
+              final coRow = await db.one(
+                'SELECT id FROM company_master ORDER BY created_at LIMIT 1',
+              );
+              coId = coRow?['id'] as String?;
+            }
+            itemCount = await _safeCount(db, 'item_group');
+            tableCount = await _safeCount(db, 'cafe_table');
+          } finally {
+            await db.close();
+          }
+          return ServerDiscoveryReport(
+            serverVersion: report.serverVersion,
+            latencyMs: report.latencyMs,
+            rasaBhojanDbs: [
+              DiscoveredDatabase(
+                name: report.database,
+                tableCount: 1,
+                schemaVersion: report.schemaVersion,
+                companyCount: report.companyCount,
+                companyId: coId,
+                companyName: report.existingCompanyName,
+                companyCode: report.existingCompanyCode,
+                itemCount: itemCount,
+                tableMasterCount: tableCount,
+              ),
+            ],
+            requestedManualDatabase: manualDb,
+          );
+        }
+        return ServerDiscoveryReport(
+          serverVersion: report.serverVersion,
+          latencyMs: report.latencyMs,
+          emptyDbs: [DiscoveredDatabase(name: report.database, tableCount: 0)],
+          requestedManualDatabase: manualDb,
+        );
+      } on LocalDbException catch (e) {
+        if (e.errorCode != 1049) rethrow;
+        final probeDb = LocalDb(config.copyWith(database: ''), poolSize: 1);
+        try {
+          final watch = Stopwatch()..start();
+          final info = await probeDb.one('SELECT VERSION() AS v');
+          watch.stop();
+          return ServerDiscoveryReport(
+            serverVersion: '${info?['v'] ?? ''}',
+            latencyMs: watch.elapsedMilliseconds,
+            requestedManualDatabase: manualDb,
+            manualDatabaseMissing: true,
+          );
+        } finally {
+          await probeDb.close();
+        }
+      }
+    }
+
+    final db = LocalDb(config.copyWith(database: ''), poolSize: 1);
+    try {
+      final watch = Stopwatch()..start();
+      final info = await db.one('SELECT VERSION() AS v');
+      watch.stop();
+
+      final schemaRows = await db.rows(
+        'SELECT s.SCHEMA_NAME AS name, '
+        '  COALESCE(t.cnt, 0) AS table_count '
+        'FROM information_schema.SCHEMATA s '
+        'LEFT JOIN ('
+        '  SELECT TABLE_SCHEMA, COUNT(*) AS cnt '
+        '  FROM information_schema.TABLES '
+        '  GROUP BY TABLE_SCHEMA'
+        ') t ON t.TABLE_SCHEMA = s.SCHEMA_NAME '
+        'ORDER BY s.SCHEMA_NAME',
+      );
+
+      final markerRows = await db.rows(
+        'SELECT TABLE_SCHEMA AS db_name, TABLE_NAME AS tbl '
+        'FROM information_schema.TABLES '
+        "WHERE TABLE_NAME IN ('_meta', 'company_master')",
+      );
+      final markers = <String, Set<String>>{};
+      for (final r in markerRows) {
+        final s = '${r['db_name']}';
+        markers.putIfAbsent(s, () => <String>{}).add('${r['tbl']}');
+      }
+
+      final rasaBhojan = <DiscoveredDatabase>[];
+      final emptyDbs = <DiscoveredDatabase>[];
+      final ignored = <String>[];
+
+      for (final row in schemaRows) {
+        final name = '${row['name']}';
+        if (_systemSchemas.contains(name.toLowerCase())) continue;
+        final tableCount = (row['table_count'] as num?)?.toInt() ?? 0;
+        if (tableCount == 0) {
+          emptyDbs.add(DiscoveredDatabase(name: name, tableCount: 0));
+          continue;
+        }
+        final dbMarkers = markers[name] ?? const {};
+        if (!dbMarkers.contains('_meta') ||
+            !dbMarkers.contains('company_master')) {
+          ignored.add(name);
+          continue;
+        }
+        final inspected = await _inspectCandidateDatabase(
+          db,
+          schemaName: name,
+          tableCount: tableCount,
+        );
+        if (inspected != null) {
+          rasaBhojan.add(inspected);
+        } else {
+          ignored.add(name);
+        }
+      }
+
+      return ServerDiscoveryReport(
+        serverVersion: '${info?['v'] ?? ''}',
+        latencyMs: watch.elapsedMilliseconds,
+        rasaBhojanDbs: rasaBhojan,
+        emptyDbs: emptyDbs,
+        ignoredOtherDbs: ignored,
+      );
+    } finally {
+      await db.close();
+    }
+  }
+
+  static Future<DiscoveredDatabase?> _inspectCandidateDatabase(
+    LocalDb serverDb, {
+    required String schemaName,
+    required int tableCount,
+  }) async {
+    final qName = _quoteIdent(schemaName);
+    try {
+      final metaRow = await serverDb.one(
+        "SELECT value_text FROM $qName.`_meta` WHERE key_name = 'schema_version'",
+      );
+      final schemaVer = int.tryParse('${metaRow?['value_text'] ?? ''}') ?? 0;
+      if (schemaVer <= 0) return null;
+
+      final cntRow = await serverDb.one(
+        'SELECT COUNT(*) AS n FROM $qName.`company_master`',
+      );
+      final coCount = (cntRow?['n'] as num?)?.toInt() ?? 0;
+      String? coId;
+      String? coName;
+      String? coCode;
+      if (coCount > 0) {
+        final first = await serverDb.one(
+          'SELECT id, company_name, company_code '
+          'FROM $qName.`company_master` ORDER BY created_at LIMIT 1',
+        );
+        coId = first?['id'] as String?;
+        coName = first?['company_name'] as String?;
+        coCode = first?['company_code'] as String?;
+      }
+      final items = await _safeCountQualified(serverDb, qName, 'item_group');
+      final tables = await _safeCountQualified(serverDb, qName, 'cafe_table');
+      return DiscoveredDatabase(
+        name: schemaName,
+        tableCount: tableCount,
+        schemaVersion: schemaVer,
+        companyCount: coCount,
+        companyId: coId,
+        companyName: coName,
+        companyCode: coCode,
+        itemCount: items,
+        tableMasterCount: tables,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  static Future<int> _safeCount(LocalDb db, String table) async {
+    try {
+      final row = await db.one('SELECT COUNT(*) AS n FROM `$table`');
+      return (row?['n'] as num?)?.toInt() ?? 0;
+    } on Object {
+      return 0;
+    }
+  }
+
+  static Future<int> _safeCountQualified(
+    LocalDb db,
+    String quotedDb,
+    String table,
+  ) async {
+    try {
+      final row = await db.one('SELECT COUNT(*) AS n FROM $quotedDb.`$table`');
+      return (row?['n'] as num?)?.toInt() ?? 0;
+    } on Object {
+      return 0;
+    }
+  }
+
+  static String _quoteIdent(String ident) =>
+      '`${ident.replaceAll('`', '``')}`';
+
+  /// Validates and creates [databaseName] on [serverConfig] (if missing) and
+  /// installs the bundled [LocalSchema] tables inside it in one operation.
+  static Future<LocalDbConfig> createDatabaseAndInstallTables(
+    LocalDbConfig serverConfig, {
+    required String databaseName,
+    String? script,
+  }) async {
+    final clean = databaseName.trim();
+    if (!RegExp(r'^[a-zA-Z0-9_]{1,64}$').hasMatch(clean)) {
+      throw const LocalDbException(
+        'Database name may contain only letters, numbers, and underscores (1–64 chars).',
+      );
+    }
+    final rootDb = LocalDb(serverConfig.copyWith(database: ''), poolSize: 1);
+    try {
+      await rootDb.exec(
+        'CREATE DATABASE IF NOT EXISTS `$clean` '
+        'CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci',
+      );
+    } finally {
+      await rootDb.close();
+    }
+    final targetConfig = serverConfig.copyWith(database: clean);
+    await installSchema(targetConfig, script: script);
+    return targetConfig;
+  }
+
+  /// Automatically assigns (or reuses if this device already registered under
+  /// [companyId]) the sequential device code (`D1`/`D2` for desktops, `P1`/`P2`
+  /// for phones/tablets) silently in the background.
+  static Future<RegisteredDevice> autoAssignDevice(
+    LocalDb db, {
+    required String companyId,
+    required bool desktop,
+    required String platform,
+    String? savedCompanyId,
+    String? savedDeviceId,
+    String? appVersion,
+  }) async {
+    final existing = await devices(db, companyId);
+    if (savedCompanyId == companyId &&
+        savedDeviceId != null &&
+        savedDeviceId.isNotEmpty) {
+      final match = existing.where((d) => d.id == savedDeviceId).firstOrNull;
+      if (match != null) {
+        return reuseDevice(
+          db,
+          deviceId: match.id,
+          name: match.name,
+          platform: platform,
+          appVersion: appVersion,
+        );
+      }
+    }
+    final prefix = desktop ? 'D' : 'P';
+    var sameTypeCount = 0;
+    for (final d in existing) {
+      if (d.code.startsWith(prefix)) sameTypeCount++;
+    }
+    final autoName = desktop
+        ? 'Counter ${sameTypeCount + 1}'
+        : 'Waiter Phone ${sameTypeCount + 1}';
+    return registerDevice(
+      db,
+      companyId: companyId,
+      name: autoName,
+      desktop: desktop,
+      platform: platform,
+      appVersion: appVersion,
+    );
   }
 
   /// Applies [LocalSchema] to the active local database without resetting app
