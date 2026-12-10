@@ -107,6 +107,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
     );
     final seats = widget.table.seatingCapacity;
     final overSeats = open.isNotEmpty && openGuests > seats;
+    final freeSeats = (seats - openGuests).clamp(0, seats);
     final section = widget.table.section?.trim() ?? '';
     return Material(
       color: s.surface,
@@ -141,6 +142,14 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                               open.isEmpty ? 'All paid' : '${open.length} running',
                               background: s.brandSoft,
                               color: s.brandInk,
+                            ),
+                          if (!widget.loading && !overSeats)
+                            CounterBadge(
+                              freeSeats > 0
+                                  ? '$freeSeats seat${freeSeats == 1 ? '' : 's'} free'
+                                  : 'Table full',
+                              background: freeSeats > 0 ? s.successBg : s.soft,
+                              color: freeSeats > 0 ? s.success : s.muted,
                             ),
                         ],
                       ),

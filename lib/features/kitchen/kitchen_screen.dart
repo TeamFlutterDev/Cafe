@@ -40,10 +40,13 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   AudioPlayer? _chimePlayer;
   int _tickCount = 0;
 
-  bool _compact = false;
-
-  /// Chime / sound choices saved on THIS device (Settings → Kitchen).
+  /// Chime / sound and compact density choices saved on THIS device.
   DeviceSettings _device = const DeviceSettings();
+  bool get _compact => _device.kitchenCompactMode;
+  int get _targetCols => _device.kitchenCompactColumns;
+  int get _itemCap => _device.kitchenCompactItemCap;
+
+  final Set<String> _expandedKots = {};
 
   /// Minutes after which a waiting ticket turns red (company setting).
   int _lateMinutes = 15;
@@ -95,7 +98,10 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           d.kitchenChimeEnabled != _device.kitchenChimeEnabled ||
           d.kitchenChimeSound != _device.kitchenChimeSound ||
           d.kitchenCancelSound != _device.kitchenCancelSound ||
-          d.repeatChimeUntilSeen != _device.repeatChimeUntilSeen;
+          d.repeatChimeUntilSeen != _device.repeatChimeUntilSeen ||
+          d.kitchenCompactMode != _device.kitchenCompactMode ||
+          d.kitchenCompactColumns != _device.kitchenCompactColumns ||
+          d.kitchenCompactItemCap != _device.kitchenCompactItemCap;
       if (mounted && changed) setState(() => _device = d);
     } catch (e) {
       // Keep the defaults if local settings can't be read.
@@ -103,12 +109,19 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     }
   }
 
-  void _toggleChime() {
-    final next = _device.copyWith(
-      kitchenChimeEnabled: !_device.kitchenChimeEnabled,
-    );
+  void _updateDevice(DeviceSettings next) {
     setState(() => _device = next);
-    unawaited(DeviceSettingsService.save(next));
+    unawaited(
+      DeviceSettingsService.save(next).catchError((Object e) {
+        debugPrint('Kitchen device settings save failed: $e');
+      }),
+    );
+  }
+
+  void _toggleChime() {
+    _updateDevice(
+      _device.copyWith(kitchenChimeEnabled: !_device.kitchenChimeEnabled),
+    );
   }
 
   /// The kitchen has acknowledged this ticket: stop its repeating chime here
@@ -391,11 +404,28 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
             builder: (context, constraints) {
               final availWidth = constraints.maxWidth;
               final isWideRail = availWidth >= 1020;
+              final floorWidth =
+                  (displayPrepRail && isWideRail) ? availWidth - 268.0 : availWidth;
+              final floorPad = _compact ? 12.0 : (floorWidth < 600 ? 12.0 : 16.0);
+              final gridLayout = computeKdsGridLayout(
+                contentWidth: floorWidth - floorPad * 2,
+                compact: _compact,
+                targetCols: _targetCols,
+              );
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildHeader(context, t, activeKots, prepItems.length, availWidth),
+                  _buildHeader(
+                    context,
+                    t,
+                    activeKots,
+                    prepItems.length,
+                    availWidth,
+                    gridLayout,
+                  ),
+                  if (_compact)
+                    _buildCompactConfigBar(t, availWidth, gridLayout),
                   _buildSubBar(t, activeKots, availWidth),
                   Expanded(
                     child: !displayPrepRail
@@ -453,6 +483,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     List<KotMaster> activeKots,
     int prepDishCount,
     double availWidth,
+    KdsGridLayout gridLayout,
   ) {
     final compactHeader = availWidth < 680;
     final showTelemetry = availWidth >= 1060;
@@ -618,10 +649,14 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
               _toolButton(
                 t,
                 icon: Icons.grid_view_rounded,
-                label: compactHeader ? null : 'Compact',
+                label: compactHeader
+                    ? null
+                    : (_compact ? 'Compact (${gridLayout.cols} cols)' : 'Compact'),
                 active: _compact,
                 tooltip: 'Toggle compact card density',
-                onTap: () => setState(() => _compact = !_compact),
+                onTap: () => _updateDevice(
+                  _device.copyWith(kitchenCompactMode: !_compact),
+                ),
               ),
               _toolButton(
                 t,
@@ -707,6 +742,246 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactConfigBar(
+    KdsTokens t,
+    double availWidth,
+    KdsGridLayout gridLayout,
+  ) {
+    final cols = gridLayout.cols;
+    final cardW = gridLayout.cardWidth.round();
+    final isClamped = cols < _targetCols;
+    final readout = isClamped
+        ? 'Card: ${cardW}px (clamped $_targetCols→$cols cols at min 150px)'
+        : 'Card width: ~${cardW}px';
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: availWidth < 600 ? 12 : 20,
+        vertical: 8,
+      ),
+      decoration: BoxDecoration(
+        color: t.surface2,
+        border: Border(bottom: BorderSide(color: t.border)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              // Columns per row stepper + slider
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: t.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'COLUMNS PER ROW',
+                      style: t
+                          .body(11, weight: FontWeight.w700, color: t.muted)
+                          .copyWith(letterSpacing: 0.4),
+                    ),
+                    const SizedBox(width: 8),
+                    _stepButton(
+                      t,
+                      icon: Icons.remove_rounded,
+                      enabled: _targetCols > kKdsMinCompactCols,
+                      tooltip: 'Fewer columns',
+                      onTap: () => _updateDevice(
+                        _device.copyWith(kitchenCompactColumns: _targetCols - 1),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 24,
+                      child: Text(
+                        '$_targetCols',
+                        textAlign: TextAlign.center,
+                        style: t.mono(13, weight: FontWeight.w800),
+                      ),
+                    ),
+                    _stepButton(
+                      t,
+                      icon: Icons.add_rounded,
+                      enabled: _targetCols < kKdsMaxCompactCols,
+                      tooltip: 'More columns',
+                      onTap: () => _updateDevice(
+                        _device.copyWith(kitchenCompactColumns: _targetCols + 1),
+                      ),
+                    ),
+                    if (availWidth >= 520) ...[
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        width: 112,
+                        height: 24,
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 6,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 12,
+                            ),
+                          ),
+                          child: Slider(
+                            min: kKdsMinCompactCols.toDouble(),
+                            max: kKdsMaxCompactCols.toDouble(),
+                            divisions: kKdsMaxCompactCols - kKdsMinCompactCols,
+                            value: _targetCols.toDouble(),
+                            activeColor: t.brand,
+                            inactiveColor: t.surface3,
+                            onChanged: (v) => _updateDevice(
+                              _device.copyWith(
+                                kitchenCompactColumns: v.round(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              // Items cap / card selector
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: t.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'ITEMS CAP / CARD',
+                      style: t
+                          .body(11, weight: FontWeight.w700, color: t.muted)
+                          .copyWith(letterSpacing: 0.4),
+                    ),
+                    const SizedBox(width: 8),
+                    for (final (capVal, capLabel) in const [
+                      (0, 'All'),
+                      (4, '4 + more'),
+                      (3, '3 + more'),
+                    ]) ...[
+                      _capOptionButton(
+                        t,
+                        label: capLabel,
+                        active: _itemCap == capVal,
+                        onTap: () => _updateDevice(
+                          _device.copyWith(kitchenCompactItemCap: capVal),
+                        ),
+                      ),
+                      if (capVal != 3) const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Card width readout + limit explanation
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isClamped ? t.pending : t.borderStrong,
+                  ),
+                ),
+                child: Text(
+                  readout,
+                  style: t.mono(
+                    11,
+                    weight: FontWeight.w700,
+                    color: isClamped ? t.pending : t.ink,
+                  ),
+                ),
+              ),
+              if (availWidth >= 960)
+                Text(
+                  'App limit: 4–10 cols (min 150px card width auto-enforced)',
+                  style: t.body(11.5, color: t.muted),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepButton(
+    KdsTokens t, {
+    required IconData icon,
+    required bool enabled,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(6),
+        child: Opacity(
+          opacity: enabled ? 1.0 : 0.35,
+          child: Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: t.surface2,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: t.borderStrong),
+            ),
+            child: Icon(icon, size: 15, color: t.ink),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _capOptionButton(
+    KdsTokens t, {
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? t.brand : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          style: t.body(
+            11.5,
+            weight: FontWeight.w600,
+            color: active ? Colors.white : t.muted,
           ),
         ),
       ),
@@ -988,7 +1263,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final floorW = constraints.maxWidth;
-              final pad = floorW < 600 ? 12.0 : 16.0;
+              final padH = _compact ? 12.0 : (floorW < 600 ? 12.0 : 16.0);
+              final padV = _compact ? 10.0 : (floorW < 600 ? 12.0 : 16.0);
 
               if (visible.isEmpty) {
                 return SingleChildScrollView(
@@ -1002,10 +1278,10 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
 
               return SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(pad, pad, pad, 36),
+                padding: EdgeInsets.fromLTRB(padH, padV, padH, _compact ? 20 : 36),
                 child: _view == _KdsView.board && floorW >= 780
-                    ? _buildKanbanBoard(t, visible, floorW - pad * 2)
-                    : _buildMasonryGrid(visible, floorW - pad * 2),
+                    ? _buildKanbanBoard(t, visible, floorW - padH * 2)
+                    : _buildMasonryGrid(visible, floorW - padH * 2),
               );
             },
           ),
@@ -1015,15 +1291,20 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   }
 
   Widget _buildMasonryGrid(List<KotMaster> kots, double contentWidth) {
-    final minCardWidth = _compact ? 265.0 : 305.0;
-    final cols = (contentWidth / minCardWidth).floor().clamp(1, 5);
-    final gap = _compact ? 11.0 : 14.0;
+    final layout = computeKdsGridLayout(
+      contentWidth: contentWidth,
+      compact: _compact,
+      targetCols: _targetCols,
+    );
+    final cols = layout.cols;
+    final gap = layout.gap;
+    final isUltra = _compact && layout.isUltra;
 
     if (cols == 1) {
       return Column(
         children: [
           for (var i = 0; i < kots.length; i++) ...[
-            _ticketWidget(kots[i]),
+            _ticketWidget(kots[i], isUltra: isUltra),
             if (i < kots.length - 1) SizedBox(height: gap),
           ],
         ],
@@ -1041,10 +1322,18 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
         if (heights[c] < heights[minIdx]) minIdx = c;
       }
       buckets[minIdx].add(kot);
+      final capped = _compact &&
+          _itemCap > 0 &&
+          !_expandedKots.contains(kot.id) &&
+          kot.items.length > _itemCap;
+      final visibleCount = capped ? _itemCap + 1 : kot.items.length;
       final notesWeight = kot.items
-          .where((it) => it.notes != null && it.notes!.isNotEmpty)
+          .take(capped ? _itemCap : kot.items.length)
+          .where((it) => it.notes != null && it.notes!.trim().isNotEmpty)
           .length;
-      heights[minIdx] += 130 + kot.items.length * 52 + notesWeight * 28;
+      heights[minIdx] += _compact
+          ? 76 + visibleCount * 28 + notesWeight * 12
+          : 130 + kot.items.length * 52 + notesWeight * 28;
     }
 
     return Row(
@@ -1056,7 +1345,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < buckets[c].length; i++) ...[
-                  _ticketWidget(buckets[c][i]),
+                  _ticketWidget(buckets[c][i], isUltra: isUltra),
                   if (i < buckets[c].length - 1) SizedBox(height: gap),
                 ],
               ],
@@ -1076,6 +1365,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     final queued = visible.where((k) => k.status == KotStatus.pending).toList();
     final cooking = visible.where((k) => k.status == KotStatus.inProgress).toList();
     final ready = visible.where((k) => k.status == KotStatus.done).toList();
+    final laneCardWidth = (contentWidth - 28) / 3 - 24;
+    final isUltra = _compact && laneCardWidth <= kKdsUltraCompactCardWidth;
 
     final lanes = [
       ('Queued', t.pending, queued),
@@ -1146,7 +1437,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                     )
                   else
                     for (var idx = 0; idx < lanes[i].$3.length; idx++) ...[
-                      _ticketWidget(lanes[i].$3[idx]),
+                      _ticketWidget(lanes[i].$3[idx], isUltra: isUltra),
                       if (idx < lanes[i].$3.length - 1) const SizedBox(height: 12),
                     ],
                 ],
@@ -1159,7 +1450,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     );
   }
 
-  Widget _ticketWidget(KotMaster kot) {
+  Widget _ticketWidget(KotMaster kot, {bool isUltra = false}) {
     return KdsTicketCard(
       key: ValueKey(kot.id),
       kot: kot,
@@ -1175,6 +1466,14 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
       busyItemIds: _busyItems,
       lateMinutes: _lateMinutes,
       onSeen: () => _markSeen(kot),
+      itemCap: _compact ? _itemCap : 0,
+      isUltra: isUltra,
+      isExpanded: _expandedKots.contains(kot.id),
+      onToggleExpand: () => setState(() {
+        if (!_expandedKots.remove(kot.id)) {
+          _expandedKots.add(kot.id);
+        }
+      }),
     );
   }
 

@@ -23,6 +23,8 @@ class CounterFloor extends StatelessWidget {
     this.adminExtras = false,
     this.filter = TableFilter.all,
     this.onFilter,
+    this.cardMinWidth = 176,
+    this.onCardMinWidthChanged,
   });
 
   /// Already in table-number order.
@@ -40,8 +42,10 @@ class CounterFloor extends StatelessWidget {
   final bool adminExtras;
   final TableFilter filter;
   final ValueChanged<TableFilter>? onFilter;
+  final double cardMinWidth;
+  final ValueChanged<double>? onCardMinWidthChanged;
 
-  bool _lit(CafeTable t) {
+  bool _matches(CafeTable t) {
     final waiter = resolveTableWaiter(t, waiters).id ?? '';
     final byWaiter = waiterFilter == null || waiter == waiterFilter;
     final byStatus =
@@ -50,6 +54,7 @@ class CounterFloor extends StatelessWidget {
           TableFilter.all => true,
           TableFilter.occupied => t.isOccupied,
           TableFilter.free => t.isFree,
+          TableFilter.seatsFree => t.hasFreeSeats,
         };
     return byWaiter && byStatus;
   }
@@ -58,7 +63,7 @@ class CounterFloor extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = CounterStyle(context);
     final sections = <String, List<CafeTable>>{};
-    for (final t in tables) {
+    for (final t in tables.where(_matches)) {
       final name = t.section?.trim() ?? '';
       (sections[name.isEmpty ? 'Tables' : name] ??= []).add(t);
     }
@@ -71,21 +76,52 @@ class CounterFloor extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
-                final columns = box.maxWidth >= 1000
-                    ? 6
-                    : box.maxWidth >= 700
-                    ? 4
-                    : 3;
+                final isXs = cardMinWidth <= 134;
+                final isCompact = cardMinWidth <= 165;
+                final spacing = isXs ? 8.0 : 12.0;
+                final columns = tableGridColumns(
+                  box.maxWidth - 36,
+                  cardMinWidth,
+                  spacing: spacing,
+                );
                 final width =
-                    (box.maxWidth - 36 - 12 * (columns - 1)) / columns;
+                    (box.maxWidth - 36 - spacing * (columns - 1)) / columns;
+                final tileHeight = isXs
+                    ? 106.0
+                    : isCompact
+                    ? 116.0
+                    : 124.0;
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                   children: [
                     if (adminExtras) ..._adminExtras(s, box.maxWidth - 36),
+                    if (onCardMinWidthChanged != null) ...[
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TableCardSizeControl(
+                          cardMinWidth: cardMinWidth,
+                          onChanged: onCardMinWidthChanged!,
+                          columns: columns,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (sections.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Text(
+                          'No tables match this filter',
+                          textAlign: TextAlign.center,
+                          style: s.body(14, color: s.muted),
+                        ),
+                      ),
                     for (final e in sections.entries) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: 6, bottom: 10),
-                        child: Row(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               e.key.toUpperCase(),
@@ -95,21 +131,34 @@ class CounterFloor extends StatelessWidget {
                                 color: s.subtle,
                               ),
                             ),
-                            const SizedBox(width: 8),
                             CounterBadge(
                               '${e.value.length} tables · 🪑 ${e.value.fold<int>(0, (sum, t) => sum + t.seatingCapacity)} seats',
                               background: s.soft,
                               color: s.muted,
                             ),
+                            CounterBadge(
+                              '${e.value.fold<int>(0, (sum, t) => sum + t.remainingSeats)} free',
+                              background: s.successBg,
+                              color: s.success,
+                            ),
                           ],
                         ),
                       ),
                       Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
+                        spacing: spacing,
+                        runSpacing: spacing,
                         children: [
                           for (final t in e.value)
-                            SizedBox(width: width, child: _tile(s, t)),
+                            SizedBox(
+                              width: width,
+                              child: _tile(
+                                s,
+                                t,
+                                height: tileHeight,
+                                xs: isXs,
+                                compact: isCompact,
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 18),
@@ -210,6 +259,11 @@ class CounterFloor extends StatelessWidget {
             (TableFilter.all, 'All', tables.length),
             (TableFilter.occupied, 'Occupied', occupied.length),
             (TableFilter.free, 'Available', tables.length - occupied.length),
+            (
+              TableFilter.seatsFree,
+              'Seats free',
+              tables.where((t) => t.hasFreeSeats).length,
+            ),
           ])
             CounterChip(
               label: label,
@@ -246,7 +300,13 @@ class CounterFloor extends StatelessWidget {
     ];
   }
 
-  Widget _tile(CounterStyle s, CafeTable t) {
+  Widget _tile(
+    CounterStyle s,
+    CafeTable t, {
+    double height = 124,
+    bool xs = false,
+    bool compact = false,
+  }) {
     final waiter = resolveTableWaiter(t, waiters);
     final busy = t.isOccupied;
     final printed = busy && t.hasPrintedBill;
@@ -258,211 +318,263 @@ class CounterFloor extends StatelessWidget {
     final covers = t.activeCoverCount;
     final seats = t.seatingCapacity;
     final guests = t.effectiveActivePax;
+    final freeSeats = t.remainingSeats;
     final over = busy && guests > seats;
-    final shownDots = seats > 5 ? 5 : seats;
-    return AnimatedOpacity(
+    final dotLimit = xs ? 4 : 5;
+    final shownDots = seats > dotLimit ? dotLimit : seats;
+    return Material(
       key: ValueKey('tile-${t.id}'),
-      duration: const Duration(milliseconds: 150),
-      opacity: _lit(t) ? 1 : 0.28,
-      child: Material(
-        color: printed
-            ? s.printedBg
-            : busy
-            ? s.tint
-            : s.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected
-                ? CounterStyle.brand
-                : printed
-                ? s.printedBorder
-                : busy
-                ? s.busyBorder
-                : s.border,
-            width: selected ? 2.5 : 1.5,
-          ),
+      color: printed
+          ? s.printedBg
+          : busy
+          ? s.tint
+          : s.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(xs ? 11 : 14),
+        side: BorderSide(
+          color: selected
+              ? CounterStyle.brand
+              : printed
+              ? s.printedBorder
+              : busy
+              ? s.busyBorder
+              : s.border,
+          width: selected ? 2.5 : 1.5,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => onTap(t),
-          child: SizedBox(
-            height: 122,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: 14,
-                  bottom: 14,
-                  child: Container(
-                    width: 4,
-                    decoration: BoxDecoration(
-                      color: stripe,
-                      borderRadius: const BorderRadius.horizontal(
-                        right: Radius.circular(4),
-                      ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onTap(t),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: xs ? 10 : 14,
+                bottom: xs ? 10 : 14,
+                child: Container(
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: stripe,
+                    borderRadius: const BorderRadius.horizontal(
+                      right: Radius.circular(4),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              t.tableNumber,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: s.head(21),
-                            ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  xs ? 10 : 12,
+                  xs ? 8 : 10,
+                  xs ? 9 : 12,
+                  xs ? 8 : 10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.tableNumber,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.head(xs ? 16 : (compact ? 18 : 21)),
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            printed
-                                ? '🖨 Bill printed'
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          printed
+                              ? (xs ? 'Bill' : '🖨 Bill printed')
+                              : busy
+                              ? '● Busy'
+                              : 'Free',
+                          style: s.body(
+                            xs ? 10 : 11,
+                            weight: FontWeight.w700,
+                            color: printed
+                                ? s.warning
                                 : busy
-                                ? '● Busy'
-                                : 'Free',
-                            style: s.body(
-                              11,
-                              weight: FontWeight.w700,
-                              color: printed
-                                  ? s.warning
-                                  : busy
-                                  ? CounterStyle.brand
-                                  : s.success,
-                            ),
+                                ? CounterStyle.brand
+                                : s.success,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
+                        ),
+                      ],
+                    ),
+                    if (!xs) ...[
+                      const SizedBox(height: 3),
                       if (waiter.name == null)
                         Text(
                           'No waiter',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: s
-                              .body(13, weight: FontWeight.w600, color: s.subtle)
+                              .body(
+                                compact ? 11.5 : 13,
+                                weight: FontWeight.w600,
+                                color: s.subtle,
+                              )
                               .copyWith(fontStyle: FontStyle.italic),
                         )
                       else
                         Row(
                           children: [
                             WaiterDot(waiter.color),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                             Flexible(
                               child: Text(
                                 waiter.name!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: s.body(13, weight: FontWeight.w700),
+                                style: s.body(
+                                  compact ? 11.5 : 13,
+                                  weight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Align(
+                    ],
+                    SizedBox(height: xs ? 5 : 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var i = 0; i < shownDots; i++) ...[
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        margin: const EdgeInsets.only(right: 3),
-                                        decoration: BoxDecoration(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (var i = 0; i < shownDots; i++) ...[
+                                    Container(
+                                      width: xs ? 7 : 8,
+                                      height: xs ? 7 : 8,
+                                      margin: const EdgeInsets.only(right: 3),
+                                      decoration: BoxDecoration(
+                                        color: busy && i < guests
+                                            ? (over
+                                                  ? s.warning
+                                                  : CounterStyle.brand)
+                                            : (busy && freeSeats > 0
+                                                  ? s.successBg
+                                                  : s.soft),
+                                        borderRadius: BorderRadius.circular(
+                                          2.5,
+                                        ),
+                                        border: Border.all(
                                           color: busy && i < guests
                                               ? (over
                                                     ? s.warning
                                                     : CounterStyle.brand)
-                                              : s.soft,
-                                          borderRadius: BorderRadius.circular(
-                                            2.5,
-                                          ),
-                                          border: Border.all(
-                                            color: busy && i < guests
-                                                ? (over
-                                                      ? s.warning
-                                                      : CounterStyle.brand)
-                                                : s.borderStrong,
-                                          ),
+                                              : (busy && freeSeats > 0
+                                                    ? s.success
+                                                    : s.borderStrong),
                                         ),
                                       ),
-                                    ],
-                                    if (seats > 5)
-                                      Text(
-                                        '+${seats - 5}',
-                                        style: s.body(
-                                          10,
-                                          weight: FontWeight.w700,
-                                          color: s.muted,
-                                        ),
-                                      ),
+                                    ),
                                   ],
+                                  if (seats > dotLimit)
+                                    Text(
+                                      '+${seats - dotLimit}',
+                                      style: s.body(
+                                        10,
+                                        weight: FontWeight.w700,
+                                        color: s.muted,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (freeSeats > 0 && !over) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: s.successBg,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      '$freeSeats free',
+                                      style: s.body(
+                                        xs ? 9.5 : 10,
+                                        weight: FontWeight.w700,
+                                        color: s.success,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: over ? s.warningBg : s.soft,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: over
+                                          ? s.printedBorder
+                                          : s.border,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '🪑 ${busy ? '$guests/$seats' : '$seats'}',
+                                    style: s.body(
+                                      xs ? 9.5 : 10.5,
+                                      weight: FontWeight.w700,
+                                      color: over ? s.warning : s.muted,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: over ? s.warningBg : s.soft,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: over ? s.printedBorder : s.border,
-                              ),
-                            ),
-                            child: Text(
-                              '🪑 ${busy ? '$guests/$seats' : '$seats'}',
-                              style: s.body(
-                                10.5,
-                                weight: FontWeight.w700,
-                                color: over ? s.warning : s.muted,
-                              ),
-                            ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            !busy
+                                ? 'Tap to order'
+                                : [
+                                    xs ? '$covers cvr' : '$covers cover${covers == 1 ? '' : 's'}',
+                                    if (since != null) seatedFor(since),
+                                  ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.body(xs ? 10.5 : 12, color: s.muted),
                           ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              !busy
-                                  ? 'Tap to order'
-                                  : [
-                                      '$covers cover${covers == 1 ? '' : 's'}',
-                                      if (since != null) seatedFor(since),
-                                    ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: s.body(12, color: s.muted),
-                            ),
+                        ),
+                        if (busy)
+                          Text(
+                            rupees(t.activeOrderTotal),
+                            style: s.mono(xs ? 11 : 12, color: s.muted),
                           ),
-                          if (busy)
-                            Text(
-                              rupees(t.activeOrderTotal),
-                              style: s.mono(12, color: s.muted),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -231,11 +231,14 @@ void main() {
   });
 
   group('DeviceSettingsService', () {
-    test('loads defaults and persists sanitized device code & chime prefs', () async {
+    test('loads defaults and persists sanitized device code, chime & KDS compact prefs', () async {
       SharedPreferences.setMockInitialValues({});
       final initial = await DeviceSettingsService.load();
       expect(initial.kitchenChimeEnabled, isTrue);
       expect(initial.kitchenChimeSound, 'Bell');
+      expect(initial.kitchenCompactMode, isFalse);
+      expect(initial.kitchenCompactColumns, 7);
+      expect(initial.kitchenCompactItemCap, 4);
 
       await DeviceSettingsService.save(
         const DeviceSettings(
@@ -244,6 +247,9 @@ void main() {
           kitchenChimeSound: 'Ding-dong',
           kitchenCancelSound: 'Buzzer',
           repeatChimeUntilSeen: true,
+          kitchenCompactMode: true,
+          kitchenCompactColumns: 15,
+          kitchenCompactItemCap: 3,
         ),
       );
 
@@ -253,6 +259,9 @@ void main() {
       expect(reloaded.kitchenChimeSound, 'Ding-dong');
       expect(reloaded.kitchenCancelSound, 'Buzzer');
       expect(reloaded.repeatChimeUntilSeen, isTrue);
+      expect(reloaded.kitchenCompactMode, isTrue);
+      expect(reloaded.kitchenCompactColumns, 10);
+      expect(reloaded.kitchenCompactItemCap, 3);
     });
   });
 }

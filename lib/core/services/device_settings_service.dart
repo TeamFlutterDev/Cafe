@@ -11,7 +11,8 @@ const List<String> kKitchenCancelSounds = [
 ];
 
 /// Per-device preferences saved locally on this device (not shared across
-/// devices): device code for Device-wise numbering and kitchen chime options.
+/// devices): device code for Device-wise numbering, kitchen chime options,
+/// and kitchen compact layout preferences.
 class DeviceSettings {
   const DeviceSettings({
     this.deviceCode = 'D1',
@@ -20,6 +21,10 @@ class DeviceSettings {
     this.kitchenCancelSound = 'Alarm',
     this.repeatChimeUntilSeen = false,
     this.billPrinterId,
+    this.kitchenCompactMode = false,
+    this.kitchenCompactColumns = 7,
+    this.kitchenCompactItemCap = 4,
+    this.tableCardWidth = 176,
   });
 
   final String deviceCode;
@@ -31,6 +36,14 @@ class DeviceSettings {
   /// The printer THIS device prints bills on (null = ask / system dialog).
   final String? billPrinterId;
 
+  /// Kitchen Display System (KDS) compact density preferences on this device.
+  final bool kitchenCompactMode;
+  final int kitchenCompactColumns;
+  final int kitchenCompactItemCap;
+
+  /// Preferred minimum table card width (in logical px) on Tables & KOT.
+  final int tableCardWidth;
+
   DeviceSettings copyWith({
     String? deviceCode,
     bool? kitchenChimeEnabled,
@@ -39,6 +52,10 @@ class DeviceSettings {
     bool? repeatChimeUntilSeen,
     String? billPrinterId,
     bool clearBillPrinter = false,
+    bool? kitchenCompactMode,
+    int? kitchenCompactColumns,
+    int? kitchenCompactItemCap,
+    int? tableCardWidth,
   }) => DeviceSettings(
     deviceCode: deviceCode ?? this.deviceCode,
     kitchenChimeEnabled: kitchenChimeEnabled ?? this.kitchenChimeEnabled,
@@ -48,6 +65,12 @@ class DeviceSettings {
     billPrinterId: clearBillPrinter
         ? null
         : (billPrinterId ?? this.billPrinterId),
+    kitchenCompactMode: kitchenCompactMode ?? this.kitchenCompactMode,
+    kitchenCompactColumns:
+        (kitchenCompactColumns ?? this.kitchenCompactColumns).clamp(4, 10),
+    kitchenCompactItemCap:
+        kitchenCompactItemCap ?? this.kitchenCompactItemCap,
+    tableCardWidth: (tableCardWidth ?? this.tableCardWidth).clamp(116, 252),
   );
 }
 
@@ -60,6 +83,10 @@ class DeviceSettingsService {
   static const _keyCancelSound = 'kitchen_cancel_sound';
   static const _keyRepeatChime = 'kitchen_repeat_chime';
   static const _keyBillPrinter = 'bill_printer_id';
+  static const _keyKitchenCompact = 'kitchen_compact_mode';
+  static const _keyKitchenCompactCols = 'kitchen_compact_columns';
+  static const _keyKitchenCompactCap = 'kitchen_compact_item_cap';
+  static const _keyTableCardWidth = 'table_card_width';
 
   static String defaultDeviceCode() {
     if (kIsWeb) return 'D1';
@@ -78,6 +105,9 @@ class DeviceSettingsService {
     );
     final chimeSound = prefs.getString(_keyChimeSound) ?? 'Bell';
     final cancelSound = prefs.getString(_keyCancelSound) ?? 'Alarm';
+    final rawCols = prefs.getInt(_keyKitchenCompactCols) ?? 7;
+    final rawCap = prefs.getInt(_keyKitchenCompactCap) ?? 4;
+    final rawTableWidth = prefs.getInt(_keyTableCardWidth) ?? 176;
     return DeviceSettings(
       deviceCode: rawCode.isEmpty ? fallbackCode : rawCode,
       kitchenChimeEnabled: prefs.getBool(_keyChimeEnabled) ?? true,
@@ -87,6 +117,10 @@ class DeviceSettingsService {
           kKitchenCancelSounds.contains(cancelSound) ? cancelSound : 'Alarm',
       repeatChimeUntilSeen: prefs.getBool(_keyRepeatChime) ?? false,
       billPrinterId: prefs.getString(_keyBillPrinter),
+      kitchenCompactMode: prefs.getBool(_keyKitchenCompact) ?? false,
+      kitchenCompactColumns: rawCols.clamp(4, 10),
+      kitchenCompactItemCap: const [0, 3, 4].contains(rawCap) ? rawCap : 4,
+      tableCardWidth: rawTableWidth.clamp(116, 252),
     );
   }
 
@@ -102,6 +136,21 @@ class DeviceSettingsService {
       prefs.setString(_keyChimeSound, settings.kitchenChimeSound),
       prefs.setString(_keyCancelSound, settings.kitchenCancelSound),
       prefs.setBool(_keyRepeatChime, settings.repeatChimeUntilSeen),
+      prefs.setBool(_keyKitchenCompact, settings.kitchenCompactMode),
+      prefs.setInt(
+        _keyKitchenCompactCols,
+        settings.kitchenCompactColumns.clamp(4, 10),
+      ),
+      prefs.setInt(
+        _keyKitchenCompactCap,
+        const [0, 3, 4].contains(settings.kitchenCompactItemCap)
+            ? settings.kitchenCompactItemCap
+            : 4,
+      ),
+      prefs.setInt(
+        _keyTableCardWidth,
+        settings.tableCardWidth.clamp(116, 252),
+      ),
       if (settings.billPrinterId == null)
         prefs.remove(_keyBillPrinter)
       else
