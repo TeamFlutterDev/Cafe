@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CafePOS — Catalog (Menu &amp; Stock) Mobile UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --brand: #EA580C;
+      --brand-amber: #FF8F00;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --bg: #F6F3EE;
+      --surface: #FFFFFF;
+      --surface-2: #F2EEE8;
+      --card: #FFFBF5;
+      --border: #E5DDD2;
+      --ink: #1C1917;
+      --muted: #6E6A64;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --warn: #D97706;
+      --warn-bg: #FEF3C7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --teal: #0D9488;
+      --teal-bg: #CCFBF1;
+    }
+
+    body.dark-mode {
+      --brand: #F97316;
+      --brand-amber: #FFAB00;
+      --brand-soft: rgba(249, 115, 22, 0.16);
+      --brand-ink: #FDBA74;
+      --bg: #0E0F14;
+      --surface: #171923;
+      --surface-2: #202332;
+      --card: #1E2130;
+      --border: #2D3248;
+      --ink: #F5F5F7;
+      --muted: #9CA3B8;
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --warn: #FBBF24;
+      --warn-bg: rgba(251, 191, 36, 0.16);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.16);
+      --teal: #2DD4BF;
+      --teal-bg: rgba(45, 212, 191, 0.16);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, #282220 0%, #141214 55%, #0c0c10 100%);
+      color: #F5F5F5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+
+    .showcase-bar {
+      width: 100%;
+      max-width: 1240px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .showcase-title { display: flex; align-items: center; gap: 12px; }
+    .showcase-logo {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      display: grid; place-items: center; font-size: 19px;
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.35);
+    }
+    .showcase-title h1 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; }
+    .showcase-title p { margin: 2px 0 0; font-size: 12px; color: #B6B3B0; }
+    .showcase-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg-group {
+      display: inline-flex; flex-wrap: wrap;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px; padding: 3px; gap: 3px;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: #B6B3B0;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600;
+      padding: 7px 10px; border-radius: 9px; cursor: pointer;
+    }
+    .seg-btn.active { background: #EA580C; color: #FFF; box-shadow: 0 2px 10px rgba(234, 88, 12, 0.35); }
+    .seg-btn.active.green { background: #15803D; }
+    .seg-btn.active.amber { background: #D97706; }
+    .theme-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFF; font-size: 12.5px; font-weight: 600;
+      padding: 8px 13px; border-radius: 11px; cursor: pointer;
+    }
+
+    .stage {
+      width: 100%; max-width: 1240px;
+      display: grid; grid-template-columns: 410px 1fr;
+      gap: 28px; align-items: start;
+    }
+    @media (max-width: 960px) { .stage { grid-template-columns: 1fr; justify-items: center; } }
+
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone-shell {
+      width: 390px; height: 820px; background: #0A0A0D;
+      border-radius: 46px; padding: 12px;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(255,255,255,0.14);
+      position: relative;
+    }
+    .phone-screen {
+      width: 100%; height: 100%; border-radius: 36px;
+      background: var(--bg); color: var(--ink);
+      overflow: hidden; display: flex; flex-direction: column;
+      position: relative; transition: background 0.2s ease, color 0.2s ease;
+    }
+    .status-bar {
+      height: 30px; padding: 6px 22px 0;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 700; background: var(--surface); color: var(--ink);
+      flex-shrink: 0; position: relative; z-index: 5;
+    }
+    .dynamic-island {
+      width: 92px; height: 20px; background: #0A0A0D; border-radius: 999px;
+      position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+    }
+    .app-viewport { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+
+    /* Sticky Compact Header */
+    .sticky-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-shrink: 0; z-index: 4;
+    }
+    .header-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .icon-btn {
+      width: 33px; height: 33px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+      display: inline-grid; place-items: center; cursor: pointer; font-size: 14px; flex-shrink: 0; position: relative;
+    }
+    .icon-btn.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .primary-pill-btn {
+      height: 33px; border: none; border-radius: 10px;
+      background: var(--brand); color: #FFF; padding: 0 11px;
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .dot-badge {
+      position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px;
+      border-radius: 999px; background: var(--brand); color: #FFF; font-size: 10px;
+      font-weight: 800; display: grid; place-items: center; padding: 0 4px;
+      border: 1.5px solid var(--surface);
+    }
+    .title-block { min-width: 0; }
+    .title-block .kicker {
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.6px;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .title-block h2 {
+      margin: 1px 0 0; font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px; font-weight: 700; line-height: 1.1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .header-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    /* Sub-bar Tabs */
+    .workspace-tabs-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      display: flex; flex-direction: column; gap: 6px;
+      flex-shrink: 0;
+    }
+    .seg-tabs {
+      display: flex; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px;
+    }
+    .seg-tab {
+      flex: 1; border: none; background: transparent; color: var(--muted);
+      font-size: 11.5px; font-weight: 700; padding: 6px 4px; border-radius: 8px;
+      cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .seg-tab.active { background: var(--surface); color: var(--brand); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+    .h-scroll { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .h-scroll::-webkit-scrollbar { display: none; }
+    .pill {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700;
+      white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill.active { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .pill.dark-active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+    .scroll-body {
+      flex: 1; overflow-y: auto; padding: 11px 12px 24px;
+      scrollbar-width: thin; display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .collapsible-filters {
+      background: var(--surface); border: 1px solid var(--brand);
+      border-radius: 15px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.09);
+    }
+
+    .search-row { display: flex; align-items: center; gap: 6px; }
+    .search-box {
+      flex: 1; height: 35px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+      display: flex; align-items: center; padding: 0 10px; gap: 6px;
+    }
+    .search-box input {
+      border: none; background: transparent; outline: none;
+      color: var(--ink); font-family: 'Inter', sans-serif; font-size: 12.5px; width: 100%;
+    }
+
+    /* Rich Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.bad { background: var(--danger-bg); color: var(--danger); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.soft { background: var(--surface-2); color: var(--muted); }
+
+    /* Master List Rows (Categories & Sections) */
+    .master-row {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 11px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Item Group / Variant Cards */
+    .thumb-sq {
+      width: 44px; height: 44px; border-radius: 11px;
+      background: var(--brand-soft); display: grid; place-items: center;
+      font-size: 20px; flex-shrink: 0; border: 1px solid var(--border);
+    }
+    .mini-actions { display: flex; gap: 6px; margin-top: 2px; }
+    .mini-btn {
+      flex: 1; border: 1px solid var(--border); background: var(--bg);
+      color: var(--ink); border-radius: 8px; padding: 5px 6px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+
+    /* Stock & Inventory Executive Cards */
+    .flow-hero {
+      background: linear-gradient(145deg, #1E1B18, #2C241E);
+      color: #FFF; border-radius: 17px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      border: 1px solid rgba(255, 143, 0, 0.3);
+    }
+    .eq-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: rgba(255,255,255,0.07); border-radius: 11px; padding: 8px;
+    }
+    .eq-l { font-size: 9px; color: #D6D3D1; font-weight: 700; }
+    .eq-v { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; margin-top: 2px; }
+
+    .kpi-deck {
+      display: flex; gap: 9px; overflow-x: auto;
+      scroll-snap-type: x mandatory; scrollbar-width: none;
+    }
+    .kpi-deck::-webkit-scrollbar { display: none; }
+    .exec-kpi {
+      min-width: 185px; flex-shrink: 0; scroll-snap-align: start;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 15px; padding: 11px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+
+    .tank-track { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .tank-fill { height: 100%; border-radius: 999px; }
+
+    /* Stock Mobile Bottom Nav */
+    .stock-bottom-nav {
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 6px 4px 8px; display: grid; grid-template-columns: repeat(5, 1fr);
+      flex-shrink: 0;
+    }
+    .snav-btn {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 10px; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .snav-btn.active { color: var(--brand); }
+
+    .before-banner {
+      background: #DC2626; color: #FFF; font-size: 11px;
+      font-weight: 700; padding: 5px 12px; text-align: center; flex-shrink: 0;
+    }
+
+    /* Bottom Sheet & Drawer */
+    .sheet-backdrop {
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.52);
+      z-index: 30; display: none; flex-direction: column; justify-content: flex-end;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .bottom-sheet {
+      background: var(--surface); color: var(--ink);
+      border-radius: 22px 22px 0 0; max-height: 82%;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sheet-handle { width: 38px; height: 4px; border-radius: 999px; background: var(--border); margin: 10px auto 6px; }
+    .sheet-head { padding: 6px 16px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .sheet-head h3 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; }
+    .sheet-body { padding: 14px 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .sheet-opt {
+      padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--ink);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .sheet-opt.selected { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+
+    .nav-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; display: none; }
+    .nav-backdrop.open { display: flex; }
+    .nav-drawer { width: 78%; height: 100%; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 7px; }
+    .nav-item { padding: 9px 12px; border-radius: 11px; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 9px; cursor: pointer; color: var(--ink); }
+    .nav-item.active { background: var(--brand-soft); color: var(--brand); }
+
+    /* Notes Panel */
+    .notes-panel {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 20px; padding: 22px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .notes-header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 14px;
+    }
+    .notes-header h2 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; }
+    .desktop-safe-pill {
+      background: rgba(34, 197, 94, 0.16); border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #86EFAC; font-size: 11.5px; font-weight: 700;
+      padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .metric-compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .metric-compare { grid-template-columns: 1fr; } }
+    .m-card { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 12px; }
+    .m-card .m-lbl { font-size: 11px; color: #A1A1AA; font-weight: 600; }
+    .m-card .m-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 800; margin-top: 4px; }
+    .m-card .m-val.bad { color: #F87171; }
+    .m-card .m-val.good { color: #4ADE80; }
+    .m-card .m-sub { font-size: 11.5px; color: #D4D4D8; margin-top: 3px; }
+    .change-list { display: flex; flex-direction: column; gap: 10px; }
+    .change-item {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 13px; padding: 12px 14px;
+      display: flex; gap: 11px; align-items: flex-start;
+    }
+    .change-num {
+      width: 24px; height: 24px; border-radius: 8px;
+      background: rgba(234, 88, 12, 0.22); color: #FDBA74;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .change-item h4 { margin: 0 0 3px; font-size: 13.5px; font-weight: 700; color: #FFF; }
+    .change-item p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #C4C2BF; }
+    .roadmap-box {
+      background: rgba(234, 88, 12, 0.08); border: 1px solid rgba(234, 88, 12, 0.25);
+      border-radius: 14px; padding: 13px 15px; font-size: 12.5px; line-height: 1.5; color: #FED7AA;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="showcase-bar">
+    <div class="showcase-title">
+      <div class="showcase-logo">📦</div>
+      <div>
+        <h1>Catalog (Menu &amp; Stock) — Mobile UI Preview (4 Submodules)</h1>
+        <p>Every Desktop button &amp; rich visual preserved · Collapsible mobile filters · Desktop untouched</p>
+      </div>
+    </div>
+
+    <div class="showcase-controls">
+      <div class="seg-group" id="moduleTabs">
+        <button class="seg-btn active" data-mod="categories">1. Categories</button>
+        <button class="seg-btn" data-mod="groups">2. Item Group</button>
+        <button class="seg-btn" data-mod="variants">3. Item Variant</button>
+        <button class="seg-btn" data-mod="stock">4. Stock &amp; Inventory</button>
+      </div>
+
+      <div class="seg-group" id="modeTabs">
+        <button class="seg-btn active green" data-mode="after">✨ Executive Mobile UI</button>
+        <button class="seg-btn" data-mode="before">⚠️ Current Problem</button>
+      </div>
+
+      <button class="theme-pill" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="phone-wrap">
+      <div class="phone-shell">
+        <div class="phone-screen">
+          <div class="status-bar">
+            <span>6:08</span>
+            <div class="dynamic-island"></div>
+            <span>5G 🔋</span>
+          </div>
+          <div class="app-viewport" id="appViewport"></div>
+
+          <div class="sheet-backdrop" id="sheetBackdrop" onclick="if(event.target===this) closeSheet()">
+            <div class="bottom-sheet" id="sheetContent"></div>
+          </div>
+
+          <div class="nav-backdrop" id="navBackdrop" onclick="if(event.target===this) closeDrawer()">
+            <div class="nav-drawer" id="navDrawer"></div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:11.5px; color:#A1A1AA;">390 × 820 · Tap tabs, filters, groups, recipes &amp; stock inspector</div>
+    </div>
+
+    <div class="notes-panel" id="notesPanel"></div>
+  </div>
+
+<script>
+  let activeModule = 'categories'; // categories | groups | variants | stock
+  let viewMode = 'after';
+  let isDark = false;
+
+  // 1. Categories state
+  let catTab = 'categories'; // categories | sections | timings
+  const CATEGORIES = [
+    { id: 'c1', name: 'Hot Beverages', color: '#EA580C', count: 8, active: true },
+    { id: 'c2', name: 'South Indian Tiffin', color: '#15803D', count: 14, active: true },
+    { id: 'c3', name: 'Snacks & Starters', color: '#2563EB', count: 11, active: true },
+    { id: 'c4', name: 'Main Meals', color: '#7C3AED', count: 9, active: true },
+    { id: 'c5', name: 'Desserts & Bakery', color: '#DB2777', count: 6, active: false }
+  ];
+  const SECTIONS = [
+    { id: 's1', name: 'Ground Floor', count: 8, active: true },
+    { id: 's2', name: 'Patio Garden', count: 6, active: true },
+    { id: 's3', name: 'AC Lounge', count: 5, active: true }
+  ];
+  const TIMINGS = [
+    { name: 'Morning Tiffin', window: '07:00 AM – 11:30 AM', groups: 12, live: false },
+    { name: 'Afternoon Lunch', window: '12:00 PM – 04:00 PM', groups: 18, live: false },
+    { name: 'Evening & Dinner', window: '06:00 PM – 11:30 PM', groups: 22, live: true }
+  ];
+
+  // 2. Item Group state
+  let groupSectionFilter = 'All';
+  let groupFiltersOpen = false;
+  let groupSearch = '';
+  const GROUPS = [
+    { id: 'g1', name: 'Dosa', code: 'GRP-01', sec: 'South Indian Tiffin', rate: 90, variants: 6, active: true, color: '#15803D', icon: '🥞' },
+    { id: 'g2', name: 'Coffee & Chai', code: 'GRP-02', sec: 'Hot Beverages', rate: 60, variants: 5, active: true, color: '#EA580C', icon: '☕' },
+    { id: 'g3', name: 'Sandwiches', code: 'GRP-03', sec: 'Snacks & Starters', rate: 180, variants: 4, active: true, color: '#2563EB', icon: '🥪' },
+    { id: 'g4', name: 'Rice Bowls', code: 'GRP-04', sec: 'Main Meals', rate: 260, variants: 5, active: true, color: '#7C3AED', icon: '🍛' }
+  ];
+
+  // 3. Item Variant state
+  let varGroupId = 'g1';
+  let varGroupInfoOpen = false;
+  let varSearch = '';
+  const VARIANTS = {
+    g1: [
+      { name: 'Plain Dosa', rate: 90, inherited: true, diet: 'veg', def: true, avail: true, active: true },
+      { name: 'Ghee Roast Masala Dosa', rate: 140, inherited: false, diet: 'veg', def: false, avail: true, active: true },
+      { name: 'Mysore Cheese Dosa', rate: 165, inherited: false, diet: 'veg', def: false, avail: true, active: true },
+      { name: 'Egg Roast Dosa', rate: 150, inherited: false, diet: 'egg', def: false, avail: false, active: true }
+    ],
+    g2: [
+      { name: 'Madras Filter Coffee', rate: 60, inherited: true, diet: 'veg', def: true, avail: true, active: true },
+      { name: 'Classic Cappuccino', rate: 160, inherited: false, diet: 'veg', def: false, avail: true, active: true },
+      { name: 'Hazelnut Cold Coffee', rate: 195, inherited: false, diet: 'veg', def: false, avail: true, active: true }
+    ]
+  };
+
+  // 4. Stock & Inventory state
+  let stockTab = 0; // 0..6
+  let stockFiltersOpen = false;
+  let stockCat = 'All';
+  let stockHealth = 'all';
+  let stockSearch = '';
+  const MATERIALS = [
+    { id: 'm1', name: 'Whole Milk (Full Cream)', cat: 'Dairy', zone: 'Chiller 1', stock: 8.5, par: 20, unit: 'L', pack: '1L tetra', cost: 64, health: 'critical' },
+    { id: 'm2', name: 'Filter Coffee Powder', cat: 'Beverages', zone: 'Dry Store', stock: 3.2, par: 5, unit: 'kg', pack: '500g bag', cost: 480, health: 'low' },
+    { id: 'm3', name: 'Dosa Batter (Fermented)', cat: 'Kitchen Prep', zone: 'Prep Cold', stock: 24.0, par: 15, unit: 'kg', pack: '5kg tub', cost: 52, health: 'healthy' },
+    { id: 'm4', name: 'Paneer Block', cat: 'Dairy', zone: 'Chiller 2', stock: 2.1, par: 4, unit: 'kg', pack: '1kg pack', cost: 390, health: 'low' }
+  ];
+
+  document.getElementById('moduleTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mod]');
+    if (!btn) return;
+    activeModule = btn.dataset.mod;
+    document.querySelectorAll('#moduleTabs .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    closeSheet();
+    render();
+  });
+
+  document.getElementById('modeTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    viewMode = btn.dataset.mode;
+    document.querySelectorAll('#modeTabs .seg-btn').forEach(b => {
+      b.classList.remove('active', 'green', 'amber');
+      if (b === btn) b.classList.add('active', viewMode === 'after' ? 'green' : 'amber');
+    });
+    closeSheet();
+    render();
+  });
+
+  function toggleTheme() {
+    isDark = !isDark;
+    document.body.classList.toggle('dark-mode', isDark);
+    document.getElementById('themeBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    render();
+  }
+
+  function openDrawer() {
+    document.getElementById('navDrawer').innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#FF8F00,#EA580C);color:#FFF;display:grid;place-items:center;">📦</div>
+          <div>
+            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;">Rasabhojan</div>
+            <div style="font-size:11px;color:var(--muted);">Catalog Module</div>
+          </div>
+        </div>
+        <button class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div class="nav-item" style="opacity:0.65">✓ Service · Accounts (Done)</div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:0.6px;margin-top:4px;">MENU &amp; STOCK</div>
+      <div class="nav-item ${activeModule==='categories'?'active':''}" onclick="switchMod('categories')">🏷️ Categories &amp; Sections</div>
+      <div class="nav-item ${activeModule==='groups'?'active':''}" onclick="switchMod('groups')">📂 Item Group</div>
+      <div class="nav-item ${activeModule==='variants'?'active':''}" onclick="switchMod('variants')">🍽️ Item Variant</div>
+      <div class="nav-item ${activeModule==='stock'?'active':''}" onclick="switchMod('stock')">🏭 Stock &amp; Inventory</div>
+    `;
+    document.getElementById('navBackdrop').classList.add('open');
+  }
+  function closeDrawer() { document.getElementById('navBackdrop').classList.remove('open'); }
+  function switchMod(m) {
+    closeDrawer();
+    activeModule = m;
+    document.querySelectorAll('#moduleTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === m));
+    render();
+  }
+  function openSheet(html) {
+    document.getElementById('sheetContent').innerHTML = `<div class="sheet-handle"></div>` + html;
+    document.getElementById('sheetBackdrop').classList.add('open');
+  }
+  function closeSheet() { document.getElementById('sheetBackdrop').classList.remove('open'); }
+
+  // =========================================================================
+  // 1. CATEGORIES & SECTIONS
+  // =========================================================================
+  function renderCategories() {
+    const vp = document.getElementById('appViewport');
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Stacked Header + Full Categories Card hides Sections &amp; Timings!</div>
+        <div class="scroll-body">
+          <div style="padding:4px 0;">
+            <h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:21px;">Categories &amp; Sections</h2>
+            <p style="margin:4px 0 8px;font-size:12px;color:var(--muted);">Pick-lists for item groups and tables, plus menu timings.</p>
+            <button class="pill">↻ Refresh</button>
+          </div>
+          <div class="card">
+            <div class="row-between"><b>Categories</b><span class="pill active">+ Add</span></div>
+            ${CATEGORIES.map(c => `<div class="master-row"><span class="swatch" style="background:${c.color}"></span><b style="flex:1;font-size:13px;">${c.name}</b><span class="badge soft">${c.count} items</span></div>`).join('')}
+          </div>
+          <div style="text-align:center;font-size:11px;color:var(--danger);font-weight:700;padding:8px;background:var(--danger-bg);border-radius:10px;">
+            👇 Sections &amp; Menu Timings buried way below
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker">CATALOG MASTER</div>
+            <h2>Categories &amp; Sections</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="renderCategories()" title="Refresh">↻</button>
+          <button class="primary-pill-btn" onclick="openMasterFormSheet('${catTab}')">+ Add</button>
+        </div>
+      </div>
+
+      <div class="workspace-tabs-bar">
+        <div class="seg-tabs">
+          <button class="seg-tab ${catTab==='categories'?'active':''}" onclick="catTab='categories'; renderCategories()">Categories (${CATEGORIES.length})</button>
+          <button class="seg-tab ${catTab==='sections'?'active':''}" onclick="catTab='sections'; renderCategories()">Sections (${SECTIONS.length})</button>
+          <button class="seg-tab ${catTab==='timings'?'active':''}" onclick="catTab='timings'; renderCategories()">Timings (${TIMINGS.length})</button>
+        </div>
+      </div>
+
+      <div class="scroll-body">
+        ${catTab === 'categories' ? `
+          <div style="font-size:11.5px;color:var(--muted);">Drag to reorder menu categories. Renaming updates all linked items automatically.</div>
+          ${CATEGORIES.map(c => `
+            <div class="master-row">
+              <span style="color:var(--muted);font-size:13px;">⋮⋮</span>
+              <span class="swatch" style="background:${c.color};"></span>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13px;font-weight:700;">${c.name}</div>
+                <div style="font-size:11px;color:var(--muted);">${c.count} item groups</div>
+              </div>
+              <span class="badge ${c.active?'ok':'soft'}">${c.active?'Active':'Hidden'}</span>
+              <button class="icon-btn" style="width:30px;height:30px;" onclick="openMasterFormSheet('categories','${c.name}')">✏️</button>
+            </div>
+          `).join('')}
+        ` : catTab === 'sections' ? `
+          <div style="font-size:11.5px;color:var(--muted);">Floor areas used by Tables &amp; KOT and Sales Reports.</div>
+          ${SECTIONS.map(s => `
+            <div class="master-row">
+              <span style="color:var(--muted);font-size:13px;">⋮⋮</span>
+              <div style="flex:1;">
+                <div style="font-size:13px;font-weight:700;">${s.name}</div>
+                <div style="font-size:11px;color:var(--muted);">${s.count} tables</div>
+              </div>
+              <span class="badge ${s.active?'ok':'soft'}">${s.active?'Active':'Hidden'}</span>
+              <button class="icon-btn" style="width:30px;height:30px;" onclick="openMasterFormSheet('sections','${s.name}')">✏️</button>
+            </div>
+          `).join('')}
+        ` : `
+          <div style="font-size:11.5px;color:var(--muted);">Automatic POS menu switching windows.</div>
+          ${TIMINGS.map(tm => `
+            <div class="card">
+              <div class="row-between">
+                <div>
+                  <b style="font-size:13.5px;">${tm.name}</b>
+                  <div style="font-size:11.5px;color:var(--muted);">${tm.window}</div>
+                </div>
+                <span class="badge ${tm.live?'ok':'soft'}">${tm.live?'● Live Now':'Scheduled'}</span>
+              </div>
+              <div class="row-between" style="font-size:11.5px;color:var(--muted);">
+                <span>${tm.groups} item groups assigned</span>
+                <button class="pill" onclick="openMasterFormSheet('timings','${tm.name}')">Assign Groups →</button>
+              </div>
+            </div>
+          `).join('')}
+        `}
+      </div>
+    `;
+  }
+
+  function openMasterFormSheet(tab, name = '') {
+    openSheet(`
+      <div class="sheet-head"><h3>${name ? 'Edit ' + name : 'Add ' + tab}</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="sheet-opt"><span>Name</span><b>${name || 'New Entry'}</b></div>
+        ${tab==='categories' ? `<div class="sheet-opt"><span>Color Swatch</span><span>🟠 🟢 🔵 🟣</span></div>` : ''}
+        <div class="sheet-opt"><span>Status</span><b style="color:var(--success)">Active ✓</b></div>
+        <button class="primary-pill-btn" style="height:42px;justify-content:center;" onclick="closeSheet()">Save Changes</button>
+      </div>
+    `);
+  }
+
+  // =========================================================================
+  // 2. ITEM GROUP
+  // =========================================================================
+  function renderGroups() {
+    const vp = document.getElementById('appViewport');
+    const filtered = GROUPS.filter(g => {
+      if (groupSectionFilter !== 'All' && g.sec !== groupSectionFilter) return false;
+      if (groupSearch && !(g.name + ' ' + g.code + ' ' + g.sec).toLowerCase().includes(groupSearch.toLowerCase())) return false;
+      return true;
+    });
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Header + Wrapped Section Chips + Search = ~255px</div>
+        <div class="scroll-body">
+          <div class="row-between">
+            <div><h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:21px;">Item Group</h2><div style="font-size:11.5px;color:var(--muted);">Menu groups.</div></div>
+            <div style="display:flex;gap:6px;"><span class="icon-btn">↻</span><span class="primary-pill-btn">+ New group</span></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <span class="pill dark-active">All · 4</span><span class="pill">South Indian Tiffin · 1</span><span class="pill">Hot Beverages · 1</span><span class="pill">Snacks &amp; Starters · 1</span><span class="pill">Main Meals · 1</span>
+          </div>
+          <div class="search-box"><input placeholder="Search name, code or section" disabled /></div>
+          ${filtered.slice(0,2).map(renderGroupCard).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker">MENU GROUPS · ${GROUPS.length}</div>
+            <h2>Item Group</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="renderGroups()" title="Refresh">↻</button>
+          <button class="primary-pill-btn" onclick="openMasterFormSheet('group','New Item Group')">+ New group</button>
+        </div>
+      </div>
+
+      <div class="workspace-tabs-bar">
+        <div class="search-row">
+          <div class="search-box">
+            <span>🔍</span>
+            <input placeholder="Search name, code or section..." value="${groupSearch}" oninput="groupSearch=this.value; renderGroups()" />
+            ${groupSearch ? `<span style="cursor:pointer" onclick="groupSearch=''; renderGroups()">✕</span>` : ''}
+          </div>
+          <button class="icon-btn ${groupFiltersOpen || groupSectionFilter!=='All' ? 'active' : ''}" onclick="groupFiltersOpen=!groupFiltersOpen; renderGroups()">
+            🎛${groupSectionFilter!=='All'?'<span class="dot-badge">1</span>':''}
+          </button>
+        </div>
+      </div>
+
+      <div class="scroll-body">
+        ${groupFiltersOpen ? `
+          <div class="collapsible-filters">
+            <div class="row-between"><b style="font-size:12px;">Filter by Category / Section</b><span style="font-size:11px;color:var(--brand);font-weight:700;cursor:pointer;" onclick="groupSectionFilter='All';renderGroups()">Reset</span></div>
+            <div class="h-scroll">
+              ${['All','South Indian Tiffin','Hot Beverages','Snacks & Starters','Main Meals'].map(s => `
+                <button class="pill ${groupSectionFilter===s?'dark-active':''}" onclick="groupSectionFilter='${s}'; renderGroups()">${s}</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${filtered.map(renderGroupCard).join('')}
+      </div>
+    `;
+  }
+
+  function renderGroupCard(g) {
+    return `
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="thumb-sq">${g.icon}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="row-between">
+              <b style="font-size:14px;">${g.name}</b>
+              <b class="mono" style="font-size:14px;color:var(--brand);">₹${g.rate}</b>
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">${g.code} · <span style="color:${g.color};font-weight:700;">●</span> ${g.sec}</div>
+          </div>
+        </div>
+        <div class="mini-actions">
+          <button class="mini-btn" onclick="varGroupId='${g.id}'; switchMod('variants')">🍽️ ${g.variants} Variants →</button>
+          <button class="mini-btn" onclick="openMasterFormSheet('group','${g.name}')">✏️ Edit</button>
+          <button class="mini-btn" style="color:var(--danger);flex:0 0 auto;padding:5px 10px;">🗑</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // 3. ITEM VARIANT
+  // =========================================================================
+  function renderVariants() {
+    const vp = document.getElementById('appViewport');
+    const grp = GROUPS.find(g => g.id === varGroupId) || GROUPS[0];
+    const list = (VARIANTS[grp.id] || VARIANTS.g1).filter(v =>
+      !varSearch || v.name.toLowerCase().includes(varSearch.toLowerCase())
+    );
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Header + Group Dropdown Card + Group Summary + Search = ~340px</div>
+        <div class="scroll-body">
+          <div class="row-between">
+            <div><h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:21px;">Item Variant</h2><div style="font-size:11.5px;color:var(--muted);">Selling items inside each group.</div></div>
+            <div style="display:flex;gap:6px;"><span class="icon-btn">↻</span><span class="primary-pill-btn">+ New item</span></div>
+          </div>
+          <div class="card">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);">ITEM GROUP</div>
+            <div class="sheet-opt"><span>${grp.name} · ${grp.code}</span><span>▼</span></div>
+            <div style="font-size:11.5px;color:var(--muted);">Base rate: ₹${grp.rate} · GST 5% · ${grp.sec}</div>
+          </div>
+          <div class="row-between"><b style="font-size:13px;">${list.length} selling items</b><div class="search-box" style="max-width:190px;"><input placeholder="Search..." disabled /></div></div>
+          ${list.slice(0,1).map(v => renderVariantCard(v, grp)).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker">SELLING ITEMS · ${list.length}</div>
+            <h2>Item Variant</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="renderVariants()" title="Refresh">↻</button>
+          <button class="primary-pill-btn" onclick="openMasterFormSheet('variant','New Selling Item')">+ New item</button>
+        </div>
+      </div>
+
+      <div class="workspace-tabs-bar">
+        <div class="search-row">
+          <button class="pill dark-active" style="height:35px;border-radius:10px;padding:0 11px;" onclick="openGroupPickerSheet()">
+            ${grp.icon} ${grp.name} · ₹${grp.rate} ▾
+          </button>
+          <div class="search-box">
+            <span>🔍</span>
+            <input placeholder="Search variants..." value="${varSearch}" oninput="varSearch=this.value; renderVariants()" />
+            ${varSearch ? `<span style="cursor:pointer" onclick="varSearch=''; renderVariants()">✕</span>` : ''}
+          </div>
+          <button class="icon-btn ${varGroupInfoOpen?'active':''}" onclick="varGroupInfoOpen=!varGroupInfoOpen; renderVariants()" title="Group Details">ℹ️</button>
+        </div>
+      </div>
+
+      <div class="scroll-body">
+        ${varGroupInfoOpen ? `
+          <div class="collapsible-filters">
+            <div class="row-between"><b>${grp.name} (${grp.code})</b><span class="badge ok">Active</span></div>
+            <div style="font-size:11.5px;color:var(--muted);">Section: ${grp.sec} · Base Rate: ₹${grp.rate} · Variants without override inherit ₹${grp.rate}.</div>
+          </div>
+        ` : ''}
+
+        ${list.map(v => renderVariantCard(v, grp)).join('')}
+      </div>
+    `;
+  }
+
+  function renderVariantCard(v, grp) {
+    const dot = v.diet === 'veg' ? '🟢' : v.diet === 'egg' ? '🟡' : '🔴';
+    return `
+      <div class="card">
+        <div class="row-between">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span>${dot}</span>
+            <div style="min-width:0;">
+              <b style="font-size:13.5px;">${v.name}</b>
+              <div style="display:flex;gap:5px;margin-top:3px;flex-wrap:wrap;">
+                ${v.def ? `<span class="badge info">Default</span>` : ''}
+                <span class="badge ${v.avail?'ok':'bad'}">${v.avail?'In Stock':'Out of Stock'}</span>
+                <span class="badge soft">${v.inherited?'Inherited Rate':'Custom Rate'}</span>
+              </div>
+            </div>
+          </div>
+          <b class="mono" style="font-size:15px;color:var(--brand);">₹${v.rate}</b>
+        </div>
+        <div class="mini-actions">
+          <button class="mini-btn" onclick="switchMod('stock'); stockTab=2; render()">🧪 Recipe</button>
+          <button class="mini-btn" onclick="openMasterFormSheet('variant','${v.name}')">✏️ Edit</button>
+          <button class="mini-btn" style="color:var(--danger);flex:0 0 auto;padding:5px 10px;">🗑</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openGroupPickerSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>Select Item Group</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        ${GROUPS.map(g => `
+          <button class="sheet-opt ${varGroupId===g.id?'selected':''}" onclick="varGroupId='${g.id}'; closeSheet(); renderVariants()">
+            <span>${g.icon} ${g.name} · ${g.sec}</span>
+            <b class="mono">₹${g.rate}</b>
+          </button>
+        `).join('')}
+      </div>
+    `);
+  }
+
+  // =========================================================================
+  // 4. STOCK & INVENTORY (7 Tabs + All 4 Command Buttons + Collapsible Filters)
+  // =========================================================================
+  function renderStock() {
+    const vp = document.getElementById('appViewport');
+    const filtered = MATERIALS.filter(m => {
+      if (stockCat !== 'All' && m.cat !== stockCat) return false;
+      if (stockHealth !== 'all' && m.health !== stockHealth) return false;
+      if (stockSearch && !(m.name + ' ' + m.zone).toLowerCase().includes(stockSearch.toLowerCase())) return false;
+      return true;
+    });
+    const tabs = ['Control Tower', 'Stock-In (GRN)', 'Recipes & COGS', 'Waste & Loss', 'Shift Handover', 'Day-End Audit', 'Stock Ledger'];
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Command Header + 4 Buttons + 7 Tabs + Flow + 2×2 KPIs = ~680px!</div>
+        <div class="scroll-body">
+          <div>
+            <div style="font-size:10px;font-weight:700;color:var(--muted);">ADMIN MASTERS • INVENTORY COMMAND</div>
+            <h2 style="margin:2px 0;font-family:'Space Grotesk',sans-serif;font-size:20px;">Stock &amp; Inventory</h2>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+              <span class="pill">+ New Material</span><span class="pill">🗑 Log Waste</span><span class="pill">📋 Day-End Audit</span><span class="pill active">📥 Stock In (GRN)</span>
+            </div>
+          </div>
+          <div class="h-scroll">${tabs.map((t,i)=>`<span class="pill ${i===0?'dark-active':''}">${t}</span>`).join('')}</div>
+          <div class="flow-hero"><div style="font-size:11px;">Perpetual Equation: Open + Purchase − KOT − Waste ± Adj = Closing</div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="card"><span style="font-size:10px;color:var(--muted)">STOCK VALUE</span><b class="mono">₹42,850</b></div>
+            <div class="card"><span style="font-size:10px;color:var(--muted)">LOW ALERTS</span><b class="mono" style="color:var(--danger)">3</b></div>
+          </div>
+          <div style="text-align:center;font-size:11px;color:var(--danger);font-weight:700;padding:7px;background:var(--danger-bg);border-radius:10px;">
+            👇 Raw material rows buried ~680px down!
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker"><span style="color:var(--success)">● LIVE LEDGER</span> · INVENTORY</div>
+            <h2>Stock &amp; Inventory</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" onclick="openMasterFormSheet('material','New Raw Material')" title="New Material">＋</button>
+          <button class="primary-pill-btn" onclick="stockTab=1; renderStock()">📥 GRN</button>
+        </div>
+      </div>
+
+      <!-- Compact 1-Line Quick Command Buttons + 7-Stage Sub-Nav -->
+      <div class="workspace-tabs-bar">
+        <div class="h-scroll">
+          <button class="pill" onclick="openMasterFormSheet('material','New Raw Material')">＋ New Material</button>
+          <button class="pill" onclick="stockTab=3; renderStock()">🗑 Log Waste</button>
+          <button class="pill" onclick="stockTab=5; renderStock()">📋 Day-End Audit</button>
+          <button class="pill active" onclick="stockTab=1; renderStock()">📥 Stock In (GRN)</button>
+        </div>
+        <div class="h-scroll">
+          ${tabs.map((tb, idx) => `
+            <button class="pill ${stockTab===idx?'dark-active':''}" onclick="stockTab=${idx}; renderStock()">${tb}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="scroll-body">
+        ${stockTab === 0 ? `
+          <!-- Perpetual Equation Hero -->
+          <div class="flow-hero">
+            <div class="row-between">
+              <span style="font-size:11px;font-weight:700;color:#FFAB00;">PERPETUAL FLOW EQUATION</span>
+              <span style="font-size:11px;color:#D6D3D1;">4 tracked materials</span>
+            </div>
+            <div class="eq-grid">
+              <div><div class="eq-l">OPEN + IN</div><div class="eq-v" style="color:#4ADE80;">₹54,200</div></div>
+              <div><div class="eq-l">KOT + WASTE</div><div class="eq-v" style="color:#F87171;">−₹11,350</div></div>
+              <div><div class="eq-l">CLOSING</div><div class="eq-v" style="color:#FFAB00;">₹42,850</div></div>
+            </div>
+          </div>
+
+          <!-- Horizontal Swipeable 4-KPI Deck -->
+          <div class="kpi-deck">
+            <div class="exec-kpi"><span style="font-size:10.5px;color:var(--muted);font-weight:700;">CLOSING STOCK VALUE</span><b class="mono" style="font-size:18px;">₹42,850</b><span style="font-size:10.5px;color:var(--success);">Live valuation</span></div>
+            <div class="exec-kpi"><span style="font-size:10.5px;color:var(--muted);font-weight:700;">LOW / CRITICAL</span><b class="mono" style="font-size:18px;color:var(--danger);">3 items</b><span style="font-size:10.5px;color:var(--muted);">1 critical · 2 low</span></div>
+            <div class="exec-kpi"><span style="font-size:10.5px;color:var(--muted);font-weight:700;">KOT CONSUMED</span><b class="mono" style="font-size:18px;">₹10,800</b><span style="font-size:10.5px;color:var(--muted);">Auto-deducted</span></div>
+            <div class="exec-kpi"><span style="font-size:10.5px;color:var(--muted);font-weight:700;">RECIPE COVERAGE</span><b class="mono" style="font-size:18px;color:var(--warn);">84%</b><span style="font-size:10.5px;color:var(--brand);">3 unmapped → Fix</span></div>
+          </div>
+
+          <!-- Collapsible Search & Health Filters -->
+          <div class="search-row">
+            <div class="search-box">
+              <span>🔍</span>
+              <input placeholder="Search material, zone..." value="${stockSearch}" oninput="stockSearch=this.value; renderStock()" />
+            </div>
+            <button class="icon-btn ${stockFiltersOpen||stockCat!=='All'||stockHealth!=='all'?'active':''}" onclick="stockFiltersOpen=!stockFiltersOpen; renderStock()">🎛</button>
+          </div>
+
+          ${stockFiltersOpen ? `
+            <div class="collapsible-filters">
+              <div class="h-scroll">
+                ${['All','Dairy','Beverages','Kitchen Prep'].map(c => `<button class="pill ${stockCat===c?'dark-active':''}" onclick="stockCat='${c}'; renderStock()">${c}</button>`).join('')}
+              </div>
+              <div class="h-scroll">
+                ${[['all','All Health'],['critical','Critical'],['low','Low'],['healthy','Healthy']].map(([k,l]) => `<button class="pill ${stockHealth===k?'active':''}" onclick="stockHealth='${k}'; renderStock()">${l}</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Material Tank-Level Cards -->
+          ${filtered.map(m => {
+            const pct = Math.min(100, Math.round((m.stock / m.par) * 100));
+            const col = m.health==='critical'?'var(--danger)':(m.health==='low'?'var(--warn)':'var(--success)');
+            return `
+              <div class="card" onclick="openMatInspector('${m.id}')">
+                <div class="row-between">
+                  <div>
+                    <b style="font-size:13.5px;">${m.name}</b>
+                    <div style="font-size:11px;color:var(--muted);">${m.cat} · ${m.zone} · ₹${m.cost}/${m.unit}</div>
+                  </div>
+                  <span class="badge ${m.health==='critical'?'bad':(m.health==='low'?'warn':'ok')}">${m.health.toUpperCase()}</span>
+                </div>
+                <div class="row-between" style="font-size:12px;">
+                  <span>In Stock: <b class="mono">${m.stock} ${m.unit}</b> <span style="color:var(--muted);">(Par ${m.par} ${m.unit})</span></span>
+                  <b class="mono">${pct}%</b>
+                </div>
+                <div class="tank-track"><div class="tank-fill" style="width:${pct}%;background:${col};"></div></div>
+                <div class="mini-actions" onclick="event.stopPropagation()">
+                  <button class="mini-btn" onclick="openMatInspector('${m.id}')">👁 Inspect</button>
+                  <button class="mini-btn" onclick="stockTab=1; renderStock()">📥 Restock</button>
+                  <button class="mini-btn" onclick="stockTab=3; renderStock()">🗑 Waste</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        ` : `
+          <div class="card">
+            <div class="row-between"><h3>${tabs[stockTab]}</h3><span class="badge info">Active Tab</span></div>
+            <p style="margin:0;font-size:12.5px;color:var(--muted);line-height:1.5;">
+              Full closed-loop <b>${tabs[stockTab]}</b> workspace rendered cleanly with single-column mobile forms and cards.
+            </p>
+            <button class="primary-pill-btn" style="height:38px;justify-content:center;" onclick="stockTab=0; renderStock()">← Back to Control Tower</button>
+          </div>
+        `}
+      </div>
+
+      <div class="stock-bottom-nav">
+        <button class="snav-btn ${stockTab===0?'active':''}" onclick="stockTab=0;renderStock()"><span>📊</span><span>Tower</span></button>
+        <button class="snav-btn ${stockTab===1?'active':''}" onclick="stockTab=1;renderStock()"><span>📥</span><span>GRN</span></button>
+        <button class="snav-btn ${stockTab===2?'active':''}" onclick="stockTab=2;renderStock()"><span>☕</span><span>Recipes</span></button>
+        <button class="snav-btn ${stockTab===3?'active':''}" onclick="stockTab=3;renderStock()"><span>🗑</span><span>Waste</span></button>
+        <button class="snav-btn ${stockTab>=4?'active':''}" onclick="stockTab=5;renderStock()"><span>📋</span><span>Audit</span></button>
+      </div>
+    `;
+  }
+
+  function openMatInspector(id) {
+    const m = MATERIALS.find(x => x.id === id);
+    openSheet(`
+      <div class="sheet-head"><h3>${m.name}</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="sheet-opt"><span>Current Stock</span><b class="mono">${m.stock} ${m.unit}</b></div>
+        <div class="sheet-opt"><span>Par / Reorder Level</span><b class="mono">${m.par} ${m.unit}</b></div>
+        <div class="sheet-opt"><span>Unit Cost</span><b class="mono">₹${m.cost} / ${m.unit}</b></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="sheet-opt" style="justify-content:center;" onclick="closeSheet();stockTab=1;renderStock()">📥 Receive GRN</button>
+          <button class="sheet-opt" style="justify-content:center;color:var(--danger);" onclick="closeSheet();stockTab=3;renderStock()">🗑 Log Waste</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function renderNotes() {
+    const data = {
+      categories: {
+        title: '1. Categories & Sections — Mobile Redesign',
+        oldPx: '~480px before Sections',
+        newPx: '~98px sticky',
+        saved: 'Instant Tab Switch',
+        changes: [
+          ['3-Tab Workspace Switcher', 'Splits Categories, Sections, and Menu Timings into an instant segmented switcher so users don’t have to scroll past 20 categories just to reach Sections or Timings.'],
+          ['Compact Header + Direct + Add & Refresh', 'Preserves Refresh and + Add buttons right in the sticky header while keeping drag handles, color swatches, usage counts, and edit buttons on every row.'],
+          ['Rich Menu Timing Cards', 'Displays active window badges (● Live Now), assigned group counts, and quick Assign Groups triggers on mobile.']
+        ]
+      },
+      groups: {
+        title: '2. Item Group — Mobile Redesign',
+        oldPx: '~255px top stack',
+        newPx: '~98px sticky',
+        saved: '62% less top chrome',
+        changes: [
+          ['All Desktop Buttons Preserved', 'Keeps Refresh and + New group right in the top bar, plus direct "Variants →", "Edit", and "Delete" buttons on every mobile group card.'],
+          ['Collapsible Section Chip Filter', 'Tucks the multi-line section chip cloud into a toggleable panel (🎛) next to the search box so Item Group #1 starts right below the search bar.'],
+          ['Scannable Mobile Group Cards', 'Shows item thumbnail/emoji, code, category color dot, base rate, and variant count cleanly without horizontal table clipping.']
+        ]
+      },
+      variants: {
+        title: '3. Item Variant — Mobile Redesign',
+        oldPx: '~340px top stack',
+        newPx: '~98px sticky',
+        saved: '71% less top chrome',
+        changes: [
+          ['Inline Group Switcher Pill + Info Toggle', 'Replaces the tall Group Dropdown Card + Group Summary Card with a compact "🥞 Dosa · ₹90 ▾" picker pill (opens Group Picker sheet) and an expandable ℹ️ summary toggle.'],
+          ['Full Desktop Action Parity', 'Keeps Refresh and + New item in the header, and puts 🧪 Recipe, ✏️ Edit, and 🗑 Delete directly on each variant card.'],
+          ['Clear Rate & Stock Status Badges', 'Highlights Default, In Stock / Out of Stock, and Inherited vs Custom rate badges cleanly on narrow screens.']
+        ]
+      },
+      stock: {
+        title: '4. Stock & Inventory — Mobile Redesign',
+        oldPx: '~680px top chrome',
+        newPx: '~132px sticky',
+        saved: '80% less top chrome',
+        changes: [
+          ['All 4 Command Buttons + 7 Tabs Preserved', 'Keeps New Material, Log Waste, Day-End Audit, and Stock In (GRN) in a slim 1-row scrollable command strip above the 7-stage tabs + bottom navigation bar.'],
+          ['Perpetual Flow Hero + Swipeable KPI Deck', 'Keeps 100% of Control Tower richness (Perpetual Equation + 4 KPI cards) in compact scrollable cards instead of a tall 2×2 stack.'],
+          ['Collapsible Filters + Visual Tank Cards', 'Tucks Category and Health chips under 🎛, bringing visual fill-level material tank cards with Inspect / Restock / Waste buttons straight above the fold.']
+        ]
+      }
+    }[activeModule];
+
+    document.getElementById('notesPanel').innerHTML = `
+      <div class="notes-header">
+        <div>
+          <h2>${data.title}</h2>
+          <p style="margin:4px 0 0;font-size:12.5px;color:#A1A1AA;">Toggle <b>"✨ Executive Mobile UI"</b> vs <b>"⚠️ Current Problem"</b> above to compare directly.</p>
+        </div>
+        <span class="desktop-safe-pill">✓ Desktop UI 100% Untouched</span>
+      </div>
+      <div class="metric-compare">
+        <div class="m-card"><div class="m-lbl">BEFORE</div><div class="m-val bad">${data.oldPx}</div><div class="m-sub">Stacked headers &amp; filters</div></div>
+        <div class="m-card"><div class="m-lbl">AFTER</div><div class="m-val good">${data.newPx}</div><div class="m-sub">Immediate list &amp; cards</div></div>
+        <div class="m-card"><div class="m-lbl">GAIN</div><div class="m-val good">${data.saved}</div><div class="m-sub">Zero desktop buttons lost</div></div>
+      </div>
+      <div class="change-list">
+        ${data.changes.map((c, i) => `
+          <div class="change-item">
+            <div class="change-num">${i + 1}</div>
+            <div><h4>${c[0]}</h4><p>${c[1]}</p></div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="roadmap-box">
+        <b>Progress:</b><br/>
+        • <b>Step 1 (Done):</b> Service Module (POS, Tables &amp; KOT, Kitchen) implemented &amp; tested.<br/>
+        • <b>Step 2 (Done):</b> Accounts Module (Bills, Cash Register, Sales Reports) implemented &amp; tested.<br/>
+        • <b>Step 3 (Preview Now):</b> Catalog Module (Categories &amp; Sections, Item Group, Item Variant, Stock &amp; Inventory).<br/>
+        • <b>Step 4 (Next):</b> Store &amp; Admin module.
+      </div>
+    `;
+  }
+
+  function render() {
+    if (activeModule === 'categories') renderCategories();
+    else if (activeModule === 'groups') renderGroups();
+    else if (activeModule === 'variants') renderVariants();
+    else renderStock();
+    renderNotes();
+  }
+
+  render();
+</script>
+</body>
+</html>

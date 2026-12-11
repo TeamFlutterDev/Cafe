@@ -42,6 +42,7 @@ class _ControlTowerTabState extends State<ControlTowerTab> {
   String _catFilter = 'All';
   String _healthFilter = 'all';
   String _searchQuery = '';
+  bool _mobileFiltersExpanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +171,172 @@ class _ControlTowerTabState extends State<ControlTowerTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Toolbar: category chips + health dropdown + search
+              if (isCompact) ...[
+                Builder(
+                  builder: (context) {
+                    final activeCount =
+                        (_catFilter != 'All' ? 1 : 0) +
+                        (_healthFilter != 'all' ? 1 : 0);
+                    return Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: t.elevated,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(18),
+                        ),
+                        border: Border(bottom: BorderSide(color: t.border)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  inputFormatters: const [
+                                    FirstLetterCapsFormatter(),
+                                  ],
+                                  onChanged: (v) =>
+                                      setState(() => _searchQuery = v),
+                                  style: t.body(12.5),
+                                  decoration: t.inputDecoration(
+                                    hint: 'Search milk, beans, zone…',
+                                    prefixIcon: Icon(
+                                      Icons.search_rounded,
+                                      size: 17,
+                                      color: t.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: () => setState(
+                                  () => _mobileFiltersExpanded =
+                                      !_mobileFiltersExpanded,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  height: 40,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        _mobileFiltersExpanded ||
+                                            activeCount > 0
+                                        ? t.brandSoft
+                                        : t.surface,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color:
+                                          _mobileFiltersExpanded ||
+                                              activeCount > 0
+                                          ? t.brand
+                                          : t.border,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.tune_rounded,
+                                        size: 16,
+                                        color:
+                                            _mobileFiltersExpanded ||
+                                                activeCount > 0
+                                            ? t.brand
+                                            : t.ink,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        activeCount > 0
+                                            ? 'Filters ($activeCount)'
+                                            : 'Filters',
+                                        style: t.body(
+                                          12,
+                                          weight: FontWeight.w700,
+                                          color:
+                                              _mobileFiltersExpanded ||
+                                                  activeCount > 0
+                                              ? t.brandInk
+                                              : t.ink,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_mobileFiltersExpanded) ...[
+                            const SizedBox(height: 9),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: categories.map((c) {
+                                  final active = _catFilter == c;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      label: Text(c),
+                                      selected: active,
+                                      showCheckmark: false,
+                                      visualDensity: VisualDensity.compact,
+                                      selectedColor: t.brand,
+                                      backgroundColor: t.surface,
+                                      labelStyle: t.body(
+                                        11.5,
+                                        weight: FontWeight.w600,
+                                        color: active ? t.onBrand : t.muted,
+                                      ),
+                                      side: BorderSide(
+                                        color: active ? t.brand : t.border,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                      onSelected: (_) =>
+                                          setState(() => _catFilter = c),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              initialValue: _healthFilter,
+                              isDense: true,
+                              isExpanded: true,
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'all',
+                                  child: Text('All Health States'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'critical',
+                                  child: Text('Critical (< 1.5d)'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'low',
+                                  child: Text('At / Below Reorder'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'healthy',
+                                  child: Text('Healthy'),
+                                ),
+                              ],
+                              onChanged: (v) =>
+                                  setState(() => _healthFilter = v ?? 'all'),
+                              decoration: t.inputDecoration(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ] else
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
@@ -604,6 +771,7 @@ class _FlowEquationStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = StockTokens.of(context);
     final isWide = context.isWideWindow;
+    final isCompact = context.isCompactWindow;
 
     final nodes = [
       _FlowNode(
@@ -690,6 +858,28 @@ class _FlowEquationStrip extends StatelessWidget {
                     ),
                 ],
               ],
+            )
+          else if (isCompact)
+            SizedBox(
+              height: 82,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (var i = 0; i < nodes.length; i++) ...[
+                    SizedBox(width: 146, child: nodes[i]),
+                    if (i < ops.length)
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            ops[i],
+                            style: t.heading(16, color: t.subtle),
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
             )
           else
             GridView.count(
@@ -868,6 +1058,17 @@ class _KpiGrid extends StatelessWidget {
           const SizedBox(height: 10),
           Row(children: [Expanded(child: cards[2]), const SizedBox(width: 10), Expanded(child: cards[3])]),
         ],
+      );
+    }
+    if (wc == WindowClass.compact) {
+      return SizedBox(
+        height: 176,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: cards.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => SizedBox(width: 248, child: cards[i]),
+        ),
       );
     }
     return Column(

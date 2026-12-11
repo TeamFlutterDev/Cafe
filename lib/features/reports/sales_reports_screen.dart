@@ -47,6 +47,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
   final Set<String> _hidden = {};
   bool _printing = false;
   bool _exporting = false;
+  bool _mobileFiltersExpanded = false;
 
   ReportRange get _range => reportRange(
     _preset,
@@ -218,7 +219,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -247,25 +248,109 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
               const SizedBox(height: 14),
               OpeningClosingReportView(companyId: widget.companyId),
             ] else ...[
-            const SizedBox(height: 12),
-            ChipPicker<ReportPreset>(
-              options: {for (final v in ReportPreset.values) v: v.label},
-              selected: _preset,
-              onSelected: _pickPreset,
-            ),
-            if (sections.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ChipPicker<String?>(
-                options: {
-                  null: 'All sections',
-                  for (final s in sections) s: s,
-                },
-                selected: section,
-                onSelected: (v) => setState(() => _section = v),
-              ),
-            ],
             const SizedBox(height: 10),
-            Text(note, style: TextStyle(fontSize: 13, color: t.muted)),
+            if (MediaQuery.sizeOf(context).width < 600) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: t.cardDecoration(radius: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InkWell(
+                      onTap: () => setState(
+                        () => _mobileFiltersExpanded = !_mobileFiltersExpanded,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 14,
+                            color: t.brand,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              '${_preset.label} · ${section ?? 'All sections'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.body(12.5, weight: FontWeight.w700),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.soft,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _mobileFiltersExpanded ? 'Hide' : 'Filters',
+                                  style: t.body(11, weight: FontWeight.w700),
+                                ),
+                                Icon(
+                                  _mobileFiltersExpanded
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  size: 15,
+                                  color: t.ink,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_mobileFiltersExpanded) ...[
+                      const SizedBox(height: 8),
+                      ChipPicker<ReportPreset>(
+                        options: {for (final v in ReportPreset.values) v: v.label},
+                        selected: _preset,
+                        onSelected: _pickPreset,
+                      ),
+                      if (sections.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        ChipPicker<String?>(
+                          options: {
+                            null: 'All sections',
+                            for (final s in sections) s: s,
+                          },
+                          selected: section,
+                          onSelected: (v) => setState(() => _section = v),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(note, style: TextStyle(fontSize: 11.5, color: t.muted)),
+            ] else ...[
+              const SizedBox(height: 2),
+              ChipPicker<ReportPreset>(
+                options: {for (final v in ReportPreset.values) v: v.label},
+                selected: _preset,
+                onSelected: _pickPreset,
+              ),
+              if (sections.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ChipPicker<String?>(
+                  options: {
+                    null: 'All sections',
+                    for (final s in sections) s: s,
+                  },
+                  selected: section,
+                  onSelected: (v) => setState(() => _section = v),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Text(note, style: TextStyle(fontSize: 13, color: t.muted)),
+            ],
             const SizedBox(height: 12),
             if (billsAsync.isLoading)
               const Padding(

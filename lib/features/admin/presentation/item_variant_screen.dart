@@ -41,6 +41,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
   // List search
   final _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _mobileGroupDetailsOpen = false;
 
   @override
   void initState() {
@@ -366,13 +367,14 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, c) {
-            final pad = c.maxWidth >= 600 ? 36.0 : 16.0;
+            final isMobile = c.maxWidth < 600;
+            final pad = isMobile ? 12.0 : 36.0;
             return RefreshIndicator(
               onRefresh: _loadVariants,
               child: ListView(
                 padding: EdgeInsets.fromLTRB(
                   pad,
-                  24,
+                  isMobile ? 12 : 24,
                   pad,
                   32 + MediaQuery.paddingOf(context).bottom,
                 ),
@@ -396,10 +398,12 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  _groupBar(c.maxWidth >= 720),
-                  const SizedBox(height: 16),
-                  ..._body(c.maxWidth >= 720),
+                  SizedBox(height: isMobile ? 12 : 20),
+                  isMobile
+                      ? _mobileGroupBar()
+                      : _groupBar(c.maxWidth >= 720),
+                  SizedBox(height: isMobile ? 12 : 16),
+                  ..._body(c.maxWidth >= 720, isMobile: isMobile),
                 ],
               ),
             );
@@ -409,7 +413,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
     );
   }
 
-  List<Widget> _body(bool wide) {
+  List<Widget> _body(bool wide, {bool isMobile = false}) {
     final t = AdminTokens.of(context);
     if (_isLoading) {
       return const [
@@ -447,26 +451,73 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
     return [
       Row(
         children: [
-          Expanded(
-            child: Text(
-              '${_variants.length} selling item${_variants.length == 1 ? '' : 's'}',
-              style: adminHeadingStyle(t, size: 16),
+          if (!isMobile)
+            Expanded(
+              child: Text(
+                '${_variants.length} selling item${_variants.length == 1 ? '' : 's'}',
+                style: adminHeadingStyle(t, size: 16),
+              ),
+            )
+          else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: t.border),
+              ),
+              child: Text(
+                '${_variants.length} items',
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: t.text,
+                ),
+              ),
             ),
-          ),
-          SizedBox(
-            width: 240,
-            child: TextField(
-              controller: _searchController,
-              textCapitalization: TextCapitalization.sentences,
-              inputFormatters: const [FirstLetterCapsFormatter()],
-              onChanged: (v) => setState(() => _searchQuery = v),
-              style: GoogleFonts.inter(fontSize: 14, color: t.text),
-              decoration: adminInputDecoration(t, hint: 'Search selling items…')
-                  .copyWith(
-                    prefixIcon: Icon(Icons.search_rounded, color: t.muted),
-                  ),
+            const SizedBox(width: 8),
+          ],
+          if (isMobile)
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: GoogleFonts.inter(fontSize: 13.5, color: t.text),
+                decoration: adminInputDecoration(
+                  t,
+                  hint: 'Search selling items…',
+                  compact: true,
+                ).copyWith(
+                  prefixIcon: Icon(Icons.search_rounded, color: t.muted, size: 18),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.close_rounded, size: 16, color: t.muted),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              width: 240,
+              child: TextField(
+                controller: _searchController,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: GoogleFonts.inter(fontSize: 14, color: t.text),
+                decoration: adminInputDecoration(t, hint: 'Search selling items…')
+                    .copyWith(
+                      prefixIcon: Icon(Icons.search_rounded, color: t.muted),
+                    ),
+              ),
             ),
-          ),
         ],
       ),
       const SizedBox(height: 12),
@@ -485,6 +536,220 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
       else
         for (final v in rows) _variantCard(v),
     ];
+  }
+
+  Widget _mobileGroupBar() {
+    final t = AdminTokens.of(context);
+    final g = _selectedGroup;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _openMobileGroupPickerSheet,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.subtle,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: t.inputBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.category_rounded,
+                          size: 16,
+                          color: AdminTokens.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            g == null
+                                ? 'Select a group'
+                                : '${g.itemName} · ${_money(_groupBaseRate)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: t.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (g != null) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => setState(
+                    () => _mobileGroupDetailsOpen = !_mobileGroupDetailsOpen,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: _mobileGroupDetailsOpen ? t.accentTint : t.subtle,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _mobileGroupDetailsOpen
+                            ? AdminTokens.primary
+                            : t.inputBorder,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: _mobileGroupDetailsOpen
+                          ? AdminTokens.primary
+                          : t.text,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (g != null && _mobileGroupDetailsOpen) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                Text(
+                  'Rate: ${_money(_groupBaseRate)}',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: t.text,
+                  ),
+                ),
+                Text(
+                  'HSN: ${_hsnLabel(g.hsnId) ?? 'None'}',
+                  style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                ),
+                Text(
+                  'Section: ${g.sectionLabel ?? '—'}',
+                  style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: t.accentTint,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Items without their own rate or HSN inherit the group values.',
+                style: GoogleFonts.inter(fontSize: 11.5, color: t.accentText),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _openMobileGroupPickerSheet() {
+    final t = AdminTokens.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Select Item Group', style: adminHeadingStyle(t, size: 17)),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _groups.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (_, i) {
+                    final g = _groups[i];
+                    final selected = g.id == _selectedGroupId;
+                    return InkWell(
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        _selectGroup(g.id);
+                      },
+                      borderRadius: BorderRadius.circular(11),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? t.accentTint : t.subtle,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: selected ? AdminTokens.primary : t.border,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                g.itemCode.isEmpty
+                                    ? g.itemName
+                                    : '${g.itemName} · ${g.itemCode}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected ? t.accentText : t.text,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _money(g.baseRate),
+                              style: GoogleFonts.spaceGrotesk(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: t.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _groupBar(bool wide) {
@@ -745,42 +1010,51 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FoodTypeMark(type: v.foodType),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: FoodTypeMark(type: v.foodType),
+                  ),
                   const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      v.variantName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: t.text,
-                      ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          v.variantName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: t.text,
+                          ),
+                        ),
+                        if (v.isDefault)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.accentTint,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Default',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: t.accentText,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (v.isDefault) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: t.accentTint,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Default',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: t.accentText,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
               if ((v.description ?? '').isNotEmpty)

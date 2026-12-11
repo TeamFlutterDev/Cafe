@@ -207,7 +207,7 @@ CafeTable? matchTable(String query, List<CafeTable> tables) {
 }
 
 /// Filters, summary row and the table cards grouped by area.
-class TablesFloor extends StatelessWidget {
+class TablesFloor extends StatefulWidget {
   const TablesFloor({
     super.key,
     required this.tables,
@@ -246,17 +246,24 @@ class TablesFloor extends StatelessWidget {
   final TextEditingController? jumpController;
   final FocusNode? jumpFocusNode;
 
+  @override
+  State<TablesFloor> createState() => _TablesFloorState();
+}
+
+class _TablesFloorState extends State<TablesFloor> {
+  bool _mobileJumpOpen = false;
+
   bool _matches(CafeTable t) {
-    final byStatus = switch (filter) {
+    final byStatus = switch (widget.filter) {
       TableFilter.all => true,
       TableFilter.occupied => t.isOccupied,
       TableFilter.free => t.isFree,
       TableFilter.seatsFree => t.hasFreeSeats,
     };
     if (!byStatus) return false;
-    if (showWaiterControls && waiterFilter != null) {
-      final key = resolveTableWaiter(t, waiters).id ?? 'none';
-      if (key != waiterFilter) return false;
+    if (widget.showWaiterControls && widget.waiterFilter != null) {
+      final key = resolveTableWaiter(t, widget.waiters).id ?? 'none';
+      if (key != widget.waiterFilter) return false;
     }
     return true;
   }
@@ -264,6 +271,7 @@ class TablesFloor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
+    final tables = widget.tables;
     final occupied = tables.where((t) => t.isOccupied).toList();
     final freeCount = tables.length - occupied.length;
     final seatsFreeFilterCount = tables.where((t) => t.hasFreeSeats).length;
@@ -289,14 +297,14 @@ class TablesFloor extends StatelessWidget {
     }
 
     final stats = <(String, String)>[
-      if (showRunningTotal) (rupees(running), 'Running total'),
+      if (widget.showRunningTotal) (rupees(running), 'Running total'),
       ('$covers', 'Open covers'),
       ('$freeCount', 'Tables free'),
       (
         '$totalSeatsFree',
         busySeatsFree > 0 ? 'Seats free ($busySeatsFree on busy)' : 'Seats free',
       ),
-      if (!showRunningTotal)
+      if (!widget.showRunningTotal)
         (longest == null ? '–' : seatedFor(longest), 'Longest seated'),
     ];
 
@@ -304,23 +312,42 @@ class TablesFloor extends StatelessWidget {
       color: s.bg,
       child: LayoutBuilder(
         builder: (context, box) {
-          final pad = box.maxWidth < 600 ? 12.0 : 20.0;
+          final isMobile = box.maxWidth < 600;
+          final pad = isMobile ? 12.0 : 20.0;
           final inner = box.maxWidth - pad * 2;
           final statCols = inner < 640 ? 2 : stats.length;
           final statWidth = (inner - 12 * (statCols - 1)) / statCols;
-          final gridSpacing = cardMinWidth <= 134 ? 8.0 : 12.0;
+          final gridSpacing = widget.cardMinWidth <= 134 ? 8.0 : 12.0;
           final gridCols = tableGridColumns(
             inner,
-            cardMinWidth,
+            widget.cardMinWidth,
             spacing: gridSpacing,
           );
-          final isXs = cardMinWidth <= 134;
-          final isCompact = cardMinWidth <= 165;
+          final isXs = widget.cardMinWidth <= 134;
+          final isCompact = widget.cardMinWidth <= 165;
           final cardHeight = isXs
               ? 104.0
               : isCompact
-              ? (showWaiterControls ? 132.0 : 116.0)
-              : (showWaiterControls ? 164.0 : 144.0);
+              ? (widget.showWaiterControls ? 132.0 : 116.0)
+              : (widget.showWaiterControls ? 164.0 : 144.0);
+
+          if (isMobile) {
+            return _buildMobileBody(
+              context,
+              s,
+              stats: stats,
+              occupiedCount: occupied.length,
+              freeCount: freeCount,
+              seatsFreeFilterCount: seatsFreeFilterCount,
+              zones: zones,
+              gridCols: gridCols,
+              gridSpacing: gridSpacing,
+              cardHeight: cardHeight,
+              isXs: isXs,
+              isCompact: isCompact,
+            );
+          }
+
           return ListView(
             padding: EdgeInsets.all(pad),
             children: [
@@ -363,24 +390,24 @@ class TablesFloor extends StatelessWidget {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (onCardMinWidthChanged != null)
+                      if (widget.onCardMinWidthChanged != null)
                         TableCardSizeControl(
-                          cardMinWidth: cardMinWidth,
-                          onChanged: onCardMinWidthChanged!,
+                          cardMinWidth: widget.cardMinWidth,
+                          onChanged: widget.onCardMinWidthChanged!,
                           columns: gridCols,
                         ),
-                      if (isMainSystem && onJumpToTable != null)
+                      if (widget.isMainSystem && widget.onJumpToTable != null)
                         _JumpToTableField(
                           s: s,
-                          controller: jumpController,
-                          focusNode: jumpFocusNode,
-                          onSubmitted: onJumpToTable!,
+                          controller: widget.jumpController,
+                          focusNode: widget.jumpFocusNode,
+                          onSubmitted: widget.onJumpToTable!,
                         ),
                     ],
                   ),
                 ],
               ),
-              if (showWaiterControls) ...[
+              if (widget.showWaiterControls) ...[
                 const SizedBox(height: 10),
                 _waiterFilterBar(s),
               ],
@@ -474,17 +501,17 @@ class TablesFloor extends StatelessWidget {
                   itemCount: zone.value.length,
                   itemBuilder: (context, i) {
                     final table = zone.value[i];
-                    final resolved = resolveTableWaiter(table, waiters);
+                    final resolved = resolveTableWaiter(table, widget.waiters);
                     return _TableCard(
                       key: ValueKey(table.id),
                       table: table,
-                      selected: table.id == selectedId,
-                      showWaiter: showWaiterControls,
+                      selected: table.id == widget.selectedId,
+                      showWaiter: widget.showWaiterControls,
                       waiterName: resolved.name,
                       waiterColor: resolved.color,
                       compact: isCompact,
                       xs: isXs,
-                      onTap: () => onTap(table),
+                      onTap: () => widget.onTap(table),
                     );
                   },
                 ),
@@ -496,10 +523,534 @@ class TablesFloor extends StatelessWidget {
     );
   }
 
+  Widget _buildMobileBody(
+    BuildContext context,
+    TablesStyle s, {
+    required List<(String, String)> stats,
+    required int occupiedCount,
+    required int freeCount,
+    required int seatsFreeFilterCount,
+    required Map<String, List<CafeTable>> zones,
+    required int gridCols,
+    required double gridSpacing,
+    required double cardHeight,
+    required bool isXs,
+    required bool isCompact,
+  }) {
+    final activeWaiterLabel = widget.waiterFilter == null
+        ? 'Waiter'
+        : widget.waiterFilter == 'none'
+        ? 'No waiter'
+        : (widget.waiters
+                  .where((w) => w.id == widget.waiterFilter)
+                  .firstOrNull
+                  ?.fullName ??
+              'Waiter');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          decoration: BoxDecoration(
+            color: s.panel,
+            border: Border(bottom: BorderSide(color: s.line)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1-line scrollable KPI strip (replaces tall 2x2 KPI block)
+              SizedBox(
+                height: 30,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: stats.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  itemBuilder: (_, i) {
+                    final (val, lbl) = stats[i];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: s.soft,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: s.line),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            val,
+                            style: s.mono(12.5, weight: FontWeight.w800),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            lbl,
+                            style: s.text(11, color: s.mute),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 7),
+              // 1-line scrollable status pills + pinned waiter/density/jump triggers
+              SizedBox(
+                height: 34,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          _mobilePill(
+                            s,
+                            label: 'All',
+                            count: widget.tables.length,
+                            selected: widget.filter == TableFilter.all,
+                            onTap: () => widget.onFilter(TableFilter.all),
+                          ),
+                          const SizedBox(width: 6),
+                          _mobilePill(
+                            s,
+                            label: 'Occupied',
+                            count: occupiedCount,
+                            dot: s.occupied,
+                            selected: widget.filter == TableFilter.occupied,
+                            onTap: () => widget.onFilter(TableFilter.occupied),
+                          ),
+                          const SizedBox(width: 6),
+                          _mobilePill(
+                            s,
+                            label: 'Free',
+                            count: freeCount,
+                            dot: s.free,
+                            selected: widget.filter == TableFilter.free,
+                            onTap: () => widget.onFilter(TableFilter.free),
+                          ),
+                          const SizedBox(width: 6),
+                          _mobilePill(
+                            s,
+                            label: 'Seats',
+                            count: seatsFreeFilterCount,
+                            dot: s.free,
+                            selected: widget.filter == TableFilter.seatsFree,
+                            onTap: () => widget.onFilter(TableFilter.seatsFree),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (widget.showWaiterControls) ...[
+                      const SizedBox(width: 6),
+                      _mobileActionPill(
+                        s,
+                        icon: Icons.person_outline_rounded,
+                        label: '$activeWaiterLabel ▾',
+                        active: widget.waiterFilter != null,
+                        onTap: () => _openMobileWaiterSheet(context, s),
+                      ),
+                    ],
+                    if (widget.onCardMinWidthChanged != null) ...[
+                      const SizedBox(width: 5),
+                      _mobileActionPill(
+                        s,
+                        icon: Icons.grid_view_rounded,
+                        label: '$gridCols',
+                        active: false,
+                        onTap: () =>
+                            _openMobileDensitySheet(context, s, gridCols),
+                      ),
+                    ],
+                    if (widget.isMainSystem && widget.onJumpToTable != null) ...[
+                      const SizedBox(width: 5),
+                      _mobileIconPill(
+                        s,
+                        icon: Icons.search_rounded,
+                        active: _mobileJumpOpen,
+                        tooltip: 'Jump to table',
+                        onTap: () => setState(
+                          () => _mobileJumpOpen = !_mobileJumpOpen,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (_mobileJumpOpen &&
+                  widget.isMainSystem &&
+                  widget.onJumpToTable != null) ...[
+                const SizedBox(height: 7),
+                _JumpToTableField(
+                  s: s,
+                  controller: widget.jumpController,
+                  focusNode: widget.jumpFocusNode,
+                  onSubmitted: widget.onJumpToTable!,
+                  fullWidth: true,
+                ),
+              ],
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+            children: [
+              if (zones.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: Text(
+                    'No tables match this filter',
+                    textAlign: TextAlign.center,
+                    style: s.text(14, color: s.mute),
+                  ),
+                ),
+              for (final zone in zones.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 8),
+                  child: Row(
+                    children: [
+                      Text(
+                        zone.key,
+                        style: s.text(
+                          13,
+                          weight: FontWeight.w700,
+                          color: s.mute,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: s.soft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${zone.value.length} · '
+                          '${zone.value.fold<int>(0, (sum, t) => sum + t.remainingSeats)} free',
+                          style: s.text(
+                            11,
+                            weight: FontWeight.w600,
+                            color: s.mute,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Divider(color: s.line, height: 1)),
+                    ],
+                  ),
+                ),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridCols,
+                    mainAxisExtent: cardHeight,
+                    crossAxisSpacing: gridSpacing,
+                    mainAxisSpacing: gridSpacing,
+                  ),
+                  itemCount: zone.value.length,
+                  itemBuilder: (context, i) {
+                    final table = zone.value[i];
+                    final resolved = resolveTableWaiter(table, widget.waiters);
+                    return _TableCard(
+                      key: ValueKey(table.id),
+                      table: table,
+                      selected: table.id == widget.selectedId,
+                      showWaiter: widget.showWaiterControls,
+                      waiterName: resolved.name,
+                      waiterColor: resolved.color,
+                      compact: isCompact,
+                      xs: isXs,
+                      onTap: () => widget.onTap(table),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mobilePill(
+    TablesStyle s, {
+    required String label,
+    required int count,
+    required bool selected,
+    required VoidCallback onTap,
+    Color? dot,
+  }) {
+    final fg = selected ? s.bg : s.ink;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? s.ink : s.soft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? s.ink : s.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dot != null) ...[
+              Icon(Icons.circle, size: 7, color: dot),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: s.text(12, weight: FontWeight.w700, color: fg),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              '$count',
+              style: s.mono(
+                11,
+                weight: FontWeight.w700,
+                color: selected ? fg : s.mute,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _mobileActionPill(
+    TablesStyle s, {
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? s.brandSoft : s.soft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: active ? TablesStyle.brand : s.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: active ? TablesStyle.brand : s.ink,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: s.text(
+                12,
+                weight: FontWeight.w700,
+                color: active ? TablesStyle.brand : s.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _mobileIconPill(
+    TablesStyle s, {
+    required IconData icon,
+    required bool active,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? s.brandSoft : s.soft,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: active ? TablesStyle.brand : s.line),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: active ? TablesStyle.brand : s.ink,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openMobileWaiterSheet(BuildContext context, TablesStyle s) {
+    var picked = widget.waiterFilter;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: s.panel,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final counts = <String, int>{};
+          for (final t in widget.tables) {
+            final key = resolveTableWaiter(t, widget.waiters).id ?? 'none';
+            counts[key] = (counts[key] ?? 0) + 1;
+          }
+          Widget chip({
+            required String label,
+            required String? value,
+            int? count,
+            Color? dotColor,
+            bool dashed = false,
+          }) {
+            final on = picked == value;
+            final fg = on ? s.bg : s.ink;
+            return ChoiceChip(
+              selected: on,
+              showCheckmark: false,
+              onSelected: (_) {
+                final next = on && value != null ? null : value;
+                setSheetState(() => picked = next);
+                widget.onWaiterFilter?.call(next);
+                Navigator.of(sheetCtx).pop();
+              },
+              selectedColor: s.ink,
+              backgroundColor: s.panel,
+              shape: StadiumBorder(side: BorderSide(color: on ? s.ink : s.line)),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (dotColor != null || dashed) ...[
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: dashed ? Colors.transparent : dotColor,
+                        shape: BoxShape.circle,
+                        border: dashed
+                            ? Border.all(color: on ? fg : s.mute, width: 1.5)
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    label,
+                    style: s.text(13, weight: FontWeight.w600, color: fg),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Text('$count', style: s.text(12, color: on ? fg : s.mute)),
+                  ],
+                ],
+              ),
+            );
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Filter by Waiter', style: s.head(17)),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      chip(label: 'All waiters', value: null),
+                      for (final w in widget.waiters)
+                        chip(
+                          label: w.fullName,
+                          value: w.id,
+                          count: counts[w.id] ?? 0,
+                          dotColor: effectiveWaiterColor(w, widget.waiters),
+                        ),
+                      chip(
+                        label: 'No waiter',
+                        value: 'none',
+                        count: counts['none'] ?? 0,
+                        dashed: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openMobileDensitySheet(
+    BuildContext context,
+    TablesStyle s,
+    int currentCols,
+  ) {
+    var localWidth = widget.cardMinWidth;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: s.panel,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final avail = MediaQuery.sizeOf(context).width - 24;
+          final liveSpacing = localWidth <= 134 ? 8.0 : 12.0;
+          final liveCols = tableGridColumns(
+            avail,
+            localWidth,
+            spacing: liveSpacing,
+          );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Table Card Density', style: s.head(17)),
+                  const SizedBox(height: 12),
+                  TableCardSizeControl(
+                    cardMinWidth: localWidth,
+                    onChanged: (v) {
+                      setSheetState(() => localWidth = v);
+                      widget.onCardMinWidthChanged?.call(v);
+                    },
+                    columns: liveCols,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _waiterFilterBar(TablesStyle s) {
     final counts = <String, int>{};
-    for (final t in tables) {
-      final key = resolveTableWaiter(t, waiters).id ?? 'none';
+    for (final t in widget.tables) {
+      final key = resolveTableWaiter(t, widget.waiters).id ?? 'none';
       counts[key] = (counts[key] ?? 0) + 1;
     }
 
@@ -510,12 +1061,13 @@ class TablesFloor extends StatelessWidget {
       Color? dotColor,
       bool dashed = false,
     }) {
-      final on = waiterFilter == value;
+      final on = widget.waiterFilter == value;
       final fg = on ? s.bg : s.ink;
       return ChoiceChip(
         selected: on,
         showCheckmark: false,
-        onSelected: (_) => onWaiterFilter?.call(on && value != null ? null : value),
+        onSelected: (_) =>
+            widget.onWaiterFilter?.call(on && value != null ? null : value),
         selectedColor: s.ink,
         backgroundColor: s.panel,
         shape: StadiumBorder(side: BorderSide(color: on ? s.ink : s.line)),
@@ -554,12 +1106,12 @@ class TablesFloor extends StatelessWidget {
       runSpacing: 8,
       children: [
         wChip(label: 'All waiters', value: null),
-        for (final w in waiters)
+        for (final w in widget.waiters)
           wChip(
             label: w.fullName,
             value: w.id,
             count: counts[w.id] ?? 0,
-            dotColor: effectiveWaiterColor(w, waiters),
+            dotColor: effectiveWaiterColor(w, widget.waiters),
           ),
         wChip(
           label: 'No waiter',
@@ -578,12 +1130,12 @@ class TablesFloor extends StatelessWidget {
     int count,
     Color? dot,
   ) {
-    final on = filter == value;
+    final on = widget.filter == value;
     final fg = on ? s.bg : s.ink;
     return ChoiceChip(
       selected: on,
       showCheckmark: false,
-      onSelected: (_) => onFilter(value),
+      onSelected: (_) => widget.onFilter(value),
       selectedColor: s.ink,
       backgroundColor: s.panel,
       shape: StadiumBorder(side: BorderSide(color: on ? s.ink : s.line)),
@@ -975,12 +1527,14 @@ class _JumpToTableField extends StatefulWidget {
     required this.onSubmitted,
     this.controller,
     this.focusNode,
+    this.fullWidth = false,
   });
 
   final TablesStyle s;
   final ValueChanged<String> onSubmitted;
   final TextEditingController? controller;
   final FocusNode? focusNode;
+  final bool fullWidth;
 
   @override
   State<_JumpToTableField> createState() => _JumpToTableFieldState();
@@ -1008,7 +1562,7 @@ class _JumpToTableFieldState extends State<_JumpToTableField> {
   Widget build(BuildContext context) {
     final s = widget.s;
     return SizedBox(
-      width: 172,
+      width: widget.fullWidth ? double.infinity : 172,
       child: TextField(
         controller: _ctrl,
         focusNode: widget.focusNode,

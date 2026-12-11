@@ -49,6 +49,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
   int _pageSize = 8;
   bool _exportingCsv = false;
   bool _exportingPdf = false;
+  bool _mobileDateExpanded = false;
 
   @override
   void initState() {
@@ -188,16 +189,22 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final availWidth = constraints.maxWidth;
+              final isMobile = availWidth < 600;
               final isWideKpi = availWidth >= 880;
               final showSplitInspector = availWidth >= 1020;
               final showInlineTax = availWidth >= 900;
-              final horizPad = availWidth < 600 ? 14.0 : 24.0;
+              final horizPad = isMobile ? 12.0 : 24.0;
 
               return RefreshIndicator(
                 onRefresh: reportNotifier.fetchReport,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(horizPad, 18, horizPad, 36),
+                  padding: EdgeInsets.fromLTRB(
+                    horizPad,
+                    isMobile ? 10 : 18,
+                    horizPad,
+                    isMobile ? 28 : 36,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -226,11 +233,11 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                         const SizedBox(height: 12),
                         _buildErrorBanner(t, reportState.error!, reportNotifier),
                       ],
-                      const SizedBox(height: 14),
+                      SizedBox(height: isMobile ? 10 : 14),
                       _buildDateStrip(context, t, reportState, reportNotifier),
-                      const SizedBox(height: 14),
+                      SizedBox(height: isMobile ? 10 : 14),
                       BillsKpiStrip(state: reportState, isWide: isWideKpi),
-                      const SizedBox(height: 16),
+                      SizedBox(height: isMobile ? 12 : 16),
                       _buildWorkspaceBar(
                         t,
                         reportState,
@@ -239,7 +246,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                         aov,
                         showInlineTax: showInlineTax,
                       ),
-                      const SizedBox(height: 14),
+                      SizedBox(height: isMobile ? 10 : 14),
                       if (_selectedTab == 0)
                         _buildLedgerTab(
                           context,
@@ -287,6 +294,146 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
   }) {
     final periodTitle = _periodLabel(state.filter);
     final compact = MediaQuery.sizeOf(context).width < 600;
+
+    Future<void> exportPdf() async {
+      if (_exportingPdf) return;
+      setState(() => _exportingPdf = true);
+      try {
+        if (!await ensureAccess(this.context, 'bill.print') || !mounted) {
+          return;
+        }
+        await exportSalesReportPdf(
+          this.context,
+          reportState: state,
+          companyName: companyName,
+          itemToCategory: itemToCategory,
+          logoUrl: logoUrl,
+        ).timeout(const Duration(seconds: 30));
+      } catch (e) {
+        if (mounted) {
+          AppFeedback.toast(
+            this.context,
+            'Failed to export PDF: ${friendlyApiError(e)}',
+            isError: true,
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _exportingPdf = false);
+      }
+    }
+
+    if (compact) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ShellMenuButton(color: t.ink),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '● $periodTitle · ${state.bills.length} Bills',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.body(
+                    10.5,
+                    weight: FontWeight.w700,
+                    color: t.success,
+                    tabular: true,
+                  ),
+                ),
+                Text(
+                  'Bills & History',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.heading(18),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 34,
+            height: 34,
+            child: OutlinedButton(
+              onPressed: notifier.fetchReport,
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: t.surface,
+                side: BorderSide(color: t.border),
+                foregroundColor: t.ink,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Tooltip(
+                message: 'Refresh',
+                child: Icon(Icons.refresh_rounded, size: 16),
+              ),
+            ),
+          ),
+          const SizedBox(width: 5),
+          OutlinedButton.icon(
+            onPressed: _exportingCsv ? null : () => _exportCsv(filteredBills),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              backgroundColor: t.surface,
+              side: BorderSide(color: t.border),
+              foregroundColor: t.ink,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: _exportingCsv
+                ? SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: t.ink),
+                  )
+                : const Icon(Icons.download_rounded, size: 14),
+            label: Text('CSV', style: t.body(11.5, weight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 5),
+          ElevatedButton.icon(
+            onPressed: _exportingPdf ? null : exportPdf,
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(0, 34),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              backgroundColor: t.brand,
+              foregroundColor: t.isDark ? Colors.black : Colors.white,
+              elevation: 0,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: _exportingPdf
+                ? SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: t.isDark ? Colors.black : Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.picture_as_pdf_outlined, size: 14),
+            label: Text(
+              'PDF',
+              style: t.body(
+                11.5,
+                weight: FontWeight.w700,
+                color: t.isDark ? Colors.black : Colors.white,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Wrap(
       spacing: 16,
@@ -457,6 +604,95 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
       (ReportDateFilter.yearComparison, 'Year vs Year'),
       (ReportDateFilter.custom, 'Custom Range'),
     ];
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+
+    if (isMobile) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: t.cardDecoration(radius: 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () =>
+                  setState(() => _mobileDateExpanded = !_mobileDateExpanded),
+              borderRadius: BorderRadius.circular(9),
+              child: Row(
+                children: [
+                  Icon(Icons.calendar_today_rounded, size: 14, color: t.brand),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      '${_periodLabel(state.filter)} · ${_dateRangeText(state)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.body(
+                        12,
+                        weight: FontWeight.w700,
+                        color: t.ink,
+                        tabular: true,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.soft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _mobileDateExpanded ? 'Hide' : 'Period',
+                          style: t.body(11, weight: FontWeight.w700, color: t.ink),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          _mobileDateExpanded
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: t.ink,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_mobileDateExpanded) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (filter, label) in filters) ...[
+                      _DatePill(
+                        label: label,
+                        selected: state.filter == filter,
+                        onTap: () {
+                          if (filter == ReportDateFilter.custom) {
+                            _selectCustomDateRange(context, state, notifier);
+                          } else {
+                            notifier.setFilter(filter);
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -576,6 +812,30 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
                 const SizedBox(width: 14),
                 _inlineStat(t, 'AOV: ', formatInr(aov)),
               ],
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: t.cardDecoration(radius: 12),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _inlineStat(t, 'Subtotal: ', formatInr(state.totalGrossAmount)),
+                  const SizedBox(width: 12),
+                  _inlineStat(t, 'GST: ', formatInr(totalTax)),
+                  const SizedBox(width: 12),
+                  _inlineStat(
+                    t,
+                    'Discounts: ',
+                    '-${formatInr(totalDiscount)}',
+                    valueColor: t.danger,
+                  ),
+                  const SizedBox(width: 12),
+                  _inlineStat(t, 'AOV: ', formatInr(aov)),
+                ],
+              ),
             ),
           ),
       ],

@@ -376,45 +376,295 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          const LocalOfflineBanner(
-            kind: OfflineBannerKind.info,
-            message:
-                'Register state is saved locally on this device so Opening & Closing work seamlessly offline and online.',
-          ),
-          _buildLiveStatusStrip(
-            t,
-            openSession: openSession,
-            opening: effectiveOpening,
-            cashSales: effectiveCashSales,
-            expectedDrawer: effectiveExpected,
-          ),
-          _buildTabBar(t),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 36),
-              child: switch (_tab) {
-                _RegisterTab.opening => _buildOpeningTab(
-                  t,
-                  regState,
-                  openSession,
-                  liveTotals,
-                ),
-                _RegisterTab.closing => _buildClosingTab(
-                  t,
-                  openSession,
-                  tables,
-                  companyName,
-                ),
-                _RegisterTab.reports => OpeningClosingReportView(
-                  companyId: widget.companyId,
-                  onOpenRegisterTap: () =>
-                      setState(() => _tab = _RegisterTab.opening),
-                ),
-                _RegisterTab.flow => _buildFlowTab(t),
-              },
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isMobile = constraints.maxWidth < 600;
+          final tabContent = switch (_tab) {
+            _RegisterTab.opening => _buildOpeningTab(
+              t,
+              regState,
+              openSession,
+              liveTotals,
             ),
+            _RegisterTab.closing => _buildClosingTab(
+              t,
+              openSession,
+              tables,
+              companyName,
+            ),
+            _RegisterTab.reports => OpeningClosingReportView(
+              companyId: widget.companyId,
+              onOpenRegisterTap: () =>
+                  setState(() => _tab = _RegisterTab.opening),
+            ),
+            _RegisterTab.flow => _buildFlowTab(t),
+          };
+
+          if (isMobile) {
+            return Column(
+              children: [
+                _buildTabBar(t, compact: true),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const LocalOfflineBanner(
+                          kind: OfflineBannerKind.info,
+                          message:
+                              'Register state is saved locally on this device so Opening & Closing work seamlessly offline and online.',
+                        ),
+                        _buildMobileLiveHeroCard(
+                          t,
+                          openSession: openSession,
+                          opening: effectiveOpening,
+                          cashSales: effectiveCashSales,
+                          expectedDrawer: effectiveExpected,
+                        ),
+                        const SizedBox(height: 12),
+                        tabContent,
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            children: [
+              const LocalOfflineBanner(
+                kind: OfflineBannerKind.info,
+                message:
+                    'Register state is saved locally on this device so Opening & Closing work seamlessly offline and online.',
+              ),
+              _buildLiveStatusStrip(
+                t,
+                openSession: openSession,
+                opening: effectiveOpening,
+                cashSales: effectiveCashSales,
+                expectedDrawer: effectiveExpected,
+              ),
+              _buildTabBar(t),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 36),
+                  child: tabContent,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMobileLiveHeroCard(
+    BillsTokens t, {
+    required CashRegisterSession? openSession,
+    required double opening,
+    required double cashSales,
+    required double expectedDrawer,
+  }) {
+    final isOpen = openSession != null;
+    final todayLabel = DateFormat('dd MMM').format(DateTime.now());
+    final statusBg = isOpen
+        ? const Color(0xFF14532D)
+        : const Color(0xFF78350F);
+    final statusFg = isOpen ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: t.isDark
+              ? const [Color(0xFF1E2130), Color(0xFF151722)]
+              : const [Color(0xFF1E1B18), Color(0xFF2E241E)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.primaryAmber.withValues(alpha: 0.32),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: statusFg,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          isOpen
+                              ? 'Register Open • #${openSession.registerNo}'
+                              : 'Not Opened ($todayLabel)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.body(
+                            11,
+                            weight: FontWeight.w700,
+                            color: statusFg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Expected Drawer',
+                    style: t.body(10.5, color: const Color(0xFFD6D3D1)),
+                  ),
+                  Text(
+                    formatInr(expectedDrawer),
+                    style: t.mono(
+                      18,
+                      weight: FontWeight.w800,
+                      color: AppColors.accentGold,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'OPENING',
+                        style: t.body(9.5, weight: FontWeight.w700, color: const Color(0xFFD6D3D1)),
+                      ),
+                      Text(
+                        formatInr(opening),
+                        style: t.mono(12.5, weight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CASH SALES',
+                        style: t.body(9.5, weight: FontWeight.w700, color: const Color(0xFFD6D3D1)),
+                      ),
+                      Text(
+                        '+${formatInr(cashSales)}',
+                        style: t.mono(
+                          12.5,
+                          weight: FontWeight.w700,
+                          color: const Color(0xFF4ADE80),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () =>
+                      _openCashMovementDialog(CashMovementKind.cashIn),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    '+ Cash In',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () =>
+                      _openCashMovementDialog(CashMovementKind.pettyOut),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    '− Petty Expense',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => setState(
+                    () => _tab =
+                        isOpen ? _RegisterTab.closing : _RegisterTab.opening,
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: t.brand,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    isOpen ? 'Close Shift' : 'Open Register',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -537,10 +787,10 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
     ],
   );
 
-  Widget _buildTabBar(BillsTokens t) {
+  Widget _buildTabBar(BillsTokens t, {bool compact = false}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+      padding: EdgeInsets.fromLTRB(compact ? 12 : 20, compact ? 4 : 6, compact ? 12 : 20, 0),
       decoration: BoxDecoration(
         color: t.surface,
         border: Border(bottom: BorderSide(color: t.border)),
@@ -553,9 +803,9 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
               InkWell(
                 onTap: () => setState(() => _tab = tab),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 11 : 14,
+                    vertical: compact ? 9 : 11,
                   ),
                   decoration: BoxDecoration(
                     border: Border(

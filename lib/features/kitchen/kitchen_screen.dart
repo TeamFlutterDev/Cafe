@@ -58,6 +58,8 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
   DateTime? _lastRepeat;
   bool _sortUrgentFirst = true;
   bool _showPrepRail = true;
+  bool _mobileSearchOpen = false;
+  bool _mobilePrepExpanded = false;
   _KdsView _view = _KdsView.grid;
   String _filter = KotStatus.pending; // pending | in_progress | done | urgent | all
   String _searchQuery = '';
@@ -403,10 +405,11 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final availWidth = constraints.maxWidth;
+              final isMobile = availWidth < 600;
               final isWideRail = availWidth >= 1020;
               final floorWidth =
                   (displayPrepRail && isWideRail) ? availWidth - 268.0 : availWidth;
-              final floorPad = _compact ? 12.0 : (floorWidth < 600 ? 12.0 : 16.0);
+              final floorPad = _compact ? 12.0 : (isMobile ? 12.0 : 16.0);
               final gridLayout = computeKdsGridLayout(
                 contentWidth: floorWidth - floorPad * 2,
                 compact: _compact,
@@ -424,7 +427,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                     availWidth,
                     gridLayout,
                   ),
-                  if (_compact)
+                  if (_compact && !isMobile)
                     _buildCompactConfigBar(t, availWidth, gridLayout),
                   _buildSubBar(t, activeKots, availWidth),
                   Expanded(
@@ -446,6 +449,14 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
                                 }),
                                 vertical: true,
                               ),
+                              Expanded(child: _buildFloor(t, kotsAsync, activeKots)),
+                            ],
+                          )
+                        : isMobile
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildMobilePrepAccordion(t, prepItems),
                               Expanded(child: _buildFloor(t, kotsAsync, activeKots)),
                             ],
                           )
@@ -485,6 +496,7 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     double availWidth,
     KdsGridLayout gridLayout,
   ) {
+    final isMobile = availWidth < 600;
     final compactHeader = availWidth < 680;
     final showTelemetry = availWidth >= 1060;
     final now = _clock.value;
@@ -494,6 +506,109 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
           (k) => computeSlaTier(k, now, lateMinutes: _lateMinutes) == SlaTier.urgent,
         )
         .length;
+
+    if (isMobile) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.border)),
+        ),
+        child: Row(
+          children: [
+            ShellMenuButton(color: t.ink),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFEA580C), Color(0xFFF97316)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(
+                Icons.soup_kitchen_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Kitchen Pass & KOT Monitor',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.heading(16),
+                  ),
+                  const SizedBox(height: 1),
+                  Row(
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: t.ready,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '${activeKots.length} Active · $urgentCount Late',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.body(
+                            11,
+                            weight: FontWeight.w700,
+                            color: urgentCount > 0 ? t.urgent : t.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            _toolButton(
+              t,
+              icon: Icons.search_rounded,
+              active: _mobileSearchOpen || _searchQuery.isNotEmpty,
+              tooltip: 'Search KOTs',
+              onTap: () => setState(() {
+                _mobileSearchOpen = !_mobileSearchOpen;
+                if (!_mobileSearchOpen && _searchQuery.isEmpty) {
+                  _searchFocus.unfocus();
+                }
+              }),
+            ),
+            const SizedBox(width: 5),
+            _toolButton(
+              t,
+              icon: Icons.undo_rounded,
+              active: _bumpedHistory.isNotEmpty,
+              tooltip: 'Bring back last bumped ticket (R)',
+              onTap: _recallLastBumped,
+            ),
+            const SizedBox(width: 5),
+            _toolButton(
+              t,
+              icon: Icons.tune_rounded,
+              active: _compact || !_device.kitchenChimeEnabled,
+              tooltip: 'Kitchen controls & refresh',
+              onTap: () => _openMobileKdsSettings(context, t, gridLayout),
+            ),
+          ],
+        ),
+      );
+    }
+
     final dated = activeKots.where((k) => k.createdAt != null).toList();
     final avgSecs = dated.isEmpty
         ? 0
@@ -1012,6 +1127,95 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
     ];
 
     final showViewSwitch = availWidth >= 780;
+    final isMobile = availWidth < 600;
+
+    if (isMobile) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.border)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (key, label, count, fg, bg) in tabs) ...[
+                    _statusTab(
+                      t,
+                      label: label,
+                      count: count,
+                      selected: _filter == key,
+                      activeFg: key == 'all' ? bg : fg,
+                      activeBg: key == 'all' ? fg : bg,
+                      activeBorder: fg,
+                      onTap: () => setState(() => _filter = key),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+            if (_mobileSearchOpen || _searchQuery.isNotEmpty) ...[
+              const SizedBox(height: 7),
+              SizedBox(
+                height: 36,
+                child: TextField(
+                  controller: _searchCtrl,
+                  focusNode: _searchFocus,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: const [FirstLetterCapsFormatter()],
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  style: t.body(12.5),
+                  decoration: InputDecoration(
+                    hintText: 'Filter KOT #, table, or dish...',
+                    hintStyle: t.body(12.5, color: t.muted),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 16,
+                      color: t.muted,
+                    ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 15,
+                              color: t.muted,
+                            ),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                    isDense: true,
+                    filled: true,
+                    fillColor: t.surface2,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: t.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: t.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: t.brand, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -1186,6 +1390,312 @@ class _KitchenScreenState extends ConsumerState<KitchenScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMobilePrepAccordion(
+    KdsTokens t,
+    List<PrepDishSummary> prepItems,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border(bottom: BorderSide(color: t.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () =>
+                setState(() => _mobilePrepExpanded = !_mobilePrepExpanded),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: t.surface2,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _highlightedDish != null ? t.brand : t.border,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.soup_kitchen_outlined, size: 15, color: t.brand),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _highlightedDish != null
+                          ? 'All-Day Prep (${prepItems.length}) · $_highlightedDish'
+                          : 'All-Day Prep (${prepItems.length} dishes)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.body(12, weight: FontWeight.w700),
+                    ),
+                  ),
+                  if (_highlightedDish != null) ...[
+                    GestureDetector(
+                      onTap: () => setState(() => _highlightedDish = null),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Text(
+                          'Clear',
+                          style: t.body(
+                            11.5,
+                            weight: FontWeight.w700,
+                            color: t.brand,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  Icon(
+                    _mobilePrepExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: t.muted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_mobilePrepExpanded) ...[
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < prepItems.length; i++) ...[
+                    _mobilePrepChip(t, prepItems[i]),
+                    if (i < prepItems.length - 1) const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _mobilePrepChip(KdsTokens t, PrepDishSummary item) {
+    final active = _highlightedDish == item.name;
+    return InkWell(
+      onTap: () => setState(
+        () => _highlightedDish = active ? null : item.name,
+      ),
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? t.brandSoft : t.surface2,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: active ? t.brand : t.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              item.name,
+              style: t.body(
+                11.5,
+                weight: FontWeight.w600,
+                color: active ? t.brandInk : t.ink,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: t.brand,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${item.totalQty}×',
+                style: t.mono(10.5, weight: FontWeight.w800, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openMobileKdsSettings(
+    BuildContext context,
+    KdsTokens t,
+    KdsGridLayout gridLayout,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Kitchen Mobile Controls',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.heading(17),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: Icon(
+                      _device.kitchenChimeEnabled
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded,
+                      color: t.brand,
+                    ),
+                    title: Text(
+                      'New KOT Chime Sound',
+                      style: t.body(13, weight: FontWeight.w600),
+                    ),
+                    value: _device.kitchenChimeEnabled,
+                    activeTrackColor: t.brand,
+                    onChanged: (_) {
+                      _toggleChime();
+                      setSheetState(() {});
+                    },
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: Icon(Icons.grid_view_rounded, color: t.brand),
+                    title: Text(
+                      'Compact Ticket Cards (${gridLayout.cols} cols)',
+                      style: t.body(13, weight: FontWeight.w600),
+                    ),
+                    value: _compact,
+                    activeTrackColor: t.brand,
+                    onChanged: (v) {
+                      _updateDevice(
+                        _device.copyWith(kitchenCompactMode: v),
+                      );
+                      setSheetState(() {});
+                    },
+                  ),
+                  if (_compact) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'ITEMS CAP / CARD',
+                      style: t
+                          .body(11, weight: FontWeight.w700, color: t.muted)
+                          .copyWith(letterSpacing: 0.4),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        for (final (capVal, capLabel) in const [
+                          (0, 'All'),
+                          (4, '4 + more'),
+                          (3, '3 + more'),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              child: _capOptionButton(
+                                t,
+                                label: capLabel,
+                                active: _itemCap == capVal,
+                                onTap: () {
+                                  _updateDevice(
+                                    _device.copyWith(
+                                      kitchenCompactItemCap: capVal,
+                                    ),
+                                  );
+                                  setSheetState(() {});
+                                },
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () {
+                            setState(
+                              () => _sortUrgentFirst = !_sortUrgentFirst,
+                            );
+                            setSheetState(() {});
+                          },
+                          icon: const Icon(Icons.swap_vert_rounded, size: 16),
+                          label: Text(
+                            _sortUrgentFirst ? 'Urgent First' : 'Newest First',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: t.brand,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () {
+                            ref.invalidate(
+                              activeKotsProvider(widget.companyId),
+                            );
+                            Navigator.of(sheetCtx).pop();
+                          },
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text(
+                            'Refresh KOTs',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

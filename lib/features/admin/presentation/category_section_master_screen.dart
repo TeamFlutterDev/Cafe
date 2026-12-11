@@ -84,6 +84,7 @@ class _CategorySectionMasterScreenState
   TableSection? _editingSection;
   bool _savingCategory = false;
   bool _savingSection = false;
+  int _mobileTab = 0; // 0: Categories, 1: Sections, 2: Menu Timings
 
   bool get _loading => _loadingMaster || _loadingTimings;
 
@@ -407,7 +408,8 @@ class _CategorySectionMasterScreenState
         child: LayoutBuilder(
           builder: (context, c) {
             final wide = c.maxWidth >= 1000;
-            final pad = c.maxWidth >= 600 ? 36.0 : 16.0;
+            final isMobile = c.maxWidth < 600;
+            final pad = isMobile ? 12.0 : 36.0;
             final categories = _MasterListCard(
               title: 'Categories',
               subtitle:
@@ -477,12 +479,59 @@ class _CategorySectionMasterScreenState
               if (showCategories) categories,
               if (showSections) sections,
             ];
+            final mobileTabs = <(String, Widget)>[
+              if (showCategories)
+                (
+                  'Categories (${_categories.length})',
+                  (_loadingMaster && _categories.isEmpty)
+                      ? const Padding(
+                          padding: EdgeInsets.all(40),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : _sqlMissing
+                      ? const _SqlMissingCard()
+                      : _loadError != null
+                      ? _ErrorCard(error: _loadError!, onRetry: _loadMasterLists)
+                      : categories,
+                ),
+              if (showSections)
+                (
+                  'Sections (${_sections.length})',
+                  (_loadingMaster && _sections.isEmpty)
+                      ? const Padding(
+                          padding: EdgeInsets.all(40),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : _sqlMissing
+                      ? const _SqlMissingCard()
+                      : _loadError != null
+                      ? _ErrorCard(error: _loadError!, onRetry: _loadMasterLists)
+                      : sections,
+                ),
+              if (showTimings)
+                (
+                  'Menu Timings (${_sessions.length})',
+                  MenuTimingsSection(
+                    companyId: _companyId,
+                    sessions: _sessions,
+                    links: _timingLinks,
+                    loading: _loadingTimings,
+                    sqlMissing: _timingSqlMissing,
+                    loadError: _timingLoadError,
+                    onReload: _loadTimings,
+                  ),
+                ),
+            ];
+            final activeMobileTab = mobileTabs.isEmpty
+                ? 0
+                : _mobileTab.clamp(0, mobileTabs.length - 1);
+
             return RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 padding: EdgeInsets.fromLTRB(
                   pad,
-                  24,
+                  isMobile ? 12 : 24,
                   pad,
                   32 + MediaQuery.paddingOf(context).bottom,
                 ),
@@ -500,45 +549,98 @@ class _CategorySectionMasterScreenState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  if (showCategories || showSections) ...[
-                    if (_loadingMaster &&
-                        _categories.isEmpty &&
-                        _sections.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(40),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (_sqlMissing)
-                      const _SqlMissingCard()
-                    else if (_loadError != null)
-                      _ErrorCard(error: _loadError!, onRetry: _loadMasterLists)
-                    else if (wide && cards.length == 2)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: cards[0]),
-                          const SizedBox(width: 20),
-                          Expanded(child: cards[1]),
-                        ],
-                      )
-                    else
-                      for (var i = 0; i < cards.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 20),
-                        cards[i],
-                      ],
-                    if (showTimings) const SizedBox(height: 20),
-                  ],
-                  if (showTimings)
-                    MenuTimingsSection(
-                      companyId: _companyId,
-                      sessions: _sessions,
-                      links: _timingLinks,
-                      loading: _loadingTimings,
-                      sqlMissing: _timingSqlMissing,
-                      loadError: _timingLoadError,
-                      onReload: _loadTimings,
+                  SizedBox(height: isMobile ? 12 : 20),
+                  if (isMobile && mobileTabs.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: t.surface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < mobileTabs.length; i++) ...[
+                              InkWell(
+                                onTap: () => setState(() => _mobileTab = i),
+                                borderRadius: BorderRadius.circular(9),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: activeMobileTab == i
+                                        ? AdminTokens.primary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Text(
+                                    mobileTabs[i].$1,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: activeMobileTab == i
+                                          ? Colors.white
+                                          : t.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (i < mobileTabs.length - 1)
+                                const SizedBox(width: 4),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
+                    const SizedBox(height: 12),
+                    mobileTabs[activeMobileTab].$2,
+                  ] else ...[
+                    if (showCategories || showSections) ...[
+                      if (_loadingMaster &&
+                          _categories.isEmpty &&
+                          _sections.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(40),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (_sqlMissing)
+                        const _SqlMissingCard()
+                      else if (_loadError != null)
+                        _ErrorCard(
+                          error: _loadError!,
+                          onRetry: _loadMasterLists,
+                        )
+                      else if (wide && cards.length == 2)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: cards[0]),
+                            const SizedBox(width: 20),
+                            Expanded(child: cards[1]),
+                          ],
+                        )
+                      else
+                        for (var i = 0; i < cards.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 20),
+                          cards[i],
+                        ],
+                      if (showTimings) const SizedBox(height: 20),
+                    ],
+                    if (showTimings)
+                      MenuTimingsSection(
+                        companyId: _companyId,
+                        sessions: _sessions,
+                        links: _timingLinks,
+                        loading: _loadingTimings,
+                        sqlMissing: _timingSqlMissing,
+                        loadError: _timingLoadError,
+                        onReload: _loadTimings,
+                      ),
+                  ],
                 ],
               ),
             );
