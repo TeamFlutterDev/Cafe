@@ -664,6 +664,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       });
     }
 
+    final isCompactMobile = context.isCompactWindow;
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () {
@@ -685,6 +687,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   heldCount: heldOrders.length,
                   groupView: _groupView,
                   showFilterPopover: _showFilters,
+                  hasActiveControls:
+                      timing.pickedSessionId != null ||
+                      !_groupView ||
+                      _dietFilter != PosDietFilter.all,
                   cartCount: totals.itemCount,
                   cartTotal: totals.total,
                   onOpenNav: context.isWideWindow
@@ -693,8 +699,17 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   onOpenHeldOrders: () => _showHeldOrdersDialog(isDark),
                   onToggleGroupView: () =>
                       setState(() => _groupView = !_groupView),
-                  onToggleFilters: () =>
-                      setState(() => _showFilters = !_showFilters),
+                  onToggleFilters: () {
+                    if (isCompactMobile) {
+                      _showMobileControlsSheet(
+                        companyId: user.companyId,
+                        timing: timing,
+                        companyAllowsImages: companyImages,
+                      );
+                    } else {
+                      setState(() => _showFilters = !_showFilters);
+                    }
+                  },
                   onToggleDrawer: () {
                     if (desktopCart) {
                       final opening = cart.isEmpty
@@ -743,7 +758,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   onToggleMic: _isListening ? _stopListening : _startListening,
                   onSelectDiet: (d) => setState(() => _dietFilter = d),
                 ),
-                _buildGridMetaBar(isDark, timing, visibleEntries.length),
+                if (!isCompactMobile || _searchQuery.trim().isNotEmpty)
+                  _buildGridMetaBar(isDark, timing, visibleEntries.length),
                 Expanded(
                   child: itemGroupsAsync.when(
                     data: (_) => visibleEntries.isEmpty
@@ -1844,6 +1860,102 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       PosOrderType.dinein => resolvedTable?.tableNumber ?? 'Dine-In',
     };
 
+    final isMobile = context.isCompactWindow;
+
+    if (isMobile) {
+      return Container(
+        margin: EdgeInsets.fromLTRB(
+          10,
+          0,
+          10,
+          10 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1F1D24) : const Color(0xFF1E1B18),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppColors.primaryAmber.withValues(alpha: 0.45),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${totals.itemCount} item${totals.itemCount == 1 ? '' : 's'} · $modeText',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFFD6D3D1),
+                    ),
+                  ),
+                  Text(
+                    '₹${totals.total.toStringAsFixed(0)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.accentGold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            ElevatedButton.icon(
+              onPressed: () => _showMobileSheet(
+                cart: cart,
+                totals: totals,
+                settings: settings,
+                timing: timing,
+                tables: tables,
+                resolvedTable: resolvedTable,
+                tokenNumber: tokenNumber,
+                canDiscount: canDiscount,
+                user: user,
+                companyName: companyName,
+              ),
+              icon: const Icon(Icons.receipt_long_rounded, size: 15),
+              label: Text(
+                'View Order',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryOrange,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkElevated : AppColors.lightSurface,
@@ -1930,6 +2042,230 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showMobileControlsSheet({
+    required String companyId,
+    required MenuTimingView timing,
+    required bool companyAllowsImages,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+          final surface = isDark ? AppColors.darkSurface : Colors.white;
+          final border = isDark ? AppColors.darkBorder : const Color(0xFFE5DDD2);
+          final muted = isDark
+              ? AppColors.textWhiteMuted
+              : AppColors.textDarkMuted;
+          final accent = isDark
+              ? AppColors.primaryAmber
+              : AppColors.primaryOrange;
+
+          return Material(
+            color: surface,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(22),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                10,
+                16,
+                20 + MediaQuery.viewPaddingOf(sheetCtx).bottom,
+              ),
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'POS Mobile Controls',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.spaceGrotesk(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                    ),
+                  ],
+                ),
+                if (timing.isConfigured) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'MENU TIMING SESSION',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: muted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  MenuTimingSegmentedBar(companyId: companyId, compact: true),
+                ],
+                if (companyAllowsImages) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'CARD DENSITY',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: muted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      for (final entry in const [
+                        (PosGridDensity.photo, 'Photo'),
+                        (PosGridDensity.densePhoto, 'Dense'),
+                        (PosGridDensity.textOnly, 'Text'),
+                      ])
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: InkWell(
+                              onTap: () {
+                                ref
+                                    .read(posGridDensityProvider.notifier)
+                                    .setDensity(entry.$1);
+                                setSheetState(() {});
+                              },
+                              borderRadius: BorderRadius.circular(9),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: ref.read(posGridDensityProvider) == entry.$1
+                                      ? accent
+                                      : (isDark
+                                            ? AppColors.darkElevated
+                                            : const Color(0xFFF2EEE8)),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Text(
+                                  entry.$2,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: ref.read(posGridDensityProvider) == entry.$1
+                                        ? Colors.white
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  secondary: Icon(Icons.category_rounded, color: accent),
+                  title: Text(
+                    'Show Category Pills',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  value: _groupView,
+                  activeTrackColor: accent,
+                  onChanged: (v) {
+                    setState(() => _groupView = v);
+                    setSheetState(() {});
+                  },
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  secondary: Icon(Icons.mic_rounded, color: accent),
+                  title: Text(
+                    'Voice AI Order',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  value: _isVoiceAIEnabled,
+                  activeTrackColor: accent,
+                  onChanged: (v) {
+                    setState(() => _isVoiceAIEnabled = v);
+                    setSheetState(() {});
+                  },
+                ),
+                const Divider(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Appearance',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        ref.read(isDarkModeProvider.notifier).toggle();
+                        setSheetState(() {});
+                      },
+                      icon: Icon(
+                        isDark
+                            ? Icons.light_mode_rounded
+                            : Icons.dark_mode_rounded,
+                        size: 16,
+                      ),
+                      label: Text(isDark ? 'Light' : 'Dark'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            ),
+          );
+        },
       ),
     );
   }

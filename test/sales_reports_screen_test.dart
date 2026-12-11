@@ -98,7 +98,7 @@ void main() {
 
   testWidgets('section filter limits the totals', (tester) async {
     await _pump(tester);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Garden'));
+    await tester.tap(find.text('Garden'));
     await tester.pumpAndSettle();
     expect(find.text('₹500'), findsNothing);
     expect(find.text('₹200'), findsWidgets);

@@ -58,6 +58,11 @@ mixin OfflineStoreReads on OfflineStoreBase {
     };
   }
 
+  Future<Map<String, dynamic>> getDashboardSummary(
+    String cid, {
+    required DateTime since,
+  }) => dashboardSummaryFromSql(db.rows, cid, since: since);
+
   Future<List<Map<String, dynamic>>> getUsersForCompany(String cid) async {
     final rows = await db.rows(
       'SELECT * FROM user_profiles WHERE company_id = :c ORDER BY user_name',

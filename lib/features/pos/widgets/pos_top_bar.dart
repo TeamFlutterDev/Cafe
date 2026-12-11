@@ -30,6 +30,7 @@ class PosTopBar extends StatelessWidget {
     required this.onToggleGroupView,
     required this.onToggleFilters,
     required this.onToggleDrawer,
+    this.hasActiveControls = false,
   });
 
   final String companyId;
@@ -46,6 +47,7 @@ class PosTopBar extends StatelessWidget {
   final VoidCallback onToggleGroupView;
   final VoidCallback onToggleFilters;
   final VoidCallback onToggleDrawer;
+  final bool hasActiveControls;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +60,7 @@ class PosTopBar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth;
+        final isMobile = w < 600;
         final isCompact = w < 680;
         final showGroupText = w >= 840;
         final compactTiming = w < 860;
@@ -156,20 +159,22 @@ class PosTopBar extends StatelessWidget {
               ),
               const SizedBox(width: 5),
             ],
-            _TopActionPill(
-              isDark: isDark,
-              icon: Icons.category_rounded,
-              label: showGroupText ? 'Groups' : null,
-              isActive: groupView,
-              tooltip: 'Toggle category groups vs all items',
-              onTap: onToggleGroupView,
-            ),
-            const SizedBox(width: 5),
+            if (!isMobile) ...[
+              _TopActionPill(
+                isDark: isDark,
+                icon: Icons.category_rounded,
+                label: showGroupText ? 'Groups' : null,
+                isActive: groupView,
+                tooltip: 'Toggle category groups vs all items',
+                onTap: onToggleGroupView,
+              ),
+              const SizedBox(width: 5),
+            ],
             _TopActionPill(
               isDark: isDark,
               icon: Icons.tune_rounded,
-              isActive: showFilterPopover,
-              tooltip: 'Quick controls (Voice AI, Grid density, Theme)',
+              isActive: showFilterPopover || (isMobile && hasActiveControls),
+              tooltip: 'Quick controls (Timing, Voice AI, Grid density, Theme)',
               onTap: onToggleFilters,
             ),
             const SizedBox(width: 5),
@@ -189,18 +194,18 @@ class PosTopBar extends StatelessWidget {
 
         return Container(
           margin: EdgeInsets.fromLTRB(
-            isCompact ? 10 : 14,
-            10,
-            isCompact ? 10 : 14,
+            isMobile ? 8 : (isCompact ? 10 : 14),
+            isMobile ? 6 : 10,
+            isMobile ? 8 : (isCompact ? 10 : 14),
             0,
           ),
           padding: EdgeInsets.symmetric(
             horizontal: isCompact ? 10 : 12,
-            vertical: 7,
+            vertical: isMobile ? 6 : 7,
           ),
           decoration: BoxDecoration(
             color: surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(isMobile ? 14 : 16),
             border: Border.all(color: border),
             boxShadow: [
               BoxShadow(
@@ -210,7 +215,15 @@ class PosTopBar extends StatelessWidget {
               ),
             ],
           ),
-          child: isCompact
+          child: isMobile
+              ? Row(
+                  children: [
+                    Expanded(child: storeCluster),
+                    const SizedBox(width: 6),
+                    actionsCluster,
+                  ],
+                )
+              : isCompact
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -432,12 +445,13 @@ class PosMenuToolbar extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, box) {
+        final isMobile = box.maxWidth < 600;
         final wideInline = box.maxWidth >= 740;
-        final hp = box.maxWidth < 600 ? 10.0 : 14.0;
+        final hp = isMobile ? 8.0 : 14.0;
 
         final groupStrip = showGroups
             ? SizedBox(
-                height: 36,
+                height: isMobile ? 32 : 36,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(right: 12),
@@ -492,16 +506,23 @@ class PosMenuToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            _DietPills(
-              isDark: isDark,
-              selected: dietFilter,
-              onSelect: onSelectDiet,
-            ),
+            if (isMobile)
+              _MobileDietCyclePill(
+                isDark: isDark,
+                selected: dietFilter,
+                onSelect: onSelectDiet,
+              )
+            else
+              _DietPills(
+                isDark: isDark,
+                selected: dietFilter,
+                onSelect: onSelectDiet,
+              ),
           ],
         );
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(hp, 9, hp, 2),
+          padding: EdgeInsets.fromLTRB(hp, isMobile ? 6 : 9, hp, 2),
           child: wideInline
               ? Row(
                   children: [
@@ -510,6 +531,18 @@ class PosMenuToolbar extends StatelessWidget {
                       const SizedBox(width: 10),
                     ],
                     searchCluster,
+                  ],
+                )
+              : isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    searchCluster,
+                    if (showGroups) ...[
+                      const SizedBox(height: 5),
+                      groupStrip,
+                    ],
                   ],
                 )
               : Column(
@@ -758,6 +791,97 @@ class _SearchPill extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _MobileDietCyclePill extends StatelessWidget {
+  const _MobileDietCyclePill({
+    required this.isDark,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final bool isDark;
+  final PosDietFilter selected;
+  final ValueChanged<PosDietFilter> onSelect;
+
+  static const _order = [
+    PosDietFilter.all,
+    PosDietFilter.veg,
+    PosDietFilter.egg,
+    PosDietFilter.nonVeg,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final active = selected != PosDietFilter.all;
+    final (label, dotColor) = switch (selected) {
+      PosDietFilter.all => ('Diet', null),
+      PosDietFilter.veg => ('Veg', const Color(0xFF1B873F)),
+      PosDietFilter.egg => ('Egg', const Color(0xFFB7791F)),
+      PosDietFilter.nonVeg => ('Non-Veg', const Color(0xFFC62828)),
+    };
+
+    return InkWell(
+      onTap: () {
+        final next = _order[(_order.indexOf(selected) + 1) % _order.length];
+        onSelect(next);
+      },
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: active
+              ? accent.withValues(alpha: isDark ? 0.2 : 0.12)
+              : (isDark ? AppColors.darkSurface : Colors.white),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active
+                ? accent
+                : (isDark ? AppColors.darkBorder : const Color(0xFFE5DDD2)),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dotColor != null) ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+            ] else ...[
+              Icon(
+                Icons.filter_alt_outlined,
+                size: 14,
+                color: isDark
+                    ? AppColors.textWhiteMuted
+                    : AppColors.textDarkMuted,
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: active
+                    ? accent
+                    : (isDark
+                          ? AppColors.textWhiteMuted
+                          : AppColors.textDarkMuted),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

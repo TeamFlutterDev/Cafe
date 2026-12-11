@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CafePOS — Accounts Module Rich Mobile UI Preview (v2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --brand: #EA580C;
+      --brand-amber: #FF8F00;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+      --bg: #F6F3EE;
+      --surface: #FFFFFF;
+      --surface-2: #F2EEE8;
+      --card: #FFFBF5;
+      --border: #E5DDD2;
+      --ink: #1C1917;
+      --muted: #6E6A64;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --warn: #D97706;
+      --warn-bg: #FEF3C7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --purple: #7C3AED;
+      --purple-bg: #EDE9FE;
+    }
+
+    body.dark-mode {
+      --brand: #F97316;
+      --brand-amber: #FFAB00;
+      --brand-soft: rgba(249, 115, 22, 0.16);
+      --brand-ink: #FDBA74;
+      --bg: #0E0F14;
+      --surface: #171923;
+      --surface-2: #202332;
+      --card: #1E2130;
+      --border: #2D3248;
+      --ink: #F5F5F7;
+      --muted: #9CA3B8;
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --warn: #FBBF24;
+      --warn-bg: rgba(251, 191, 36, 0.16);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.16);
+      --purple: #A78BFA;
+      --purple-bg: rgba(167, 139, 250, 0.16);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, #282220 0%, #141214 55%, #0c0c10 100%);
+      color: #F5F5F5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+
+    /* Showcase Bar */
+    .showcase-bar {
+      width: 100%;
+      max-width: 1200px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .showcase-title { display: flex; align-items: center; gap: 12px; }
+    .showcase-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.35);
+    }
+    .showcase-title h1 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; }
+    .showcase-title p { margin: 2px 0 0; font-size: 12px; color: #B6B3B0; }
+    .showcase-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg-group {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #B6B3B0;
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .seg-btn.active { background: #EA580C; color: #FFF; box-shadow: 0 2px 10px rgba(234, 88, 12, 0.35); }
+    .seg-btn.active.green { background: #15803D; }
+    .seg-btn.active.amber { background: #D97706; }
+    .theme-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFF;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 11px;
+      cursor: pointer;
+    }
+
+    /* Stage */
+    .stage {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .stage { grid-template-columns: 1fr; justify-items: center; } }
+
+    /* Phone Shell */
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone-shell {
+      width: 390px;
+      height: 820px;
+      background: #0A0A0D;
+      border-radius: 46px;
+      padding: 12px;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(255,255,255,0.14);
+      position: relative;
+    }
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 36px;
+      background: var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .status-bar {
+      height: 30px;
+      padding: 6px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--surface);
+      color: var(--ink);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 5;
+    }
+    .dynamic-island {
+      width: 92px;
+      height: 20px;
+      background: #0A0A0D;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      top: 6px;
+      transform: translateX(-50%);
+    }
+    .app-viewport {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Sticky Top Header (Compact, Rich) */
+    .sticky-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 4;
+    }
+    .header-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 14px;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .icon-btn.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+    .dot-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #FFF;
+      font-size: 10px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      padding: 0 4px;
+      border: 1.5px solid var(--surface);
+    }
+    .title-block { min-width: 0; }
+    .title-block .kicker {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .title-block h2 {
+      margin: 1px 0 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16.5px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Sub-header Workspace Tabs (Fixed, slim) */
+    .workspace-tabs-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .seg-tabs {
+      flex: 1;
+      display: flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .seg-tab.active {
+      background: var(--surface);
+      color: var(--brand);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    /* Scrollable Executive Body */
+    .scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 12px 28px;
+      scrollbar-width: thin;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Collapsible Filter Panel inside Scroll / Drawer */
+    .collapsible-filters {
+      background: var(--surface);
+      border: 1px solid var(--brand);
+      border-radius: 16px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.09);
+      animation: fadeDown 0.16s ease-out;
+    }
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Executive Horizontal KPI Carousel (Full Desktop Card Richness!) */
+    .kpi-deck {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .kpi-deck::-webkit-scrollbar { display: none; }
+
+    .exec-kpi {
+      min-width: 215px;
+      flex-shrink: 0;
+      scroll-snap-align: start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.03);
+    }
+    .exec-kpi.hero {
+      background: linear-gradient(145deg, var(--card), var(--surface));
+      border-color: rgba(234, 88, 12, 0.35);
+    }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; }
+    .kpi-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+    .trend-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .kpi-val { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 800; letter-spacing: -0.4px; }
+    .kpi-foot { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .seg-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+
+    /* Rich Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 17px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.03);
+    }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-head h3 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .card-head p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .insight-banner {
+      background: linear-gradient(135deg, var(--brand-soft), var(--surface));
+      border: 1px solid rgba(234, 88, 12, 0.25);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+
+    /* Search & Quick Chips */
+    .search-row { display: flex; align-items: center; gap: 6px; }
+    .search-box {
+      flex: 1;
+      height: 36px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 7px;
+    }
+    .search-box input {
+      border: none;
+      background: transparent;
+      outline: none;
+      color: var(--ink);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      width: 100%;
+    }
+    .h-scroll { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .h-scroll::-webkit-scrollbar { display: none; }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .pill.active { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .pill.dark-active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+    /* Rich Bill Ledger Row Card */
+    .bill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .bill-card.void { border-color: rgba(220, 38, 38, 0.45); background: linear-gradient(to right, rgba(220,38,38,0.03), var(--surface)); }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .badge.paid { background: var(--success-bg); color: var(--success); }
+    .badge.void { background: var(--danger-bg); color: var(--danger); }
+    .badge.upi { background: var(--info-bg); color: var(--info); }
+    .badge.cash { background: var(--success-bg); color: var(--success); }
+    .badge.card { background: var(--warn-bg); color: var(--warn); }
+
+    .bill-items-preview {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-radius: 9px;
+      padding: 6px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .bill-actions-mini {
+      display: flex;
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .mini-action-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 5px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    /* Cash Register Rich Cards */
+    .drawer-hero {
+      background: linear-gradient(145deg, #1E1B18, #2E241E);
+      color: #FFF;
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1px solid rgba(255, 143, 0, 0.3);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+    }
+    .eq-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .eq-cell .eq-l { font-size: 9.5px; color: #D6D3D1; }
+    .eq-cell .eq-v { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; margin-top: 2px; }
+
+    .denom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .denom-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .stepper button {
+      width: 30px;
+      height: 27px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .stepper span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    /* Thermal Z-Report / Receipt Slip */
+    .thermal-slip {
+      background: #FFFDF8;
+      color: #1C1917;
+      border: 1px dashed #C7BFB3;
+      border-radius: 14px;
+      padding: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slip-divider { border-top: 1px dashed #D6CFC5; margin: 3px 0; }
+
+    /* Bar Chart & Breakdowns */
+    .chart-bar-row { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+    .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    /* Sticky Bottom CTA for Register */
+    .sticky-cta {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: linear-gradient(135deg, #EA580C, #F97316);
+      color: #FFF;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 10px 24px rgba(234, 88, 12, 0.35);
+      cursor: pointer;
+      z-index: 6;
+    }
+
+    /* Before Banner */
+    .before-banner {
+      background: #DC2626;
+      color: #FFF;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 12px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* Bottom Sheet & Drawer */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.52);
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .bottom-sheet {
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 22px 22px 0 0;
+      max-height: 84%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet-handle { width: 38px; height: 4px; border-radius: 999px; background: var(--border); margin: 10px auto 6px; }
+    .sheet-head { padding: 6px 16px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .sheet-head h3 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; }
+    .sheet-body { padding: 14px 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .sheet-opt {
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sheet-opt.selected { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+
+    .nav-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; display: none; }
+    .nav-backdrop.open { display: flex; }
+    .nav-drawer { width: 78%; height: 100%; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .nav-item { padding: 10px 12px; border-radius: 11px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--ink); }
+    .nav-item.active { background: var(--brand-soft); color: var(--brand); }
+
+    /* Notes Panel */
+    .notes-panel {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .notes-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 14px;
+    }
+    .notes-header h2 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; }
+    .desktop-safe-pill {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #86EFAC;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .metric-compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .metric-compare { grid-template-columns: 1fr; } }
+    .m-card { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 12px; }
+    .m-card .m-lbl { font-size: 11px; color: #A1A1AA; font-weight: 600; }
+    .m-card .m-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 800; margin-top: 4px; }
+    .m-card .m-val.bad { color: #F87171; }
+    .m-card .m-val.good { color: #4ADE80; }
+    .m-card .m-sub { font-size: 11.5px; color: #D4D4D8; margin-top: 3px; }
+    .change-list { display: flex; flex-direction: column; gap: 10px; }
+    .change-item {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 13px;
+      padding: 12px 14px;
+      display: flex;
+      gap: 11px;
+      align-items: flex-start;
+    }
+    .change-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: rgba(234, 88, 12, 0.22);
+      color: #FDBA74;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .change-item h4 { margin: 0 0 3px; font-size: 13.5px; font-weight: 700; color: #FFF; }
+    .change-item p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #C4C2BF; }
+    .roadmap-box {
+      background: rgba(234, 88, 12, 0.08);
+      border: 1px solid rgba(234, 88, 12, 0.25);
+      border-radius: 14px;
+      padding: 13px 15px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #FED7AA;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="showcase-bar">
+    <div class="showcase-title">
+      <div class="showcase-logo">🧾</div>
+      <div>
+        <h1>Accounts Module — Executive Mobile UI Preview (v2)</h1>
+        <p>Full Desktop richness (Charts, Split KPIs, Thermal Slips, Drilldowns) + Collapsible Mobile Filters</p>
+      </div>
+    </div>
+
+    <div class="showcase-controls">
+      <div class="seg-group" id="moduleTabs">
+        <button class="seg-btn active" data-mod="bills">1. Bills &amp; History</button>
+        <button class="seg-btn" data-mod="cash">2. Cash Register</button>
+        <button class="seg-btn" data-mod="reports">3. Sales Reports</button>
+      </div>
+
+      <div class="seg-group" id="modeTabs">
+        <button class="seg-btn active green" data-mode="after">✨ Executive Mobile UI</button>
+        <button class="seg-btn" data-mode="before">⚠️ Current Problem</button>
+      </div>
+
+      <button class="theme-pill" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="phone-wrap">
+      <div class="phone-shell">
+        <div class="phone-screen" id="phoneScreen">
+          <div class="status-bar">
+            <span>5:58</span>
+            <div class="dynamic-island"></div>
+            <span>5G 🔋</span>
+          </div>
+          <div class="app-viewport" id="appViewport"></div>
+
+          <div class="sheet-backdrop" id="sheetBackdrop" onclick="if(event.target===this) closeSheet()">
+            <div class="bottom-sheet" id="sheetContent"></div>
+          </div>
+
+          <div class="nav-backdrop" id="navBackdrop" onclick="if(event.target===this) closeDrawer()">
+            <div class="nav-drawer" id="navDrawer"></div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:11.5px; color:#A1A1AA;">390 × 820 · Scroll inside phone, tap Filters, Charts, Receipts &amp; Slips</div>
+    </div>
+
+    <div class="notes-panel" id="notesPanel"></div>
+  </div>
+
+<script>
+  let activeModule = 'bills';
+  let viewMode = 'after';
+  let isDark = false;
+
+  // Bills state
+  let billTab = 'history';      // history | overview | insights
+  let billFiltersOpen = false;
+  let billDate = 'Today';
+  let billSearch = '';
+  let billStatus = 'ALL';
+  let billPay = 'ALL';
+  let billOrderType = 'ALL';
+  let overviewMetric = 'revenue'; // revenue | orders
+
+  // Cash Register state
+  let regTab = 'closing';       // opening | closing | reports | flow
+  let strictMode = false;
+  let denoms = { 500: 18, 200: 12, 100: 20, 50: 14, 20: 15, 10: 25 };
+
+  // Sales Reports state
+  let repTab = 'waiter';        // waiter | table | register
+  let repFiltersOpen = false;
+  let repPreset = 'This Month';
+  let repSection = 'All Sections';
+  let repBarMeasure = 'sales';  // sales | guests | perGuest
+  let hiddenSeries = new Set();
+
+  const BILLS = [
+    { no: 'INV-1042', time: '05:12 PM', table: 'T4 · Cover 1', mode: 'UPI', status: 'PAID', amt: 1420, tax: 68, itemsText: '2× Paneer Tikka, 2× Cappuccino, 1× Brownie', count: 5 },
+    { no: 'INV-1041', time: '04:48 PM', table: 'Takeaway #19', mode: 'CASH', status: 'PAID', amt: 385, tax: 18, itemsText: '2× Hazelnut Cold Coffee', count: 2 },
+    { no: 'INV-1040', time: '04:10 PM', table: 'T2 · Cover 1', mode: 'CARD', status: 'PAID', amt: 960, tax: 46, itemsText: '1× Alfredo Pasta, 1× Peri Peri Wings, 2× Lime Soda', count: 4 },
+    { no: 'INV-1039', time: '03:35 PM', table: 'T7 · Cover 2', mode: 'CASH', status: 'CANCELLED', amt: 540, tax: 26, itemsText: 'Voided · Customer changed order', count: 3 },
+    { no: 'INV-1038', time: '02:50 PM', table: 'Takeaway #18', mode: 'UPI', status: 'PAID', amt: 620, tax: 30, itemsText: '1× Butter Chicken Bowl, 1× Garlic Naan, 1× Chaas', count: 3 }
+  ];
+
+  const WAITERS = [
+    { key: 'w1', name: 'Arun Kumar', bills: 48, guests: 132, sales: 54200, pct: 38, color: '#2563EB' },
+    { key: 'w2', name: 'Priya Nair', bills: 39, guests: 108, sales: 41600, pct: 29, color: '#EA580C' },
+    { key: 'w3', name: 'Ravi Teja', bills: 31, guests: 78, sales: 32400, pct: 23, color: '#0D9488' },
+    { key: 'none', name: 'Counter / No Waiter', bills: 18, guests: 24, sales: 14600, pct: 10, color: '#78716C' }
+  ];
+
+  const TABLES_REP = [
+    { key: 't4', name: 'Table T4 (6p)', section: 'Ground Floor', bills: 28, guests: 94, sales: 36400, pct: 34, color: '#EA580C' },
+    { key: 't8', name: 'Table T8 (4p)', section: 'AC Lounge', bills: 22, guests: 68, sales: 29800, pct: 28, color: '#2563EB' },
+    { key: 't2', name: 'Table T2 (4p)', section: 'Ground Floor', bills: 19, guests: 54, sales: 21500, pct: 20, color: '#0D9488' },
+    { key: 't6', name: 'Table T6 (4p)', section: 'Patio', bills: 15, guests: 41, sales: 18200, pct: 18, color: '#D97706' }
+  ];
+
+  document.getElementById('moduleTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mod]');
+    if (!btn) return;
+    activeModule = btn.dataset.mod;
+    document.querySelectorAll('#moduleTabs .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    closeSheet();
+    render();
+  });
+
+  document.getElementById('modeTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    viewMode = btn.dataset.mode;
+    document.querySelectorAll('#modeTabs .seg-btn').forEach(b => {
+      b.classList.remove('active', 'green', 'amber');
+      if (b === btn) b.classList.add('active', viewMode === 'after' ? 'green' : 'amber');
+    });
+    closeSheet();
+    render();
+  });
+
+  function toggleTheme() {
+    isDark = !isDark;
+    document.body.classList.toggle('dark-mode', isDark);
+    document.getElementById('themeBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    render();
+  }
+
+  function openDrawer() {
+    document.getElementById('navDrawer').innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#FF8F00,#EA580C);color:#FFF;display:grid;place-items:center;">🧾</div>
+          <div>
+            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;">Rasabhojan</div>
+            <div style="font-size:11px;color:var(--muted);">Accounts Module</div>
+          </div>
+        </div>
+        <button class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:0.6px;margin-top:6px;">POS &amp; SERVICE (DONE)</div>
+      <div class="nav-item" style="opacity:0.75">✓ POS · Tables · KDS</div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:0.6px;margin-top:8px;">SALES &amp; ACCOUNTS</div>
+      <div class="nav-item ${activeModule==='bills'?'active':''}" onclick="switchMod('bills')">🧾 Bills &amp; History</div>
+      <div class="nav-item ${activeModule==='cash'?'active':''}" onclick="switchMod('cash')">💰 Cash Register</div>
+      <div class="nav-item ${activeModule==='reports'?'active':''}" onclick="switchMod('reports')">📊 Sales Reports</div>
+    `;
+    document.getElementById('navBackdrop').classList.add('open');
+  }
+  function closeDrawer() { document.getElementById('navBackdrop').classList.remove('open'); }
+  function switchMod(m) {
+    closeDrawer();
+    activeModule = m;
+    document.querySelectorAll('#moduleTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === m));
+    render();
+  }
+  function openSheet(html) {
+    document.getElementById('sheetContent').innerHTML = `<div class="sheet-handle"></div>` + html;
+    document.getElementById('sheetBackdrop').classList.add('open');
+  }
+  function closeSheet() { document.getElementById('sheetBackdrop').classList.remove('open'); }
+
+  // =========================================================================
+  // 1. BILLS & HISTORY (Full Executive Desktop Richness + Collapsible Filters)
+  // =========================================================================
+  function renderBills() {
+    const vp = document.getElementById('appViewport');
+    const filtered = BILLS.filter(b => {
+      if (billStatus !== 'ALL' && b.status !== billStatus) return false;
+      if (billPay !== 'ALL' && b.mode !== billPay) return false;
+      if (billOrderType === 'DINE_IN' && b.table.startsWith('Takeaway')) return false;
+      if (billOrderType === 'TAKEAWAY' && !b.table.startsWith('Takeaway')) return false;
+      if (billSearch) {
+        const hay = (b.no + ' ' + b.table + ' ' + b.itemsText + ' ' + b.mode).toLowerCase();
+        if (!hay.includes(billSearch.toLowerCase())) return false;
+      }
+      return true;
+    });
+    const activeFilters = (billDate !== 'Today' ? 1 : 0) + (billStatus !== 'ALL' ? 1 : 0) + (billPay !== 'ALL' ? 1 : 0) + (billOrderType !== 'ALL' ? 1 : 0);
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: ~680px of pinned Headers + Dates + 2×2 KPIs + Filter Wrap</div>
+        <div class="scroll-body">
+          <div class="card">
+            <div style="font-size:10px;font-weight:700;color:var(--muted);">REPORTS &amp; LEDGER · <span style="color:var(--success)">● Today · 42 Bills</span></div>
+            <h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:20px;">Bills &amp; History</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="icon-btn">↻</span><span class="pill">⬇ Export CSV</span><span class="pill active">📄 Export PDF</span>
+            </div>
+            <div class="h-scroll"><span class="pill active">Today</span><span class="pill">Yesterday</span><span class="pill">This Week</span><span class="pill">This Month</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="card" style="padding:10px;"><span style="font-size:11px;color:var(--muted)">Net Revenue</span><b class="mono" style="font-size:17px;">₹48,250</b></div>
+            <div class="card" style="padding:10px;"><span style="font-size:11px;color:var(--muted)">Processed Bills</span><b class="mono" style="font-size:17px;">42</b></div>
+            <div class="card" style="padding:10px;"><span style="font-size:11px;color:var(--muted)">Cash Drawer</span><b class="mono" style="font-size:17px;">₹18,200</b></div>
+            <div class="card" style="padding:10px;"><span style="font-size:11px;color:var(--muted)">Digital</span><b class="mono" style="font-size:17px;">₹30,050</b></div>
+          </div>
+          <div style="text-align:center;font-size:11.5px;font-weight:700;color:var(--danger);padding:8px;background:var(--danger-bg);border-radius:10px;">
+            👇 Filter toolbar + Bills are all pushed way below the screen!
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <!-- Slim Sticky Header -->
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker">REPORTS &amp; LEDGER <span style="color:var(--success)">● ${billDate} · 42</span></div>
+            <h2>Bills &amp; History</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn ${billFiltersOpen || activeFilters>0 ? 'active' : ''}" onclick="billFiltersOpen=!billFiltersOpen; renderBills()" title="Date &amp; Filters">
+            🎛${activeFilters>0 ? `<span class="dot-badge">${activeFilters}</span>` : ''}
+          </button>
+          <button class="icon-btn" onclick="openBillExportSheet()" title="Export CSV / PDF">⬇</button>
+          <button class="icon-btn" onclick="renderBills()" title="Refresh">↻</button>
+        </div>
+      </div>
+
+      <!-- Rich Segmented Workspace Switcher -->
+      <div class="workspace-tabs-bar">
+        <div class="seg-tabs">
+          <button class="seg-tab ${billTab==='history'?'active':''}" onclick="billTab='history'; renderBills()">🧾 Bill History</button>
+          <button class="seg-tab ${billTab==='overview'?'active':''}" onclick="billTab='overview'; renderBills()">📈 Overview</button>
+          <button class="seg-tab ${billTab==='insights'?'active':''}" onclick="billTab='insights'; renderBills()">🥗 Insights</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Executive Dashboard + Ledger -->
+      <div class="scroll-body">
+
+        ${billFiltersOpen ? `
+          <div class="collapsible-filters">
+            <div class="row-between">
+              <b style="font-size:12.5px;">Date Period &amp; Ledger Filters</b>
+              <span style="font-size:11px;color:var(--brand);font-weight:700;cursor:pointer;" onclick="billDate='Today';billStatus='ALL';billPay='ALL';billOrderType='ALL';renderBills()">Reset all</span>
+            </div>
+            <div class="h-scroll">
+              ${['Today','Yesterday','This Week','This Month','Week vs Week'].map(d => `
+                <button class="pill ${billDate===d?'active':''}" onclick="billDate='${d}'; renderBills()">${d}</button>
+              `).join('')}
+            </div>
+            <div class="h-scroll">
+              ${['ALL','PAID','CANCELLED'].map(s => `<button class="pill ${billStatus===s?'dark-active':''}" onclick="billStatus='${s}'; renderBills()">Status: ${s}</button>`).join('')}
+            </div>
+            <div class="h-scroll">
+              ${['ALL','CASH','UPI','CARD'].map(p => `<button class="pill ${billPay===p?'dark-active':''}" onclick="billPay='${p}'; renderBills()">Pay: ${p}</button>`).join('')}
+              ${[['DINE_IN','🪑 Dine-In'],['TAKEAWAY','🥡 Takeaway']].map(([k,l]) => `<button class="pill ${billOrderType===k?'dark-active':''}" onclick="billOrderType=billOrderType==='${k}'?'ALL':'${k}'; renderBills()">${l}</button>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Executive Swipeable KPI Deck (Full Desktop Detail!) -->
+        <div class="kpi-deck">
+          <div class="exec-kpi hero">
+            <div class="kpi-top">
+              <div class="kpi-icon" style="background:var(--brand-soft);color:var(--brand);">₹</div>
+              <span class="trend-chip" style="background:var(--success-bg);color:var(--success);">↑ +14.2%</span>
+            </div>
+            <div>
+              <div class="kpi-label">Net Revenue</div>
+              <div class="kpi-val">₹48,250</div>
+            </div>
+            <div class="kpi-foot">Tax ₹2,298 · Discount −₹888</div>
+          </div>
+
+          <div class="exec-kpi">
+            <div class="kpi-top">
+              <div class="kpi-icon" style="background:var(--info-bg);color:var(--info);">🧾</div>
+              <span class="trend-chip" style="background:var(--surface-2);color:var(--muted);">2 voided</span>
+            </div>
+            <div>
+              <div class="kpi-label">Processed Bills</div>
+              <div class="kpi-val">42</div>
+            </div>
+            <div class="kpi-foot">Avg Ticket (AOV): <b>₹1,148</b></div>
+          </div>
+
+          <div class="exec-kpi">
+            <div class="kpi-top">
+              <div class="kpi-icon" style="background:var(--warn-bg);color:var(--warn);">💳</div>
+              <span class="trend-chip" style="background:var(--info-bg);color:var(--info);">62% Digital</span>
+            </div>
+            <div>
+              <div class="kpi-label">Digital (UPI + Card)</div>
+              <div class="kpi-val">₹30,050</div>
+            </div>
+            <div class="seg-bar">
+              <div style="width:46%;background:var(--info);border-radius:99px;"></div>
+              <div style="width:16%;background:var(--warn);border-radius:99px;"></div>
+              <div style="width:38%;background:var(--success);border-radius:99px;"></div>
+            </div>
+            <div class="kpi-foot">UPI ₹22.4k · Card ₹7.6k · Cash ₹18.2k</div>
+          </div>
+        </div>
+
+        ${billTab === 'history' ? `
+          <div class="search-row">
+            <div class="search-box">
+              <span style="font-size:13px;">🔍</span>
+              <input placeholder="Search bill #, table, item..." value="${billSearch}" oninput="billSearch=this.value; renderBills()" />
+              ${billSearch ? `<span style="cursor:pointer;font-size:12px;" onclick="billSearch=''; renderBills()">✕</span>` : ''}
+            </div>
+            <button class="pill ${billFiltersOpen?'active':''}" style="height:36px;border-radius:11px;padding:0 12px;" onclick="billFiltersOpen=!billFiltersOpen; renderBills()">
+              ${billFiltersOpen ? 'Hide Filters ▲' : 'Filters ▾'}
+            </button>
+          </div>
+
+          ${filtered.map(b => `
+            <div class="bill-card ${b.status==='CANCELLED'?'void':''}" onclick="openBillInspector('${b.no}')">
+              <div class="row-between">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <b class="mono" style="font-size:13.5px;${b.status==='CANCELLED'?'text-decoration:line-through;color:var(--muted);':''}">#${b.no}</b>
+                  <span class="badge ${b.status==='PAID'?'paid':'void'}">${b.status}</span>
+                  <span class="badge ${b.mode.toLowerCase()}">${b.mode}</span>
+                </div>
+                <b class="mono" style="font-size:15.5px;color:${b.status==='CANCELLED'?'var(--danger)':'var(--brand)'}">₹${b.amt}</b>
+              </div>
+              <div class="row-between" style="font-size:11.5px;color:var(--muted);">
+                <span>🪑 ${b.table}</span>
+                <span>🕒 ${b.time} · Tax ₹${b.tax}</span>
+              </div>
+              <div class="bill-items-preview">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${b.itemsText}</span>
+                <b style="color:var(--ink);white-space:nowrap;">${b.count} items</b>
+              </div>
+              <div class="bill-actions-mini" onclick="event.stopPropagation()">
+                <button class="mini-action-btn" onclick="openBillInspector('${b.no}')">👁 Inspect</button>
+                <button class="mini-action-btn" onclick="openBillInspector('${b.no}')">🖨 Thermal</button>
+                <button class="mini-action-btn" onclick="openBillInspector('${b.no}')">✏️ Edit</button>
+              </div>
+            </div>
+          `).join('')}
+
+        ` : billTab === 'overview' ? `
+          <div class="insight-banner">
+            <span style="font-size:16px;">💡</span>
+            <div><b>Live Insight:</b> UPI leads today at <b>46%</b> of revenue. Peak service window is <b>1:00 PM – 2:00 PM</b> (₹12,400/hr).</div>
+          </div>
+
+          <!-- Sales Trend Card with SVG Chart -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Sales Trend</h3>
+                <p>Settled revenue &amp; order flow</p>
+              </div>
+              <div class="seg-tabs" style="flex:0 0 auto;">
+                <button class="seg-tab ${overviewMetric==='revenue'?'active':''}" style="padding:4px 8px;font-size:10.5px;" onclick="overviewMetric='revenue';renderBills()">₹ Rev</button>
+                <button class="seg-tab ${overviewMetric==='orders'?'active':''}" style="padding:4px 8px;font-size:10.5px;" onclick="overviewMetric='orders';renderBills()">Orders</button>
+              </div>
+            </div>
+            <svg viewBox="0 0 320 115" style="width:100%;height:125px;overflow:visible;">
+              <defs>
+                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#EA580C" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#EA580C" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="90" x2="320" y2="90" stroke="var(--border)" stroke-dasharray="3 3"/>
+              <line x1="0" y1="45" x2="320" y2="45" stroke="var(--border)" stroke-dasharray="3 3"/>
+              ${overviewMetric === 'revenue'
+                ? `<path d="M 10 82 C 55 76, 80 52, 120 34 C 160 18, 200 44, 240 24 C 275 10, 295 28, 310 18 L 310 95 L 10 95 Z" fill="url(#areaGrad)"/>
+                   <path d="M 10 82 C 55 76, 80 52, 120 34 C 160 18, 200 44, 240 24 C 275 10, 295 28, 310 18" fill="none" stroke="#EA580C" stroke-width="3" stroke-linecap="round"/>`
+                : `<path d="M 10 85 C 60 72, 95 60, 130 48 C 175 34, 210 50, 250 32 C 280 22, 295 38, 310 26 L 310 95 L 10 95 Z" fill="url(#areaGrad)"/>
+                   <path d="M 10 85 C 60 72, 95 60, 130 48 C 175 34, 210 50, 250 32 C 280 22, 295 38, 310 26" fill="none" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/>`
+              }
+              <text x="10" y="109" fill="var(--muted)" font-size="9.5">9 AM</text>
+              <text x="112" y="109" fill="var(--muted)" font-size="9.5">1 PM</text>
+              <text x="225" y="109" fill="var(--muted)" font-size="9.5">5 PM</text>
+              <text x="290" y="109" fill="var(--muted)" font-size="9.5">9 PM</text>
+            </svg>
+          </div>
+
+          <!-- Payment Split Donut Card -->
+          <div class="card">
+            <div class="card-head"><div><h3>Payment Split</h3><p>Share of settled bills by tender</p></div></div>
+            <div style="display:flex;align-items:center;gap:14px;">
+              <svg viewBox="0 0 100 100" style="width:94px;height:94px;flex-shrink:0;">
+                <circle cx="50" cy="50" r="36" fill="none" stroke="var(--surface-2)" stroke-width="14"/>
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#2563EB" stroke-width="14" stroke-dasharray="104 226" stroke-dashoffset="0" transform="rotate(-90 50 50)"/>
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#15803D" stroke-width="14" stroke-dasharray="86 226" stroke-dashoffset="-104" transform="rotate(-90 50 50)"/>
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#D97706" stroke-width="14" stroke-dasharray="36 226" stroke-dashoffset="-190" transform="rotate(-90 50 50)"/>
+                <text x="50" y="54" text-anchor="middle" fill="var(--ink)" font-size="11" font-weight="800">₹48.2k</text>
+              </svg>
+              <div style="flex:1;display:flex;flex-direction:column;gap:7px;font-size:12px;">
+                <div class="row-between"><span><b style="color:var(--info);">●</b> UPI</span><b class="mono">₹22,400 (46%)</b></div>
+                <div class="row-between"><span><b style="color:var(--success);">●</b> Cash</span><b class="mono">₹18,200 (38%)</b></div>
+                <div class="row-between"><span><b style="color:var(--warn);">●</b> Card</span><b class="mono">₹7,650 (16%)</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tax & Audit Summary -->
+          <div class="card">
+            <div class="card-head"><div><h3>Tax &amp; Audit Summary</h3><p>GST &amp; reconciliation breakdown</p></div></div>
+            <div class="row-between" style="font-size:12px;"><span>Gross Settled Revenue</span><b class="mono">₹48,250.00</b></div>
+            <div class="row-between" style="font-size:12px;"><span>Taxable Subtotal (Before GST)</span><b class="mono">₹45,952.00</b></div>
+            <div class="row-between" style="font-size:12px;"><span>Total GST (CGST + SGST)</span><b class="mono">₹2,298.00</b></div>
+            <div class="row-between" style="font-size:12px;"><span>Discounts Offered</span><b class="mono" style="color:var(--danger);">−₹888.00</b></div>
+            <div class="row-between" style="font-size:12px;"><span>Voided / Cancelled Bills</span><b class="mono" style="color:var(--muted);">2 bills (₹540)</b></div>
+          </div>
+
+        ` : `
+          <!-- Insights Tab -->
+          <div class="card">
+            <div class="card-head"><div><h3>Category Revenue Share</h3><p>Top performing menu sections</p></div></div>
+            ${[
+              ['Hot Beverages', 18400, 78, '#EA580C'],
+              ['Snacks & Sandwiches', 15200, 64, '#D97706'],
+              ['Main Meals', 14650, 60, '#2563EB']
+            ].map(([name, val, pct, col]) => `
+              <div class="chart-bar-row">
+                <div class="row-between" style="font-size:12px;"><b>${name}</b><b class="mono">₹${val.toLocaleString()}</b></div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3>Top Selling Items</h3><p>By quantity &amp; revenue</p></div></div>
+            ${[
+              ['1', 'Classic Cappuccino', '42 sold', '₹6,720'],
+              ['2', 'Paneer Tikka Sandwich', '28 sold', '₹6,720'],
+              ['3', 'Hazelnut Cold Coffee', '24 sold', '₹4,680']
+            ].map(([rank, name, qty, rev]) => `
+              <div class="row-between" style="padding:6px 0;border-bottom:1px solid var(--border);">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="width:22px;height:22px;border-radius:7px;background:var(--brand-soft);color:var(--brand);font-weight:800;font-size:11px;display:grid;place-items:center;">${rank}</span>
+                  <div><b style="font-size:12.5px;">${name}</b><div style="font-size:11px;color:var(--muted);">${qty}</div></div>
+                </div>
+                <b class="mono" style="font-size:13px;">${rev}</b>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function openBillExportSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>Export &amp; Reports</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <button class="sheet-opt" onclick="closeSheet()"><span>⬇ Download CSV Ledger</span><b>.csv</b></button>
+        <button class="sheet-opt" onclick="closeSheet()"><span>📄 Generate Sales PDF Report</span><b>.pdf</b></button>
+      </div>
+    `);
+  }
+
+  function openBillInspector(no) {
+    const b = BILLS.find(x => x.no === no);
+    openSheet(`
+      <div class="sheet-head"><h3>Receipt #${b.no}</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="thermal-slip">
+          <div style="text-align:center;font-weight:800;font-size:13px;">RASABHOJAN CAFE</div>
+          <div style="text-align:center;font-size:10px;color:#57534E;">GSTIN: 33AABCU9603R1ZM · ${b.time}</div>
+          <div class="slip-divider"></div>
+          <div class="row-between"><span>Bill: #${b.no}</span><span>${b.table}</span></div>
+          <div class="slip-divider"></div>
+          <div class="row-between"><span>2× Paneer Tikka Sandwich</span><span>480.00</span></div>
+          <div class="row-between"><span>2× Classic Cappuccino</span><span>320.00</span></div>
+          <div class="row-between"><span>1× Walnut Fudge Brownie</span><span>140.00</span></div>
+          <div class="slip-divider"></div>
+          <div class="row-between"><span>GST (5%)</span><span>${b.tax}.00</span></div>
+          <div class="row-between" style="font-weight:800;font-size:13px;"><span>TOTAL (${b.mode})</span><span>₹${b.amt}.00</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+          <button class="sheet-opt" style="justify-content:center;" onclick="closeSheet()">🖨 Print</button>
+          <button class="sheet-opt" style="justify-content:center;" onclick="closeSheet()">✏️ Edit</button>
+          <button class="sheet-opt" style="justify-content:center;color:var(--danger);" onclick="closeSheet()">✕ Void</button>
+        </div>
+      </div>
+    `);
+  }
+
+  // =========================================================================
+  // 2. CASH REGISTER (Executive Drawer Equation + 2-Col Denoms + Z-Report Slip)
+  // =========================================================================
+  function renderCash() {
+    const vp = document.getElementById('appViewport');
+    const counted = Object.entries(denoms).reduce((s, [v, c]) => s + Number(v) * c, 0);
+    const expected = 14850;
+    const variance = counted - expected;
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: ~330px of Offline Banner + Wrapped Status + 3 Buttons + Tabs</div>
+        <div class="sticky-header">
+          <div class="header-left"><button class="icon-btn" onclick="openDrawer()">☰</button><h2>Cash Register</h2></div>
+          <div class="header-actions"><span class="pill">🛡 Soft</span><span class="icon-btn">↻</span></div>
+        </div>
+        <div style="background:var(--info-bg);color:var(--info);font-size:11px;padding:7px 12px;">ℹ️ Register state is saved locally on this device so Opening &amp; Closing work offline.</div>
+        <div style="background:var(--surface);padding:10px 12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div><span class="badge paid">● Register Open • #REG-12</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12px;"><span>Opening: <b>₹2,500</b></span><span>Cash Sales: <b>₹12,350</b></span><span>Expected: <b>₹14,850</b></span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;"><span class="pill">+ Cash In</span><span class="pill">− Petty Expense</span><span class="pill active">Close Shift</span></div>
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker"><span style="color:var(--success)">● #REG-12 OPEN</span> · FULL DAY</div>
+            <h2>Cash Register &amp; Shifts</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="pill ${strictMode?'active':''}" onclick="strictMode=!strictMode; renderCash()">${strictMode?'🛡 Strict':'🛡 Soft'}</button>
+          <button class="icon-btn" onclick="renderCash()">↻</button>
+        </div>
+      </div>
+
+      <div class="workspace-tabs-bar">
+        <div class="seg-tabs">
+          <button class="seg-tab ${regTab==='opening'?'active':''}" onclick="regTab='opening'; renderCash()">🔓 Open</button>
+          <button class="seg-tab ${regTab==='closing'?'active':''}" onclick="regTab='closing'; renderCash()">🔐 Close</button>
+          <button class="seg-tab ${regTab==='reports'?'active':''}" onclick="regTab='reports'; renderCash()">🧾 Z-Report</button>
+          <button class="seg-tab ${regTab==='flow'?'active':''}" onclick="regTab='flow'; renderCash()">🔀 Flow</button>
+        </div>
+      </div>
+
+      <div class="scroll-body" style="padding-bottom:${regTab==='opening'||regTab==='closing'?'82px':'24px'};">
+        <!-- Rich Dark Live Drawer Equation Hero (Scrolls smoothly, doesn't lock top!) -->
+        <div class="drawer-hero">
+          <div class="row-between">
+            <div>
+              <div style="font-size:11px;color:#D6D3D1;font-weight:600;">Expected Drawer Cash</div>
+              <div class="mono" style="font-size:22px;font-weight:800;color:#FFAB00;">₹${expected.toLocaleString()}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="pill" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2);color:#FFF;" onclick="openCashMoveSheet('in')">+ Cash In</button>
+              <button class="pill" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2);color:#FFF;" onclick="openCashMoveSheet('out')">− Petty</button>
+            </div>
+          </div>
+          <div class="eq-grid">
+            <div class="eq-cell"><div class="eq-l">OPENING</div><div class="eq-v">₹2,500</div></div>
+            <div class="eq-cell"><div class="eq-l">CASH SALES</div><div class="eq-v" style="color:#4ADE80;">+₹12,350</div></div>
+            <div class="eq-cell"><div class="eq-l">CASH IN</div><div class="eq-v" style="color:#60A5FA;">+₹500</div></div>
+            <div class="eq-cell"><div class="eq-l">PETTY OUT</div><div class="eq-v" style="color:#F87171;">−₹500</div></div>
+          </div>
+        </div>
+
+        ${regTab === 'opening' || regTab === 'closing' ? `
+          <!-- Variance & Count Summary Card -->
+          <div class="card">
+            <div class="row-between">
+              <div>
+                <h3 style="margin:0;font-size:14px;">${regTab==='opening'?'Opening Float Verification':'Closing Reconciliation'}</h3>
+                <div style="font-size:11px;color:var(--muted);">Count notes &amp; coins below</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="mono" style="font-size:17px;font-weight:800;">₹${counted.toLocaleString()}</div>
+                <span class="badge ${variance===0?'paid':(variance>0?'upi':'void')}">
+                  ${variance===0 ? '✓ Exact Match' : (variance>0 ? `Over +₹${variance}` : `Short −₹${Math.abs(variance)}`)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rich 2-Column Denomination Matrix -->
+          <div class="denom-grid">
+            ${[500, 200, 100, 50, 20, 10].map(val => `
+              <div class="denom-tile">
+                <div class="row-between">
+                  <b class="mono" style="font-size:14px;">₹${val}</b>
+                  <span class="mono" style="font-size:11.5px;color:var(--muted);">₹${(val * (denoms[val]||0)).toLocaleString()}</span>
+                </div>
+                <div class="stepper">
+                  <button onclick="denoms[${val}]=Math.max(0,(denoms[${val}]||0)-1); renderCash()">−</button>
+                  <span>${denoms[val] || 0}</span>
+                  <button onclick="denoms[${val}]=(denoms[${val}]||0)+1; renderCash()">+</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Mid-Shift Cash Movements Card -->
+          <div class="card">
+            <div class="card-head"><div><h3>Mid-Shift Movements</h3><p>Logged cash in &amp; petty expenses</p></div></div>
+            <div class="row-between" style="font-size:12px;"><span>▲ Cash In · Float top-up</span><b class="mono" style="color:var(--success);">+₹500</b></div>
+            <div class="row-between" style="font-size:12px;"><span>▼ Petty Expense · Milk &amp; Ice</span><b class="mono" style="color:var(--danger);">−₹500</b></div>
+          </div>
+
+        ` : regTab === 'reports' ? `
+          <div class="thermal-slip">
+            <div style="text-align:center;font-weight:800;font-size:13px;">Z-REPORT · #REG-11</div>
+            <div style="text-align:center;font-size:10px;color:#57534E;">09 Dec 2026 · Closed by Arun</div>
+            <div class="slip-divider"></div>
+            <div class="row-between"><span>Opening Float</span><span>₹2,500.00</span></div>
+            <div class="row-between"><span>Cash Sales (26 bills)</span><span>₹14,200.00</span></div>
+            <div class="row-between"><span>UPI + Card (non-drawer)</span><span>₹28,900.00</span></div>
+            <div class="slip-divider"></div>
+            <div class="row-between"><span>Expected Drawer</span><span>₹16,700.00</span></div>
+            <div class="row-between"><span>Actual Counted</span><span>₹16,700.00</span></div>
+            <div class="row-between" style="font-weight:800;color:#15803D;"><span>Variance</span><span>₹0.00 (Balanced)</span></div>
+            <div class="slip-divider"></div>
+            <div class="row-between"><span>Retained Next Shift</span><span>₹2,500.00</span></div>
+          </div>
+          <button class="sheet-opt" style="justify-content:center;background:var(--surface);">🖨 Print / Share Z-Report PDF</button>
+
+        ` : `
+          <div class="card">
+            <div class="card-head"><div><h3>Register Shift Rollout</h3><p>Daily cash accountability lifecycle</p></div></div>
+            <div style="font-size:12px;line-height:1.55;color:var(--muted);">
+              1. <b>Open Shift</b> with previous retained float.<br/>
+              2. <b>Log Cash In / Petty Out</b> for vendor payouts.<br/>
+              3. <b>Count Denominations</b> at end of day &amp; print Z-Report.
+            </div>
+          </div>
+        `}
+      </div>
+
+      ${(regTab==='opening' || regTab==='closing') ? `
+        <button class="sticky-cta" onclick="regTab=regTab==='opening'?'closing':'reports'; renderCash()">
+          <span>${regTab==='opening'?'Confirm Opening Float':'Close Shift &amp; Print Z-Report'}</span>
+          <span class="mono">₹${counted.toLocaleString()} →</span>
+        </button>
+      ` : ''}
+    `;
+  }
+
+  function openCashMoveSheet(kind) {
+    openSheet(`
+      <div class="sheet-head"><h3>${kind==='in'?'+ Log Cash In':'− Log Petty Expense'}</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="sheet-opt"><span>Amount</span><b>₹500</b></div>
+        <div class="sheet-opt"><span>Remark</span><b>Milk &amp; Ice delivery</b></div>
+        <button class="sticky-cta" style="position:static;width:100%;justify-content:center;" onclick="closeSheet()">Save Movement</button>
+      </div>
+    `);
+  }
+
+  // =========================================================================
+  // 3. SALES REPORTS (Full Charts, Summary Deck, Tappable Legend, Drilldown)
+  // =========================================================================
+  function renderReports() {
+    const vp = document.getElementById('appViewport');
+    const list = repTab === 'waiter' ? WAITERS : TABLES_REP;
+    const activeFilters = (repPreset !== 'This Month' ? 1 : 0) + (repSection !== 'All Sections' ? 1 : 0);
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: 3 Stacked ChipPickers + Note + 2×3 SummaryBoxes (~540px)</div>
+        <div class="sticky-header">
+          <div class="header-left"><button class="icon-btn" onclick="openDrawer()">☰</button><h2>Reports</h2></div>
+          <div class="header-actions"><span class="icon-btn">↻</span><span class="icon-btn">🖨</span><span class="icon-btn">⬇</span></div>
+        </div>
+        <div class="scroll-body">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;"><span class="pill active">Waiter-wise</span><span class="pill">Table-wise</span><span class="pill">Open/Close</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;"><span class="pill">Today</span><span class="pill">Yesterday</span><span class="pill">This Week</span><span class="pill active">This Month</span><span class="pill">Custom</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;"><span class="pill active">All sections</span><span class="pill">AC Lounge</span><span class="pill">Ground Floor</span><span class="pill">Patio</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="card" style="padding:10px;"><span style="font-size:10px;color:var(--muted)">NET SALES</span><b class="mono" style="font-size:18px;">₹1,42,800</b></div>
+            <div class="card" style="padding:10px;"><span style="font-size:10px;color:var(--muted)">BILLS</span><b class="mono" style="font-size:18px;">136</b></div>
+          </div>
+          <div style="text-align:center;font-size:11.5px;font-weight:700;color:var(--danger);padding:8px;background:var(--danger-bg);border-radius:10px;">
+            👇 Charts &amp; Table breakdown pushed below the fold
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    vp.innerHTML = `
+      <div class="sticky-header">
+        <div class="header-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-block">
+            <div class="kicker">PERFORMANCE · ${repPreset.toUpperCase()}</div>
+            <h2>Sales Reports</h2>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn ${repFiltersOpen || activeFilters>0 ? 'active' : ''}" onclick="repFiltersOpen=!repFiltersOpen; renderReports()" title="Date &amp; Section Filters">
+            📅${activeFilters>0 ? `<span class="dot-badge">${activeFilters}</span>` : ''}
+          </button>
+          <button class="icon-btn" onclick="openReportExportSheet()" title="Print / Excel">⬇</button>
+          <button class="icon-btn" onclick="renderReports()" title="Refresh">↻</button>
+        </div>
+      </div>
+
+      <div class="workspace-tabs-bar">
+        <div class="seg-tabs">
+          <button class="seg-tab ${repTab==='waiter'?'active':''}" onclick="repTab='waiter'; renderReports()">👤 Waiter-wise</button>
+          <button class="seg-tab ${repTab==='table'?'active':''}" onclick="repTab='table'; renderReports()">🪑 Table-wise</button>
+          <button class="seg-tab ${repTab==='register'?'active':''}" onclick="repTab='register'; renderReports()">🔐 Open/Close</button>
+        </div>
+      </div>
+
+      <div class="scroll-body">
+        ${repFiltersOpen && repTab !== 'register' ? `
+          <div class="collapsible-filters">
+            <div class="row-between"><b style="font-size:12.5px;">Date Range &amp; Section</b><span style="font-size:11px;color:var(--brand);font-weight:700;cursor:pointer;" onclick="repFiltersOpen=false;renderReports()">Done</span></div>
+            <div class="h-scroll">
+              ${['Today','Yesterday','This Week','This Month','Last Month','Custom'].map(p => `<button class="pill ${repPreset===p?'active':''}" onclick="repPreset='${p}'; renderReports()">${p}</button>`).join('')}
+            </div>
+            <div class="h-scroll">
+              ${['All Sections','Ground Floor','Patio','AC Lounge'].map(s => `<button class="pill ${repSection===s?'dark-active':''}" onclick="repSection='${s}'; renderReports()">${s}</button>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${repTab === 'register' ? `
+          <div class="card">
+            <div class="row-between"><h3>#REG-12 · Today</h3><span class="badge paid">Open</span></div>
+            <div class="row-between" style="font-size:12px;"><span>Opening Float</span><b class="mono">₹2,500</b></div>
+            <div class="row-between" style="font-size:12px;"><span>Cash Sales</span><b class="mono" style="color:var(--success);">₹12,350</b></div>
+            <div class="row-between" style="font-size:12px;"><span>Expected Drawer</span><b class="mono" style="color:var(--brand);">₹14,850</b></div>
+          </div>
+          <div class="card">
+            <div class="row-between"><h3>#REG-11 · Yesterday</h3><span class="badge paid">Balanced ₹0</span></div>
+            <div class="row-between" style="font-size:12px;"><span>Opened ₹2,500 · Cash Sales ₹14,200</span><b class="mono">₹16,700</b></div>
+          </div>
+        ` : `
+          <!-- Executive Swipeable SummaryBoxes Deck -->
+          <div class="kpi-deck">
+            <div class="exec-kpi hero">
+              <div class="kpi-top"><div class="kpi-icon" style="background:var(--brand-soft);color:var(--brand);">💰</div><span class="trend-chip" style="background:var(--success-bg);color:var(--success);">${repSection}</span></div>
+              <div><div class="kpi-label">Net Sales (Excl. GST)</div><div class="kpi-val">₹1,42,800</div></div>
+              <div class="kpi-foot">3 cancelled bills excluded</div>
+            </div>
+            <div class="exec-kpi">
+              <div class="kpi-top"><div class="kpi-icon" style="background:var(--info-bg);color:var(--info);">🧾</div><span class="trend-chip" style="background:var(--surface-2);color:var(--muted);">342 guests</span></div>
+              <div><div class="kpi-label">Settled Bills</div><div class="kpi-val">136</div></div>
+              <div class="kpi-foot">Avg ₹1,050 / bill · ₹417 / guest</div>
+            </div>
+            <div class="exec-kpi">
+              <div class="kpi-top"><div class="kpi-icon" style="background:var(--purple-bg);color:var(--purple);">🏆</div><span class="trend-chip" style="background:var(--info-bg);color:var(--info);">38% share</span></div>
+              <div><div class="kpi-label">Top Performer</div><div class="kpi-val" style="font-size:17px;">${repTab==='waiter'?'Arun Kumar':'Table T4'}</div></div>
+              <div class="kpi-foot">${repTab==='waiter'?'₹54,200 · 48 bills':'₹36,400 · 28 bills'}</div>
+            </div>
+          </div>
+
+          <!-- Bar Chart Card (Matches Desktop WaiterReportView / TableReportView!) -->
+          <div class="card">
+            <div class="card-head">
+              <div><h3>${repTab==='waiter'?'By Waiter':'By Table'}</h3><p>Tap any bar to drill into bills</p></div>
+              <div class="seg-tabs" style="flex:0 0 auto;">
+                <button class="seg-tab ${repBarMeasure==='sales'?'active':''}" style="padding:4px 7px;font-size:10px;" onclick="repBarMeasure='sales';renderReports()">Sales</button>
+                <button class="seg-tab ${repBarMeasure==='guests'?'active':''}" style="padding:4px 7px;font-size:10px;" onclick="repBarMeasure='guests';renderReports()">Guests</button>
+                <button class="seg-tab ${repBarMeasure==='perGuest'?'active':''}" style="padding:4px 7px;font-size:10px;" onclick="repBarMeasure='perGuest';renderReports()">Avg</button>
+              </div>
+            </div>
+            ${list.map(r => {
+              const displayVal = repBarMeasure==='sales' ? '₹'+r.sales.toLocaleString() : repBarMeasure==='guests' ? r.guests+' guests' : '₹'+Math.round(r.sales/r.guests)+'/g';
+              return `
+                <div class="chart-bar-row" onclick="openDrilldownSheet('${r.name}', '${r.sales}')">
+                  <div class="row-between" style="font-size:12px;">
+                    <span style="display:flex;align-items:center;gap:6px;"><span style="width:9px;height:9px;border-radius:50%;background:${r.color};display:inline-block;"></span><b>${r.name}</b></span>
+                    <b class="mono">${displayVal}</b>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${r.pct*2.2}%;background:${r.color};"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Multi-Series Trend Chart Card -->
+          <div class="card">
+            <div class="card-head"><div><h3>Daily Sales Trend</h3><p>Tap legend pills to show/hide</p></div></div>
+            <div class="h-scroll">
+              ${WAITERS.slice(0,3).map(w => `
+                <button class="pill ${hiddenSeries.has(w.key)?'':'dark-active'}" style="opacity:${hiddenSeries.has(w.key)?0.45:1}" onclick="hiddenSeries.has('${w.key}')?hiddenSeries.delete('${w.key}'):hiddenSeries.add('${w.key}');renderReports()">
+                  <span style="width:7px;height:7px;border-radius:50%;background:${w.color};display:inline-block;"></span>${w.name.split(' ')[0]}
+                </button>
+              `).join('')}
+            </div>
+            <svg viewBox="0 0 320 95" style="width:100%;height:100px;overflow:visible;">
+              <line x1="0" y1="80" x2="320" y2="80" stroke="var(--border)" stroke-dasharray="3 3"/>
+              <line x1="0" y1="40" x2="320" y2="40" stroke="var(--border)" stroke-dasharray="3 3"/>
+              ${!hiddenSeries.has('w1') ? `<path d="M 10 66 L 72 52 L 135 28 L 198 40 L 260 18 L 310 24" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/>` : ''}
+              ${!hiddenSeries.has('w2') ? `<path d="M 10 72 L 72 60 L 135 44 L 198 32 L 260 46 L 310 34" fill="none" stroke="#EA580C" stroke-width="2.5" stroke-linecap="round"/>` : ''}
+              ${!hiddenSeries.has('w3') ? `<path d="M 10 76 L 72 70 L 135 58 L 198 62 L 260 52 L 310 48" fill="none" stroke="#0D9488" stroke-width="2.5" stroke-linecap="round"/>` : ''}
+            </svg>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function openDrilldownSheet(name, sales) {
+    openSheet(`
+      <div class="sheet-head"><h3>${name} — Bills</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="row-between" style="font-size:12.5px;color:var(--muted);"><span>Total Net Sales</span><b class="mono" style="color:var(--brand);">₹${Number(sales).toLocaleString()}</b></div>
+        <div class="sheet-opt"><span>#INV-1042 · T4 · 05:12 PM</span><b>₹1,420</b></div>
+        <div class="sheet-opt"><span>#INV-1037 · T1 · 02:15 PM</span><b>₹1,180</b></div>
+        <div class="sheet-opt"><span>#INV-1031 · T4 · 01:05 PM</span><b>₹2,040</b></div>
+      </div>
+    `);
+  }
+
+  function openReportExportSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>Print &amp; Export Report</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <button class="sheet-opt" onclick="closeSheet()"><span>🖨 Print PDF Summary</span><b>PDF</b></button>
+        <button class="sheet-opt" onclick="closeSheet()"><span>📊 Export Excel Workbook</span><b>.xlsx</b></button>
+      </div>
+    `);
+  }
+
+  function renderNotes() {
+    const data = {
+      bills: {
+        title: '1. Bills & History — Executive Mobile UI',
+        oldPx: '~680px',
+        newPx: '~102px',
+        saved: 'Full Desktop Richness Kept',
+        changes: [
+          ['Collapsible Date & Filter Drawer (Zero Clutter)', 'Top bar stays 52px + Workspace tabs 44px. Tapping 🎛 or "Filters ▾" expands an inline filter card right when needed without locking the screen.'],
+          ['Swipeable Executive KPI Deck', 'Keeps 100% of Desktop BillsKpiStrip richness — icon badges, ↑ +14.2% trend pills, multi-color Cash/UPI/Card split bars, and Tax/Discount/AOV footers — in a horizontal swipe deck.'],
+          ['Rich Ledger + Full Charts + Thermal Receipt', 'Bill cards show items preview + Inspect/Print/Edit actions; Overview tab includes the Insight banner, SVG Sales Trend chart, Payment Split Donut, and Tax Audit Summary!']
+        ]
+      },
+      cash: {
+        title: '2. Cash Register — Executive Mobile UI',
+        oldPx: '~330px',
+        newPx: '~102px',
+        saved: 'Full Live Equation + Slips',
+        changes: [
+          ['Scrollable Dark Live Drawer Hero', 'Displays Expected Drawer Cash, the 4-part equation (Opening + Cash Sales + Cash In − Petty Out), and quick + Cash In / − Petty buttons inside the scrollable body.'],
+          ['2-Column Denomination Matrix + Variance Meter', 'Displays Live Counted vs Expected match badge alongside crisp 2-column denomination cards (₹500 down to ₹10) + Mid-Shift Movements card.'],
+          ['Authentic Thermal Z-Report Slip', 'Z-Report tab renders the full dashed thermal slip preview (Opening, Cash Sales, Digital, Variance, Retained Float) + Print/Share PDF action.']
+        ]
+      },
+      reports: {
+        title: '3. Sales Reports — Executive Mobile UI',
+        oldPx: '~540px',
+        newPx: '~102px',
+        saved: 'Charts + Drilldowns Kept',
+        changes: [
+          ['Collapsible Date & Section Filter Panel', 'Replaces the 3 stacked ChipPicker walls with a 1-row Waiter/Table/Open-Close tab bar and a 📅 filter toggle that expands Date Presets + Sections cleanly.'],
+          ['Executive Summary Deck + Interactive Bar Chart', 'Includes the full SummaryBoxes swipe deck plus the By Waiter / By Table bar chart with Sales / Guests / Avg-per-guest switcher.'],
+          ['Multi-Series Trend Chart + Bill Drilldown', 'Includes interactive Waiter SVG trend lines with tappable legend pills, and tapping any bar opens a bottom sheet showing that waiter/table’s bills!']
+        ]
+      }
+    }[activeModule];
+
+    document.getElementById('notesPanel').innerHTML = `
+      <div class="notes-header">
+        <div>
+          <h2>${data.title}</h2>
+          <p style="margin:4px 0 0;font-size:12.5px;color:#A1A1AA;">Redesigned to preserve <b>100% of Desktop's visual richness</b> while eliminating the locked top filter wall.</p>
+        </div>
+        <span class="desktop-safe-pill">✓ Desktop UI 100% Untouched</span>
+      </div>
+      <div class="metric-compare">
+        <div class="m-card"><div class="m-lbl">BEFORE (PINNED CHROME)</div><div class="m-val bad">${data.oldPx}</div><div class="m-sub">Stacked walls before content</div></div>
+        <div class="m-card"><div class="m-lbl">AFTER (PINNED CHROME)</div><div class="m-val good">${data.newPx}</div><div class="m-sub">Rich cards &amp; charts scroll smoothly</div></div>
+        <div class="m-card"><div class="m-lbl">VISUAL PARITY</div><div class="m-val good">100%</div><div class="m-sub">${data.saved}</div></div>
+      </div>
+      <div class="change-list">
+        ${data.changes.map((c, i) => `
+          <div class="change-item">
+            <div class="change-num">${i + 1}</div>
+            <div><h4>${c[0]}</h4><p>${c[1]}</p></div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="roadmap-box">
+        <b>How this solves both problems:</b><br/>
+        • Filters collapse behind a single 🎛 / 📅 toggle instead of eating the top half of the screen.<br/>
+        • Inside the scroll area, mobile users still get the <b>exact executive cards, trend charts, payment split donuts, thermal Z-reports, and bill drilldowns</b> as Desktop!
+      </div>
+    `;
+  }
+
+  function render() {
+    if (activeModule === 'bills') renderBills();
+    else if (activeModule === 'cash') renderCash();
+    else renderReports();
+    renderNotes();
+  }
+
+  render();
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import 'core/local/local_media_store.dart';
 import 'core/local/onboarding_store.dart';
 import 'core/local/offline_sync_models.dart';
 import 'core/local/sync_engine.dart';
+import 'features/dashboard/dashboard_screen.dart';
 import 'features/onboarding/first_login_promo_screen.dart';
 import 'features/onboarding/onboarding_banner.dart';
 import 'features/onboarding/onboarding_guide_provider.dart';
@@ -632,6 +633,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         subtitle: 'Counter, Tables & KDS',
         icon: Icons.point_of_sale_rounded,
         items: [
+          if (access.can('dash.view'))
+            _NavItem(
+              id: 'dashboard',
+              icon: Icons.dashboard_rounded,
+              label: 'Dashboard',
+              screen: DashboardScreen(companyId: user.companyId),
+            ),
           if (access.can('pos.view'))
             _NavItem(
               id: 'pos',

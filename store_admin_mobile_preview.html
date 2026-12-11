@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CafePOS — Store &amp; Admin Module · Mobile UI Preview (390×844)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F4F0;
+    --surface: #FFFFFF;
+    --subtle: #F3EFEA;
+    --border: #E5E0D8;
+    --input-border: #D9D2C7;
+    --ink: #1C1917;
+    --muted: #6E675F;
+    --primary: #EA580C;
+    --primary-bright: #F97316;
+    --primary-soft: #FFF2EB;
+    --success: #16A34A;
+    --success-soft: #ECFDF3;
+    --warning: #D97706;
+    --warning-soft: #FEF3C7;
+    --danger: #DC2626;
+    --danger-soft: #FEF2F2;
+    --info: #2563EB;
+    --info-soft: #EFF6FF;
+    --dark-pill: #1C1C1E;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #141210;
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 24px 20px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .top-meta {
+    width: 100%;
+    max-width: 1180px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    color: #F5F2ED;
+  }
+  .top-meta h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px;
+    letter-spacing: -0.3px;
+  }
+  .top-meta p {
+    font-size: 13px;
+    color: #A8A29E;
+    margin-top: 2px;
+  }
+  .module-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .module-pill {
+    border: 1px solid #3A3530;
+    background: #231F1C;
+    color: #E7E5E4;
+    padding: 8px 13px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .module-pill:hover { border-color: #78716C; }
+  .module-pill.active {
+    background: var(--primary-bright);
+    border-color: var(--primary-bright);
+    color: #FFFFFF;
+  }
+
+  .stage {
+    width: 100%;
+    max-width: 1180px;
+    display: grid;
+    grid-template-columns: 406px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  /* Phone Shell */
+  .phone {
+    width: 406px;
+    padding: 8px;
+    border-radius: 42px;
+    background: linear-gradient(145deg, #2D2926, #191715);
+    box-shadow: 0 28px 70px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  .screen {
+    width: 390px;
+    height: 844px;
+    background: var(--bg);
+    border-radius: 34px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .status-bar {
+    height: 28px;
+    padding: 8px 18px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .viewport {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .viewport::-webkit-scrollbar { width: 4px; }
+  .viewport::-webkit-scrollbar-thumb { background: #D6CFC7; border-radius: 4px; }
+
+  /* Compact Admin Header */
+  .adm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+  }
+  .adm-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .hamburger {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+    flex-shrink: 0;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .adm-title-wrap { min-width: 0; }
+  .adm-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .adm-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .btn {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--input-border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn.primary {
+    background: var(--primary-bright);
+    border-color: var(--primary-bright);
+    color: #fff;
+  }
+  .btn.danger {
+    color: var(--danger);
+    border-color: #FECACA;
+    background: var(--danger-soft);
+  }
+  .btn.dark {
+    background: var(--dark-pill);
+    border-color: var(--dark-pill);
+    color: #fff;
+  }
+  .btn.soft {
+    background: var(--primary-soft);
+    border-color: #FED7AA;
+    color: var(--primary);
+  }
+  .btn.icon-only { width: 32px; padding: 0; justify-content: center; }
+
+  .action-scroll {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .action-scroll::-webkit-scrollbar { display: none; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 13px;
+  }
+  .card-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .card-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    line-height: 1.4;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill.green { background: var(--success-soft); color: var(--success); }
+  .pill.orange { background: var(--primary-soft); color: var(--primary); }
+  .pill.amber { background: var(--warning-soft); color: var(--warning); }
+  .pill.red { background: var(--danger-soft); color: var(--danger); }
+  .pill.blue { background: var(--info-soft); color: var(--info); }
+  .pill.gray { background: var(--subtle); color: var(--muted); }
+
+  /* Tabs / Segmented Bars */
+  .seg-bar {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow-x: auto;
+  }
+  .seg-bar::-webkit-scrollbar { display: none; }
+  .seg-tab {
+    padding: 7px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .seg-tab.active {
+    background: var(--primary-bright);
+    color: #fff;
+  }
+
+  .underline-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .underline-tab {
+    padding: 9px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .underline-tab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+
+  /* Collapsible Bar */
+  .collapse-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--input-border);
+    background: var(--surface);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--dark-pill);
+    border-color: var(--dark-pill);
+    color: #fff;
+  }
+
+  /* Fields */
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
+  .field-full { grid-column: 1 / -1; }
+  .field label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .input-box {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--input-border);
+    background: var(--subtle);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--surface);
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Sticky Save Bar */
+  .save-bar {
+    padding: 10px 14px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .save-dot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--warning);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  /* Horizontal KPI Deck */
+  .kpi-deck {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scroll-snap-type: x mandatory;
+  }
+  .kpi-deck::-webkit-scrollbar { display: none; }
+  .kpi-card {
+    min-width: 175px;
+    flex-shrink: 0;
+    scroll-snap-align: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 11px 12px;
+  }
+  .kpi-lbl { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .kpi-val { font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 700; margin: 3px 0; }
+  .kpi-foot { font-size: 10.5px; color: var(--muted); }
+
+  /* Rows */
+  .row-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--subtle);
+  }
+  .row-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 800;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  /* Role Permission Segmented */
+  .perm-seg {
+    display: inline-flex;
+    background: var(--subtle);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .perm-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .perm-btn.allow { background: var(--success); color: #fff; }
+  .perm-btn.ask { background: var(--warning); color: #fff; }
+  .perm-btn.deny { background: #3F3A36; color: #fff; }
+
+  /* Toggle switch */
+  .toggle {
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--success);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    top: 2px; right: 2px;
+  }
+  .toggle.off { background: #D6D3CE; }
+  .toggle.off::after { right: auto; left: 2px; }
+
+  /* Modal sheet inside phone */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(28, 25, 23, 0.52);
+    display: none;
+    align-items: flex-end;
+    z-index: 20;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 22px 22px 0 0;
+    padding: 16px 16px 22px;
+    max-height: 78%;
+    overflow-y: auto;
+  }
+
+  /* Spec Notes Panel */
+  .notes {
+    background: #1F1C19;
+    border: 1px solid #332E29;
+    border-radius: 20px;
+    padding: 22px;
+    color: #E7E5E4;
+  }
+  .notes h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 17px;
+    color: #fff;
+    margin-bottom: 10px;
+  }
+  .spec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .spec-card {
+    background: #282420;
+    border: 1px solid #3B352F;
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .spec-card h3 {
+    font-size: 13px;
+    color: #FDBA74;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .spec-card p, .spec-card li {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #D6D3D1;
+  }
+  .spec-card ul { padding-left: 16px; margin-top: 4px; }
+  .badge-preserved {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.2);
+    color: #86EFAC;
+    border: 1px solid rgba(22, 163, 74, 0.35);
+  }
+  .banner {
+    padding: 9px 11px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .banner.orange { background: var(--primary-soft); color: #9A3412; border: 1px solid #FED7AA; }
+  .banner.red { background: var(--danger-soft); color: #991B1B; border: 1px solid #FECACA; }
+  .banner.amber { background: var(--warning-soft); color: #92400E; border: 1px solid #FDE68A; }
+
+  .accordion-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 11px 13px;
+  }
+  .accordion-body {
+    padding: 0 13px 13px;
+    border-top: 1px solid var(--subtle);
+  }
+</style>
+</head>
+<body>
+
+<div class="top-meta">
+  <div>
+    <h1>Store &amp; Admin Module — Mobile UI Preview (390×844)</h1>
+    <p>All 7 submodules · Desktop (≥ 600px / ≥ 760px) untouched · 100% of Desktop actions, filters &amp; previews preserved</p>
+  </div>
+  <div class="module-pills" id="navPills">
+    <button class="module-pill active" data-mod="company">1. Company Master</button>
+    <button class="module-pill" data-mod="tables">2. Table Master</button>
+    <button class="module-pill" data-mod="printing">3. Printing &amp; Routing</button>
+    <button class="module-pill" data-mod="users">4. User Master</button>
+    <button class="module-pill" data-mod="roles">5. Roles &amp; Access</button>
+    <button class="module-pill" data-mod="settings">6. Settings</button>
+    <button class="module-pill" data-mod="sync">7. Sync &amp; Offline</button>
+  </div>
+</div>
+
+<div class="stage">
+  <!-- Interactive Mobile Device -->
+  <div class="phone">
+    <div class="screen">
+      <div class="status-bar">
+        <span>9:41</span>
+        <span>Store &amp; Admin · 390×844</span>
+        <span>100%</span>
+      </div>
+
+      <div class="viewport" id="phoneViewport"></div>
+      <div id="stickyFooter"></div>
+
+      <!-- Simulated Bottom Sheet -->
+      <div class="sheet-backdrop" id="sheetBackdrop" onclick="closeSheet()">
+        <div class="sheet" onclick="event.stopPropagation()" id="sheetContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Design Breakdown -->
+  <div class="notes" id="specPanel"></div>
+</div>
+
+<script>
+const state = {
+  activeMod: 'company',
+  companySection: 'business',
+  tablesFilterOpen: false,
+  tablesSection: 'All',
+  printingTab: 'printers',
+  usersFilterOpen: false,
+  usersRole: 'All',
+  rolesTab: 'roles',
+  rolesRole: 'Cashier',
+  rolesScreen: 'POS Terminal',
+  rolesSearchOpen: false,
+  settingsTab: 'numbering',
+  settingsSection: 'tax',
+  syncFilter: 'All',
+};
+
+function render() {
+  document.querySelectorAll('.module-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.mod === state.activeMod);
+  });
+  const vp = document.getElementById('phoneViewport');
+  const footer = document.getElementById('stickyFooter');
+  footer.innerHTML = '';
+
+  switch (state.activeMod) {
+    case 'company': renderCompany(vp, footer); break;
+    case 'tables': renderTables(vp, footer); break;
+    case 'printing': renderPrinting(vp, footer); break;
+    case 'users': renderUsers(vp, footer); break;
+    case 'roles': renderRoles(vp, footer); break;
+    case 'settings': renderSettings(vp, footer); break;
+    case 'sync': renderSync(vp, footer); break;
+  }
+  renderSpecNotes();
+}
+
+function setMod(m) { state.activeMod = m; render(); }
+document.getElementById('navPills').addEventListener('click', e => {
+  const b = e.target.closest('.module-pill');
+  if (b) setMod(b.dataset.mod);
+});
+
+function closeSheet() {
+  document.getElementById('sheetBackdrop').classList.remove('open');
+}
+function openSheet(html) {
+  document.getElementById('sheetContent').innerHTML = html;
+  document.getElementById('sheetBackdrop').classList.add('open');
+}
+
+/* ─────────────────────────── 1. COMPANY MASTER ─────────────────────────── */
+function renderCompany(vp, footer) {
+  const secs = [
+    ['business', 'Business Identity'],
+    ['address', 'Contact & Address'],
+    ['tax', 'Tax & Legal'],
+    ['bank', 'Bank & UPI']
+  ];
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap">
+          <div class="adm-title">Company Master</div>
+        </div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn" onclick="openBillPreviewSheet()">
+          <span style="width:7px;height:7px;border-radius:50%;background:#16A34A;display:inline-block;"></span>
+          🧾 Bill Preview
+        </button>
+      </div>
+    </div>
+
+    <div class="seg-bar">
+      ${secs.map(([id, label]) => `
+        <button class="seg-tab ${state.companySection === id ? 'active' : ''}" onclick="state.companySection='${id}';render();">${label}</button>
+      `).join('')}
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="card-title">${secs.find(s => s[0] === state.companySection)[1]}</div>
+          <div class="card-sub">Printed directly on customer receipts &amp; GST reports</div>
+        </div>
+        <span class="pill green">● Live Preview</span>
+      </div>
+      <div class="field-grid">
+        ${state.companySection === 'business' ? `
+          <div class="field field-full"><label>Restaurant Name *</label><div class="input-box">Brews &amp; Bites Roastery</div></div>
+          <div class="field field-full"><label>Tagline / Header Note</label><div class="input-box">Specialty Coffee &amp; Kitchen</div></div>
+          <div class="field"><label>Currency</label><div class="input-box">INR (₹)</div></div>
+          <div class="field"><label>Logo</label><div class="input-box">Upload / Remove</div></div>
+        ` : state.companySection === 'address' ? `
+          <div class="field field-full"><label>Street Address</label><div class="input-box">14, 12th Main Road, Indiranagar</div></div>
+          <div class="field"><label>City</label><div class="input-box">Bengaluru</div></div>
+          <div class="field"><label>State</label><div class="input-box">Karnataka (29)</div></div>
+          <div class="field"><label>Phone</label><div class="input-box">+91 98450 11223</div></div>
+          <div class="field"><label>Email</label><div class="input-box">hello@brewsbites.in</div></div>
+        ` : state.companySection === 'tax' ? `
+          <div class="field field-full"><label>GSTIN</label><div class="input-box">29AABCB1234F1Z8</div></div>
+          <div class="field field-full"><label>FSSAI License</label><div class="input-box">11224334000912</div></div>
+          <div class="field field-full"><label>Receipt Footer</label><div class="input-box">Thank you! Visit again.</div></div>
+        ` : `
+          <div class="field field-full"><label>Merchant UPI ID</label><div class="input-box">brewsbites@hdfcbank</div></div>
+          <div class="field"><label>Account Name</label><div class="input-box">Brews &amp; Bites</div></div>
+          <div class="field"><label>IFSC Code</label><div class="input-box">HDFC0001204</div></div>
+        `}
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <div style="font-size:12.5px;font-weight:700;">Other Sections Still 1 Tap Away</div>
+        <div style="font-size:11px;color:var(--muted);">No 4-card vertical scrolling marathon</div>
+      </div>
+      <button class="btn soft" onclick="openBillPreviewSheet()">Preview Slip →</button>
+    </div>
+  `;
+
+  footer.innerHTML = `
+    <div class="save-bar">
+      <div class="save-dot"><span class="dot"></span> Unsaved changes</div>
+      <div style="display:flex;gap:7px;">
+        <button class="btn">Discard</button>
+        <button class="btn primary">Save changes</button>
+      </div>
+    </div>
+  `;
+}
+
+function openBillPreviewSheet() {
+  openSheet(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="card-title">Live Receipt Preview</div>
+      <button class="btn" onclick="closeSheet()">Close</button>
+    </div>
+    <div style="background:#FAF8F5;border:1px dashed var(--input-border);border-radius:12px;padding:16px;font-family:monospace;font-size:12px;line-height:1.55;text-align:center;">
+      <strong style="font-size:14px;">BREWS &amp; BITES ROASTERY</strong><br/>
+      Specialty Coffee &amp; Kitchen<br/>
+      14, 12th Main Road, Bengaluru<br/>
+      GSTIN: 29AABCB1234F1Z8<br/>
+      --------------------------------<br/>
+      Bill #BILL-1042 &nbsp;&nbsp; T3 · Dine-In<br/>
+      2× Iced Pour Over &nbsp;&nbsp;&nbsp;&nbsp; ₹420.00<br/>
+      1× Avocado Toast &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ₹290.00<br/>
+      --------------------------------<br/>
+      <strong>TOTAL: ₹745.50</strong>
+    </div>
+  `);
+}
+
+/* ─────────────────────────── 2. TABLE MASTER ─────────────────────────── */
+function renderTables(vp, footer) {
+  const sections = [
+    ['All', 12],
+    ['AC Hall', 6],
+    ['Garden', 4],
+    ['Parcel', 2],
+  ];
+  const visibleGroups = [
+    { name: 'AC Hall', seats: 24, tables: [['#1', 'T1', 4, 'Arjun R.', true], ['#2', 'T2', 4, 'Meera K.', true], ['#3', 'T3', 6, 'Unassigned', true]] },
+    { name: 'Garden', seats: 16, tables: [['#1', 'G1', 4, 'Kiran P.', true], ['#2', 'G2', 4, 'Unassigned', false]] },
+  ].filter(g => state.tablesSection === 'All' || g.name === state.tablesSection);
+
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap"><div class="adm-title">Table Master</div></div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn icon-only" title="Refresh">↻</button>
+        <button class="btn primary">+ Add table</button>
+      </div>
+    </div>
+
+    <!-- All 3 Desktop header actions preserved cleanly above the fold -->
+    <div class="action-scroll">
+      <button class="btn soft" onclick="openWaiterAllocSheet()">🪪 Allocate waiters</button>
+      <button class="btn">↻ Refresh</button>
+      <button class="btn primary">+ Add table</button>
+    </div>
+
+    <!-- Collapsible Section Filter & Drag Hint (saves ~175px vertically) -->
+    <div class="card" style="padding:10px 12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="state.tablesFilterOpen=!state.tablesFilterOpen;render();">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:12px;font-weight:700;">Sections · ${state.tablesSection}</span>
+          <span class="pill orange">Drag to reorder ℹ</span>
+        </div>
+        <span style="font-size:12px;color:var(--muted);">${state.tablesFilterOpen ? 'Hide ▲' : 'Filter ▼'}</span>
+      </div>
+      ${state.tablesFilterOpen ? `
+        <div class="banner orange" style="margin-top:9px;">
+          <span>⠿</span>
+          <span>Drag any table handle inside its section — #1, #2, #3… orders update automatically.</span>
+        </div>
+        <div class="chip-row">
+          ${sections.map(([s, c]) => `
+            <button class="chip ${state.tablesSection === s ? 'active' : ''}" onclick="state.tablesSection='${s}';render();">${s} · ${c}</button>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+
+    ${visibleGroups.map(g => `
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div>
+            <div class="card-title">${g.name}</div>
+            <div class="card-sub">${g.tables.length} tables · ${g.seats} seats total</div>
+          </div>
+          <button class="btn" style="height:28px;font-size:11px;">+ Add in ${g.name}</button>
+        </div>
+        ${g.tables.map(([ord, code, seats, waiter, active]) => `
+          <div class="row-item">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <span style="color:var(--muted);cursor:grab;font-size:14px;">⋮⋮</span>
+              <div class="avatar">${code}</div>
+              <div>
+                <div style="font-size:13px;font-weight:700;">${code} <span class="pill gray" style="margin-left:4px;">${ord}</span></div>
+                <div style="font-size:11px;color:var(--muted);">${seats} seats · ${waiter}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="toggle ${active ? '' : 'off'}"></div>
+              <button class="btn icon-only" style="height:28px;width:28px;">⋮</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `).join('')}
+  `;
+}
+
+function openWaiterAllocSheet() {
+  openSheet(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title">Allocate Waiters to Tables</div>
+      <button class="btn" onclick="closeSheet()">Done</button>
+    </div>
+    <p class="card-sub" style="margin-bottom:12px;">Assign default waiters across AC Hall &amp; Garden tables.</p>
+    <div class="row-item"><strong>T1 · AC Hall</strong><span class="pill orange">Arjun R. ▾</span></div>
+    <div class="row-item"><strong>T2 · AC Hall</strong><span class="pill orange">Meera K. ▾</span></div>
+    <div class="row-item"><strong>T3 · AC Hall</strong><span class="pill gray">Unassigned ▾</span></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button class="btn" onclick="closeSheet()">Cancel</button>
+      <button class="btn primary" onclick="closeSheet()">Save allocations</button>
+    </div>
+  `);
+}
+
+/* ─────────────────────────── 3. PRINTING & ROUTING ─────────────────────────── */
+function renderPrinting(vp, footer) {
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap"><div class="adm-title">Printing</div></div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="underline-tabs">
+      <button class="underline-tab ${state.printingTab === 'printers' ? 'active' : ''}" onclick="state.printingTab='printers';render();">Printers (3)</button>
+      <button class="underline-tab ${state.printingTab === 'routing' ? 'active' : ''}" onclick="state.printingTab='routing';render();">KOT routing</button>
+      <button class="underline-tab ${state.printingTab === 'layout' ? 'active' : ''}" onclick="state.printingTab='layout';render();">Bill &amp; KOT layout</button>
+    </div>
+
+    ${state.printingTab === 'printers' ? `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div>
+            <div class="card-title">Printers</div>
+            <div class="card-sub">Direct thermal printing — no browser dialog</div>
+          </div>
+          <button class="btn primary" onclick="openPrinterEditorSheet()">+ Add printer</button>
+        </div>
+        ${[
+          ['Cashier Counter 80mm', 'LAN · 192.168.1.40:9100', 'Bills + Summary', 'Online'],
+          ['Main Kitchen KOT', 'LAN · 192.168.1.41:9100', 'Food & Hot', 'Online'],
+          ['Barista Espresso', 'Bluetooth · BT-58MM', 'Beverages', 'Idle'],
+        ].map(([name, addr, role, status]) => `
+          <div class="row-item" style="cursor:pointer;" onclick="openPrinterEditorSheet()">
+            <div>
+              <div style="font-size:13px;font-weight:700;">${name}</div>
+              <div style="font-size:11px;color:var(--muted);">${addr} · ${role}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="pill ${status === 'Online' ? 'green' : 'gray'}">${status}</span>
+              <span style="color:var(--muted);">›</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : state.printingTab === 'routing' ? `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <div class="card-title">Category KOT Routing</div>
+            <div class="card-sub">Where each item category prints</div>
+          </div>
+          <button class="btn primary">Save routing</button>
+        </div>
+        <div class="row-item"><strong>Beverages &amp; Coffee</strong><span class="pill orange">Barista Espresso ▾</span></div>
+        <div class="row-item"><strong>Main Kitchen / Meals</strong><span class="pill blue">Main Kitchen KOT ▾</span></div>
+        <div class="row-item"><strong>Bakery &amp; Desserts</strong><span class="pill green">Cashier Counter 80mm ▾</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Try It — Route Tester</div>
+        <div class="card-sub">Pick an item to see which printer receives its KOT</div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <div class="input-box" style="flex:1;">Filter Coffee →</div>
+          <span class="pill green">Prints on Barista Espresso</span>
+        </div>
+      </div>
+    ` : `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <div class="card-title">Bill &amp; KOT Layout</div>
+            <div class="card-sub">Paper size, copies &amp; fields</div>
+          </div>
+          <button class="btn primary">Save layout</button>
+        </div>
+        <div class="row-item"><div><strong>Print Waiter Name on KOT</strong><div style="font-size:11px;color:var(--muted);">Shown at top of kitchen slip</div></div><div class="toggle"></div></div>
+        <div class="row-item"><div><strong>Show GST Tax Breakdown</strong><div style="font-size:11px;color:var(--muted);">CGST + SGST lines on bills</div></div><div class="toggle"></div></div>
+        <div class="field-grid">
+          <div class="field"><label>Bill Copies</label><div class="input-box">1 copy</div></div>
+          <div class="field"><label>KOT Copies</label><div class="input-box">1 copy</div></div>
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function openPrinterEditorSheet() {
+  openSheet(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title">Edit Printer</div>
+      <button class="btn" onclick="closeSheet()">Close</button>
+    </div>
+    <div class="field-grid">
+      <div class="field field-full"><label>Printer Name</label><div class="input-box">Main Kitchen KOT</div></div>
+      <div class="field"><label>Connection</label><div class="input-box">LAN / TCP</div></div>
+      <div class="field"><label>Paper Width</label><div class="input-box">80mm Thermal</div></div>
+      <div class="field"><label>IP Address</label><div class="input-box">192.168.1.41</div></div>
+      <div class="field"><label>Port</label><div class="input-box">9100</div></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-top:16px;">
+      <button class="btn danger" onclick="closeSheet()">Remove</button>
+      <button class="btn" onclick="closeSheet()">Close</button>
+      <button class="btn soft" onclick="closeSheet()">🧪 Save &amp; test print</button>
+      <button class="btn primary" onclick="closeSheet()">Save</button>
+    </div>
+  `);
+}
+
+/* ─────────────────────────── 4. USER MASTER ─────────────────────────── */
+function renderUsers(vp) {
+  const roles = ['All', 'Admin', 'Manager', 'Cashier', 'Waiter', 'Kitchen'];
+  const staff = [
+    ['AM', 'Ananya Menon', 'Admin', 'Owner · Full Access', true],
+    ['RK', 'Rohan Kapoor', 'Cashier', 'PIN 4482 · 2 overrides', true],
+    ['MK', 'Meera Krishnan', 'Waiter', 'AC Hall · PIN 1190', true],
+    ['SP', 'Suresh Patra', 'Kitchen', 'KDS Only · Inactive', false],
+  ].filter(u => state.usersRole === 'All' || u[2] === state.usersRole);
+
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap"><div class="adm-title">User Master</div></div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn icon-only">↻</button>
+        <button class="btn primary">+ New user</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="state.usersFilterOpen=!state.usersFilterOpen;render();">
+        <span style="font-size:12px;font-weight:700;">Role filter · ${state.usersRole} (${staff.length})</span>
+        <span style="font-size:12px;color:var(--muted);">${state.usersFilterOpen ? 'Hide ▲' : 'Roles ▼'}</span>
+      </div>
+      ${state.usersFilterOpen ? `
+        <div class="chip-row">
+          ${roles.map(r => `
+            <button class="chip ${state.usersRole === r ? 'active' : ''}" onclick="state.usersRole='${r}';render();">${r}</button>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+
+    ${staff.map(([init, name, role, meta, active]) => `
+      <div class="card" style="padding:12px;opacity:${active ? 1 : 0.65};">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div class="avatar">${init}</div>
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <strong style="font-size:13.5px;">${name}</strong>
+                <span class="pill orange">${role}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${meta}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="pill ${active ? 'green' : 'gray'}">${active ? 'Active' : 'Off'}</span>
+            <button class="btn icon-only" style="height:28px;width:28px;">⋮</button>
+          </div>
+        </div>
+      </div>
+    `).join('')}
+  `;
+}
+
+/* ─────────────────────────── 5. ROLES & ACCESS ─────────────────────────── */
+function renderRoles(vp) {
+  const tabs = [
+    ['roles', 'Roles'],
+    ['users', 'Staff Access'],
+    ['sees', 'What they see'],
+    ['matrix', 'Compare Matrix'],
+  ];
+  const screens = ['POS Terminal', 'Tables & KOT', 'Bills & History', 'Cash Register', 'Sales Reports', 'Stock & Inventory'];
+  const actions = [
+    ['View POS screen', 'allow', false],
+    ['Apply order discount', 'ask', true],
+    ['Void / Cancel KOT item', 'ask', true],
+    ['Re-print settled bill', 'allow', false],
+    ['Edit tax rate at counter', 'deny', false],
+  ];
+
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap"><div class="adm-title">Roles &amp; Access</div></div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn icon-only" onclick="state.rolesSearchOpen=!state.rolesSearchOpen;render();">🔍</button>
+        <button class="btn">Discard</button>
+        <button class="btn primary">Save</button>
+      </div>
+    </div>
+
+    ${state.rolesSearchOpen ? `
+      <div class="search-box">
+        <span>🔍</span>
+        <span>Filter actions or staff...</span>
+      </div>
+    ` : ''}
+
+    <!-- Executive Workspace Tab Strip (matches Desktop cockpit) -->
+    <div class="seg-bar">
+      ${tabs.map(([id, label]) => `
+        <button class="seg-tab ${state.rolesTab === id ? 'active' : ''}" onclick="state.rolesTab='${id}';render();">${label}</button>
+      `).join('')}
+    </div>
+
+    ${state.rolesTab === 'roles' ? `
+      <div class="card" style="padding:10px 12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <button class="btn" style="flex:1;justify-content:space-between;" onclick="openRolePickerSheet()">
+            <span>Role: <strong>${state.rolesRole}</strong></span>
+            <span>▾</span>
+          </button>
+          <button class="btn soft">+ New role</button>
+        </div>
+        <!-- Quick 14-Screen Horizontal Selector -->
+        <div class="action-scroll" style="margin-top:9px;">
+          ${screens.map(s => `
+            <button class="chip ${state.rolesScreen === s ? 'active' : ''}" style="white-space:nowrap;" onclick="state.rolesScreen='${s}';render();">${s}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <div class="card-title">${state.rolesScreen}</div>
+          <span class="pill green">3 Allow · 2 PIN</span>
+        </div>
+        ${actions.map(([lbl, cur, canAsk]) => `
+          <div class="row-item">
+            <div style="font-size:12.5px;font-weight:600;flex:1;">${lbl}</div>
+            <div class="perm-seg">
+              <button class="perm-btn ${cur === 'allow' ? 'allow' : ''}">Allow</button>
+              ${canAsk ? `<button class="perm-btn ${cur === 'ask' ? 'ask' : ''}">PIN</button>` : ''}
+              <button class="perm-btn ${cur === 'deny' ? 'deny' : ''}">Deny</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : state.rolesTab === 'users' ? `
+      <div class="card" style="padding:11px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="card-title">Rohan Kapoor · Cashier</div>
+            <div class="card-sub">2 user overrides vs role defaults</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" style="height:28px;font-size:11px;">Overrides only</button>
+            <button class="btn danger" style="height:28px;font-size:11px;">Reset</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-item"><div><strong>Discount above 10%</strong><div style="font-size:11px;color:var(--primary);">User Override</div></div><div class="perm-seg"><button class="perm-btn allow">Allow</button><button class="perm-btn">PIN</button><button class="perm-btn">Deny</button></div></div>
+        <div class="row-item"><div><strong>Refund settled bill</strong><div style="font-size:11px;color:var(--muted);">Inherited from Cashier</div></div><div class="perm-seg"><button class="perm-btn">Allow</button><button class="perm-btn ask">PIN</button><button class="perm-btn">Deny</button></div></div>
+      </div>
+    ` : state.rolesTab === 'sees' ? `
+      <div class="card">
+        <div class="card-title">Live Navigation Preview — Rohan Kapoor</div>
+        <div class="card-sub">Screens visible in sidebar for this user</div>
+        <div class="chip-row">
+          <span class="pill green">✓ POS Terminal</span>
+          <span class="pill green">✓ Tables &amp; KOT</span>
+          <span class="pill green">✓ Bills &amp; History</span>
+          <span class="pill amber">🔑 Cash Register (PIN)</span>
+          <span class="pill red">✕ Sales Reports</span>
+          <span class="pill red">✕ Settings</span>
+        </div>
+      </div>
+    ` : `
+      <div class="card" style="overflow-x:auto;">
+        <div class="card-title" style="margin-bottom:8px;">Role Comparison Matrix</div>
+        <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+          <thead>
+            <tr style="text-align:left;border-bottom:1px solid var(--border);color:var(--muted);">
+              <th style="padding:6px 4px;">Action</th><th>Admin</th><th>Cashier</th><th>Waiter</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid var(--subtle);"><td style="padding:7px 4px;font-weight:600;">Void KOT</td><td>Allow</td><td><span class="pill amber">PIN</span></td><td>Deny</td></tr>
+            <tr style="border-bottom:1px solid var(--subtle);"><td style="padding:7px 4px;font-weight:600;">Discount</td><td>Allow</td><td><span class="pill amber">PIN</span></td><td>Deny</td></tr>
+            <tr><td style="padding:7px 4px;font-weight:600;">Take Order</td><td>Allow</td><td>Allow</td><td>Allow</td></tr>
+          </tbody>
+        </table>
+      </div>
+    `}
+  `;
+}
+
+function openRolePickerSheet() {
+  openSheet(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title">Choose Role</div>
+      <button class="btn" onclick="closeSheet()">Close</button>
+    </div>
+    ${['Admin (Full)', 'Manager', 'Cashier', 'Waiter', 'Kitchen Staff'].map(r => `
+      <div class="row-item" style="cursor:pointer;" onclick="state.rolesRole='${r.split(' ')[0]}';closeSheet();render();">
+        <strong>${r}</strong>
+        <span class="pill ${r.startsWith(state.rolesRole) ? 'orange' : 'gray'}">${r.startsWith(state.rolesRole) ? 'Selected' : 'Select'}</span>
+      </div>
+    `).join('')}
+  `);
+}
+
+/* ─────────────────────────── 6. SETTINGS ─────────────────────────── */
+function renderSettings(vp, footer) {
+  const secList = [
+    ['tax', 'Tax & Legal'],
+    ['charges', 'Service & Packing'],
+    ['ordering', 'Ordering & KOT'],
+    ['payments', 'Payments & UPI'],
+    ['server', 'Local Server & DB'],
+  ];
+
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap"><div class="adm-title">Settings</div></div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="underline-tabs">
+      <button class="underline-tab ${state.settingsTab === 'numbering' ? 'active' : ''}" onclick="state.settingsTab='numbering';render();">Bill &amp; KOT numbers</button>
+      <button class="underline-tab ${state.settingsTab === 'other' ? 'active' : ''}" onclick="state.settingsTab='other';render();">Tax &amp; other settings <span class="pill orange" style="margin-left:3px;">1</span></button>
+      <button class="underline-tab ${state.settingsTab === 'devices' ? 'active' : ''}" onclick="state.settingsTab='devices';render();">Devices</button>
+    </div>
+
+    ${state.settingsTab === 'numbering' ? `
+      <div class="kpi-deck">
+        <div class="kpi-card">
+          <div class="kpi-lbl">DINE-IN BILL SAMPLE</div>
+          <div class="kpi-val" style="font-size:18px;color:var(--primary);">POS01-BILL-1042</div>
+          <div class="kpi-foot">Resets yearly · Apr 1</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-lbl">TAKEAWAY SAMPLE</div>
+          <div class="kpi-val" style="font-size:18px;">POS01-TKW-019</div>
+          <div class="kpi-foot">Resets daily</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-lbl">KOT SAMPLE</div>
+          <div class="kpi-val" style="font-size:18px;">KOT-088</div>
+          <div class="kpi-foot">Resets daily</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Prefixes &amp; Device Code</div>
+        <div class="field-grid">
+          <div class="field"><label>Bill Prefix</label><div class="input-box">BILL</div></div>
+          <div class="field"><label>Takeaway Prefix</label><div class="input-box">TKW</div></div>
+          <div class="field"><label>KOT Prefix</label><div class="input-box">KOT</div></div>
+          <div class="field"><label>Device Code</label><div class="input-box">POS01</div></div>
+        </div>
+      </div>
+    ` : state.settingsTab === 'other' ? `
+      <div class="seg-bar">
+        ${secList.map(([id, lbl]) => `
+          <button class="seg-tab ${state.settingsSection === id ? 'active' : ''}" onclick="state.settingsSection='${id}';render();">${lbl}</button>
+        `).join('')}
+      </div>
+      <div class="card">
+        <div class="card-title">${secList.find(s => s[0] === state.settingsSection)[1]}</div>
+        <div class="card-sub">Section switcher prevents endless vertical form scrolling</div>
+        ${state.settingsSection === 'server' ? `
+          <div class="banner amber" style="margin-top:10px;">
+            <span>⚠</span>
+            <span>Local DB schema update available for syncing offline orders cleanly.</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+            <button class="btn">Check local schema</button>
+            <button class="btn primary">Update local schema</button>
+            <button class="btn soft">Change server URL</button>
+          </div>
+        ` : `
+          <div class="field-grid">
+            <div class="field"><label>Default GST %</label><div class="input-box">5% (2.5 + 2.5)</div></div>
+            <div class="field"><label>Service Charge %</label><div class="input-box">0%</div></div>
+            <div class="field"><label>Max Cashier Disc %</label><div class="input-box">10%</div></div>
+            <div class="field"><label>KOT Late Warn</label><div class="input-box">15 mins</div></div>
+          </div>
+        `}
+      </div>
+    ` : `
+      <div class="card">
+        <div class="card-title">Connected Devices (Local Server)</div>
+        <div class="row-item"><div><strong>POS01 · Billing Counter</strong><div style="font-size:11px;color:var(--muted);">Main Server · 192.168.1.10</div></div><span class="pill green">Online</span></div>
+        <div class="row-item"><div><strong>CAP02 · Captain Tablet</strong><div style="font-size:11px;color:var(--muted);">Last seen 18s ago</div></div><span class="pill green">Synced</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+          <button class="btn">📡 Check server connection</button>
+          <button class="btn primary" onclick="setMod('sync')">⇄ Open Sync &amp; Offline</button>
+        </div>
+      </div>
+    `}
+  `;
+
+  footer.innerHTML = `
+    <div class="save-bar">
+      <div class="save-dot"><span class="dot"></span> 2 unsaved settings</div>
+      <div style="display:flex;gap:7px;">
+        <button class="btn">Discard</button>
+        <button class="btn primary">Save changes</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ─────────────────────────── 7. SYNC & OFFLINE ─────────────────────────── */
+function renderSync(vp) {
+  const filters = ['All', 'Waiting (3)', 'Failed (1)'];
+  vp.innerHTML = `
+    <div class="adm-header">
+      <div class="adm-left">
+        <button class="hamburger">☰</button>
+        <div class="adm-title-wrap">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="adm-title">Sync &amp; Offline</span>
+            <span class="pill green">● Online</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All 3 Desktop Header Buttons Preserved in 1 Horizontal Command Bar -->
+    <div class="action-scroll">
+      <button class="btn">↻ Refresh</button>
+      <button class="btn danger">↺ Retry failed (1)</button>
+      <button class="btn primary">⇄ Sync now</button>
+    </div>
+
+    <!-- Horizontal Swipeable 4-Card KPI Strip (replaces 4 stacked tall boxes) -->
+    <div class="kpi-deck">
+      <div class="kpi-card">
+        <div class="kpi-lbl">PENDING OUTBOX</div>
+        <div class="kpi-val">3</div>
+        <div class="kpi-foot">Waiting to upload</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl">FAILED ITEMS</div>
+        <div class="kpi-val" style="color:var(--danger);">1</div>
+        <div class="kpi-foot">Needs retry</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl">SYNCED TODAY</div>
+        <div class="kpi-val" style="color:var(--success);">148</div>
+        <div class="kpi-foot">Bills &amp; KOTs safe</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-lbl">DEVICE CODE</div>
+        <div class="kpi-val">POS01</div>
+        <div class="kpi-foot">2 terminals active</div>
+      </div>
+    </div>
+
+    <!-- Outbox Queue Directly Visible Above the Fold -->
+    <div class="card">
+      <div class="chip-row" style="margin-top:0;">
+        ${filters.map(f => `
+          <button class="chip ${state.syncFilter === f ? 'active' : ''}" onclick="state.syncFilter='${f}';render();">${f}</button>
+        `).join('')}
+      </div>
+      <div class="search-box" style="margin-top:9px;">
+        <span>🔍</span><span>Search KOT, bill, details…</span>
+      </div>
+      <div class="row-item" style="margin-top:6px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <strong>BILL #POS01-1041</strong>
+            <span class="pill red">Failed</span>
+          </div>
+          <div style="font-size:11px;color:var(--danger);margin-top:2px;">Timeout reaching Supabase cloud</div>
+        </div>
+        <button class="btn soft" style="height:28px;">Retry</button>
+      </div>
+      <div class="row-item">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <strong>KOT #088 · Table T2</strong>
+            <span class="pill amber">Waiting</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">Queued 4s ago</div>
+        </div>
+        <span style="font-size:11px;color:var(--muted);">Auto</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Connected Terminals &amp; Safety Rules</div>
+      <div class="row-item"><strong>POS01 (Main)</strong><span class="pill green">Healthy · 2ms</span></div>
+      <div class="row-item"><strong>CAP02 (Tablet)</strong><span class="pill green">Online · 14s ago</span></div>
+    </div>
+  `;
+}
+
+/* ─────────────────────────── SPEC NOTES SIDEBAR ─────────────────────────── */
+function renderSpecNotes() {
+  const specs = {
+    company: {
+      title: '1. Company Master (`company_master_screen.dart`)',
+      kept: ['Bill Preview modal trigger', 'Sticky Discard & Save changes bar', 'All Identity / Address / Tax / Bank fields'],
+      changes: [
+        'Replaces long 4-card vertical form stack on `< 600px` with a 1-row quick section pill switcher (`Business Identity`, `Contact & Address`, `Tax & Legal`, `Bank & UPI`).',
+        'Keeps compact `AdminPageHeader` with live green dot `Bill Preview` button + sticky bottom `AdminSaveBar` (`Discard`, `Save changes`).',
+        'Desktop (`>= 840px`) continues showing all cards on left + sticky live Bill Preview on right.',
+      ],
+    },
+    tables: {
+      title: '2. Table Master (`table_master_screen.dart`)',
+      kept: ['Allocate waiters', 'Refresh', 'Add table', 'Add in section', 'Section Filter chips', 'Drag-to-reorder handles & Active toggle'],
+      changes: [
+        'Compact single-row header + horizontal 3-button command bar (`Allocate waiters`, `Refresh`, `Add table`) preserves every Desktop action.',
+        'Collapses the tall orange drag-hint banner + section filter chips (`All`, `AC Hall`, `Garden`, `Parcel`) into a 1-line expandable bar, saving ~175px so floor tables are visible immediately.',
+      ],
+    },
+    printing: {
+      title: '3. Printing & Routing (`printing_screen.dart` + tabs)',
+      kept: ['Refresh', '3 tabs (Printers, KOT routing, Bill & KOT layout)', 'Add printer', 'Remove / Close / Save & test print / Save', 'Save routing & Try It route tester', 'Save layout'],
+      changes: [
+        'Uses shared compact `< 600px` `AdminPageHeader` so tabs and the printer list / routing rules / layout toggles appear immediately without wasted top whitespace.',
+        'Printer edit modal keeps `Remove`, `Close`, `Save & test print`, and `Save` in a clean bottom sheet / card flow.',
+      ],
+    },
+    users: {
+      title: '4. User Master (`user_master_screen.dart`)',
+      kept: ['Refresh', 'New user', 'All role Filter chips', 'Staff table/cards & PopupMenu actions', 'Full Details & Overrides editor'],
+      changes: [
+        'Compact single-row `AdminPageHeader` keeps both `Refresh` and `New user` buttons.',
+        'Collapses multi-line Role `ChoiceChip`s into a single `Role filter · All ▾` toggle bar so staff cards render right below the header.',
+      ],
+    },
+    roles: {
+      title: '5. Roles & Access (`roles_access_screen.dart`)',
+      kept: ['Filter actions or staff… search', 'Discard & Save', 'All 4 Workspace tabs (Roles, Staff Access, What they see, Compare Matrix)', 'Role picker & New role', 'All 14 screen selectors & Allow/PIN/Deny controls', 'Overrides only / Reset'],
+      changes: [
+        'Upgrades compact mobile mode from plain Material `AppBar` + stacked `Wrap` chips into a crisp command bar keeping `Search`, `Discard`, and `Save`.',
+        'Combines Role selector dropdown sheet + `+ New role` + horizontally scrollable screen chips into a compact 2-line control card.',
+      ],
+    },
+    settings: {
+      title: '6. Settings (`settings_screen.dart`)',
+      kept: ['Refresh', '3 tabs (Bill & KOT numbers, Tax & other settings, Devices)', 'Live samples', 'All tax/charge/ordering/UPI inputs', 'Check/Update local schema', 'Check server & Open Sync', 'Sticky Discard & Save changes'],
+      changes: [
+        'Compact `< 600px` header + swipeable live sample KPI deck on `Bill & KOT numbers` tab.',
+        'Adds a quick horizontal section pill switcher inside `Tax & other settings` (`Tax & Legal`, `Service & Packing`, `Ordering & KOT`, `Payments & UPI`, `Local Server & DB`) so staff jump straight to GST/UPI/Schema without scrolling past unrelated forms.',
+      ],
+    },
+    sync: {
+      title: '7. Sync & Offline (`sync_screen.dart`)',
+      kept: ['SyncStatusPill (Online/Offline)', 'Refresh', 'Retry failed (N)', 'Sync now', 'All 4 KPIs', 'Queue All/Waiting/Failed filters + Search + Retry', 'Connected Terminals & Safety Rules'],
+      changes: [
+        'Compact single-row header with `SyncStatusPill` + 1-line command bar keeping all 3 buttons (`Refresh`, `Retry failed`, `Sync now`).',
+        'Replaces the 4 vertically stacked KPI boxes with a horizontal swipeable KPI deck (`~100px` tall), putting the Outbox Queue and Failed Items above the fold.',
+      ],
+    },
+  };
+  const s = specs[state.activeMod];
+  document.getElementById('specPanel').innerHTML = `
+    <h2>Mobile Architecture &amp; Parity Audit</h2>
+    <p style="font-size:12.5px;color:#A8A29E;">Every Desktop button and capability stays accessible on `< 600px` without altering Desktop layouts.</p>
+    <div class="spec-list">
+      <div class="spec-card">
+        <h3>${s.title} <span class="badge-preserved">100% Desktop Parity</span></h3>
+        <ul>${s.changes.map(c => `<li>${c}</li>`).join('')}</ul>
+      </div>
+      <div class="spec-card">
+        <h3>Preserved Controls in This Submodule</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+          ${s.kept.map(k => `<span class="badge-preserved">✓ ${k}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+render();
+</script>
+</body>
+</html>

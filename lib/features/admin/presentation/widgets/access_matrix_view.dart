@@ -6,8 +6,8 @@ import 'access_editor.dart';
 import 'admin_ui.dart';
 
 enum MatrixGranularity {
-  screens('14 Screens (Zero Scroll)'),
-  actions('All 52 Actions (Audit)');
+  screens('15 Screens (Zero Scroll)'),
+  actions('All 54 Actions (Audit)');
 
   const MatrixGranularity(this.label);
   final String label;

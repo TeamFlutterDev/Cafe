@@ -1,3 +1,4 @@
+import '../../../models/dashboard.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
@@ -732,6 +733,27 @@ class RestBackend implements PosBackend {
       if (startDate != null) 'from': startDate.toUtc().toIso8601String(),
       if (endDate != null) 'to': endDate.toUtc().toIso8601String(),
     }));
+  }
+
+  /// No dashboard endpoint on the server, so it is worked out from the bills of
+  /// the last two business days.
+  @override
+  Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  }) async {
+    const day = Duration(days: 1);
+    final bills = await getBills(companyId, startDate: since.subtract(day));
+    final cutoff = DateTime.now().subtract(day);
+    DateTime at(Map<String, dynamic> b) =>
+        DateTime.tryParse('${b['bill_date']}') ?? DateTime(0);
+    return summaryFromBills(
+      today: [for (final b in bills) if (!at(b).isBefore(since)) b],
+      yesterdayTotal: bills
+          .where((b) => b['status'] == 'paid' && at(b).isBefore(since) && at(b).isBefore(cutoff))
+          .fold(0, (a, b) => a + ((b['total_amount'] as num?)?.toDouble() ?? 0)),
+      recent: bills.take(10).toList(),
+    );
   }
 
   @override

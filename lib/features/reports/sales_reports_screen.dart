@@ -47,6 +47,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
   final Set<String> _hidden = {};
   bool _printing = false;
   bool _exporting = false;
+  bool _mobileFiltersExpanded = false;
 
   ReportRange get _range => reportRange(
     _preset,
@@ -223,14 +224,21 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                       OpeningClosingReportView(companyId: widget.companyId),
                     ] else ...[
                       const SizedBox(height: 14),
-                      _buildFilterCard(
-                        context,
-                        t,
-                        range: range,
-                        sections: sections,
-                        selectedSection: section,
-                        cancelledCount: cancelled,
-                      ),
+                      if (compact) ...[
+                        _buildFilterToggle(t, section),
+                        const SizedBox(height: 8),
+                      ],
+                      if (!compact || _mobileFiltersExpanded)
+                        _buildFilterCard(
+                          context,
+                          t,
+                          range: range,
+                          sections: sections,
+                          selectedSection: section,
+                          cancelledCount: cancelled,
+                        )
+                      else
+                        Text(note, style: t.body(11.5, color: t.muted)),
                       const SizedBox(height: 14),
                       if (billsAsync.isLoading)
                         const Padding(
@@ -471,6 +479,44 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
               label: 'Opening & Closing',
               active: _showRegisterReport,
               onTap: () => setState(() => _showRegisterReport = true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Phones fold the filters away so the report stays above the fold.
+  Widget _buildFilterToggle(BillsTokens t, String? section) {
+    return InkWell(
+      onTap: () =>
+          setState(() => _mobileFiltersExpanded = !_mobileFiltersExpanded),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: t.cardDecoration(radius: 14),
+        child: Row(
+          children: [
+            Icon(Icons.calendar_today_rounded, size: 14, color: t.brand),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                '${_preset.label} · ${section ?? 'All sections'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.body(12.5, weight: FontWeight.w700),
+              ),
+            ),
+            Text(
+              _mobileFiltersExpanded ? 'Hide' : 'Filters',
+              style: t.body(11, weight: FontWeight.w700),
+            ),
+            Icon(
+              _mobileFiltersExpanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              size: 15,
+              color: t.ink,
             ),
           ],
         ),

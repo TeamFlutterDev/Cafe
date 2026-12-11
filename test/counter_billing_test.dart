@@ -220,7 +220,6 @@ void main() {
               onFilter: (_) {},
               selectedId: null,
               onTap: (_) {},
-              isMainSystem: true,
               onJumpToTable: (q) => jumped = q,
             ),
           ),

@@ -1,3 +1,4 @@
+import '../../models/dashboard.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -1939,6 +1940,55 @@ class SupabaseService {
           .eq('id', tableSessionId);
     }
     return bill;
+  }
+
+  static Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  }) async {
+    const day = Duration(days: 1);
+    final today = client
+        .from('bill_master')
+        .select('*, bill_item(item_name_snapshot, qty)')
+        .eq('company_id', companyId)
+        .eq('status', 'paid')
+        .gte('bill_date', since.toUtc().toIso8601String());
+    final yesterday = client
+        .from('bill_master')
+        .select('total_amount')
+        .eq('company_id', companyId)
+        .eq('status', 'paid')
+        .gte('bill_date', since.subtract(day).toUtc().toIso8601String())
+        .lt('bill_date', DateTime.now().subtract(day).toUtc().toIso8601String());
+    final recent = client
+        .from('bill_master')
+        .select(
+          '*, bill_item(item_name_snapshot, qty, gross_amount), '
+          'table_session(table_master(table_number))',
+        )
+        .eq('company_id', companyId)
+        .inFilter('status', ['paid', 'cancelled'])
+        .order('bill_date', ascending: false)
+        .limit(10);
+
+    final results = await Future.wait<dynamic>([today, yesterday, recent]);
+    List<Map<String, dynamic>> rows(int i) =>
+        List<Map<String, dynamic>>.from(results[i] as List);
+    return summaryFromBills(
+      today: rows(0),
+      yesterdayTotal: rows(1).fold(
+        0,
+        (a, b) => a + ((b['total_amount'] as num?)?.toDouble() ?? 0),
+      ),
+      recent: [
+        for (final b in rows(2))
+          {
+            ...b,
+            'table_name':
+                b['table_name'] ?? b['table_session']?['table_master']?['table_number'],
+          },
+      ],
+    );
   }
 
   static Future<List<Map<String, dynamic>>> getBills(

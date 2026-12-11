@@ -51,7 +51,10 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
     for (final r in _savedRoles) r.key: r,
   };
   String _selectedRoleKey = 'admin';
-  AccessScreen _selectedScreen = kAccessScreens[1]; // Tables & KOT
+  static final AccessScreen _defaultScreen = kAccessScreens.firstWhere(
+    (s) => s.name == 'Tables & KOT',
+  );
+  AccessScreen _selectedScreen = _defaultScreen;
   _ScreenFilter _screenFilter = _ScreenFilter.all;
 
   UserProfile? _user;
@@ -59,7 +62,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
   Map<String, AccessLevel> _loadedOverrides = const {};
   String? _userRoleKey;
   Map<String, AccessLevel> _overrides = {};
-  AccessScreen _userScreen = kAccessScreens[1];
+  AccessScreen _userScreen = _defaultScreen;
   bool _userOverridesOnly = false;
   String _staffFilter = 'all';
 
@@ -710,7 +713,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
         ),
         const SizedBox(width: 10),
 
-        // Col 2: All 14 Screens Index (visible at once on 3-pane)
+        // Col 2: All 15 Screens Index (visible at once on 3-pane)
         if (is3Pane) ...[
           SizedBox(
             width: 234,
@@ -930,7 +933,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
           spacing: 4,
           runSpacing: 4,
           children: [
-            _filterChip('All (14)', _ScreenFilter.all, t),
+            _filterChip('All (${kAccessScreens.length})', _ScreenFilter.all, t),
             _filterChip('Billing', _ScreenFilter.billing, t),
             _filterChip('Admin', _ScreenFilter.admin, t),
             _filterChip('Active', _ScreenFilter.active, t),
@@ -1141,7 +1144,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
                     const SizedBox(height: 2),
                     Text(
                       isSearching
-                          ? '${items.length} matching actions across all 14 screens'
+                          ? '${items.length} matching actions across all ${kAccessScreens.length} screens'
                           : '${_selectedScreen.group} module · ${st.allow} Allow · '
                                 '${st.ask} Ask manager · ${st.total - st.active} Blocked',
                       style: GoogleFonts.inter(fontSize: 11.5, color: t.muted),

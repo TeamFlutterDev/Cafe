@@ -44,6 +44,10 @@ class AccessScreen {
 }
 
 const List<AccessScreen> kAccessScreens = [
+  AccessScreen('BILLING', 'Dashboard', [
+    AccessAction('dash.view', 'Open screen'),
+    AccessAction('dash.money', 'See sales, till & payment amounts'),
+  ]),
   AccessScreen('BILLING', 'POS Terminal', [
     AccessAction('pos.view', 'Open screen'),
     AccessAction('pos.bill', 'Create & print bill'),
@@ -233,7 +237,7 @@ final List<AccessRole> kBuiltInRoles = [
     note: 'Runs the floor and the menu',
     baseRole: 'manager',
     levels: _levels(
-      _area(['pos', 'tab', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'itm', 'stk']),
+      _area(['dash', 'pos', 'tab', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'itm', 'stk']),
     ),
   ),
   AccessRole(

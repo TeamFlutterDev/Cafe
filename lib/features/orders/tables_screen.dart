@@ -983,7 +983,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               )
             else
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.isCompactWindow ? 10 : 20,
+                vertical: context.isCompactWindow ? 6 : 12,
+              ),
               decoration: BoxDecoration(
                 color: s.panel,
                 border: Border(bottom: BorderSide(color: s.line)),
@@ -993,6 +996,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   if (!context.isWideWindow)
                     IconButton(
                       icon: const Icon(Icons.menu_rounded),
+                      visualDensity: context.isCompactWindow
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
                       onPressed: () => Scaffold.of(context).openDrawer(),
                     ),
                   const SizedBox(width: 4),
@@ -1003,12 +1009,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   const SizedBox(width: 10),
                   Text(
                     'Tables & KOT',
-                    style: s.head(22),
+                    style: s.head(context.isCompactWindow ? 18 : 22),
                   ),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.refresh_rounded),
                     tooltip: 'Refresh',
+                    visualDensity: context.isCompactWindow
+                        ? VisualDensity.compact
+                        : VisualDensity.standard,
                     onPressed: _refresh,
                   ),
                 ],
@@ -1133,6 +1142,57 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       currentWaiterId: resolved.id,
     );
     final counter = isMainSystem && context.isWideWindow;
+    final isMobileSheet = context.isCompactWindow;
+    final panelBody = counter
+        ? CounterTablePanel(
+            key: ValueKey(table.id),
+            table: table,
+            covers: covers,
+            total: total,
+            loading: _loading,
+            busy: _busy,
+            onClose: _close,
+            onAddItems: (c) => _openOrder(existing: c),
+            onEditSent: (c) => _openOrder(existing: c, editSent: true),
+            onReprintCover: _reprintPaidCover,
+            canEditSent: canEditSent,
+            canReprint: canReprint,
+            onBillCover: _billCover,
+            onNewCover: _openOrder,
+            onBillTable: () => _billTable(open, total),
+            waiterName: resolved.name,
+            waiterColor: resolved.color,
+            canChangeWaiter: canChangeWaiter,
+            onChangeWaiter: changeWaiter,
+            focusTrigger: _panelFocusTrigger,
+          )
+        : TablePanel(
+            key: ValueKey(table.id),
+            table: table,
+            covers: covers,
+            total: total,
+            loading: _loading,
+            busy: _busy,
+            onClose: _close,
+            onAddItems: (c) => _openOrder(existing: c),
+            onEditSent: (c) => _openOrder(existing: c, editSent: true),
+            onReprintCover: _reprintPaidCover,
+            canEditSent: canEditSent,
+            canReprint: canReprint,
+            onBillCover: _billCover,
+            onNewCover: _openOrder,
+            onBillTable: () => _billTable(open, total),
+            showWaiterControls: isMainSystem,
+            waiterName: resolved.name,
+            waiterColor: resolved.color,
+            canChangeWaiter: canChangeWaiter,
+            onChangeWaiter: () => _pickAndAssignWaiter(
+              table,
+              waiters: waiters,
+              currentWaiterId: resolved.id,
+            ),
+          );
+
     return [
       Positioned.fill(
         child: GestureDetector(
@@ -1140,61 +1200,25 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           child: const ColoredBox(color: Colors.black26),
         ),
       ),
-      Positioned(
-        top: 0,
-        bottom: 0,
-        right: 0,
-        width: min(420, MediaQuery.sizeOf(context).width),
-        child: counter
-            ? CounterTablePanel(
-                key: ValueKey(table.id),
-                table: table,
-                covers: covers,
-                total: total,
-                loading: _loading,
-                busy: _busy,
-                onClose: _close,
-                onAddItems: (c) => _openOrder(existing: c),
-                onEditSent: (c) => _openOrder(existing: c, editSent: true),
-                onReprintCover: _reprintPaidCover,
-                canEditSent: canEditSent,
-                canReprint: canReprint,
-                onBillCover: _billCover,
-                onNewCover: _openOrder,
-                onBillTable: () => _billTable(open, total),
-                waiterName: resolved.name,
-                waiterColor: resolved.color,
-                canChangeWaiter: canChangeWaiter,
-                onChangeWaiter: changeWaiter,
-                focusTrigger: _panelFocusTrigger,
-              )
-            : TablePanel(
-          key: ValueKey(table.id),
-          table: table,
-          covers: covers,
-          total: total,
-          loading: _loading,
-          busy: _busy,
-          onClose: _close,
-          onAddItems: (c) => _openOrder(existing: c),
-          onEditSent: (c) => _openOrder(existing: c, editSent: true),
-          onReprintCover: _reprintPaidCover,
-          canEditSent: canEditSent,
-          canReprint: canReprint,
-          onBillCover: _billCover,
-          onNewCover: _openOrder,
-          onBillTable: () => _billTable(open, total),
-          showWaiterControls: isMainSystem,
-          waiterName: resolved.name,
-          waiterColor: resolved.color,
-          canChangeWaiter: canChangeWaiter,
-          onChangeWaiter: () => _pickAndAssignWaiter(
-            table,
-            waiters: waiters,
-            currentWaiterId: resolved.id,
+      if (isMobileSheet)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: MediaQuery.sizeOf(context).height * 0.84,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            child: panelBody,
           ),
+        )
+      else
+        Positioned(
+          top: 0,
+          bottom: 0,
+          right: 0,
+          width: min(420, MediaQuery.sizeOf(context).width),
+          child: panelBody,
         ),
-      ),
     ];
   }
 }

@@ -496,9 +496,9 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                       controller: _bodyScrollCtrl,
                       padding: EdgeInsets.fromLTRB(
                         horizontalPad,
-                        isCompact ? 18 : 2,
+                        isCompact ? 10 : 2,
                         horizontalPad,
-                        isCompact ? 24 : 40,
+                        isCompact ? 20 : 40,
                       ),
                       children: [
                         if (isCompact) ...[
@@ -508,9 +508,9 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                             demoState.enabled,
                             isCompact,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
                           _buildSubNav(t, lowCount, unmappedCount),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                         ],
                         if (!demoState.enabled && itemsAsync.isLoading)
                           const Padding(
@@ -576,6 +576,79 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
     bool isDemo,
     bool isCompact,
   ) {
+    final commandButtons = [
+      StockButton(
+        label: 'New Material',
+        icon: Icons.add_rounded,
+        compact: isCompact,
+        onPressed: () => _openMaterialEditor(companyId),
+      ),
+      StockButton(
+        label: 'Log Waste',
+        icon: Icons.delete_outline_rounded,
+        compact: isCompact,
+        onPressed: () => _selectTab(3),
+      ),
+      StockButton(
+        label: 'Day-End Audit',
+        icon: Icons.fact_check_outlined,
+        compact: isCompact,
+        onPressed: () => _selectTab(5),
+      ),
+      StockButton(
+        label: 'Stock In (GRN)',
+        icon: Icons.move_to_inbox_rounded,
+        compact: isCompact,
+        variant: StockButtonVariant.primary,
+        onPressed: () => _selectTab(1),
+      ),
+    ];
+
+    if (isCompact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ShellMenuButton(color: t.ink),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Stock & Inventory',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.heading(18),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StockPill(
+                label: isDemo ? '● Demo' : '● Live',
+                color: isDemo ? t.brandInk : t.success,
+                bgColor: isDemo ? t.brandSoft : t.successBg,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < commandButtons.length; i++) ...[
+                  commandButtons[i],
+                  if (i < commandButtons.length - 1) const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     return Wrap(
       spacing: 16,
       runSpacing: 12,
@@ -608,7 +681,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('Stock & Inventory', style: t.heading(isCompact ? 20 : 22)),
+                  Text('Stock & Inventory', style: t.heading(22)),
                   const SizedBox(height: 4),
                   Text(
                     'Perpetual dual-unit tracking · Purchase GRN → KOT Auto-Deduct → Waste → Shift Variance → Blind Audit',
@@ -622,29 +695,7 @@ class _StockSectionScreenState extends ConsumerState<StockSectionScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [
-            StockButton(
-              label: 'New Material',
-              icon: Icons.add_rounded,
-              onPressed: () => _openMaterialEditor(companyId),
-            ),
-            StockButton(
-              label: 'Log Waste',
-              icon: Icons.delete_outline_rounded,
-              onPressed: () => _selectTab(3),
-            ),
-            StockButton(
-              label: 'Day-End Audit',
-              icon: Icons.fact_check_outlined,
-              onPressed: () => _selectTab(5),
-            ),
-            StockButton(
-              label: 'Stock In (GRN)',
-              icon: Icons.move_to_inbox_rounded,
-              variant: StockButtonVariant.primary,
-              onPressed: () => _selectTab(1),
-            ),
-          ],
+          children: commandButtons,
         ),
       ],
     );
