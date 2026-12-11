@@ -106,6 +106,9 @@ abstract interface class PosBackend {
 
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId);
 
+  /// Adds or updates one HSN / GST code (matched on `id`).
+  Future<void> saveCompanyHsn(Map<String, dynamic> data);
+
   // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
   /// Restaurant-wide settings (`company_settings`), or null if none saved yet.
   Future<Map<String, dynamic>?> getCompanySettings(String companyId);

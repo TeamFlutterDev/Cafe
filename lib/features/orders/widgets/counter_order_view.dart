@@ -13,6 +13,7 @@ import 'menu_tile.dart';
 import 'table_panel.dart' show TableSeatBanner;
 import 'tables_style.dart';
 import 'waiter_picker_dialog.dart';
+import '../../../models/gst_rule.dart';
 
 class CounterMenu extends StatelessWidget {
   const CounterMenu({
@@ -295,6 +296,7 @@ class CounterTicket extends StatelessWidget {
     required this.cart,
     required this.sent,
     required this.sentTotal,
+    this.gst = const GstRule(),
     required this.editingSent,
     required this.editedSentQty,
     required this.diff,
@@ -325,6 +327,7 @@ class CounterTicket extends StatelessWidget {
 
   /// Saved bill amount of this cover (tax included).
   final double sentTotal;
+  final GstRule gst;
   final bool editingSent;
   final Map<String, int> editedSentQty;
   final SentItemDiff diff;
@@ -348,13 +351,16 @@ class CounterTicket extends StatelessWidget {
   double get _total {
     final edits = sent.fold<double>(0, (a, l) {
       final change = (_targetOf(l) - l.qty) * l.rate;
-      return a + change * (1 + (l.isTaxable ? l.gstRate : 0) / 100);
+      final tax = gst.taxOn(change, l.gstRate, taxable: l.isTaxable);
+      return a + gst.payable(change, tax);
     });
     final added = cart.fold<double>(0, (a, ci) {
-      final rate = ci.item.isTaxable
-          ? ci.variant?.gstRate ?? ci.item.gstRate
-          : 0;
-      return a + ci.total * (1 + rate / 100);
+      final tax = gst.taxOn(
+        ci.total,
+        ci.variant?.gstRate ?? ci.item.gstRate,
+        taxable: ci.item.isTaxable,
+      );
+      return a + gst.payable(ci.total, tax);
     });
     return sentTotal + edits + added;
   }

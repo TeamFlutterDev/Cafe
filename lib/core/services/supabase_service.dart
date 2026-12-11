@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/gst_rule.dart';
 import '../../models/master_lists.dart';
 import '../../models/menu_timing.dart';
 import '../constants/app_constants.dart';
@@ -526,6 +527,10 @@ class SupabaseService {
         .eq('has_variants', true)
         .order('item_name');
     return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> saveCompanyHsn(Map<String, dynamic> data) async {
+    await client.from('company_hsn').upsert(data);
   }
 
   static Future<List<Map<String, dynamic>>> getCompanyHsns(
@@ -1633,6 +1638,11 @@ class SupabaseService {
     }
   }
 
+  static Future<GstRule> _gstRule(String companyId) async => GstRule.of(
+    (await _tryLoadNumberingContext(companyId))?.settings ??
+        CompanySettings(companyId: companyId),
+  );
+
   static Future<String> _allocateUniqueSeriesNumber({
     required String companyId,
     required String seriesKey,
@@ -1842,6 +1852,7 @@ class SupabaseService {
       billType: billType,
     );
     final now = DateTime.now();
+    final gst = await _gstRule(companyId);
 
     double totalCgst = 0;
     double totalSgst = 0;
@@ -1854,20 +1865,12 @@ class SupabaseService {
       final gstRate = (bi['gst_rate'] as num?)?.toDouble() ?? 0;
       final isTaxable = bi['is_taxable'] as bool? ?? true;
 
-      double cgst = 0;
-      double sgst = 0;
-      double igst = 0;
-
-      if (isTaxable && gstRate > 0) {
-        // Simple calculation: GST is split 50/50 between CGST and SGST for local sales
-        // IGST would be the full amount for inter-state (not handled specifically here, default to CGST/SGST)
-        final itemTax = (qty * rate) * (gstRate / 100);
-        cgst = itemTax / 2;
-        sgst = itemTax / 2;
-
-        totalCgst += cgst;
-        totalSgst += sgst;
-      }
+      // Dine-in and counter sales are local supplies: CGST + SGST, no IGST.
+      final itemTax = gst.taxOn(qty * rate, gstRate, taxable: isTaxable);
+      final cgst = itemTax / 2, sgst = itemTax / 2;
+      const igst = 0.0;
+      totalCgst += cgst;
+      totalSgst += sgst;
 
       return {
         'item_id': bi['item_id'],
@@ -1882,10 +1885,16 @@ class SupabaseService {
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'igst_amount': igst,
-        'net_amount': (qty * rate) + cgst + sgst + igst,
+        'net_amount': gst.payable(qty * rate, itemTax),
         'notes': bi['notes'],
       };
     }).toList();
+
+    // A bill discount lowers the taxed value, so the tax shrinks with it.
+    final netSales = subtotal - discountAmount;
+    final paidShare = subtotal > 0 ? (netSales / subtotal).clamp(0, 1) : 0;
+    totalCgst *= paidShare;
+    totalSgst *= paidShare;
 
     // Create bill master
     final bill = await _insertBillMasterRow({
@@ -1897,7 +1906,7 @@ class SupabaseService {
       'subtotal': subtotal,
       'discount_amount': discountAmount,
       'discount_type': discountType,
-      'taxable_amount': subtotal,
+      'taxable_amount': gst.taxableValue(netSales, totalCgst + totalSgst),
       'cgst_amount': totalCgst,
       'sgst_amount': totalSgst,
       'igst_amount': totalIgst,
@@ -1982,6 +1991,13 @@ class SupabaseService {
       await client.from('bill_item').delete().inFilter('id', removedItemIds);
     }
 
+    final owner = await client
+        .from('bill_master')
+        .select('company_id')
+        .eq('id', billId)
+        .maybeSingle();
+    final rule = await _gstRule(owner?['company_id'] as String? ?? '');
+
     double subtotal = 0;
     double totalCgst = 0;
     double totalSgst = 0;
@@ -1991,7 +2007,7 @@ class SupabaseService {
       final rate = (it['rate'] as num).toDouble();
       final gstRate = (it['gst_rate'] as num?)?.toDouble() ?? 0;
       final line = qty * rate;
-      final tax = line * (gstRate / 100);
+      final tax = rule.taxOn(line, gstRate);
       final cgst = tax / 2;
       final sgst = tax / 2;
 
@@ -2006,17 +2022,21 @@ class SupabaseService {
             'gross_amount': line,
             'cgst_amount': cgst,
             'sgst_amount': sgst,
-            'net_amount': line + tax,
+            'net_amount': rule.payable(line, tax),
           })
           .eq('id', it['id']);
     }
 
-    final total = subtotal + totalCgst + totalSgst - discountAmount;
+    final netSales = subtotal - discountAmount;
+    final paidShare = subtotal > 0 ? (netSales / subtotal).clamp(0, 1) : 0;
+    totalCgst *= paidShare;
+    totalSgst *= paidShare;
+    final total = rule.payable(netSales, totalCgst + totalSgst);
     await client
         .from('bill_master')
         .update({
           'subtotal': subtotal,
-          'taxable_amount': subtotal,
+          'taxable_amount': rule.taxableValue(netSales, totalCgst + totalSgst),
           'cgst_amount': totalCgst,
           'sgst_amount': totalSgst,
           'discount_amount': discountAmount,
@@ -2275,6 +2295,7 @@ class SupabaseService {
     }
 
     // 2. Calculate taxes and build bill_items payload
+    final gst = await _gstRule(companyId);
     double subtotal = 0, totalCgst = 0, totalSgst = 0;
     final billItemsData = cart.map((ci) {
       final cartItem = ci as dynamic;
@@ -2282,14 +2303,10 @@ class SupabaseService {
       final rate = (cartItem.rate as double);
       final gstRate = (cartItem.variant?.gstRate ?? cartItem.item.gstRate) as double;
       final isTaxable = cartItem.item.isTaxable as bool;
-      double cgst = 0, sgst = 0;
-      if (isTaxable && gstRate > 0) {
-        final tax = qty * rate * (gstRate / 100);
-        cgst = tax / 2;
-        sgst = tax / 2;
-        totalCgst += cgst;
-        totalSgst += sgst;
-      }
+      final tax = gst.taxOn(qty * rate, gstRate, taxable: isTaxable);
+      final cgst = tax / 2, sgst = tax / 2;
+      totalCgst += cgst;
+      totalSgst += sgst;
       subtotal += qty * rate;
       return {
         'item_id': cartItem.item.id as String,
@@ -2304,7 +2321,7 @@ class SupabaseService {
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'igst_amount': 0.0,
-        'net_amount': qty * rate + cgst + sgst,
+        'net_amount': gst.payable(qty * rate, tax),
         'notes': cartItem.notes as String?,
       };
     }).toList();
@@ -2338,7 +2355,7 @@ class SupabaseService {
       final newSgst = prevSgst + totalSgst;
       await _updateBillMasterRow(billId, {
         'subtotal': newSub,
-        'taxable_amount': newSub,
+        'taxable_amount': gst.taxableValue(newSub, newCgst + newSgst),
         'cgst_amount': newCgst,
         'sgst_amount': newSgst,
         'discount_amount': 0,
@@ -2346,7 +2363,7 @@ class SupabaseService {
         'discount_value': null,
         'net_sales': null,
         'round_off': 0,
-        'total_amount': newSub + newCgst + newSgst,
+        'total_amount': gst.payable(newSub, newCgst + newSgst),
         'is_printed': false,
       });
     } else {
@@ -2364,11 +2381,11 @@ class SupabaseService {
           'bill_type': 'dine_in',
           'subtotal': subtotal,
           'discount_amount': 0,
-          'taxable_amount': subtotal,
+          'taxable_amount': gst.taxableValue(subtotal, totalCgst + totalSgst),
           'cgst_amount': totalCgst,
           'sgst_amount': totalSgst,
           'igst_amount': 0,
-          'total_amount': subtotal + totalCgst + totalSgst,
+          'total_amount': gst.payable(subtotal, totalCgst + totalSgst),
           'payment_mode': 'cash',
           'status': 'open',
           // Stamp at creation so the bill is never invisible to reports
@@ -2403,7 +2420,7 @@ class SupabaseService {
         final newSgst = prevSgst + totalSgst;
         await _updateBillMasterRow(billId, {
           'subtotal': newSub,
-          'taxable_amount': newSub,
+          'taxable_amount': gst.taxableValue(newSub, newCgst + newSgst),
           'cgst_amount': newCgst,
           'sgst_amount': newSgst,
           'discount_amount': 0,
@@ -2411,7 +2428,7 @@ class SupabaseService {
           'discount_value': null,
           'net_sales': null,
           'round_off': 0,
-          'total_amount': newSub + newCgst + newSgst,
+          'total_amount': gst.payable(newSub, newCgst + newSgst),
           'is_printed': false,
         });
       }
@@ -2483,9 +2500,11 @@ class SupabaseService {
     String? cancelReason,
     String? waiterId,
   }) async {
+    final rule = await _gstRule(companyId);
     final plan = planSentItemEdits(
       originalRawLines: originalRawLines,
       targetQtyByMergeKey: targetQtyByMergeKey,
+      gst: rule,
     );
     if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
 
@@ -2537,10 +2556,13 @@ class SupabaseService {
                 'id': u.id,
                 'qty': u.qty,
                 'gross_amount': r2(u.qty * u.sample.rate),
-                'cgst_amount': r2(_lineTax(u.sample, u.qty) / 2),
-                'sgst_amount': r2(_lineTax(u.sample, u.qty) / 2),
+                'cgst_amount': r2(_lineTax(rule, u.sample, u.qty) / 2),
+                'sgst_amount': r2(_lineTax(rule, u.sample, u.qty) / 2),
                 'net_amount': r2(
-                  u.qty * u.sample.rate + _lineTax(u.sample, u.qty),
+                  rule.payable(
+                    u.qty * u.sample.rate,
+                    _lineTax(rule, u.sample, u.qty),
+                  ),
                 ),
               },
           ],
@@ -2573,7 +2595,7 @@ class SupabaseService {
             },
           'p_bill': {
             'subtotal': plan.subtotal,
-            'taxable_amount': plan.subtotal,
+            'taxable_amount': plan.taxableAmount,
             'cgst_amount': plan.cgst,
             'sgst_amount': plan.sgst,
             'total_amount': r2(plan.total),
@@ -2589,8 +2611,8 @@ class SupabaseService {
     return (cancelKotNumber: cancelKotNo, addKotNumber: addKotNo);
   }
 
-  static double _lineTax(CoverLine l, int qty) =>
-      (l.isTaxable && l.gstRate > 0) ? qty * l.rate * (l.gstRate / 100) : 0.0;
+  static double _lineTax(GstRule rule, CoverLine l, int qty) =>
+      rule.taxOn(qty * l.rate, l.gstRate, taxable: l.isTaxable);
 
   /// Pre-bills (`printOnly = true`) or settles (`printOnly = false`) one or more
   /// covers of a table, supporting Combined vs Separate bills, `%`/`₹` discounts,
@@ -2614,6 +2636,7 @@ class SupabaseService {
     String? waiterId,
     String? waiterName,
   }) async {
+    final rule = await _gstRule(companyId);
     final groups = computeBillGroups(
       selectedCovers: covers,
       splitMode: splitMode,
@@ -2622,6 +2645,7 @@ class SupabaseService {
       gstType: gstType,
       roundOffMode: roundOffMode,
       serviceChargePercent: serviceChargePercent,
+      pricesIncludeGst: rule.inclusive,
     );
     if (groups.isEmpty) {
       throw Exception('Select at least one cover with items.');
@@ -2711,7 +2735,7 @@ class SupabaseService {
           'discount_amount': share.discountAmount,
           'discount_value': discountValue,
           'net_sales': share.netSales,
-          'taxable_amount': share.netSales,
+          'taxable_amount': share.taxableAmount,
           'cgst_amount': share.cgst,
           'sgst_amount': share.sgst,
           'round_off': share.roundOff,

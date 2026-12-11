@@ -8,6 +8,7 @@ import 'core/local/app_bootstrap.dart';
 import 'core/routing/app_router.dart';
 import 'core/services/push_service.dart';
 import 'core/widgets/idle_timeout_guard.dart';
+import 'core/widgets/web_layout.dart';
 // Temporarily commented out while focusing on Local-first login setup:
 // import 'features/setup/setup_flow.dart';
 import 'providers/providers.dart';

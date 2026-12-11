@@ -1,5 +1,6 @@
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/gst_rule.dart';
 import 'local_backend_base.dart';
 import 'local_company_api.dart';
 import 'local_orders_api.dart';
@@ -28,6 +29,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
   }) => db.transaction((tx) async {
     final billNo = await allocateBillNumber(tx, companyId, billType: billType);
     final now = DateTime.now().toUtc();
+    final gst = GstRule.of(await loadSettings(tx, companyId));
     var cgstTotal = 0.0, sgstTotal = 0.0;
     final lines = <Map<String, dynamic>>[];
     for (final bi in billItems) {
@@ -35,14 +37,10 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       final rate = (bi['rate'] as num).toDouble();
       final gstRate = (bi['gst_rate'] as num?)?.toDouble() ?? 0;
       final taxable = bi['is_taxable'] as bool? ?? true;
-      var cgst = 0.0, sgst = 0.0;
-      if (taxable && gstRate > 0) {
-        final tax = qty * rate * (gstRate / 100);
-        cgst = tax / 2;
-        sgst = tax / 2;
-        cgstTotal += cgst;
-        sgstTotal += sgst;
-      }
+      final tax = gst.taxOn(qty * rate, gstRate, taxable: taxable);
+      final cgst = tax / 2, sgst = tax / 2;
+      cgstTotal += cgst;
+      sgstTotal += sgst;
       lines.add({
         'id': newId(),
         'item_id': bi['item_id'],
@@ -57,10 +55,15 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'igst_amount': 0,
-        'net_amount': qty * rate + cgst + sgst,
+        'net_amount': gst.payable(qty * rate, tax),
         'notes': bi['notes'],
       });
     }
+    // A bill discount lowers the taxed value, so the tax shrinks with it.
+    final netSales = subtotal - discountAmount;
+    final paidShare = subtotal > 0 ? (netSales / subtotal).clamp(0, 1) : 0;
+    cgstTotal = _r2(cgstTotal * paidShare);
+    sgstTotal = _r2(sgstTotal * paidShare);
     final billId = newId();
     await db.save('bill_master', {
       'id': billId,
@@ -72,7 +75,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       'subtotal': subtotal,
       'discount_amount': discountAmount,
       'discount_type': discountType,
-      'taxable_amount': subtotal,
+      'taxable_amount': _r2(gst.taxableValue(netSales, cgstTotal + sgstTotal)),
       'cgst_amount': cgstTotal,
       'sgst_amount': sgstTotal,
       'igst_amount': 0,
@@ -175,27 +178,38 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
     for (final id in removedItemIds) {
       await tx.exec('DELETE FROM bill_item WHERE id = :id', {'id': id});
     }
+    final owner = await tx.one(
+      'SELECT company_id FROM bill_master WHERE id = :id',
+      {'id': billId},
+    );
+    final rule = GstRule.of(
+      await loadSettings(tx, owner?['company_id'] as String? ?? ''),
+    );
     var subtotal = 0.0, cgst = 0.0, sgst = 0.0;
     for (final it in items) {
       final qty = (it['qty'] as num).toDouble();
       final rate = (it['rate'] as num).toDouble();
       final gst = (it['gst_rate'] as num?)?.toDouble() ?? 0;
       final line = qty * rate;
-      final tax = line * (gst / 100);
+      final tax = rule.taxOn(line, gst);
       subtotal += line;
       cgst += tax / 2;
       sgst += tax / 2;
       await tx.exec(
         'UPDATE bill_item SET qty = :q, gross_amount = :g, cgst_amount = :c, '
         'sgst_amount = :s, net_amount = :n WHERE id = :id',
-        {'q': qty, 'g': line, 'c': tax / 2, 's': tax / 2, 'n': line + tax, 'id': it['id']},
+        {'q': qty, 'g': line, 'c': tax / 2, 's': tax / 2, 'n': rule.payable(line, tax), 'id': it['id']},
       );
     }
-    final total = subtotal + cgst + sgst - discountAmount;
+    final netSales = subtotal - discountAmount;
+    final paidShare = subtotal > 0 ? (netSales / subtotal).clamp(0, 1) : 0;
+    cgst = _r2(cgst * paidShare);
+    sgst = _r2(sgst * paidShare);
+    final total = rule.payable(netSales, cgst + sgst);
     await tx.exec(
-      'UPDATE bill_master SET subtotal = :st, taxable_amount = :st, cgst_amount = :c, '
+      'UPDATE bill_master SET subtotal = :st, taxable_amount = :tv, cgst_amount = :c, '
       'sgst_amount = :s, discount_amount = :d, total_amount = :t WHERE id = :id',
-      {'st': subtotal, 'c': cgst, 's': sgst, 'd': discountAmount, 't': total < 0 ? 0 : total, 'id': billId},
+      {'st': subtotal, 'tv': _r2(rule.taxableValue(netSales, cgst + sgst)), 'c': cgst, 's': sgst, 'd': discountAmount, 't': total < 0 ? 0 : total, 'id': billId},
     );
   });
 
@@ -305,18 +319,22 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
     String? waiterId,
     String? waiterName,
   }) async {
-    final groups = computeBillGroups(
-      selectedCovers: covers,
-      splitMode: splitMode,
-      discountKind: discountKind,
-      discountValue: discountValue,
-      gstType: gstType,
-      roundOffMode: roundOffMode,
-      serviceChargePercent: serviceChargePercent,
-    );
-    if (groups.isEmpty) throw Exception('Select at least one cover with items.');
+    if (covers.isEmpty) {
+      throw Exception('Select at least one cover with items.');
+    }
 
     return db.transaction((tx) async {
+      final settings = await loadSettings(tx, companyId);
+      final groups = computeBillGroups(
+        selectedCovers: covers,
+        splitMode: splitMode,
+        discountKind: discountKind,
+        discountValue: discountValue,
+        gstType: gstType,
+        roundOffMode: roundOffMode,
+        serviceChargePercent: serviceChargePercent,
+        pricesIncludeGst: settings.pricesIncludeGst,
+      );
       final coverIds = covers.map((c) => c.cover.id).toList();
       final open = await rowsIn(
         "SELECT id, cover_id, bill_number FROM bill_master WHERE status = 'open' AND cover_id IN ({in}) FOR UPDATE",
@@ -326,7 +344,6 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       final billByCover = {for (final r in open) r['cover_id'] as String: r};
 
       final now = DateTime.now().toUtc();
-      final settings = await loadSettings(tx, companyId);
       final bizDate = businessDateFor(DateTime.now(), cutoffTime: settings.businessDayCutoff);
       final fy = financialYearFor(bizDate);
       final bizStr = formatBusinessDate(bizDate);
@@ -384,7 +401,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
             'discount_amount': share.discountAmount,
             'discount_value': discountValue,
             'net_sales': share.netSales,
-            'taxable_amount': share.netSales,
+            'taxable_amount': share.taxableAmount,
             'cgst_amount': share.cgst,
             'sgst_amount': share.sgst,
             'round_off': share.roundOff,
@@ -452,13 +469,15 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
     String? cancelReason,
     String? waiterId,
   }) async {
-    final plan = planSentItemEdits(
-      originalRawLines: originalRawLines,
-      targetQtyByMergeKey: targetQtyByMergeKey,
-    );
-    if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
-
     return db.transaction((tx) async {
+      final rule = GstRule.of(await loadSettings(tx, companyId));
+      final plan = planSentItemEdits(
+        originalRawLines: originalRawLines,
+        targetQtyByMergeKey: targetQtyByMergeKey,
+        gst: rule,
+      );
+      if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
+
       // The cover's open bill, locked while we change it.
       String? billId;
       for (final l in originalRawLines) {
@@ -510,13 +529,15 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
 
       for (final u in plan.updates) {
         final gross = _r2(u.qty * u.sample.rate);
-        final tax = (u.sample.isTaxable && u.sample.gstRate > 0)
-            ? u.qty * u.sample.rate * (u.sample.gstRate / 100)
-            : 0.0;
+        final tax = rule.taxOn(
+          u.qty * u.sample.rate,
+          u.sample.gstRate,
+          taxable: u.sample.isTaxable,
+        );
         await tx.exec(
           'UPDATE bill_item SET qty = :q, gross_amount = :g, cgst_amount = :c, '
           'sgst_amount = :s, net_amount = :n WHERE id = :id AND bill_id = :b',
-          {'q': u.qty, 'g': gross, 'c': _r2(tax / 2), 's': _r2(tax / 2), 'n': _r2(gross + tax), 'id': u.id, 'b': billId},
+          {'q': u.qty, 'g': gross, 'c': _r2(tax / 2), 's': _r2(tax / 2), 'n': _r2(rule.payable(gross, tax)), 'id': u.id, 'b': billId},
         );
       }
 
@@ -596,7 +617,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
       final emptied = plan.updates.isEmpty && plan.addItems.isEmpty && plan.subtotal <= 0;
       await db.updateWhere('bill_master', {
         'subtotal': plan.subtotal,
-        'taxable_amount': plan.subtotal,
+        'taxable_amount': plan.taxableAmount,
         'cgst_amount': plan.cgst,
         'sgst_amount': plan.sgst,
         'discount_amount': 0,

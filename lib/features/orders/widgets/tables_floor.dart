@@ -219,7 +219,6 @@ class TablesFloor extends StatelessWidget {
     this.waiters = const [],
     this.waiterFilter,
     this.onWaiterFilter,
-    this.isMainSystem = false,
     this.showRunningTotal = false,
     this.cardMinWidth = 176,
     this.onCardMinWidthChanged,
@@ -238,7 +237,6 @@ class TablesFloor extends StatelessWidget {
   final List<UserProfile> waiters;
   final String? waiterFilter;
   final ValueChanged<String?>? onWaiterFilter;
-  final bool isMainSystem;
   final bool showRunningTotal;
   final double cardMinWidth;
   final ValueChanged<double>? onCardMinWidthChanged;
@@ -369,7 +367,7 @@ class TablesFloor extends StatelessWidget {
                           onChanged: onCardMinWidthChanged!,
                           columns: gridCols,
                         ),
-                      if (isMainSystem && onJumpToTable != null)
+                      if (onJumpToTable != null)
                         _JumpToTableField(
                           s: s,
                           controller: jumpController,

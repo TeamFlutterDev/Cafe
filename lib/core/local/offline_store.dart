@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/gst_rule.dart';
 import '../../models/menu_timing.dart';
 import '../../models/models.dart';
 import '../services/device_settings_service.dart';

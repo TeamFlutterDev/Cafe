@@ -1,4 +1,5 @@
 import 'company_settings.dart';
+import 'gst_rule.dart';
 import 'models.dart';
 
 /// A single item line inside a cover (aggregated for display, or backed by a
@@ -139,6 +140,7 @@ class ComputedCoverShare {
     required this.serviceCharge,
     required this.roundOff,
     required this.total,
+    this.taxIncluded = false,
   });
 
   final CoverSummary cover;
@@ -151,7 +153,14 @@ class ComputedCoverShare {
   final double roundOff;
   final double total;
 
+  /// The GST is already inside [netSales] rather than added on top.
+  final bool taxIncluded;
+
   double get taxTotal => cgst + sgst;
+
+  /// The value the GST is charged on.
+  double get taxableAmount =>
+      taxIncluded ? _r2(netSales - taxTotal) : netSales;
 }
 
 /// One printable/settleable bill (either 1 combined bill covering `N` covers,
@@ -169,6 +178,7 @@ class ComputedBillGroup {
     required this.serviceCharge,
     required this.roundOff,
     required this.total,
+    this.taxIncluded = false,
   });
 
   final List<CoverSummary> covers;
@@ -182,6 +192,9 @@ class ComputedBillGroup {
   final double serviceCharge;
   final double roundOff;
   final double total;
+
+  /// The GST is already inside the menu prices.
+  final bool taxIncluded;
 
   double get taxTotal => cgst + sgst;
   int get pax =>
@@ -210,8 +223,10 @@ List<ComputedBillGroup> computeBillGroups({
   required GstType gstType,
   required RoundOffMode roundOffMode,
   double serviceChargePercent = 0,
+  bool pricesIncludeGst = false,
 }) {
   if (selectedCovers.isEmpty) return const [];
+  final gst = GstRule(type: gstType, inclusive: pricesIncludeGst);
 
   final clampedInput = discountValue < 0 ? 0.0 : discountValue;
   final subtotals = selectedCovers.map((c) => c.effectiveSubtotal).toList();
@@ -232,7 +247,7 @@ List<ComputedBillGroup> computeBillGroups({
           cover: selectedCovers[i],
           subtotal: subtotals[i],
           discountAmount: coverDiscounts[i],
-          gstType: gstType,
+          gst: gst,
           serviceChargePercent: serviceChargePercent,
         ),
       );
@@ -244,7 +259,7 @@ List<ComputedBillGroup> computeBillGroups({
     final sumCgst = _r2(shares.fold(0, (s, v) => s + v.cgst));
     final sumSgst = _r2(shares.fold(0, (s, v) => s + v.sgst));
     final sumService = _r2(shares.fold(0, (s, v) => s + v.serviceCharge));
-    final rawTotal = sumNet + sumCgst + sumSgst + sumService;
+    final rawTotal = gst.payable(sumNet, sumCgst + sumSgst) + sumService;
     final (groupRoundOff, groupTotal) = _applyRoundOff(rawTotal, roundOffMode);
 
     // Reconcile the group's roundOff across cover shares so each bill_master row
@@ -268,6 +283,7 @@ List<ComputedBillGroup> computeBillGroups({
         serviceCharge: sumService,
         roundOff: groupRoundOff,
         total: groupTotal,
+        taxIncluded: gst.taxIsIncluded,
       ),
     ];
   }
@@ -280,11 +296,11 @@ List<ComputedBillGroup> computeBillGroups({
       cover: c,
       subtotal: subtotals[i],
       discountAmount: coverDiscounts[i],
-      gstType: gstType,
+      gst: gst,
       serviceChargePercent: serviceChargePercent,
     );
     final rawTotal =
-        share.netSales + share.cgst + share.sgst + share.serviceCharge;
+        gst.payable(share.netSales, share.taxTotal) + share.serviceCharge;
     final (roundOff, finalTotal) = _applyRoundOff(rawTotal, roundOffMode);
     final finalShare = ComputedCoverShare(
       cover: c,
@@ -296,6 +312,7 @@ List<ComputedBillGroup> computeBillGroups({
       serviceCharge: share.serviceCharge,
       roundOff: roundOff,
       total: finalTotal,
+      taxIncluded: share.taxIncluded,
     );
     groups.add(
       ComputedBillGroup(
@@ -310,6 +327,7 @@ List<ComputedBillGroup> computeBillGroups({
         serviceCharge: finalShare.serviceCharge,
         roundOff: roundOff,
         total: finalTotal,
+        taxIncluded: share.taxIncluded,
       ),
     );
   }
@@ -437,7 +455,7 @@ ComputedCoverShare _computeCoverShare({
   required CoverSummary cover,
   required double subtotal,
   required double discountAmount,
-  required GstType gstType,
+  required GstRule gst,
   required double serviceChargePercent,
 }) {
   final clampedDisc = discountAmount.clamp(0, subtotal).toDouble();
@@ -445,14 +463,16 @@ ComputedCoverShare _computeCoverShare({
 
   var cgst = 0.0;
   var sgst = 0.0;
-  if (gstType == GstType.regular && subtotal > 0 && netSales > 0) {
+  if (gst.type == GstType.regular && subtotal > 0 && netSales > 0) {
     final taxableRatio = netSales / subtotal;
     if (cover.lines.isNotEmpty) {
       double rawTax = 0;
       for (final line in cover.lines) {
-        if (line.isTaxable && line.gstRate > 0) {
-          rawTax += (line.lineTotal * taxableRatio) * (line.gstRate / 100);
-        }
+        rawTax += gst.taxOn(
+          line.lineTotal * taxableRatio,
+          line.gstRate,
+          taxable: line.isTaxable,
+        );
       }
       cgst = _r2(rawTax / 2);
       sgst = _r2(rawTax / 2);
@@ -466,7 +486,7 @@ ComputedCoverShare _computeCoverShare({
   final serviceCharge = serviceChargePercent > 0
       ? _r2(netSales * (serviceChargePercent / 100))
       : 0.0;
-  final rawTotal = _r2(netSales + cgst + sgst + serviceCharge);
+  final rawTotal = _r2(gst.payable(netSales, cgst + sgst) + serviceCharge);
 
   return ComputedCoverShare(
     cover: cover,
@@ -478,6 +498,7 @@ ComputedCoverShare _computeCoverShare({
     serviceCharge: serviceCharge,
     roundOff: 0,
     total: rawTotal,
+    taxIncluded: gst.taxIsIncluded,
   );
 }
 
@@ -524,6 +545,7 @@ List<ComputedCoverShare> _reconcileCombinedRoundOff(
           serviceCharge: s.serviceCharge,
           roundOff: lastRoundOff,
           total: lastTotal,
+          taxIncluded: s.taxIncluded,
         ),
       );
     }
@@ -582,8 +604,10 @@ class SentEditPlan {
     required this.subtotal,
     required this.cgst,
     required this.sgst,
+    this.gst = const GstRule(),
   });
 
+  final GstRule gst;
   final List<SentLineUpdate> updates;
   final List<String> deleteIds;
 
@@ -607,7 +631,9 @@ class SentEditPlan {
 
   bool get hasAdd => addItems.isNotEmpty;
   bool get isEmpty => !hasCancel && !hasAdd;
-  double get total => subtotal + cgst + sgst;
+  double get total => gst.payable(subtotal, cgst + sgst);
+  double get taxableAmount =>
+      _round2(gst.taxableValue(subtotal, cgst + sgst));
 }
 
 double _round2(double v) => double.parse(v.toStringAsFixed(2));
@@ -621,6 +647,7 @@ double _round2(double v) => double.parse(v.toStringAsFixed(2));
 SentEditPlan planSentItemEdits({
   required List<CoverLine> originalRawLines,
   required Map<String, int> targetQtyByMergeKey,
+  GstRule gst = const GstRule(),
 }) {
   final grouped = <String, List<CoverLine>>{};
   for (final raw in originalRawLines) {
@@ -699,7 +726,7 @@ SentEditPlan planSentItemEdits({
   var sgst = 0.0;
   void add(CoverLine l, int qty) {
     final gross = qty * l.rate;
-    final tax = (l.isTaxable && l.gstRate > 0) ? gross * (l.gstRate / 100) : 0.0;
+    final tax = gst.taxOn(gross, l.gstRate, taxable: l.isTaxable);
     subtotal += gross;
     cgst += tax / 2;
     sgst += tax / 2;
@@ -722,5 +749,6 @@ SentEditPlan planSentItemEdits({
     subtotal: _round2(subtotal),
     cgst: _round2(cgst),
     sgst: _round2(sgst),
+    gst: gst,
   );
 }

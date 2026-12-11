@@ -10,7 +10,6 @@ import '../../core/local/local_db.dart';
 import '../../core/local/local_setup.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/first_letter_caps_formatter.dart';
-import 'setup_pin_dialog.dart';
 
 typedef SetupTestConnectionFn = Future<ConnectionReport> Function(
   LocalDbConfig config,
@@ -54,7 +53,7 @@ typedef SetupFinishLocalFn = Future<void> Function({
 });
 
 /// First-launch setup: pick Cloud or the restaurant's own server (Local).
-/// Cloud finishes at once. Local goes: our team's PIN → server details and
+/// Cloud finishes at once. Local goes: server details and
 /// "Test connection" (installing the tables / creating the restaurant on a
 /// brand-new server) → register this device → summary.
 class SetupFlow extends StatefulWidget {
@@ -96,7 +95,7 @@ class SetupFlow extends StatefulWidget {
   State<SetupFlow> createState() => _SetupFlowState();
 }
 
-enum _Step { welcome, pin, server, device, done }
+enum _Step { welcome, server, device, done }
 
 class _SetupFlowState extends State<SetupFlow> {
   _Step _step = _Step.welcome;
@@ -138,12 +137,8 @@ class _SetupFlowState extends State<SetupFlow> {
                 _Step.welcome => _Welcome(
                   onCancel: widget.onCancel,
                   onCloud: _chooseCloud,
-                  onLocal: () => setState(() => _step = _Step.pin),
+                  onLocal: () => setState(() => _step = _Step.server),
                   choosingCloud: _choosingCloud,
-                ),
-                _Step.pin => SetupPinPad(
-                  onCancel: () => setState(() => _step = _Step.welcome),
-                  onVerified: () => setState(() => _step = _Step.server),
                 ),
                 _Step.server => _ServerStep(
                   onBack: () => setState(() => _step = _Step.welcome),
@@ -274,7 +269,7 @@ class _Welcome extends StatelessWidget {
           _ChoiceCard(
             icon: Icons.storage_outlined,
             title: 'Local server',
-            text: "The restaurant's own computer. Needs our team's PIN.",
+            text: "The restaurant's own computer.",
             onTap: choosingCloud ? null : onLocal,
           ),
         ],

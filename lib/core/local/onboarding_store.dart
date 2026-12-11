@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persists first-time onboarding state across Local Storage setup, Login,
@@ -7,9 +8,11 @@ class OnboardingStore {
 
   static const _kPromoPendingPrefix = 'onboarding_promo_pending_';
   static const _kPromoSeenPrefix = 'onboarding_promo_seen_';
-  static const _kGuideDismissedPrefix = 'onboarding_guide_dismissed_';
   static const _kCompanyCompletedPrefix = 'onboarding_company_done_';
   static const _kFreshEligiblePrefix = 'onboarding_fresh_eligible_';
+
+  /// Bumped when saved onboarding progress changes, so an open guide refreshes.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   /// Marks [companyId] as freshly created so the first admin login after
   /// fresh DB setup plays the 15-second Product Promo once.
@@ -18,7 +21,6 @@ class OnboardingStore {
     await prefs.setBool('$_kFreshEligiblePrefix$companyId', true);
     await prefs.setBool('$_kPromoPendingPrefix$companyId', true);
     await prefs.setBool('$_kPromoSeenPrefix$companyId', false);
-    await prefs.setBool('$_kGuideDismissedPrefix$companyId', false);
     await prefs.setBool('$_kCompanyCompletedPrefix$companyId', false);
   }
 
@@ -52,18 +54,6 @@ class OnboardingStore {
     return true;
   }
 
-  static Future<bool> isGuideDismissed(String companyId) async {
-    if (companyId.isEmpty) return true;
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool('$_kGuideDismissedPrefix$companyId') ?? false;
-  }
-
-  static Future<void> setGuideDismissed(String companyId, bool dismissed) async {
-    if (companyId.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('$_kGuideDismissedPrefix$companyId', dismissed);
-  }
-
   static Future<bool> isCompanyProfileCompleted(String companyId) async {
     if (companyId.isEmpty) return false;
     final prefs = await SharedPreferences.getInstance();
@@ -74,5 +64,6 @@ class OnboardingStore {
     if (companyId.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('$_kCompanyCompletedPrefix$companyId', true);
+    changes.value++;
   }
 }

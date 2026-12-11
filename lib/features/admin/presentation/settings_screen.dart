@@ -16,7 +16,6 @@ import '../../../core/utils/api_helper.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/master_lists.dart';
 import '../../../providers/providers.dart';
-import '../../setup/setup_pin_dialog.dart';
 import '../../sync/sync_screen.dart';
 import '../../sync/sync_widgets.dart';
 import 'widgets/admin_ui.dart';
@@ -350,8 +349,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _changeServer() async {
     if (!await ensureAccess(context, 'set.server') || !mounted) return;
-    final ok = await showSetupPinDialog(context);
-    if (!ok || !mounted) return;
     await ref.read(authStateProvider.notifier).signOut();
     AppBootstrap.requestServerChange();
   }

@@ -125,6 +125,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
       variant: variant,
       group: group,
       hsns: _hsns,
+      gstRegistered: _gstRegistered,
       defaultByDefault: _variants.isEmpty,
       onSave: (d) async {
         final ok = await _saveVariant(
@@ -207,7 +208,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
           'Type',
           '${draft.foodType[0].toUpperCase()}${draft.foodType.substring(1)}',
         ),
-        if (hsn != null) ('HSN', hsn),
+        if (_gstRegistered && hsn != null) ('HSN', hsn),
         ('Status', draft.isAvailable ? 'Available' : 'Unavailable'),
       ],
     );
@@ -305,6 +306,13 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
 
   static String _money(double v) =>
       '₹${v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2)}';
+
+  /// HSN / GST is shown only for a GST registered company.
+  bool get _gstRegistered {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return false;
+    return ref.watch(companyProvider(user.companyId)).value?.hasGst ?? false;
+  }
 
   String? _hsnLabel(String? hsnId) {
     if (hsnId == null) return null;
@@ -546,7 +554,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
       runSpacing: 12,
       children: [
         stat('Group rate', _money(_groupBaseRate)),
-        stat('Group HSN', _hsnLabel(g.hsnId) ?? 'None'),
+        if (_gstRegistered) stat('Group HSN', _hsnLabel(g.hsnId) ?? 'None'),
         stat('Section', g.sectionLabel ?? '—'),
       ],
     );
@@ -609,7 +617,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                 headCell('Selling item', flex: 4),
                 headCell('Rate', align: TextAlign.right),
                 const SizedBox(width: 20),
-                headCell('HSN'),
+                if (_gstRegistered) headCell('HSN'),
                 headCell('Status'),
                 const SizedBox(width: 40),
               ],
@@ -661,7 +669,8 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                 ),
               ),
               const SizedBox(width: 20),
-              Expanded(
+              if (_gstRegistered)
+                Expanded(
                 flex: 2,
                 child: Text(
                   _hsnLabel(v.hsnId) ?? 'Inherited',
@@ -975,6 +984,7 @@ class _VariantEditor extends StatefulWidget {
     required this.variant,
     required this.group,
     required this.hsns,
+    required this.gstRegistered,
     required this.defaultByDefault,
     required this.onSave,
   });
@@ -982,6 +992,7 @@ class _VariantEditor extends StatefulWidget {
   final ItemVariant? variant;
   final Item group;
   final List<Map<String, dynamic>> hsns;
+  final bool gstRegistered;
 
   /// New items become the default when the group has none yet.
   final bool defaultByDefault;
@@ -1209,7 +1220,12 @@ class _VariantEditorState extends State<_VariantEditor> {
   }
 
   Widget _fields(AdminTokens t) {
-    final hsnIds = widget.hsns.map((h) => h['id'] as String).toSet();
+    // Switched-off codes are hidden unless this item already uses one.
+    final choices = [
+      for (final h in widget.hsns)
+        if ((h['is_active'] as bool? ?? true) || h['id'] == _hsnId) h,
+    ];
+    final hsnIds = choices.map((h) => h['id'] as String).toSet();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1281,31 +1297,33 @@ class _VariantEditorState extends State<_VariantEditor> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        AdminField(
-          label: 'HSN code',
-          child: DropdownButtonFormField<String?>(
-            initialValue: hsnIds.contains(_hsnId) ? _hsnId : null,
-            isExpanded: true,
-            style: GoogleFonts.inter(fontSize: 14, color: t.text),
-            decoration: adminInputDecoration(t),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('Inherit group HSN'),
-              ),
-              for (final h in widget.hsns)
-                DropdownMenuItem<String?>(
-                  value: h['id'] as String,
-                  child: Text(
-                    '${h['hsn_code']} · ${h['gst_rate'] ?? 0}% GST',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+        if (widget.gstRegistered) ...[
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'HSN code',
+            child: DropdownButtonFormField<String?>(
+              initialValue: hsnIds.contains(_hsnId) ? _hsnId : null,
+              isExpanded: true,
+              style: GoogleFonts.inter(fontSize: 14, color: t.text),
+              decoration: adminInputDecoration(t),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Inherit group HSN'),
                 ),
-            ],
-            onChanged: (v) => setState(() => _hsnId = v),
+                for (final h in choices)
+                  DropdownMenuItem<String?>(
+                    value: h['id'] as String,
+                    child: Text(
+                      '${h['hsn_code']} · ${h['gst_rate'] ?? 0}% GST',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _hsnId = v),
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 14),
         AdminTextField(label: 'Description', controller: _desc, maxLines: 2),
         const SizedBox(height: 16),

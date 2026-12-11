@@ -17,7 +17,6 @@
 --   Cashier : cashier / Cashier@123
 --   Waiter 1: ravi    / Waiter@123
 --   Waiter 2: priya   / Waiter@123
---   Setup PIN (debug): 1234
 SET NAMES utf8mb4;
 
 -- ─── 1. Company, HSN Tax Slabs, Settings, Devices ─────────────────────────────

@@ -615,8 +615,8 @@ class LocalSetup {
               );
               coId = coRow?['id'] as String?;
             }
-            itemCount = await _safeCount(db, 'item_group');
-            tableCount = await _safeCount(db, 'cafe_table');
+            itemCount = await _safeCount(db, 'item_master');
+            tableCount = await _safeCount(db, 'table_master');
           } finally {
             await db.close();
           }
@@ -685,7 +685,7 @@ class LocalSetup {
       final markerRows = await db.rows(
         'SELECT TABLE_SCHEMA AS db_name, TABLE_NAME AS tbl '
         'FROM information_schema.TABLES '
-        "WHERE TABLE_NAME IN ('_meta', 'company_master')",
+        "WHERE TABLE_NAME IN ('schema_version', 'company_master')",
       );
       final markers = <String, Set<String>>{};
       for (final r in markerRows) {
@@ -706,7 +706,7 @@ class LocalSetup {
           continue;
         }
         final dbMarkers = markers[name] ?? const {};
-        if (!dbMarkers.contains('_meta') ||
+        if (!dbMarkers.contains('schema_version') ||
             !dbMarkers.contains('company_master')) {
           ignored.add(name);
           continue;
@@ -742,10 +742,10 @@ class LocalSetup {
   }) async {
     final qName = _quoteIdent(schemaName);
     try {
-      final metaRow = await serverDb.one(
-        "SELECT value_text FROM $qName.`_meta` WHERE key_name = 'schema_version'",
+      final versionRow = await serverDb.one(
+        'SELECT MAX(version) AS v FROM $qName.`schema_version`',
       );
-      final schemaVer = int.tryParse('${metaRow?['value_text'] ?? ''}') ?? 0;
+      final schemaVer = (versionRow?['v'] as num?)?.toInt() ?? 0;
       if (schemaVer <= 0) return null;
 
       final cntRow = await serverDb.one(
@@ -764,8 +764,8 @@ class LocalSetup {
         coName = first?['company_name'] as String?;
         coCode = first?['company_code'] as String?;
       }
-      final items = await _safeCountQualified(serverDb, qName, 'item_group');
-      final tables = await _safeCountQualified(serverDb, qName, 'cafe_table');
+      final items = await _safeCountQualified(serverDb, qName, 'item_master');
+      final tables = await _safeCountQualified(serverDb, qName, 'table_master');
       return DiscoveredDatabase(
         name: schemaName,
         tableCount: tableCount,

@@ -255,6 +255,11 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<void> saveCompanyHsn(Map<String, dynamic> data) async {
+    await _api.put('/company/hsn/${data['id']}', body: data);
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) async {
     return _list(await _api.get('/company/hsn'));
   }

@@ -200,6 +200,10 @@ class StrictRemoteLocalBackend implements PosBackend {
       _online(() => remote.updateCompany(companyId, data));
 
   @override
+  Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      _online(() => remote.saveCompanyHsn(data));
+
+  @override
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       _online(() => remote.getCompanyHsns(companyId));
 

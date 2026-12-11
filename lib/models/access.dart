@@ -88,7 +88,7 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('set.view', 'View'),
     AccessAction('set.numbers', 'Change bill & KOT numbers'),
     AccessAction('set.tax', 'Change tax & other settings'),
-    AccessAction('set.server', 'Change server (also needs setup PIN)'),
+    AccessAction('set.server', 'Change server'),
   ]),
   AccessScreen('ADMIN', 'Printing', [
     AccessAction('prn.view', 'View'),

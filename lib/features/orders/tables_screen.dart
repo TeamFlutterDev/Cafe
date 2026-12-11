@@ -30,6 +30,7 @@ import '../../core/access/access_guard.dart';
 import 'widgets/counter_floor.dart';
 import 'widgets/counter_style.dart';
 import 'widgets/counter_table_panel.dart';
+import '../../models/gst_rule.dart';
 
 /// Tables management screen
 class TablesScreen extends ConsumerStatefulWidget {
@@ -494,6 +495,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             canEditSent: canEditSent,
             askPax: settings?.askPax ?? true,
             cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
+            gst: settings == null ? const GstRule() : GstRule.of(settings),
           ),
         ),
       );
@@ -675,6 +677,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         gstType: effectiveSettings.gstType,
         roundOffMode: effectiveSettings.roundOff,
         serviceChargePercent: effectiveSettings.serviceChargePercent,
+        pricesIncludeGst: effectiveSettings.pricesIncludeGst,
       );
       if (!mounted) return;
       final thermal = await printCounterBillsThermal(
@@ -900,6 +903,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         gstType: settings.gstType,
         roundOffMode: settings.roundOff,
         serviceChargePercent: settings.serviceChargePercent,
+        pricesIncludeGst: settings.pricesIncludeGst,
       );
       await printCounterBillsPdf(
         context,
@@ -960,9 +964,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final counter = isMainSystem && context.isWideWindow;
     return CallbackShortcuts(
       bindings: {
-        if (isMainSystem)
-          const SingleActivator(LogicalKeyboardKey.slash):
-              _jumpFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.slash):
+            _jumpFocus.requestFocus,
         if (table != null)
           const SingleActivator(LogicalKeyboardKey.escape): _close,
       },
@@ -1075,7 +1078,6 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                           waiterFilter: _waiterFilter,
                           onWaiterFilter: (w) =>
                               setState(() => _waiterFilter = w),
-                          isMainSystem: isMainSystem,
                           showRunningTotal: user?.isAdmin ?? false,
                           cardMinWidth: _device.tableCardWidth.toDouble(),
                           onCardMinWidthChanged: _updateTableCardWidth,

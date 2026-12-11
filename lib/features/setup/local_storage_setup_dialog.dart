@@ -11,7 +11,6 @@ import '../../core/local/local_setup.dart';
 import '../../core/local/onboarding_store.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/first_letter_caps_formatter.dart';
-import 'setup_pin_dialog.dart';
 
 typedef DiscoverServerFn = Future<ServerDiscoveryReport> Function(LocalDbConfig cfg);
 typedef CreateDbAndInstallFn = Future<LocalDbConfig> Function(
@@ -65,18 +64,16 @@ class LocalSetupCompletionResult {
       '$companyName · ${device.name} (${device.code})';
 }
 
-/// Three-step Local Storage Setup dialog launched from the top of the Login
+/// Two-step Local Storage Setup dialog launched from the top of the Login
 /// screen:
-/// 1. Team Setup PIN (`1234` in debug, `--dart-define=SETUP_PIN_HASH` in release)
-/// 2. Local MySQL connection & `information_schema` auto-discovery (handles
+/// 1. Local MySQL connection & `information_schema` auto-discovery (handles
 ///    Error 1049 DB creation, 0-table schemas, single-restaurant auto-detect,
 ///    and multi-restaurant picker)
-/// 3. Minimal Company & First Admin creation (only for brand-new/empty DBs),
+/// 2. Minimal Company & First Admin creation (only for brand-new/empty DBs),
 ///    followed by silent background device code assignment (`D1`/`P1`).
 class LocalStorageSetupDialog extends StatefulWidget {
   const LocalStorageSetupDialog({
     super.key,
-    this.initialPinVerified = false,
     this.onDiscoverServer,
     this.onCreateDatabaseAndInstall,
     this.onInstallTables,
@@ -88,7 +85,6 @@ class LocalStorageSetupDialog extends StatefulWidget {
     this.isDesktopOverride,
   });
 
-  final bool initialPinVerified;
   final DiscoverServerFn? onDiscoverServer;
   final CreateDbAndInstallFn? onCreateDatabaseAndInstall;
   final InstallTablesFn? onInstallTables;
@@ -100,10 +96,7 @@ class LocalStorageSetupDialog extends StatefulWidget {
   onMarkOnboarding;
   final bool? isDesktopOverride;
 
-  static Future<LocalSetupCompletionResult?> show(
-    BuildContext context, {
-    bool initialPinVerified = false,
-  }) => showDialog<LocalSetupCompletionResult>(
+  static Future<LocalSetupCompletionResult?> show(BuildContext context) => showDialog<LocalSetupCompletionResult>(
     context: context,
     barrierDismissible: false,
     builder: (_) => Dialog(
@@ -112,7 +105,7 @@ class LocalStorageSetupDialog extends StatefulWidget {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 740),
-        child: LocalStorageSetupDialog(initialPinVerified: initialPinVerified),
+        child: const LocalStorageSetupDialog(),
       ),
     ),
   );
@@ -122,13 +115,12 @@ class LocalStorageSetupDialog extends StatefulWidget {
       _LocalStorageSetupDialogState();
 }
 
-enum _SetupWizardStep { pin, server, company }
+enum _SetupWizardStep { server, company }
 
 class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
-  late _SetupWizardStep _step =
-      widget.initialPinVerified ? _SetupWizardStep.server : _SetupWizardStep.pin;
+  _SetupWizardStep _step = _SetupWizardStep.server;
 
-  // Step 2: MySQL Server controls (NO DB name required upfront)
+  // Step 1: MySQL Server controls (NO DB name required upfront)
   final _hostCtrl = TextEditingController(text: '127.0.0.1');
   final _portCtrl = TextEditingController(text: '3306');
   final _userCtrl = TextEditingController(text: 'root');
@@ -137,7 +129,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
   final _newDbNameCtrl = TextEditingController();
   bool _showManualDb = false;
 
-  // Step 3: Minimal Company & Admin
+  // Step 2: Minimal Company & Admin
   final _coNameCtrl = TextEditingController();
   final _coCodeCtrl = TextEditingController();
   final _admNameCtrl = TextEditingController();
@@ -506,7 +498,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final showStep3Dot =
+    final showCompanyBadge =
         _step == _SetupWizardStep.company ||
         (!_joiningExisting &&
             _discovery?.outcome != DatabaseDiscoveryOutcome.singleRestaurant &&
@@ -532,18 +524,13 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
                     runSpacing: 6,
                     children: [
                       _StepBadge(
-                        label: '1. PIN',
-                        active: _step == _SetupWizardStep.pin,
-                        done: _step != _SetupWizardStep.pin,
-                      ),
-                      _StepBadge(
-                        label: '2. MySQL & DB',
+                        label: '1. MySQL & DB',
                         active: _step == _SetupWizardStep.server,
                         done: _step == _SetupWizardStep.company,
                       ),
-                      if (showStep3Dot)
+                      if (showCompanyBadge)
                         _StepBadge(
-                          label: '3. Company & Admin',
+                          label: '2. Company & Admin',
                           active: _step == _SetupWizardStep.company,
                           done: false,
                         ),
@@ -563,15 +550,6 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: switch (_step) {
-                _SetupWizardStep.pin => SetupPinPad(
-                  title: 'Team Setup PIN',
-                  subtitle:
-                      'Enter the team setup PIN to configure local MySQL storage.',
-                  cancelLabel: 'Cancel',
-                  onCancel: () => Navigator.of(context).pop(),
-                  onVerified: () =>
-                      setState(() => _step = _SetupWizardStep.server),
-                ),
                 _SetupWizardStep.server => _buildServerStep(context),
                 _SetupWizardStep.company => _buildCompanyStep(context),
               },

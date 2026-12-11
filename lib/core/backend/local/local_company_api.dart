@@ -12,6 +12,9 @@ mixin LocalCompanyApi on LocalBackendBase {
     await db.updateWhere('company_master', data, 'id = :id', {'id': companyId});
   }
 
+  Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      db.save('company_hsn', data, upsert: true);
+
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) => db.rows(
     'SELECT * FROM company_hsn WHERE company_id = :c ORDER BY hsn_code',
     {'c': companyId},

@@ -48,6 +48,7 @@ class BillPrintData {
     this.gstRate,
     this.cgst = 0,
     this.sgst = 0,
+    this.taxIncluded = false,
     this.serviceCharge = 0,
     this.roundOff = 0,
     this.paymentMode,
@@ -80,6 +81,9 @@ class BillPrintData {
   final double? gstRate;
   final double cgst;
   final double sgst;
+
+  /// The tax is already inside [subtotal].
+  final bool taxIncluded;
   final double serviceCharge;
   final double roundOff;
   final double total;
@@ -204,14 +208,15 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
     );
   }
   if (d.gstType == GstType.regular && (d.cgst + d.sgst) > 0) {
+    final note = d.taxIncluded ? ' (incl.)' : '';
     if (f.showTaxBreakup) {
       final half = d.gstRate == null ? '' : ' ${_pct(d.gstRate! / 2)}%';
       out
-        ..add(PairLine('CGST$half', _money(d.cgst)))
-        ..add(PairLine('SGST$half', _money(d.sgst)));
+        ..add(PairLine('CGST$half$note', _money(d.cgst)))
+        ..add(PairLine('SGST$half$note', _money(d.sgst)));
     } else {
       final rate = d.gstRate == null ? '' : ' ${_pct(d.gstRate!)}%';
-      out.add(PairLine('GST$rate', _money(d.cgst + d.sgst)));
+      out.add(PairLine('GST$rate$note', _money(d.cgst + d.sgst)));
     }
   }
   if (d.serviceCharge > 0) {

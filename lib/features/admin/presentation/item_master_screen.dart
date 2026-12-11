@@ -14,6 +14,7 @@ import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../admin/presentation/item_variant_screen.dart';
 import 'widgets/admin_ui.dart';
+import 'widgets/hsn_form_dialog.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../core/widgets/app_image.dart';
 
@@ -120,6 +121,75 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// HSN / GST fields are offered only to a GST registered company.
+  bool get _gstRegistered {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return false;
+    return ref.watch(companyProvider(user.companyId)).value?.hasGst ?? false;
+  }
+
+  Future<void> _addHsn() async {
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+    final row = await showHsnDialog(
+      context,
+      companyId: user.companyId,
+      others: _hsns,
+    );
+    if (row == null || !mounted) return;
+    setState(() {
+      _hsns = [..._hsns, row];
+      _selectedHsnId = row['id'] as String;
+    });
+  }
+
+  Widget _hsnPicker(AdminTokens t) {
+    // Switched-off codes are hidden unless this item already uses one.
+    final choices = [
+      for (final h in _hsns)
+        if ((h['is_active'] as bool? ?? true) || h['id'] == _selectedHsnId) h,
+    ];
+    return AdminField(
+      label: 'Default HSN / GST',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: DropdownButtonFormField<String?>(
+              key: ValueKey(_selectedHsnId),
+              isExpanded: true,
+              initialValue: choices.any((h) => h['id'] == _selectedHsnId)
+                  ? _selectedHsnId
+                  : null,
+              style: GoogleFonts.inter(fontSize: 14, color: t.text),
+              decoration: adminInputDecoration(
+                t,
+                helper: 'Selling items inherit this unless they override it',
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('No HSN / tax'),
+                ),
+                for (final h in choices)
+                  DropdownMenuItem<String?>(
+                    value: h['id'] as String,
+                    child: Text(
+                      '${h['hsn_code']} · ${h['gst_rate'] ?? 0}% GST',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _selectedHsnId = v),
+            ),
+          ),
+          const SizedBox(width: 8),
+          AdminButton(label: 'New HSN', icon: Icons.add_rounded, onPressed: _addHsn),
+        ],
+      ),
+    );
   }
 
   /// Loads the category pick-list; an empty list (old free-text field) when
@@ -1245,7 +1315,6 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
         Expanded(child: b),
       ],
     );
-    final hsnIds = _hsns.map((h) => h['id'] as String).toSet();
     final sections =
         _items
             .map((i) => i.sectionLabel)
@@ -1283,37 +1352,10 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
             validator: _validateRate,
           ),
         ),
-        const SizedBox(height: 14),
-        AdminField(
-          label: 'Default HSN / GST',
-          child: DropdownButtonFormField<String?>(
-            key: ValueKey(_selectedHsnId),
-            isExpanded: true,
-            initialValue: hsnIds.contains(_selectedHsnId)
-                ? _selectedHsnId
-                : null,
-            style: GoogleFonts.inter(fontSize: 14, color: t.text),
-            decoration: adminInputDecoration(
-              t,
-              helper: 'Selling items inherit this unless they override it',
-            ),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('No HSN / tax'),
-              ),
-              for (final h in _hsns)
-                DropdownMenuItem<String?>(
-                  value: h['id'] as String,
-                  child: Text(
-                    '${h['hsn_code']} · ${h['gst_rate'] ?? 0}% GST',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (v) => setState(() => _selectedHsnId = v),
-          ),
-        ),
+        if (_gstRegistered) ...[
+          const SizedBox(height: 14),
+          _hsnPicker(t),
+        ],
         const SizedBox(height: 14),
         pair(
           _categories.isNotEmpty

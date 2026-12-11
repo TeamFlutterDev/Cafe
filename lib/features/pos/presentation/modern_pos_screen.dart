@@ -1810,8 +1810,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         if (totals.discountAmount > 0)
           ('Discount', '- ${money(totals.discountAmount)}'),
         if (settings.gstType == GstType.regular && totals.taxTotal > 0) ...[
-          ('CGST', money(totals.cgst)),
-          ('SGST', money(totals.sgst)),
+          (settings.pricesIncludeGst ? 'CGST (incl.)' : 'CGST', money(totals.cgst)),
+          (settings.pricesIncludeGst ? 'SGST (incl.)' : 'SGST', money(totals.sgst)),
         ],
         if (totals.packingCharge > 0)
           ('Packing Charge', money(totals.packingCharge)),

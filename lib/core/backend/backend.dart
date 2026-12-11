@@ -138,6 +138,10 @@ class Backend {
   static Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       _i.getCompanyHsns(companyId);
 
+  /// Adds or updates one HSN / GST code (matched on `id`).
+  static Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      _i.saveCompanyHsn(data);
+
   // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
   static Future<Map<String, dynamic>?> getCompanySettings(String companyId) =>
       _i.getCompanySettings(companyId);

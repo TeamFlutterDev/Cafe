@@ -1052,11 +1052,21 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             ),
           if (widget.settings.gstType == GstType.regular && t.taxTotal > 0) ...[
             if (widget.showGstAndCash) ...[
-              _totalLine('CGST', '₹${t.cgst.toStringAsFixed(2)}', isDark),
-              _totalLine('SGST', '₹${t.sgst.toStringAsFixed(2)}', isDark),
+              _totalLine(
+                widget.settings.pricesIncludeGst ? 'CGST (incl.)' : 'CGST',
+                '₹${t.cgst.toStringAsFixed(2)}',
+                isDark,
+              ),
+              _totalLine(
+                widget.settings.pricesIncludeGst ? 'SGST (incl.)' : 'SGST',
+                '₹${t.sgst.toStringAsFixed(2)}',
+                isDark,
+              ),
             ] else
               _totalLine(
-                'GST (CGST + SGST)',
+                widget.settings.pricesIncludeGst
+                    ? 'GST included (CGST + SGST)'
+                    : 'GST (CGST + SGST)',
                 '₹${t.taxTotal.toStringAsFixed(2)}',
                 isDark,
               ),

@@ -2,11 +2,9 @@
 /// own MySQL), remembered after the first-launch choice.
 library;
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 
 import 'local_db.dart';
 
@@ -139,28 +137,5 @@ class AppModeStore {
       // nothing to delete
     }
     await (await SharedPreferences.getInstance()).remove('fallback_$key');
-  }
-}
-
-/// The PIN our team uses to set up (or change) a device's server.
-///
-/// Release builds must be given the PIN's hash:
-/// `--dart-define=SETUP_PIN_HASH=<sha256 of "cafe-setup:<pin>">`.
-/// Without it a release build refuses to set up a server. Debug builds
-/// accept `1234` so development isn't blocked.
-class SetupPin {
-  SetupPin._();
-
-  static const String _configuredHash = String.fromEnvironment('SETUP_PIN_HASH');
-
-  static String hashOf(String pin) =>
-      sha256.convert(utf8.encode('cafe-setup:$pin')).toString();
-
-  static bool get isConfigured => _configuredHash.isNotEmpty || kDebugMode;
-
-  static bool verify(String pin, {String? configuredHash, bool? debug}) {
-    final expected = (configuredHash ?? _configuredHash);
-    if (expected.isNotEmpty) return hashOf(pin) == expected;
-    return (debug ?? kDebugMode) && pin == '1234';
   }
 }

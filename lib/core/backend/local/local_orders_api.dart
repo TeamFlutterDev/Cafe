@@ -1,5 +1,6 @@
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/gst_rule.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
 import '../../local/local_db.dart';
@@ -412,6 +413,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     }
 
     // 3. The sold lines with their tax.
+    final gst = GstRule.of(await loadSettings(tx, companyId));
     var subtotal = 0.0, totalCgst = 0.0, totalSgst = 0.0;
     final lines = <Map<String, dynamic>>[];
     for (final raw in cart) {
@@ -419,14 +421,10 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       final qty = ci.qty.toDouble();
       final rate = ci.rate;
       final gstRate = ci.variant?.gstRate ?? ci.item.gstRate;
-      var cgst = 0.0, sgst = 0.0;
-      if (ci.item.isTaxable && gstRate > 0) {
-        final tax = qty * rate * (gstRate / 100);
-        cgst = tax / 2;
-        sgst = tax / 2;
-        totalCgst += cgst;
-        totalSgst += sgst;
-      }
+      final tax = gst.taxOn(qty * rate, gstRate, taxable: ci.item.isTaxable);
+      final cgst = tax / 2, sgst = tax / 2;
+      totalCgst += cgst;
+      totalSgst += sgst;
       subtotal += qty * rate;
       lines.add({
         'id': newId(),
@@ -442,7 +440,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'igst_amount': 0.0,
-        'net_amount': qty * rate + cgst + sgst,
+        'net_amount': gst.payable(qty * rate, tax),
         'notes': ci.notes,
         '_cart_qty': qty,
       });
@@ -471,7 +469,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       final sgst = ((sumRow?['g'] as num?)?.toDouble() ?? 0.0) + totalSgst;
       await db.updateWhere('bill_master', {
         'subtotal': sub,
-        'taxable_amount': sub,
+        'taxable_amount': gst.taxableValue(sub, cgst + sgst),
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'discount_amount': 0,
@@ -479,7 +477,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'discount_value': null,
         'net_sales': null,
         'round_off': 0,
-        'total_amount': sub + cgst + sgst,
+        'total_amount': gst.payable(sub, cgst + sgst),
         'is_printed': false,
       }, 'id = :id', {'id': billId}, via: tx);
     } else {
@@ -497,11 +495,11 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'bill_type': 'dine_in',
         'subtotal': subtotal,
         'discount_amount': 0,
-        'taxable_amount': subtotal,
+        'taxable_amount': gst.taxableValue(subtotal, totalCgst + totalSgst),
         'cgst_amount': totalCgst,
         'sgst_amount': totalSgst,
         'igst_amount': 0,
-        'total_amount': subtotal + totalCgst + totalSgst,
+        'total_amount': gst.payable(subtotal, totalCgst + totalSgst),
         'payment_mode': 'cash',
         'status': 'open',
         'bill_date': DateTime.now().toUtc(),

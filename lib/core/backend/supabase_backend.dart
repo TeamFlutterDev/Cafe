@@ -170,6 +170,10 @@ class SupabaseBackend implements PosBackend {
       _timed(SupabaseService.updateCompany(companyId, data));
 
   @override
+  Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      _timed(SupabaseService.saveCompanyHsn(data));
+
+  @override
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       _timed(SupabaseService.getCompanyHsns(companyId));
 

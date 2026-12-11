@@ -7,6 +7,7 @@ import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
+import '../../../models/gst_rule.dart';
 
 /// The always-visible cart: unsent items, what the kitchen has, and totals.
 class CartPane extends StatelessWidget {
@@ -16,6 +17,7 @@ class CartPane extends StatelessWidget {
     required this.cart,
     required this.sent,
     required this.sentTotal,
+    this.gst = const GstRule(),
     required this.saving,
     required this.onChangeQty,
     required this.onClear,
@@ -74,13 +76,22 @@ class CartPane extends StatelessWidget {
   final void Function(CoverLine line, int qty)? onChangeSentQty;
   final SentItemDiff? sentDiff;
   final Set<String> outOfTimeItemIds;
+  final GstRule gst;
 
   /// Same tax rule the backend applies when saving the order.
-  static double taxOf(Iterable<CartItem> cart) => cart.fold(0, (a, ci) {
-    if (!ci.item.isTaxable) return a;
-    final rate = ci.variant?.gstRate ?? ci.item.gstRate;
-    return a + ci.total * rate / 100;
-  });
+  static double taxOf(
+    Iterable<CartItem> cart, [
+    GstRule gst = const GstRule(),
+  ]) => cart.fold(
+    0,
+    (a, ci) =>
+        a +
+        gst.taxOn(
+          ci.total,
+          ci.variant?.gstRate ?? ci.item.gstRate,
+          taxable: ci.item.isTaxable,
+        ),
+  );
 
   /// Live sent total reflecting any pending [editedSentQty] adjustments.
   static double effectiveSentTotal({
@@ -106,7 +117,7 @@ class CartPane extends StatelessWidget {
     final s = TablesStyle(context);
     final count = cart.fold<int>(0, (a, ci) => a + ci.qty);
     final subtotal = cart.fold<double>(0, (a, ci) => a + ci.total);
-    final tax = taxOf(cart);
+    final tax = taxOf(cart, gst);
     final displaySentTotal = effectiveSentTotal(
       sent: sent,
       sentTotal: sentTotal,
@@ -266,11 +277,18 @@ class CartPane extends StatelessWidget {
                   if (sentTotal > 0 || displaySentTotal > 0)
                     _total(s, 'Already sent', displaySentTotal),
                   _total(s, 'New items', subtotal),
-                  if (tax > 0) _total(s, 'GST on new items', tax),
+                  if (tax > 0)
+                    _total(
+                      s,
+                      gst.taxIsIncluded
+                          ? 'GST included in new items'
+                          : 'GST on new items',
+                      tax,
+                    ),
                   _total(
                     s,
                     'Total',
-                    displaySentTotal + subtotal + tax,
+                    displaySentTotal + gst.payable(subtotal, tax),
                     big: true,
                   ),
                   const SizedBox(height: 10),
