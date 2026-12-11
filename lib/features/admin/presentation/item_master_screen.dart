@@ -493,6 +493,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
 
   /// Section chip filter; null = all sections.
   String? _sectionFilter;
+  bool _mobileFiltersExpanded = false;
 
   static const _wideBreakpoint = 1100.0;
 
@@ -528,7 +529,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
             if (!wide && _isEditing) {
               return Container(color: t.surface, child: _editorPanel());
             }
-            final list = _listArea(c.maxWidth >= 600 ? 36 : 16, wide);
+            final isMobile = c.maxWidth < 600;
+            final list = _listArea(isMobile ? 12 : (c.maxWidth >= 600 ? 36 : 16), wide);
             if (!wide) return list;
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,12 +563,13 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
 
   Widget _listArea(double pad, bool wide) {
     final items = _visibleItems;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return RefreshIndicator(
       onRefresh: _loadData,
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           pad,
-          24,
+          isMobile ? 12 : 24,
           wide ? 22 : pad,
           32 + MediaQuery.paddingOf(context).bottom,
         ),
@@ -588,7 +591,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: isMobile ? 12 : 20),
           if (_isLoading && _items.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 80),
@@ -597,8 +600,8 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           else if (_items.isEmpty)
             _emptyList()
           else ...[
-            _filters(),
-            const SizedBox(height: 16),
+            isMobile ? _mobileFilters() : _filters(),
+            SizedBox(height: isMobile ? 12 : 16),
             LayoutBuilder(
               builder: (context, c) => c.maxWidth >= 720
                   ? _groupTable(items)
@@ -619,6 +622,132 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _mobileFilters() {
+    final t = AdminTokens.of(context);
+    Widget chip(String label, String? value) {
+      final selected = _sectionFilter == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        onSelected: (_) => setState(() => _sectionFilter = value),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: selected ? Colors.white : t.text,
+        ),
+        selectedColor: const Color(0xFF1C1C1E),
+        backgroundColor: t.surface,
+        side: BorderSide(color: selected ? Colors.transparent : t.inputBorder),
+        shape: const StadiumBorder(),
+      );
+    }
+
+    final counts = <String, int>{};
+    for (final i in _items) {
+      counts.update(
+        i.sectionLabel ?? 'No section',
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    final activeFilterCount = _sectionFilter != null ? 1 : 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                textCapitalization: TextCapitalization.sentences,
+                inputFormatters: const [FirstLetterCapsFormatter()],
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: GoogleFonts.inter(fontSize: 13.5, color: t.text),
+                decoration: adminInputDecoration(
+                  t,
+                  hint: 'Search name, code or section',
+                  compact: true,
+                ).copyWith(
+                  prefixIcon: Icon(Icons.search_rounded, color: t.muted, size: 18),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.close_rounded, size: 16, color: t.muted),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: () => setState(
+                () => _mobileFiltersExpanded = !_mobileFiltersExpanded,
+              ),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: _mobileFiltersExpanded || activeFilterCount > 0
+                      ? t.accentTint
+                      : t.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _mobileFiltersExpanded || activeFilterCount > 0
+                        ? AdminTokens.primary
+                        : t.inputBorder,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.tune_rounded,
+                      size: 16,
+                      color: _mobileFiltersExpanded || activeFilterCount > 0
+                          ? AdminTokens.primary
+                          : t.text,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      activeFilterCount > 0
+                          ? 'Sections ($activeFilterCount)'
+                          : 'Sections',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _mobileFiltersExpanded || activeFilterCount > 0
+                            ? AdminTokens.primary
+                            : t.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_mobileFiltersExpanded) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              chip('All · ${_items.length}', null),
+              for (final e in counts.entries) chip('${e.key} · ${e.value}', e.key),
+            ],
+          ),
+        ],
+      ],
     );
   }
 

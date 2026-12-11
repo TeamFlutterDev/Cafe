@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CafePOS — Service Module Mobile UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --brand: #EA580C;
+      --brand-amber: #FF8F00;
+      --brand-soft: #FFF1E8;
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --surface-2: #F2EEE8;
+      --card: #FFF8F0;
+      --border: #E5DDD2;
+      --ink: #1C1917;
+      --muted: #6E6A64;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --warn: #D97706;
+      --warn-bg: #FEF3C7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --shadow: 0 10px 30px rgba(28, 25, 23, 0.08);
+    }
+
+    body.dark-mode {
+      --brand: #F97316;
+      --brand-amber: #FFAB00;
+      --brand-soft: rgba(249, 115, 22, 0.16);
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-2: #222233;
+      --card: #222233;
+      --border: #333350;
+      --ink: #F5F5F5;
+      --muted: #A0A0B8;
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+      --warn: #FBBF24;
+      --warn-bg: rgba(251, 191, 36, 0.16);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.16);
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, #282220 0%, #141214 55%, #0c0c10 100%);
+      color: #F5F5F5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+
+    /* Outer Showcase Controls */
+    .showcase-bar {
+      width: 100%;
+      max-width: 1180px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .showcase-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .showcase-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.35);
+    }
+
+    .showcase-title h1 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .showcase-title p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: #B6B3B0;
+    }
+
+    .showcase-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: #B6B3B0;
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .seg-btn:hover { color: #FFF; }
+
+    .seg-btn.active {
+      background: #EA580C;
+      color: #FFF;
+      box-shadow: 0 2px 10px rgba(234, 88, 12, 0.35);
+    }
+
+    .seg-btn.active.green {
+      background: #15803D;
+      box-shadow: 0 2px 10px rgba(21, 128, 61, 0.35);
+    }
+
+    .seg-btn.active.amber {
+      background: #D97706;
+      box-shadow: 0 2px 10px rgba(217, 119, 6, 0.35);
+    }
+
+    .theme-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFF;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .theme-pill:hover { background: rgba(255, 255, 255, 0.14); }
+
+    /* Main Stage */
+    .stage {
+      width: 100%;
+      max-width: 1180px;
+      display: grid;
+      grid-template-columns: 410px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .stage {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+    }
+
+    /* Phone Frame */
+    .phone-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .phone-shell {
+      width: 390px;
+      height: 810px;
+      background: #0A0A0D;
+      border-radius: 46px;
+      padding: 12px;
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+      position: relative;
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 36px;
+      background: var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    /* Phone Status Bar */
+    .status-bar {
+      height: 30px;
+      padding: 6px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--surface);
+      color: var(--ink);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 5;
+    }
+
+    .dynamic-island {
+      width: 92px;
+      height: 20px;
+      background: #0A0A0D;
+      border-radius: 999px;
+      position: absolute;
+      left: 50%;
+      top: 6px;
+      transform: translateX(-50%);
+    }
+
+    /* Screen Container */
+    .app-viewport {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Shared App UI Primitives */
+    .mobile-topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 15px;
+      flex-shrink: 0;
+      position: relative;
+      transition: all 0.14s ease;
+    }
+
+    .icon-btn.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+
+    .icon-btn .dot-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #FFF;
+      font-size: 10px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      padding: 0 4px;
+      border: 1.5px solid var(--surface);
+    }
+
+    .brand-sq {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #FF8F00, #EA580C);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .title-stack {
+      min-width: 0;
+    }
+
+    .title-stack h2 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-stack .sub {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      display: inline-block;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Compact Filter / Search Strips */
+    .compact-strip {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-pill {
+      flex: 1;
+      height: 35px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      padding: 0 11px;
+      gap: 7px;
+    }
+
+    .search-pill input {
+      border: none;
+      background: transparent;
+      outline: none;
+      color: var(--ink);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      width: 100%;
+    }
+
+    .search-pill input::placeholder { color: var(--muted); }
+
+    .h-scroll {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    .h-scroll::-webkit-scrollbar { display: none; }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+
+    .pill.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFF;
+    }
+
+    .pill.dark-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    .pill .cnt {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      opacity: 0.85;
+      background: rgba(128, 128, 128, 0.16);
+      padding: 1px 5px;
+      border-radius: 999px;
+    }
+
+    .pill.active .cnt {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .diet-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Scrollable Main Content */
+    .scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 92px;
+      scrollbar-width: thin;
+    }
+
+    /* POS Item Grid */
+    .pos-meta-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      padding: 0 2px;
+    }
+
+    .pos-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease;
+      position: relative;
+    }
+
+    .item-card.in-cart {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 1px var(--brand);
+    }
+
+    .item-thumb {
+      height: 76px;
+      background: linear-gradient(135deg, var(--surface-2), var(--card));
+      display: grid;
+      place-items: center;
+      font-size: 32px;
+      position: relative;
+    }
+
+    .diet-badge {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1.5px solid #15803D;
+      display: grid;
+      place-items: center;
+    }
+    .diet-badge::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #15803D;
+    }
+    .diet-badge.nonveg { border-color: #DC2626; }
+    .diet-badge.nonveg::after { background: #DC2626; }
+    .diet-badge.egg { border-color: #D97706; }
+    .diet-badge.egg::after { background: #D97706; }
+
+    .qty-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: var(--brand);
+      color: #FFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .item-info {
+      padding: 8px 9px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .item-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .item-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    .item-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .add-mini {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-weight: 800;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .stepper-mini {
+      display: inline-flex;
+      align-items: center;
+      background: var(--brand);
+      color: #FFF;
+      border-radius: 8px;
+      height: 26px;
+      overflow: hidden;
+    }
+    .stepper-mini button {
+      border: none;
+      background: transparent;
+      color: #FFF;
+      font-weight: 800;
+      width: 22px;
+      height: 100%;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .stepper-mini span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 0 3px;
+    }
+
+    /* Sticky Mobile Cart Dock */
+    .cart-dock {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: linear-gradient(135deg, #1E1B18, #2C2520);
+      color: #FFF;
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 143, 0, 0.35);
+      z-index: 10;
+      cursor: pointer;
+    }
+
+    .cart-dock-left .c-meta {
+      font-size: 11px;
+      color: #D6D3D1;
+      font-weight: 600;
+    }
+    .cart-dock-left .c-total {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 17px;
+      font-weight: 800;
+      color: #FFAB00;
+    }
+
+    .cart-dock-btn {
+      background: #EA580C;
+      color: #FFF;
+      border: none;
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Tables & KOT Styles */
+    .kpi-mini-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .kpi-mini-strip::-webkit-scrollbar { display: none; }
+
+    .kpi-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      font-size: 11.5px;
+    }
+    .kpi-pill b {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    .zone-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .zone-header:first-child { margin-top: 2px; }
+    .zone-badge {
+      background: var(--surface-2);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .zone-line { flex: 1; height: 1px; background: var(--border); }
+
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .tables-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .table-card.free {
+      background: transparent;
+    }
+    .table-card.printed {
+      background: var(--warn-bg);
+      border-color: var(--warn);
+      border-width: 1.5px;
+    }
+    .waiter-bar {
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+    }
+    .t-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 5px;
+    }
+    .t-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .t-status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .t-status-pill.free { background: var(--success-bg); color: var(--success); }
+    .t-status-pill.busy { background: var(--danger-bg); color: var(--danger); }
+    .t-status-pill.printed { background: rgba(217, 119, 6, 0.22); color: var(--warn); }
+
+    .t-mid {
+      padding-left: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .t-amt {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .t-seats-row {
+      padding-left: 5px;
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+    .seat-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border);
+    }
+    .seat-dot.on { background: var(--danger); }
+    .seat-dot.free-on { background: var(--success); }
+
+    /* Kitchen Monitor Styles */
+    .prep-collapse {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      flex-shrink: 0;
+    }
+    .prep-header-btn {
+      width: 100%;
+      border: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .prep-chips-wrap {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-top: 7px;
+      scrollbar-width: none;
+    }
+    .prep-chips-wrap::-webkit-scrollbar { display: none; }
+
+    .prep-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .prep-chip.active {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+    .prep-qty {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      background: var(--brand);
+      color: #FFF;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+    }
+
+    .kds-ticket {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      overflow: hidden;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+    .kds-ticket.urgent {
+      border-color: var(--danger);
+      border-width: 1.5px;
+    }
+    .kds-ticket.highlighted {
+      border-color: var(--brand);
+      border-width: 2px;
+    }
+    .kds-ticket.dimmed { opacity: 0.35; }
+
+    .kds-head {
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .kds-head.urgent { background: var(--danger-bg); }
+    .kds-head.fire { background: var(--info-bg); }
+    .kds-head.ready { background: var(--success-bg); }
+
+    .kds-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .kds-table-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .kds-timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .kds-timer.urgent { color: var(--danger); }
+    .kds-timer.warn { color: var(--warn); }
+    .kds-timer.fresh { color: var(--success); }
+
+    .kds-items {
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kds-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: var(--bg);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .kds-item-row.done {
+      opacity: 0.52;
+      text-decoration: line-through;
+    }
+    .kds-note {
+      margin: 0 12px 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .kds-actions {
+      padding: 8px 12px 10px;
+      display: flex;
+      gap: 8px;
+    }
+    .kds-btn-primary {
+      flex: 1;
+      height: 36px;
+      border-radius: 10px;
+      border: none;
+      background: var(--brand);
+      color: #FFF;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .kds-btn-primary.fire { background: var(--info); }
+    .kds-btn-primary.ready { background: var(--success); }
+    .kds-btn-sec {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Bottom Sheet / Drawer Overlay inside Phone */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .sheet-backdrop.open { display: flex; }
+
+    .bottom-sheet {
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 22px 22px 0 0;
+      max-height: 82%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(40px); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 10px auto 6px;
+    }
+    .sheet-head {
+      padding: 6px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sheet-head h3 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+    }
+    .sheet-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Left Nav Drawer inside phone */
+    .nav-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 40;
+      display: none;
+    }
+    .nav-backdrop.open { display: flex; }
+    .nav-drawer {
+      width: 78%;
+      height: 100%;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .nav-item {
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .nav-item.active {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    /* BEFORE (Problem) Mode Overlay */
+    .before-banner {
+      background: #DC2626;
+      color: #FFF;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 12px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .old-cramped-box {
+      background: var(--surface);
+      border-bottom: 2px solid var(--danger);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    /* Right Side Annotation / Architecture Panel */
+    .notes-panel {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .notes-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 14px;
+    }
+
+    .notes-header h2 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+    }
+
+    .desktop-safe-pill {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #86EFAC;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .metric-compare {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .metric-compare { grid-template-columns: 1fr; }
+    }
+
+    .m-card {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .m-card .m-lbl { font-size: 11px; color: #A1A1AA; font-weight: 600; }
+    .m-card .m-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+    .m-card .m-val.bad { color: #F87171; }
+    .m-card .m-val.good { color: #4ADE80; }
+    .m-card .m-sub { font-size: 11.5px; color: #D4D4D8; margin-top: 3px; }
+
+    .change-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .change-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px;
+      padding: 12px 14px;
+      display: flex;
+      gap: 11px;
+      align-items: flex-start;
+    }
+
+    .change-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: rgba(234, 88, 12, 0.22);
+      color: #FDBA74;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .change-item h4 {
+      margin: 0 0 3px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #FFF;
+    }
+    .change-item p {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #C4C2BF;
+    }
+
+    .roadmap-box {
+      background: rgba(234, 88, 12, 0.08);
+      border: 1px solid rgba(234, 88, 12, 0.25);
+      border-radius: 14px;
+      padding: 13px 15px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #FED7AA;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sheet-option-btn {
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sheet-option-btn.selected {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Showcase Controls -->
+  <div class="showcase-bar">
+    <div class="showcase-title">
+      <div class="showcase-logo">☕</div>
+      <div>
+        <h1>Service Module — Mobile UI Preview (3 Submodules)</h1>
+        <p>Interactive prototype · Desktop UI untouched (&ge; 600px / 840px unchanged)</p>
+      </div>
+    </div>
+
+    <div class="showcase-controls">
+      <div class="seg-group" id="moduleTabs">
+        <button class="seg-btn active" data-mod="pos">1. POS Terminal</button>
+        <button class="seg-btn" data-mod="tables">2. Tables &amp; KOT</button>
+        <button class="seg-btn" data-mod="kds">3. Kitchen Monitor</button>
+      </div>
+
+      <div class="seg-group" id="modeTabs">
+        <button class="seg-btn active green" data-mode="after">✨ New Mobile UI</button>
+        <button class="seg-btn" data-mode="before">⚠️ Current Problem</button>
+      </div>
+
+      <button class="theme-pill" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+  </div>
+
+  <!-- Main Stage -->
+  <div class="stage">
+
+    <!-- Phone Preview -->
+    <div class="phone-wrap">
+      <div class="phone-shell">
+        <div class="phone-screen" id="phoneScreen">
+          <div class="status-bar">
+            <span>5:20</span>
+            <div class="dynamic-island"></div>
+            <span>5G 🔋</span>
+          </div>
+          <div class="app-viewport" id="appViewport"></div>
+
+          <!-- Interactive Mobile Bottom Sheet -->
+          <div class="sheet-backdrop" id="sheetBackdrop" onclick="if(event.target===this) closeSheet()">
+            <div class="bottom-sheet" id="sheetContent"></div>
+          </div>
+
+          <!-- Mobile Drawer Preview -->
+          <div class="nav-backdrop" id="navBackdrop" onclick="if(event.target===this) closeDrawer()">
+            <div class="nav-drawer" id="navDrawer"></div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:11.5px; color:#A1A1AA;">390 × 810 mobile viewport · Tap items, filters, tables &amp; sheets</div>
+    </div>
+
+    <!-- Explanation & Comparison Panel -->
+    <div class="notes-panel" id="notesPanel"></div>
+
+  </div>
+
+<script>
+  // --- State ---
+  let activeModule = 'pos'; // 'pos' | 'tables' | 'kds'
+  let viewMode = 'after';   // 'after' | 'before'
+  let isDark = false;
+
+  // POS state
+  let posCat = 'all';
+  let posDiet = 'all';
+  let posSearch = '';
+  let posTiming = 'Lunch';
+  let posDensity = 'Photo';
+  let cart = {
+    'cappuccino': 2,
+    'paneer_tikka': 1
+  };
+
+  // Tables state
+  let tableFilter = 'all'; // all | occupied | free | seats
+  let tableWaiter = 'all';
+  let tableCols = 2;
+  let tableSearchOpen = false;
+  let tableSearch = '';
+
+  // KDS state
+  let kdsStatus = 'pending'; // pending | in_progress | done | urgent | all
+  let kdsPrepOpen = false;
+  let kdsDishHighlight = null;
+  let kdsSearchOpen = false;
+  let kdsSearch = '';
+  let kdsSort = 'Urgent First';
+
+  const MENU_ITEMS = [
+    { id: 'cappuccino', name: 'Classic Cappuccino', price: 160, cat: 'Coffee', diet: 'veg', icon: '☕' },
+    { id: 'cold_coffee', name: 'Hazelnut Cold Coffee', price: 195, cat: 'Coffee', diet: 'veg', icon: '🥤' },
+    { id: 'paneer_tikka', name: 'Paneer Tikka Sandwich', price: 240, cat: 'Snacks', diet: 'veg', icon: '🥪' },
+    { id: 'chicken_wings', name: 'Peri Peri Wings', price: 290, cat: 'Snacks', diet: 'nonveg', icon: '🍗' },
+    { id: 'masala_omelette', name: 'Cheese Masala Omelette', price: 150, cat: 'Snacks', diet: 'egg', icon: '🍳' },
+    { id: 'pasta_alfredo', name: 'Alfredo Penne Pasta', price: 320, cat: 'Meals', diet: 'veg', icon: '🍝' },
+    { id: 'butter_chicken', name: 'Butter Chicken Bowl', price: 360, cat: 'Meals', diet: 'nonveg', icon: '🍛' },
+    { id: 'brownie', name: 'Walnut Fudge Brownie', price: 140, cat: 'Desserts', diet: 'egg', icon: '🍫' }
+  ];
+
+  const TABLES = [
+    { id: 'T1', zone: 'Ground Floor', cap: 4, pax: 0, busy: false, printed: false, amt: 0, mins: 0, waiter: 'Arun', wColor: '#2563EB', covers: 0 },
+    { id: 'T2', zone: 'Ground Floor', cap: 4, pax: 3, busy: true, printed: false, amt: 840, mins: 22, waiter: 'Arun', wColor: '#2563EB', covers: 1 },
+    { id: 'T3', zone: 'Ground Floor', cap: 2, pax: 2, busy: true, printed: true, amt: 520, mins: 48, waiter: 'Priya', wColor: '#EA580C', covers: 1 },
+    { id: 'T4', zone: 'Ground Floor', cap: 6, pax: 4, busy: true, printed: false, amt: 1420, mins: 31, waiter: 'Arun', wColor: '#2563EB', covers: 2 },
+    { id: 'T5', zone: 'Patio', cap: 4, pax: 0, busy: false, printed: false, amt: 0, mins: 0, waiter: 'Priya', wColor: '#EA580C', covers: 0 },
+    { id: 'T6', zone: 'Patio', cap: 4, pax: 2, busy: true, printed: false, amt: 690, mins: 14, waiter: 'Ravi', wColor: '#0D9488', covers: 1 },
+    { id: 'T7', zone: 'Patio', cap: 8, pax: 0, busy: false, printed: false, amt: 0, mins: 0, waiter: null, wColor: '#9CA3AF', covers: 0 },
+    { id: 'T8', zone: 'AC Lounge', cap: 4, pax: 4, busy: true, printed: false, amt: 1890, mins: 62, waiter: 'Ravi', wColor: '#0D9488', covers: 2 }
+  ];
+
+  let KOTS = [
+    {
+      id: 'KOT-104', table: 'Table T4 · Cover 1', status: 'pending', mins: 14, sla: 'urgent',
+      note: 'Less spicy, extra cheese on sandwich',
+      items: [
+        { name: 'Paneer Tikka Sandwich', qty: 2, done: false },
+        { name: 'Classic Cappuccino', qty: 2, done: true },
+        { name: 'Peri Peri Wings', qty: 1, done: false }
+      ]
+    },
+    {
+      id: 'KOT-105', table: 'Takeaway #18', status: 'pending', mins: 6, sla: 'warn',
+      note: '',
+      items: [
+        { name: 'Hazelnut Cold Coffee', qty: 3, done: false },
+        { name: 'Walnut Fudge Brownie', qty: 2, done: false }
+      ]
+    },
+    {
+      id: 'KOT-102', table: 'Table T2 · Cover 1', status: 'in_progress', mins: 11, sla: 'urgent',
+      note: 'Serve pasta & bowl together',
+      items: [
+        { name: 'Alfredo Penne Pasta', qty: 1, done: true },
+        { name: 'Butter Chicken Bowl', qty: 2, done: false }
+      ]
+    },
+    {
+      id: 'KOT-100', table: 'Table T8 · Cover 2', status: 'done', mins: 3, sla: 'fresh',
+      note: '',
+      items: [
+        { name: 'Classic Cappuccino', qty: 2, done: true },
+        { name: 'Cheese Masala Omelette', qty: 1, done: true }
+      ]
+    }
+  ];
+
+  // --- Controls ---
+  document.getElementById('moduleTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mod]');
+    if (!btn) return;
+    activeModule = btn.dataset.mod;
+    document.querySelectorAll('#moduleTabs .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    closeSheet();
+    render();
+  });
+
+  document.getElementById('modeTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    viewMode = btn.dataset.mode;
+    document.querySelectorAll('#modeTabs .seg-btn').forEach(b => {
+      b.classList.remove('active', 'green', 'amber');
+      if (b === btn) {
+        b.classList.add('active', viewMode === 'after' ? 'green' : 'amber');
+      }
+    });
+    closeSheet();
+    render();
+  });
+
+  function toggleTheme() {
+    isDark = !isDark;
+    document.body.classList.toggle('dark-mode', isDark);
+    document.getElementById('themeBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    render();
+  }
+
+  function openDrawer() {
+    const drawer = document.getElementById('navDrawer');
+    drawer.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="brand-sq">☕</div>
+          <div>
+            <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;">Rasabhojan</div>
+            <div style="font-size:11px;color:var(--muted);">Service Module</div>
+          </div>
+        </div>
+        <button class="icon-btn" onclick="closeDrawer()">✕</button>
+      </div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:0.6px;margin-top:6px;">POS &amp; SERVICE</div>
+      <div class="nav-item ${activeModule==='pos'?'active':''}" onclick="switchMod('pos')">🧾 POS Terminal</div>
+      <div class="nav-item ${activeModule==='tables'?'active':''}" onclick="switchMod('tables')">🪑 Tables &amp; KOT</div>
+      <div class="nav-item ${activeModule==='kds'?'active':''}" onclick="switchMod('kds')">🍳 Kitchen Monitor</div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:0.6px;margin-top:10px;">NEXT STEPS (LATER)</div>
+      <div class="nav-item" style="opacity:0.55">📊 Sales &amp; Bills (Next)</div>
+      <div class="nav-item" style="opacity:0.55">📦 Menu &amp; Stock (Next)</div>
+      <div class="nav-item" style="opacity:0.55">⚙️ Admin &amp; Settings (Next)</div>
+    `;
+    document.getElementById('navBackdrop').classList.add('open');
+  }
+  function closeDrawer() { document.getElementById('navBackdrop').classList.remove('open'); }
+  function switchMod(m) {
+    closeDrawer();
+    activeModule = m;
+    document.querySelectorAll('#moduleTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mod === m));
+    render();
+  }
+
+  function openSheet(html) {
+    document.getElementById('sheetContent').innerHTML = `<div class="sheet-handle"></div>` + html;
+    document.getElementById('sheetBackdrop').classList.add('open');
+  }
+  function closeSheet() {
+    document.getElementById('sheetBackdrop').classList.remove('open');
+  }
+
+  // --- POS Rendering ---
+  function renderPos() {
+    const vp = document.getElementById('appViewport');
+    const filtered = MENU_ITEMS.filter(it => {
+      if (posCat !== 'all' && it.cat !== posCat) return false;
+      if (posDiet !== 'all' && it.diet !== posDiet) return false;
+      if (posSearch && !it.name.toLowerCase().includes(posSearch.toLowerCase())) return false;
+      return true;
+    });
+
+    const cartEntries = Object.entries(cart).filter(([, q]) => q > 0);
+    const cartCount = cartEntries.reduce((s, [, q]) => s + q, 0);
+    const cartTotal = cartEntries.reduce((s, [id, q]) => {
+      const it = MENU_ITEMS.find(x => x.id === id);
+      return s + (it ? it.price * q : 0);
+    }, 0);
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Top bar + Timing + Groups + Search = ~255px locked</div>
+        <div class="old-cramped-box">
+          <div class="row-between">
+            <div class="topbar-left">
+              <button class="icon-btn" onclick="openDrawer()">☰</button>
+              <div class="brand-sq">🍴</div>
+              <div class="title-stack">
+                <h2>Rasabhojan</h2>
+                <div class="sub">🕒 05:20 PM · ${posTiming}</div>
+              </div>
+            </div>
+            <div class="topbar-actions">
+              <span class="pill" style="padding:4px 8px;">⏸ 2</span>
+              <span class="icon-btn">🗂</span>
+              <span class="icon-btn">⚙</span>
+              <span class="pill active" style="padding:5px 9px;">🛍 ${cartCount}·₹${cartTotal}</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:10px;">
+            <span class="pill" style="flex:1;justify-content:center;">All</span>
+            <span class="pill" style="flex:1;justify-content:center;">Morning</span>
+            <span class="pill active" style="flex:1;justify-content:center;">Lunch</span>
+            <span class="pill" style="flex:1;justify-content:center;">Dinner</span>
+          </div>
+          <div class="h-scroll">
+            <span class="pill active">All <span class="cnt">8</span></span>
+            <span class="pill">Coffee <span class="cnt">2</span></span>
+            <span class="pill">Snacks <span class="cnt">3</span></span>
+            <span class="pill">Meals <span class="cnt">2</span></span>
+          </div>
+          <div class="search-row">
+            <div class="search-pill"><span>🔍</span><input value="${posSearch}" placeholder="Search ( / ) · Enter = add" disabled /></div>
+            <span class="pill">All</span><span class="pill">🟢</span><span class="pill">🔴</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);">Showing Lunch (12:00 PM–4:00 PM) + All-Day · ${filtered.length} items</div>
+        </div>
+        <div class="scroll-body">
+          <div class="pos-grid">
+            ${filtered.map(renderPosCard).join('')}
+          </div>
+        </div>
+        ${cartCount > 0 ? renderCartDock(cartCount, cartTotal) : ''}
+      `;
+      return;
+    }
+
+    // NEW MOBILE POS UI
+    const activeFilterCount = (posDiet !== 'all' ? 1 : 0) + (posTiming !== 'All' ? 1 : 0);
+    vp.innerHTML = `
+      <div class="mobile-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="brand-sq">🍴</div>
+          <div class="title-stack">
+            <h2>Rasabhojan POS</h2>
+            <div class="sub"><span class="live-dot"></span> ${posTiming} · ${filtered.length} items</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" title="Held Orders" onclick="openHeldSheet()">⏸<span class="dot-badge">2</span></button>
+          <button class="icon-btn ${activeFilterCount>0?'active':''}" title="Controls & Timing" onclick="openPosSettingsSheet()">
+            🎛${activeFilterCount>0?`<span class="dot-badge">${activeFilterCount}</span>`:''}
+          </button>
+        </div>
+      </div>
+
+      <div class="compact-strip">
+        <div class="search-row">
+          <div class="search-pill">
+            <span style="font-size:13px;">🔍</span>
+            <input placeholder="Search items or code..." value="${posSearch}" oninput="posSearch=this.value; renderPos()" />
+            ${posSearch ? `<span style="cursor:pointer;font-size:12px;" onclick="posSearch=''; renderPos()">✕</span>` : ''}
+          </div>
+          <button class="pill ${posDiet!=='all'?'active':''}" onclick="cyclePosDiet()">
+            ${posDiet==='all'?'Diet: All':posDiet==='veg'?'🟢 Veg':posDiet==='egg'?'🟡 Egg':'🔴 Non-Veg'}
+          </button>
+        </div>
+        <div class="h-scroll">
+          ${['all','Coffee','Snacks','Meals','Desserts'].map(c => `
+            <button class="pill ${posCat===c?'active':''}" onclick="posCat='${c}'; renderPos()">
+              ${c==='all'?'All Menu':c}
+              <span class="cnt">${c==='all'?MENU_ITEMS.length:MENU_ITEMS.filter(x=>x.cat===c).length}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="scroll-body">
+        <div class="pos-grid">
+          ${filtered.map(renderPosCard).join('')}
+        </div>
+      </div>
+      ${cartCount > 0 ? renderCartDock(cartCount, cartTotal) : ''}
+    `;
+  }
+
+  function renderPosCard(it) {
+    const qty = cart[it.id] || 0;
+    const dietClass = it.diet === 'nonveg' ? 'nonveg' : (it.diet === 'egg' ? 'egg' : '');
+    return `
+      <div class="item-card ${qty>0?'in-cart':''}" onclick="addToCart('${it.id}')">
+        ${posDensity === 'Photo' ? `
+          <div class="item-thumb">
+            <span class="diet-badge ${dietClass}"></span>
+            <span>${it.icon}</span>
+            ${qty > 0 ? `<span class="qty-badge">${qty}×</span>` : ''}
+          </div>
+        ` : ''}
+        <div class="item-info">
+          <div class="item-name">${posDensity !== 'Photo' ? (it.diet==='veg'?'🟢 ':it.diet==='egg'?'🟡 ':'🔴 ') : ''}${it.name}</div>
+          <div class="item-foot">
+            <span class="item-price">₹${it.price}</span>
+            ${qty === 0
+              ? `<button class="add-mini" onclick="event.stopPropagation(); addToCart('${it.id}')">+</button>`
+              : `<div class="stepper-mini" onclick="event.stopPropagation()">
+                  <button onclick="decCart('${it.id}')">−</button>
+                  <span>${qty}</span>
+                  <button onclick="addToCart('${it.id}')">+</button>
+                </div>`
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCartDock(count, total) {
+    return `
+      <div class="cart-dock" onclick="openPosCartSheet()">
+        <div class="cart-dock-left">
+          <div class="c-meta">${count} item${count===1?'':'s'} · Quick Bill</div>
+          <div class="c-total">₹${total}</div>
+        </div>
+        <button class="cart-dock-btn">View Order &amp; Pay →</button>
+      </div>
+    `;
+  }
+
+  function addToCart(id) { cart[id] = (cart[id] || 0) + 1; renderPos(); }
+  function decCart(id) { cart[id] = Math.max(0, (cart[id] || 0) - 1); renderPos(); }
+  function cyclePosDiet() {
+    const order = ['all', 'veg', 'egg', 'nonveg'];
+    posDiet = order[(order.indexOf(posDiet) + 1) % order.length];
+    renderPos();
+  }
+
+  function openPosSettingsSheet() {
+    openSheet(`
+      <div class="sheet-head">
+        <h3>POS Mobile Controls</h3>
+        <button class="icon-btn" onclick="closeSheet()">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);">MENU TIMING SESSION</div>
+        <div class="h-scroll">
+          ${['All','Morning','Lunch','Dinner'].map(t => `
+            <button class="pill ${posTiming===t?'active':''}" onclick="posTiming='${t}'; openPosSettingsSheet(); renderPos()">${t}</button>
+          `).join('')}
+        </div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-top:4px;">CARD DENSITY</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="sheet-option-btn ${posDensity==='Photo'?'selected':''}" onclick="posDensity='Photo'; openPosSettingsSheet(); renderPos()">🖼️ Photo Cards</button>
+          <button class="sheet-option-btn ${posDensity==='Text'?'selected':''}" onclick="posDensity='Text'; openPosSettingsSheet(); renderPos()">📝 Fast Text Grid</button>
+        </div>
+        <button class="sheet-option-btn" onclick="toggleTheme(); closeSheet()">
+          <span>Theme Appearance</span>
+          <span>${isDark ? '☀️ Switch to Light' : '🌙 Switch to Dark'}</span>
+        </button>
+      </div>
+    `);
+  }
+
+  function openHeldSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>Held Orders (2)</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="sheet-option-btn"><span>Token #14 · 3 items</span><b>₹480 · Resume →</b></div>
+        <div class="sheet-option-btn"><span>Token #16 · 1 item</span><b>₹195 · Resume →</b></div>
+      </div>
+    `);
+  }
+
+  function openPosCartSheet() {
+    const entries = Object.entries(cart).filter(([, q]) => q > 0);
+    const total = entries.reduce((s, [id, q]) => s + MENU_ITEMS.find(x => x.id === id).price * q, 0);
+    openSheet(`
+      <div class="sheet-head"><h3>Current Order · Quick Bill</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div class="h-scroll">
+          <span class="pill active">⚡ Quick Bill</span>
+          <span class="pill">🥡 Takeaway</span>
+          <span class="pill">🪑 Dine-In Table</span>
+        </div>
+        ${entries.map(([id, q]) => {
+          const it = MENU_ITEMS.find(x => x.id === id);
+          return `
+            <div class="row-between" style="padding:6px 0;border-bottom:1px solid var(--border);">
+              <div>
+                <div style="font-size:13px;font-weight:700;">${it.name}</div>
+                <div style="font-size:11.5px;color:var(--muted);">₹${it.price} × ${q}</div>
+              </div>
+              <div class="stepper-mini">
+                <button onclick="decCart('${id}'); openPosCartSheet()">−</button>
+                <span>${q}</span>
+                <button onclick="addToCart('${id}'); openPosCartSheet()">+</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+        <div class="row-between" style="font-size:15px;font-weight:800;padding-top:4px;">
+          <span>Grand Total (incl. GST)</span>
+          <span style="font-family:'JetBrains Mono',monospace;color:var(--brand);">₹${total}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+          <button class="kds-btn-sec" style="height:42px;" onclick="closeSheet()">⏸ Hold</button>
+          <button class="kds-btn-primary" style="height:42px;" onclick="cart={}; closeSheet(); renderPos()">💳 Pay ₹${total}</button>
+        </div>
+      </div>
+    `);
+  }
+
+  // --- TABLES & KOT Rendering ---
+  function renderTables() {
+    const vp = document.getElementById('appViewport');
+    const filtered = TABLES.filter(t => {
+      if (tableFilter === 'occupied' && !t.busy) return false;
+      if (tableFilter === 'free' && t.busy) return false;
+      if (tableFilter === 'seats' && t.pax >= t.cap) return false;
+      if (tableWaiter !== 'all') {
+        if (tableWaiter === 'none' && t.waiter !== null) return false;
+        if (tableWaiter !== 'none' && t.waiter !== tableWaiter) return false;
+      }
+      if (tableSearch && !t.id.toLowerCase().includes(tableSearch.toLowerCase())) return false;
+      return true;
+    });
+
+    const busyCount = TABLES.filter(t => t.busy).length;
+    const freeCount = TABLES.length - busyCount;
+    const runningTotal = TABLES.reduce((s, t) => s + t.amt, 0);
+    const freeSeats = TABLES.reduce((s, t) => s + (t.cap - t.pax), 0);
+
+    const zones = {};
+    filtered.forEach(t => {
+      zones[t.zone] = zones[t.zone] || [];
+      zones[t.zone].push(t);
+    });
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Filters + Card Size + Waiters + 2x2 KPIs = ~510px!</div>
+        <div class="mobile-topbar">
+          <div class="topbar-left">
+            <button class="icon-btn" onclick="openDrawer()">☰</button>
+            <span style="color:var(--brand);font-size:18px;">🪑</span>
+            <h2 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:18px;">Tables &amp; KOT</h2>
+          </div>
+          <button class="icon-btn">↻</button>
+        </div>
+        <div class="scroll-body" style="padding-top:10px;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <span class="pill dark-active">All ${TABLES.length}</span>
+            <span class="pill">🔴 Occupied ${busyCount}</span>
+            <span class="pill">🟢 Available ${freeCount}</span>
+            <span class="pill">Seats free 4</span>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;margin-bottom:8px;">
+            <div style="font-size:10px;font-weight:700;color:var(--muted);margin-bottom:5px;">CARD SIZE — [ − ━━●━━ + ] XS | Compact | Std | Lg · 176px · 2 cols</div>
+            <div class="search-pill" style="height:32px;"><span>🔍</span><input placeholder="Jump to table (/)" disabled /></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+            <span class="pill dark-active">All waiters</span>
+            <span class="pill">🔵 Arun 3</span>
+            <span class="pill">🟠 Priya 2</span>
+            <span class="pill">🟢 Ravi 2</span>
+            <span class="pill">◌ No waiter 1</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div class="m-card" style="background:var(--surface);border-color:var(--border);color:var(--ink);"><div class="m-val">₹${runningTotal}</div><div class="m-lbl">Running total</div></div>
+            <div class="m-card" style="background:var(--surface);border-color:var(--border);color:var(--ink);"><div class="m-val">7</div><div class="m-lbl">Open covers</div></div>
+            <div class="m-card" style="background:var(--surface);border-color:var(--border);color:var(--ink);"><div class="m-val">${freeCount}</div><div class="m-lbl">Tables free</div></div>
+            <div class="m-card" style="background:var(--surface);border-color:var(--border);color:var(--ink);"><div class="m-val">${freeSeats}</div><div class="m-lbl">Seats free</div></div>
+          </div>
+          <div style="text-align:center;font-size:11px;color:var(--danger);font-weight:700;padding:6px;background:var(--danger-bg);border-radius:8px;margin-bottom:8px;">
+            👇 User has to scroll past here just to see Table 1!
+          </div>
+          <div class="tables-grid">
+            ${filtered.slice(0,2).map(renderTableCard).join('')}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // NEW MOBILE TABLES UI
+    vp.innerHTML = `
+      <div class="mobile-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="title-stack">
+            <h2>Tables &amp; KOT</h2>
+            <div class="sub">${busyCount} busy · ${freeCount} free · ₹${runningTotal}</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn ${tableSearchOpen?'active':''}" title="Jump to table" onclick="tableSearchOpen=!tableSearchOpen; renderTables()">🔍</button>
+          <button class="icon-btn ${tableWaiter!=='all'||tableCols!==2?'active':''}" title="Waiter & Density" onclick="openTableFilterSheet()">
+            🎛${tableWaiter!=='all'?'<span class="dot-badge">1</span>':''}
+          </button>
+          <button class="icon-btn" title="Refresh" onclick="renderTables()">↻</button>
+        </div>
+      </div>
+
+      <div class="compact-strip">
+        ${tableSearchOpen ? `
+          <div class="search-pill">
+            <span>🔍</span>
+            <input placeholder="Jump to table (e.g. T4, 2)..." value="${tableSearch}" oninput="tableSearch=this.value; renderTables()" />
+            ${tableSearch?`<span style="cursor:pointer" onclick="tableSearch=''; renderTables()">✕</span>`:''}
+          </div>
+        ` : ''}
+        <div class="kpi-mini-strip">
+          <div class="kpi-pill"><span>Running</span><b>₹${runningTotal}</b></div>
+          <div class="kpi-pill"><span>Covers</span><b>7</b></div>
+          <div class="kpi-pill"><span>Free Seats</span><b style="color:var(--success)">${freeSeats}</b></div>
+        </div>
+        <div class="h-scroll">
+          <button class="pill ${tableFilter==='all'?'dark-active':''}" onclick="tableFilter='all'; renderTables()">All <span class="cnt">${TABLES.length}</span></button>
+          <button class="pill ${tableFilter==='occupied'?'dark-active':''}" onclick="tableFilter='occupied'; renderTables()">🔴 Busy <span class="cnt">${busyCount}</span></button>
+          <button class="pill ${tableFilter==='free'?'dark-active':''}" onclick="tableFilter='free'; renderTables()">🟢 Free <span class="cnt">${freeCount}</span></button>
+          <button class="pill ${tableFilter==='seats'?'dark-active':''}" onclick="tableFilter='seats'; renderTables()">💺 Seats</button>
+          <button class="pill ${tableWaiter!=='all'?'active':''}" onclick="openTableFilterSheet()">👤 ${tableWaiter==='all'?'Waiter ▾':tableWaiter}</button>
+        </div>
+      </div>
+
+      <div class="scroll-body" style="padding-bottom:24px;">
+        ${Object.entries(zones).map(([zone, list]) => `
+          <div class="zone-header">
+            <span>${zone}</span>
+            <span class="zone-badge">${list.filter(x=>!x.busy).length} free</span>
+            <span class="zone-line"></span>
+          </div>
+          <div class="tables-grid ${tableCols===3?'cols-3':''}">
+            ${list.map(renderTableCard).join('')}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderTableCard(t) {
+    const statusCls = t.printed ? 'printed' : (t.busy ? 'busy' : 'free');
+    const statusTxt = t.printed ? 'Billed' : (t.busy ? `${t.mins}m` : 'Free');
+    const dots = Array.from({length: Math.min(t.cap, 6)}, (_, i) => {
+      const filled = i < t.pax;
+      return `<span class="seat-dot ${filled?'on':(!t.busy?'free-on':'')}"></span>`;
+    }).join('');
+
+    return `
+      <div class="table-card ${t.printed?'printed':(!t.busy?'free':'')}" onclick="openTableSheet('${t.id}')">
+        <div class="waiter-bar" style="background:${t.wColor}"></div>
+        <div class="t-top">
+          <span class="t-name">${t.id}</span>
+          <span class="t-status-pill ${statusCls}">${statusTxt}</span>
+        </div>
+        <div class="t-mid">
+          <span>${t.waiter || 'No waiter'}</span>
+          <span class="t-amt">${t.busy ? '₹'+t.amt : t.cap+' seats'}</span>
+        </div>
+        <div class="t-seats-row">
+          ${dots}
+          <span style="font-size:10px;color:var(--muted);margin-left:auto;">${t.busy?`${t.pax}/${t.cap}`:`${t.cap}p`}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function openTableFilterSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>Waiter &amp; Floor Density</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);">FILTER BY WAITER</div>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;">
+          ${['all','Arun','Priya','Ravi','none'].map(w => `
+            <button class="pill ${tableWaiter===w?'dark-active':''}" onclick="tableWaiter='${w}'; openTableFilterSheet(); renderTables()">
+              ${w==='all'?'All Waiters':w==='none'?'No Waiter':w}
+            </button>
+          `).join('')}
+        </div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-top:6px;">MOBILE GRID COLUMNS</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="sheet-option-btn ${tableCols===2?'selected':''}" onclick="tableCols=2; openTableFilterSheet(); renderTables()">2 Columns (Standard)</button>
+          <button class="sheet-option-btn ${tableCols===3?'selected':''}" onclick="tableCols=3; openTableFilterSheet(); renderTables()">3 Columns (Compact)</button>
+        </div>
+      </div>
+    `);
+  }
+
+  function openTableSheet(id) {
+    const t = TABLES.find(x => x.id === id);
+    if (!t) return;
+    openSheet(`
+      <div class="sheet-head">
+        <div>
+          <h3>Table ${t.id} · ${t.zone}</h3>
+          <div style="font-size:11.5px;color:var(--muted);">${t.busy ? `Occupied ${t.mins}m · ${t.pax}/${t.cap} guests` : `Available · ${t.cap} seats`} · Waiter: ${t.waiter || 'Unassigned'}</div>
+        </div>
+        <button class="icon-btn" onclick="closeSheet()">✕</button>
+      </div>
+      <div class="sheet-body">
+        ${t.busy ? `
+          <div class="h-scroll">
+            <span class="pill active">Cover 1 · ₹${t.amt}</span>
+            ${t.covers > 1 ? `<span class="pill">Cover 2</span>` : ''}
+            <span class="pill">+ New Cover</span>
+          </div>
+          <div class="sheet-option-btn"><span>2× Paneer Tikka Sandwich</span><b>₹480</b></div>
+          <div class="sheet-option-btn"><span>2× Classic Cappuccino</span><b>₹320</b></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+            <button class="kds-btn-sec" style="height:42px;" onclick="closeSheet()">+ Add KOT</button>
+            <button class="kds-btn-primary" style="height:42px;" onclick="closeSheet()">🧾 Settle ₹${t.amt}</button>
+          </div>
+        ` : `
+          <button class="kds-btn-primary" style="height:44px;" onclick="closeSheet()">🍽️ Start Order (Cover 1)</button>
+        `}
+      </div>
+    `);
+  }
+
+  // --- KITCHEN MONITOR (KDS) Rendering ---
+  function renderKds() {
+    const vp = document.getElementById('appViewport');
+    const prepMap = {};
+    KOTS.filter(k => k.status !== 'done').forEach(k => {
+      k.items.filter(i => !i.done).forEach(i => {
+        prepMap[i.name] = (prepMap[i.name] || 0) + i.qty;
+      });
+    });
+    const prepList = Object.entries(prepMap).sort((a,b) => b[1] - a[1]);
+
+    const counts = {
+      pending: KOTS.filter(k => k.status === 'pending').length,
+      in_progress: KOTS.filter(k => k.status === 'in_progress').length,
+      done: KOTS.filter(k => k.status === 'done').length,
+      urgent: KOTS.filter(k => k.sla === 'urgent').length,
+      all: KOTS.length
+    };
+
+    const filtered = KOTS.filter(k => {
+      if (kdsStatus === 'urgent' && k.sla !== 'urgent') return false;
+      if (kdsStatus !== 'all' && kdsStatus !== 'urgent' && k.status !== kdsStatus) return false;
+      if (kdsSearch) {
+        const hay = (k.id + ' ' + k.table + ' ' + k.items.map(i=>i.name).join(' ')).toLowerCase();
+        if (!hay.includes(kdsSearch.toLowerCase())) return false;
+      }
+      return true;
+    });
+
+    if (viewMode === 'before') {
+      vp.innerHTML = `
+        <div class="before-banner">CURRENT MOBILE: Header + Compact Bar + SubBar + Prep = ~400px!</div>
+        <div class="old-cramped-box">
+          <div class="row-between">
+            <div class="topbar-left">
+              <button class="icon-btn" onclick="openDrawer()">☰</button>
+              <div class="brand-sq">🍳</div>
+              <div class="title-stack">
+                <div style="font-size:9.5px;font-weight:700;color:var(--muted);">KITCHEN DISPLAY SYSTEM · <span style="color:var(--success)">● Live</span></div>
+                <h2>Kitchen Pass &amp; KOT Monitor</h2>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="icon-btn">◧</span><span class="icon-btn">🔊</span><span class="icon-btn active">⊞</span><span class="icon-btn">↩</span><span class="icon-btn">↻</span>
+          </div>
+          <div style="background:var(--surface-2);padding:6px 8px;border-radius:9px;font-size:10.5px;">
+            <div><b>COLUMNS PER ROW</b> [ − 7 + ] &nbsp; <b>ITEMS CAP</b> [All | 4+ | 3+]</div>
+            <div style="color:var(--warn);margin-top:3px;">Card: 170px (clamped 7→2 cols)</div>
+          </div>
+          <div class="h-scroll">
+            <span class="pill active">Queued ${counts.pending}</span>
+            <span class="pill">On Fire ${counts.in_progress}</span>
+            <span class="pill">Ready ${counts.done}</span>
+            <span class="pill">Urgent ${counts.urgent}</span>
+          </div>
+          <div class="search-row">
+            <div class="search-pill" style="height:32px;"><span>🔍</span><input placeholder="Filter KOT #, table, or dish..." disabled /></div>
+            <span class="pill">⇅ Urgent First</span>
+          </div>
+          <div>
+            <div style="font-size:10px;font-weight:800;color:var(--muted);margin-bottom:4px;">ALL-DAY PREP</div>
+            <div class="h-scroll">
+              ${prepList.map(([name, q]) => `<span class="prep-chip">${name} <span class="prep-qty">${q}</span></span>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="scroll-body">
+          ${filtered.map(renderKdsCard).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    // NEW MOBILE KDS UI
+    vp.innerHTML = `
+      <div class="mobile-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" onclick="openDrawer()">☰</button>
+          <div class="brand-sq">🍳</div>
+          <div class="title-stack">
+            <h2>Kitchen Pass</h2>
+            <div class="sub"><span class="live-dot"></span> ${counts.all} Active · <b style="color:var(--danger)">${counts.urgent} Late</b></div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn ${kdsSearchOpen?'active':''}" title="Search KOT" onclick="kdsSearchOpen=!kdsSearchOpen; renderKds()">🔍</button>
+          <button class="icon-btn" title="Recall Last Bumped" onclick="recallLastKot()">↩</button>
+          <button class="icon-btn" title="KDS Settings" onclick="openKdsSettingsSheet()">⚙</button>
+        </div>
+      </div>
+
+      <div class="compact-strip">
+        ${kdsSearchOpen ? `
+          <div class="search-pill">
+            <span>🔍</span>
+            <input placeholder="Filter KOT #, table, or dish..." value="${kdsSearch}" oninput="kdsSearch=this.value; renderKds()" />
+            ${kdsSearch?`<span style="cursor:pointer" onclick="kdsSearch=''; renderKds()">✕</span>`:''}
+          </div>
+        ` : ''}
+        <div class="h-scroll">
+          <button class="pill ${kdsStatus==='pending'?'active':''}" onclick="kdsStatus='pending'; renderKds()">Queued <span class="cnt">${counts.pending}</span></button>
+          <button class="pill ${kdsStatus==='in_progress'?'active':''}" onclick="kdsStatus='in_progress'; renderKds()">🔥 On Fire <span class="cnt">${counts.in_progress}</span></button>
+          <button class="pill ${kdsStatus==='done'?'active':''}" onclick="kdsStatus='done'; renderKds()">✅ Ready <span class="cnt">${counts.done}</span></button>
+          <button class="pill ${kdsStatus==='urgent'?'active':''}" onclick="kdsStatus='urgent'; renderKds()">⏰ Late <span class="cnt">${counts.urgent}</span></button>
+          <button class="pill ${kdsStatus==='all'?'dark-active':''}" onclick="kdsStatus='all'; renderKds()">All <span class="cnt">${counts.all}</span></button>
+        </div>
+      </div>
+
+      ${prepList.length > 0 ? `
+        <div class="prep-collapse">
+          <button class="prep-header-btn" onclick="kdsPrepOpen=!kdsPrepOpen; renderKds()">
+            <span>🍳 All-Day Prep (${prepList.length} dishes)${kdsDishHighlight?` · <b>${kdsDishHighlight}</b>`:''}</span>
+            <span>${kdsPrepOpen ? '▲ Hide' : '▼ Show'}</span>
+          </button>
+          ${kdsPrepOpen ? `
+            <div class="prep-chips-wrap">
+              ${prepList.map(([name, q]) => `
+                <button class="prep-chip ${kdsDishHighlight===name?'active':''}" onclick="kdsDishHighlight=kdsDishHighlight==='${name}'?null:'${name}'; renderKds()">
+                  <span>${name}</span>
+                  <span class="prep-qty">${q}</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      <div class="scroll-body" style="padding-bottom:24px;">
+        ${filtered.length === 0 ? `<div style="text-align:center;padding:40px 20px;color:var(--muted);font-size:13px;">No tickets in this queue</div>` : filtered.map(renderKdsCard).join('')}
+      </div>
+    `;
+  }
+
+  function renderKdsCard(k) {
+    const hasDish = kdsDishHighlight && k.items.some(i => i.name === kdsDishHighlight && !i.done);
+    const dimmed = kdsDishHighlight && !hasDish;
+    const headCls = k.status === 'done' ? 'ready' : (k.status === 'in_progress' ? 'fire' : (k.sla === 'urgent' ? 'urgent' : ''));
+    const nextAction = k.status === 'pending'
+      ? { label: '🔥 Start Firing', cls: 'fire', next: 'in_progress' }
+      : k.status === 'in_progress'
+      ? { label: '✅ Mark Ready', cls: 'ready', next: 'done' }
+      : { label: '📤 Bump Ticket', cls: '', next: 'bump' };
+
+    return `
+      <div class="kds-ticket ${k.sla==='urgent'?'urgent':''} ${hasDish?'highlighted':''} ${dimmed?'dimmed':''}">
+        <div class="kds-head ${headCls}">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span class="kds-id">${k.id}</span>
+            <span class="kds-table-tag">${k.table}</span>
+          </div>
+          <span class="kds-timer ${k.sla}">${k.mins}m</span>
+        </div>
+        <div class="kds-items">
+          ${k.items.map((it, idx) => `
+            <div class="kds-item-row ${it.done?'done':''}" onclick="toggleKotItem('${k.id}', ${idx})">
+              <span><b style="color:var(--brand);margin-right:6px;">${it.qty}×</b> ${it.name}</span>
+              <span>${it.done ? '✅' : '○'}</span>
+            </div>
+          `).join('')}
+        </div>
+        ${k.note ? `<div class="kds-note">📝 Chef Note: ${k.note}</div>` : ''}
+        <div class="kds-actions">
+          ${k.status !== 'pending' ? `<button class="kds-btn-sec" onclick="stepBackKot('${k.id}')">← Back</button>` : ''}
+          <button class="kds-btn-primary ${nextAction.cls}" onclick="advanceKot('${k.id}', '${nextAction.next}')">${nextAction.label}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function toggleKotItem(kotId, idx) {
+    const k = KOTS.find(x => x.id === kotId);
+    if (k) { k.items[idx].done = !k.items[idx].done; renderKds(); }
+  }
+  function advanceKot(kotId, next) {
+    if (next === 'bump') {
+      KOTS = KOTS.filter(x => x.id !== kotId);
+    } else {
+      const k = KOTS.find(x => x.id === kotId);
+      if (k) k.status = next;
+    }
+    renderKds();
+  }
+  function stepBackKot(kotId) {
+    const k = KOTS.find(x => x.id === kotId);
+    if (k) k.status = k.status === 'done' ? 'in_progress' : 'pending';
+    renderKds();
+  }
+  function recallLastKot() {
+    if (!KOTS.some(k => k.id === 'KOT-100')) {
+      KOTS.push({
+        id: 'KOT-100', table: 'Table T8 · Cover 2', status: 'done', mins: 3, sla: 'fresh',
+        note: '', items: [{ name: 'Classic Cappuccino', qty: 2, done: true }]
+      });
+      renderKds();
+    }
+  }
+  function openKdsSettingsSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>Kitchen Mobile Settings</h3><button class="icon-btn" onclick="closeSheet()">✕</button></div>
+      <div class="sheet-body">
+        <button class="sheet-option-btn" onclick="kdsSort=kdsSort==='Urgent First'?'Newest First':'Urgent First'; openKdsSettingsSheet(); renderKds()">
+          <span>Ticket Sort Order</span><b>${kdsSort}</b>
+        </button>
+        <button class="sheet-option-btn" onclick="kdsPrepOpen=!kdsPrepOpen; closeSheet(); renderKds()">
+          <span>All-Day Prep Summary</span><b>${kdsPrepOpen?'Expanded':'Collapsed'}</b>
+        </button>
+        <button class="sheet-option-btn" onclick="toggleTheme(); closeSheet()">
+          <span>Theme Appearance</span><b>${isDark?'☀️ Light':'🌙 Dark'}</b>
+        </button>
+      </div>
+    `);
+  }
+
+  // --- Right Panel Documentation ---
+  function renderNotes() {
+    const panel = document.getElementById('notesPanel');
+    const data = {
+      pos: {
+        title: '1. POS Terminal — Mobile Redesign',
+        oldPx: '~255px',
+        newPx: '~136px',
+        saved: '47% less top chrome',
+        changes: [
+          ['Single-Row Slim Top Bar', 'Keeps Hamburger menu, Store name, Held Orders badge, and a single Controls icon (🎛). Moves the bulky 4-tab Timing segmented bar & Grid Density into a clean Bottom Sheet instead of taking a full second header row.'],
+          ['Compact Search + Diet Cycle', 'Pairs the Search input with a single tappable Diet filter pill (All / Veg / Egg / Non-Veg) instead of 4 separate diet buttons squeezing the search box.'],
+          ['Fast-Tap Cards + Floating Cart Dock', 'Menu grid starts almost immediately at the top. Tapping items updates inline − / + steppers and keeps a high-contrast sticky bottom Cart bar ("View Order & Pay →") without hiding the menu.']
+        ]
+      },
+      tables: {
+        title: '2. Tables & KOT — Mobile Redesign',
+        oldPx: '~510px',
+        newPx: '~142px',
+        saved: '72% less top chrome',
+        changes: [
+          ['Collapsed Card Size & Jump Controls', 'Moves the bulky "CARD SIZE" slider + preset bar (XS/Compact/Std/Lg) and Waiter chip cloud out of the main scroll flow into a Controls Bottom Sheet (🎛), while Search (🔍) expands on demand.'],
+          ['1-Line KPI Strip + 1-Line Status Filter', 'Replaces the tall 2×2 KPI card grid (~160px) with a slim 1-row scrollable KPI pill strip (Running ₹, Covers, Free Seats) right above the horizontal Status chips.'],
+          ['Mobile Bottom Sheet Table Panel', 'Tables appear immediately above the fold on mobile load. Tapping any table slides up an 82% Bottom Sheet for covers, KOT items, and settlement instead of a cramped full-height side panel.']
+        ]
+      },
+      kds: {
+        title: '3. Kitchen Monitor (KDS) — Mobile Redesign',
+        oldPx: '~400px',
+        newPx: '~134px',
+        saved: '67% less top chrome',
+        changes: [
+          ['Compact Header + Hidden Config Bar', 'Replaces the wrapped 5-button toolbar and the tall "COLUMNS PER ROW / ITEMS CAP" config bar on mobile with clean icon triggers (Search, Recall, Settings Sheet) and live active/late summary.'],
+          ['Collapsible All-Day Prep Accordion', 'Instead of permanently pinning the All-Day Prep strip above every ticket on narrow phones, it collapses into a 1-line summary bar ("🍳 All-Day Prep (5 dishes) ▼ Show") that expands on tap.'],
+          ['Thumb-Friendly Ticket Cards', 'KOT #104 is visible right away without scrolling. Each item row is a large touch target for marking done, with full-width bottom action buttons (Fire / Ready / Bump).']
+        ]
+      }
+    }[activeModule];
+
+    panel.innerHTML = `
+      <div class="notes-header">
+        <div>
+          <h2>${data.title}</h2>
+          <p style="margin:4px 0 0;font-size:12.5px;color:#A1A1AA;">Toggle <b>"✨ New Mobile UI"</b> vs <b>"⚠️ Current Problem"</b> above to compare directly inside the phone.</p>
+        </div>
+        <span class="desktop-safe-pill">✓ Desktop UI 100% Untouched</span>
+      </div>
+
+      <div class="metric-compare">
+        <div class="m-card">
+          <div class="m-lbl">BEFORE (TOP FILTERS)</div>
+          <div class="m-val bad">${data.oldPx}</div>
+          <div class="m-sub">Occupied screen before content</div>
+        </div>
+        <div class="m-card">
+          <div class="m-lbl">AFTER (MOBILE CHROME)</div>
+          <div class="m-val good">${data.newPx}</div>
+          <div class="m-sub">Content visible immediately</div>
+        </div>
+        <div class="m-card">
+          <div class="m-lbl">VIEWPORT GAIN</div>
+          <div class="m-val good">${data.saved}</div>
+          <div class="m-sub">Zero features removed</div>
+        </div>
+      </div>
+
+      <div class="change-list">
+        ${data.changes.map((c, idx) => `
+          <div class="change-item">
+            <div class="change-num">${idx + 1}</div>
+            <div>
+              <h4>${c[0]}</h4>
+              <p>${c[1]}</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="roadmap-box">
+        <b>Step-by-Step Plan:</b><br/>
+        • <b>Step 1 (Now):</b> Review &amp; approve this Service Module mobile preview (POS Terminal, Tables &amp; KOT, Kitchen Monitor).<br/>
+        • <b>Step 2:</b> Once approved, implement these compact-screen changes cleanly in Flutter using <code>context.isCompactWindow</code> / width breakpoints so Desktop &amp; Tablet layouts stay untouched.<br/>
+        • <b>Step 3:</b> Move to the next modules (Sales &amp; Bills / Reports, Menu &amp; Stock, Admin) with the same preview-first flow.
+      </div>
+    `;
+  }
+
+  function render() {
+    if (activeModule === 'pos') renderPos();
+    else if (activeModule === 'tables') renderTables();
+    else renderKds();
+    renderNotes();
+  }
+
+  render();
+</script>
+</body>
+</html>

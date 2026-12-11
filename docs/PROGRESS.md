@@ -1,7 +1,7 @@
 # RasaBhojan — Progress & Handoff
 
 **Read this first.** It says what is done, what is next, and where everything is.
-**Last updated:** 2026-12-10 (Upgraded **Pending** HTML promo to 30s white-grid Apple-Reveal 3D showcase with alternating colorful left/right explanations, clean Kitchen Monitor without SVG pan, richer Mobile Light UI, and column/row Reports table; no Flutter code changed)
+**Last updated:** 2026-12-11 (**Dashboard** screen built in Flutter from `dashboard_preview.html`, with `dash.view` / `dash.money` access. 536 tests pass; not yet tried against a real MySQL or Supabase. Committed, not pushed.)
 
 > **Rule for anyone continuing (person or AI):** after finishing any task, update
 > this file: the status table, the log at the bottom, and "Next action".
@@ -24,6 +24,15 @@
 4. **Try printing on real printers** (Step 8): one LAN thermal printer first (Admin → Printing → add it → Save & test print), then set the KOT routing and this device's bill printer, then send a KOT and settle a bill. Bluetooth and installed-USB printers have never been run.
 5. **Try Step 9** (menu → **Reports**) on real data: compare totals with Bills & History for the same dates, then try Print (A4/A5) and Excel. Run the Step 3–5 SQL first, then the Step 9 index. After the user's OK this is the Cloud release point.
 5. Step 6 also needs the **Step 6 SQL** (independent of 3–5) and a try-out: Admin → **Menu Timings**, tick timings on an Item Group, then the POS timing chip.
+
+- **Pending (HTML preview, 2026-12-11):** `dashboard_preview.html` Active Orders panel redesigned as compact two-line rows (status-coloured table chip, dish, waiter + time, amount, Ordered→Cooking→Ready→Billed stepper); Floor Plan rows, Kitchen and Waiters scroll sideways, demo data 40 tables / 20 waiters. Awaiting user review; no Flutter code changed.
+  - **User rule for this design (keep when building in Flutter):** unfiltered Floor Plan rows scroll sideways; when filtered (area, status or search) the tables wrap downwards, with column count following the S/M/L table size. Active Order cards stay small.
+
+### Dashboard (2026-12-11)
+- Code: `lib/features/dashboard/`, `lib/models/dashboard.dart`, `lib/core/backend/dashboard_queries.dart` (+ `getDashboardSummary` on every backend). No schema change.
+- Access: `dash.view` (Admin, Manager), `dash.money` (sales, till, payment split, last bills, waiter sales). A restaurant that saved its own Manager role must tick it once.
+- Differs from the preview: no Hot/Bar/Bake chips (tickets store no station); status strip shows server + sync; waiters show Floor/Off from login; Takeaway filter stays empty (no open takeaway orders); Till is this device's register.
+- Open: kitchen tickets still use `getActiveKots`, whose "today" starts at UTC midnight (5:30 AM IST). Try on MySQL, offline, Supabase and Windows.
 
 ---
 

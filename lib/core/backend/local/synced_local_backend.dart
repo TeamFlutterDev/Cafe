@@ -881,6 +881,15 @@ class SyncedLocalBackend implements PosBackend {
   }
 
   @override
+  Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  }) => _txRead(
+    () => remote.getDashboardSummary(companyId, since: since),
+    () => store.getDashboardSummary(companyId, since: since),
+  );
+
+  @override
   Future<List<Map<String, dynamic>>> getBills(
     String companyId, {
     DateTime? startDate,

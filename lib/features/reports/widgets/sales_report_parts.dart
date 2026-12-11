@@ -99,6 +99,58 @@ class SummaryBoxes extends StatelessWidget {
     final boxes = summaryBoxes(totals);
     return LayoutBuilder(
       builder: (context, c) {
+        Widget cardFor(int i, double width) => Container(
+          width: width,
+          padding: const EdgeInsets.all(14),
+          decoration: t.cardDecoration(color: i == 0 ? t.brandSoft : null),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                boxes[i].label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: t.muted,
+                ),
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                child: Text(
+                  boxes[i].value,
+                  style: TextStyle(
+                    fontSize: i == 0 ? 26 : 22,
+                    fontWeight: FontWeight.w800,
+                    color: i == 0 ? t.brandInk : t.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                boxes[i].note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: t.muted),
+              ),
+            ],
+          ),
+        );
+
+        if (c.maxWidth < 560) {
+          return SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: boxes.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => cardFor(i, 166),
+            ),
+          );
+        }
+
         final columns = c.maxWidth >= 1000
             ? 5
             : c.maxWidth >= 600
@@ -109,43 +161,7 @@ class SummaryBoxes extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (var i = 0; i < boxes.length; i++)
-              Container(
-                width: width,
-                padding: const EdgeInsets.all(14),
-                decoration: t.cardDecoration(color: i == 0 ? t.brandSoft : null),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      boxes[i].label.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: t.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      child: Text(
-                        boxes[i].value,
-                        style: TextStyle(
-                          fontSize: i == 0 ? 28 : 22,
-                          fontWeight: FontWeight.w800,
-                          color: i == 0 ? t.brandInk : t.ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      boxes[i].note,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: t.muted),
-                    ),
-                  ],
-                ),
-              ),
+            for (var i = 0; i < boxes.length; i++) cardFor(i, width),
           ],
         );
       },

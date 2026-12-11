@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../backend/dashboard_queries.dart';
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
 import '../../models/menu_timing.dart';

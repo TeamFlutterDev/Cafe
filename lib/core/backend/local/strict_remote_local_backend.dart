@@ -795,4 +795,10 @@ class StrictRemoteLocalBackend implements PosBackend {
       staffId: staffId,
     ),
   );
+
+  @override
+  Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  }) => _online(() => remote.getDashboardSummary(companyId, since: since));
 }
