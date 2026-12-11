@@ -46,6 +46,45 @@ void main() {
     });
   });
 
+  group('dashboard', () {
+    Access of(String role) => resolveAccess(userRole: role);
+
+    test('admin and manager open it and see money', () {
+      for (final role in ['admin', 'manager']) {
+        expect(of(role).can('dash.view'), isTrue, reason: role);
+        expect(of(role).can('dash.money'), isTrue, reason: role);
+      }
+    });
+
+    test('cashier, waiter and kitchen do not get it by default', () {
+      for (final role in ['cashier', 'waiter', 'kitchen']) {
+        expect(of(role).can('dash.view'), isFalse, reason: role);
+        expect(of(role).can('dash.money'), isFalse, reason: role);
+      }
+    });
+
+    test('one user can be given it without the money', () {
+      final a = resolveAccess(
+        userRole: 'cashier',
+        overrides: {'dash.view': AccessLevel.allow},
+      );
+      expect(a.can('dash.view'), isTrue);
+      expect(a.can('dash.money'), isFalse);
+    });
+
+    test('one manager can be refused', () {
+      final a = resolveAccess(
+        userRole: 'manager',
+        overrides: {'dash.view': AccessLevel.deny},
+      );
+      expect(a.can('dash.view'), isFalse);
+    });
+
+    test('it is listed on the Roles & Access screen', () {
+      expect(kAccessScreens.map((s) => s.name), contains('Dashboard'));
+    });
+  });
+
   group('roles and users', () {
     const cashier = AccessRole(
       key: 'cashier',

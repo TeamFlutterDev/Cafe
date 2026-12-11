@@ -599,4 +599,9 @@ class Backend {
     shiftLabel: shiftLabel,
     staffId: staffId,
   );
+
+  static Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  }) => _i.getDashboardSummary(companyId, since: since);
 }

@@ -379,6 +379,12 @@ abstract interface class PosBackend {
 
   Future<List<Map<String, dynamic>>> getActiveKots(String companyId);
 
+  /// Money figures for the Dashboard; [since] is the start of the business day.
+  Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  });
+
   Future<void> updateKotStatus(String kotId, String status);
 
   Future<void> updateKotItemStatus(String kotItemId, String status);

@@ -1,5 +1,6 @@
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../dashboard_queries.dart';
 import 'local_backend_base.dart';
 import 'local_company_api.dart';
 import 'local_orders_api.dart';
@@ -99,6 +100,11 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
   });
 
   // ─── History ───────────────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> getDashboardSummary(
+    String companyId, {
+    required DateTime since,
+  }) => dashboardSummaryFromSql(db.rows, companyId, since: since);
 
   Future<List<Map<String, dynamic>>> getBills(
     String companyId, {
