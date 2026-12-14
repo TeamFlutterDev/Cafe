@@ -1,13 +1,25 @@
 import 'package:flutter/foundation.dart';
 
 import '../../local/app_bootstrap.dart';
+import '../../local/app_mode.dart';
 import '../../local/local_media_store.dart';
 import '../../local/offline_sync_models.dart';
 import '../../local/password_hasher.dart';
 import 'local_backend_base.dart';
 
-bool _verifyOnIsolate(List<String> args) => PasswordHasher.verify(args[0], args[1]);
+bool _verifyOnIsolate(List<String> args) =>
+    PasswordHasher.verify(args[0], args[1]);
 String _hashOnIsolate(String password) => PasswordHasher.hash(password);
+
+/// The restaurant this device was set up for, or null if it is not known.
+Future<String?> _deviceCompanyId() async {
+  try {
+    return await AppModeStore.loadCompanyId();
+  } on Object {
+    // Preferences unavailable (tests): fall back to an unscoped lookup.
+    return null;
+  }
+}
 
 /// Sign-in, users and their permissions.
 mixin LocalAuthApi on LocalBackendBase {
@@ -21,9 +33,12 @@ mixin LocalAuthApi on LocalBackendBase {
     bool forceLogin = false,
   }) async {
     final trimmed = input.trim();
+    // A device belongs to one restaurant: only its users may sign in here.
+    final deviceCompany = await _deviceCompanyId();
     final row = await db.one(
-      'SELECT * FROM user_profiles WHERE username = :i OR user_email = :i LIMIT 1',
-      {'i': trimmed},
+      'SELECT * FROM user_profiles WHERE (username = :i OR user_email = :i)'
+      '${deviceCompany == null ? '' : ' AND company_id = :c'} LIMIT 1',
+      {'i': trimmed, if (deviceCompany != null) 'c': deviceCompany},
     );
     // The same wording as Cloud mode, thrown as text like it is there.
     if (row == null) {
@@ -32,7 +47,10 @@ mixin LocalAuthApi on LocalBackendBase {
     if (!(row['user_active'] as bool? ?? true)) {
       throw 'This account is deactivated. Contact your administrator.';
     }
-    final ok = await compute(_verifyOnIsolate, [password, row['password_hash'] as String? ?? '']);
+    final ok = await compute(_verifyOnIsolate, [
+      password,
+      row['password_hash'] as String? ?? '',
+    ]);
     if (!ok) throw 'Incorrect password. Please try again.';
     if ((row['is_login'] as bool? ?? false) && !forceLogin) {
       throw 'ALREADY_LOGGED_IN';
@@ -59,10 +77,10 @@ mixin LocalAuthApi on LocalBackendBase {
   }
 
   Future<void> setLoginStatus(String userId, bool isLogin) async {
-    await db.exec(
-      'UPDATE user_profiles SET is_login = :l WHERE id = :id',
-      {'l': isLogin, 'id': userId},
-    );
+    await db.exec('UPDATE user_profiles SET is_login = :l WHERE id = :id', {
+      'l': isLogin,
+      'id': userId,
+    });
   }
 
   Future<Map<String, dynamic>?> getUserSessionStatus(String userId) => db.one(
@@ -84,7 +102,10 @@ mixin LocalAuthApi on LocalBackendBase {
       {'id': userId},
     );
     if (row == null) return false;
-    final ok = await compute(_verifyOnIsolate, [currentPassword, row['password_hash'] as String? ?? '']);
+    final ok = await compute(_verifyOnIsolate, [
+      currentPassword,
+      row['password_hash'] as String? ?? '',
+    ]);
     if (!ok) return false;
     final hash = await compute(_hashOnIsolate, newPassword);
     final n = await db.exec(
@@ -94,7 +115,9 @@ mixin LocalAuthApi on LocalBackendBase {
     return n > 0;
   }
 
-  Future<List<Map<String, dynamic>>> getUsersForCompany(String companyId) async {
+  Future<List<Map<String, dynamic>>> getUsersForCompany(
+    String companyId,
+  ) async {
     final rows = await db.rows(
       'SELECT * FROM user_profiles WHERE company_id = :c ORDER BY user_name',
       {'c': companyId},
@@ -123,10 +146,9 @@ mixin LocalAuthApi on LocalBackendBase {
 
   Future<Map<String, dynamic>?> getUserAccess(String userId) async {
     try {
-      return await db.one(
-        'SELECT * FROM user_access WHERE user_id = :u',
-        {'u': userId},
-      );
+      return await db.one('SELECT * FROM user_access WHERE user_id = :u', {
+        'u': userId,
+      });
     } on Object catch (e) {
       if (isMissingMysqlTableError(e)) return null;
       rethrow;
@@ -181,7 +203,9 @@ mixin LocalAuthApi on LocalBackendBase {
       if (isNew) {
         await db.save('user_profiles', user, via: tx);
       } else {
-        await db.updateWhere('user_profiles', user, 'id = :id', {'id': userId}, via: tx);
+        await db.updateWhere('user_profiles', user, 'id = :id', {
+          'id': userId,
+        }, via: tx);
       }
       final perm = Map<String, dynamic>.of(permissionData)
         ..['user_id'] = userId
@@ -191,12 +215,17 @@ mixin LocalAuthApi on LocalBackendBase {
         'SELECT id FROM user_permission WHERE user_id = :u',
         {'u': userId},
       );
-      perm['id'] = (existing?['id'] as String?) ?? (perm['id'] as String?) ?? newId();
+      perm['id'] =
+          (existing?['id'] as String?) ?? (perm['id'] as String?) ?? newId();
       await db.save('user_permission', perm, via: tx, upsert: true);
     });
   }
 
-  Future<String> uploadAvatar(String userId, List<int> bytes, String extension) async {
+  Future<String> uploadAvatar(
+    String userId,
+    List<int> bytes,
+    String extension,
+  ) async {
     final row = await db.one(
       'SELECT company_id FROM user_profiles WHERE id = :id LIMIT 1',
       {'id': userId},
@@ -235,7 +264,8 @@ mixin LocalAuthApi on LocalBackendBase {
 
   // ─── Role master (RBAC) is a Cloud feature ───────────────────────────────
 
-  Future<List<Map<String, dynamic>>> getRoles(String companyId) async => const [];
+  Future<List<Map<String, dynamic>>> getRoles(String companyId) async =>
+      const [];
 
   Future<Map<String, dynamic>?> getRoleByName(
     String companyId,
@@ -262,9 +292,11 @@ mixin LocalAuthApi on LocalBackendBase {
   Future<void> registerSuperAdminDevice(String token, {String? label}) =>
       unsupported('Company registration');
 
-  Future<List<Map<String, dynamic>>> listCompanyRegistrations({int limit = 50}) =>
-      unsupported('Company registration');
+  Future<List<Map<String, dynamic>>> listCompanyRegistrations({
+    int limit = 50,
+  }) => unsupported('Company registration');
 
-  Future<Map<String, dynamic>> approveCompanyRegistration(String registrationId) =>
-      unsupported('Company registration');
+  Future<Map<String, dynamic>> approveCompanyRegistration(
+    String registrationId,
+  ) => unsupported('Company registration');
 }

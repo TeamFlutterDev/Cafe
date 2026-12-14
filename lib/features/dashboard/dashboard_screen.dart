@@ -27,6 +27,23 @@ import 'widgets/dash_orders.dart';
 import 'widgets/dash_summary.dart';
 import 'widgets/dash_waiters.dart';
 
+/// What the screen showed last. The shell destroys the screen on every switch,
+/// so this lets it come back at once and refresh behind.
+class _DashCache {
+  ({
+    List<CafeTable> tables,
+    List<KotMaster> kots,
+    List<UserProfile> waiters,
+    List<Map<String, dynamic>> stock,
+    DashSummary summary,
+  })?
+  last;
+}
+
+final _dashCacheProvider = Provider.family<_DashCache, String>(
+  (ref, companyId) => _DashCache(),
+);
+
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key, required this.companyId});
   final String companyId;
@@ -44,6 +61,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   final _searchFocus = FocusNode();
   late final Timer _liveTimer;
   late final Timer _slowTimer;
+  late final _DashCache _cache;
 
   List<CafeTable>? _tables;
   List<KotMaster> _kots = const [];
@@ -62,6 +80,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _cache = ref.read(_dashCacheProvider(_id));
+    if (_cache.last case final last?) {
+      _tables = last.tables;
+      _kots = last.kots;
+      _waiters = last.waiters;
+      _stock = last.stock;
+      _summary = last.summary;
+    }
     _liveTimer = Timer.periodic(_liveEvery, (_) => _loadLive());
     _slowTimer = Timer.periodic(_slowEvery, (_) => _loadSlow());
     HardwareKeyboard.instance.addHandler(_slashToSearch);
@@ -71,6 +97,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   void dispose() {
+    if (_tables case final tables?) {
+      _cache.last = (
+        tables: tables,
+        kots: _kots,
+        waiters: _waiters,
+        stock: _stock,
+        summary: _summary,
+      );
+    }
     _liveTimer.cancel();
     _slowTimer.cancel();
     HardwareKeyboard.instance.removeHandler(_slashToSearch);
@@ -392,7 +427,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           Container(
             width: double.infinity,
             color: c.tint(c.late),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Text(
               'Some figures could not be refreshed: $error',
               maxLines: 2,
@@ -402,61 +437,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 36),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1576),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [
-                    DashKpis(
-                      cards: _kpis(
-                        c,
-                        tables,
-                        tickets,
-                        lateMinutes,
-                        money,
-                        till,
-                      ),
-                    ),
-                    _SideRow(
-                      ratio: 1.72,
-                      main: floor,
-                      side: orderList,
-                      minHeight: 560,
-                    ),
-                    _SideRow(
-                      ratio: 1.72,
-                      main: kitchen,
-                      side: bills
-                          ? DashBills(
-                              bills: _summary.recent,
-                              query: _query,
-                              onBill: (b) => _openBill(c, b, company),
-                            )
-                          : null,
-                      minHeight: 320,
-                    ),
-                    LayoutBuilder(
-                      builder: (context, box) => box.maxWidth <= 1056
-                          ? Column(
-                              spacing: 16,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [waiters, ops],
-                            )
-                          : Row(
-                              spacing: 16,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(flex: 138, child: waiters),
-                                Expanded(flex: 100, child: ops),
-                              ],
-                            ),
-                    ),
-                  ],
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                DashKpis(
+                  cards: _kpis(c, tables, tickets, lateMinutes, money, till),
                 ),
-              ),
+                _SideRow(
+                  ratio: 1.72,
+                  main: floor,
+                  side: orderList,
+                  minHeight: 560,
+                ),
+                _SideRow(
+                  ratio: 1.72,
+                  main: kitchen,
+                  side: bills
+                      ? DashBills(
+                          bills: _summary.recent,
+                          query: _query,
+                          onBill: (b) => _openBill(c, b, company),
+                        )
+                      : null,
+                  minHeight: 320,
+                ),
+                LayoutBuilder(
+                  builder: (context, box) => box.maxWidth <= 1056
+                      ? Column(
+                          spacing: 16,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [waiters, ops],
+                        )
+                      : Row(
+                          spacing: 16,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 138, child: waiters),
+                            Expanded(flex: 100, child: ops),
+                          ],
+                        ),
+                ),
+              ],
             ),
           ),
         ),
