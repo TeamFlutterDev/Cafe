@@ -698,7 +698,6 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
   Future<void> _exportExcel(ReportPrintData data) async {
     if (_exporting) return;
     setState(() => _exporting = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       if (!await ensureAccess(context, 'rep.export') || !mounted) return;
       final rows = data.tab == ReportTab.waiter
@@ -719,11 +718,15 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
             [for (final c in columns) c.value(r)],
         ]),
       ).timeout(const Duration(seconds: 25));
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+      if (mounted) AppFeedback.success(context, message);
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not export: ${friendlyApiError(e)}')),
-      );
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Could not export: ${friendlyApiError(e)}',
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }

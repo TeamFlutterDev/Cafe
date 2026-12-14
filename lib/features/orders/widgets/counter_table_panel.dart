@@ -29,6 +29,7 @@ class CounterTablePanel extends StatefulWidget {
     this.canEditSent = true,
     this.canReprint = true,
     this.canBill = true,
+    this.billPrintsOnly = false,
     this.waiterName,
     required this.waiterColor,
     this.canChangeWaiter = true,
@@ -55,6 +56,9 @@ class CounterTablePanel extends StatefulWidget {
 
   /// False hides every Bill button.
   final bool canBill;
+
+  /// The user cannot settle, so the Bill buttons say Print.
+  final bool billPrintsOnly;
   final String? waiterName;
   final Color waiterColor;
   final bool canChangeWaiter;
@@ -229,7 +233,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                   Expanded(
                     child: _button(
                       s,
-                      'Bill whole table · ${rupees(widget.total)}',
+                      '${widget.billPrintsOnly ? 'Print' : 'Bill'} whole table · ${rupees(widget.total)}',
                       widget.busy ? null : widget.onBillTable,
                       busy: widget.busy,
                     ),
@@ -466,7 +470,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                             flex: 13,
                             child: _button(
                               s,
-                              'Bill ${rupees(c.total)}',
+                              '${widget.billPrintsOnly ? 'Print' : 'Bill'} ${rupees(c.total)}',
                               widget.busy || c.total <= 0
                                   ? null
                                   : () => widget.onBillCover(c),

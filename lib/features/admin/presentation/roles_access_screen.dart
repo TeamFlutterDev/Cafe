@@ -195,9 +195,8 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
     }
   }
 
-  void _say(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message, {bool isError = false}) =>
+      AppFeedback.toast(context, message, isError: isError);
 
   Future<bool> _runSave(Future<void> Function() write, String done) async {
     if (_saving) return false;
@@ -212,6 +211,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
         _say(
           'Could not save. Has the roles database update been run? '
           '${friendlyApiError(e)}',
+          isError: true,
         );
       }
       return false;

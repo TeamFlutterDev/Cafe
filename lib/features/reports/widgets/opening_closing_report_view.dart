@@ -88,18 +88,21 @@ class _OpeningClosingReportViewState
   Future<void> _exportExcel(List<CashRegisterSession> rows) async {
     if (_exportingExcel) return;
     setState(() => _exportingExcel = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       if (!await ensureAccess(context, 'rep.export') || !mounted) return;
       final msg = await exportRegisterLedgerExcel(
         sessions: rows,
         rangeSlug: _range.name,
       ).timeout(const Duration(seconds: 25));
-      messenger.showSnackBar(SnackBar(content: Text(msg)));
+      if (mounted) AppFeedback.success(context, msg);
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Export failed: ${friendlyApiError(e)}')),
-      );
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Export failed: ${friendlyApiError(e)}',
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _exportingExcel = false);
     }
@@ -111,7 +114,6 @@ class _OpeningClosingReportViewState
   ) async {
     if (_exportingPdf) return;
     setState(() => _exportingPdf = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       if (!await ensureAccess(context, 'rep.export') || !mounted) return;
       final bytes = await buildRegisterLedgerPdf(
@@ -124,9 +126,13 @@ class _OpeningClosingReportViewState
         onLayout: (_) async => bytes,
       ).timeout(const Duration(seconds: 30));
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Export failed: ${friendlyApiError(e)}')),
-      );
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Export failed: ${friendlyApiError(e)}',
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _exportingPdf = false);
     }
@@ -1056,12 +1062,10 @@ class _RegisterInspectorSheet extends StatelessWidget {
                                 ).timeout(const Duration(seconds: 30));
                               } catch (e) {
                                 if (sheetCtx.mounted) {
-                                  ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Could not print Z-Report: ${friendlyApiError(e)}',
-                                      ),
-                                    ),
+                                  AppFeedback.toast(
+                                    sheetCtx,
+                                    'Could not print Z-Report: ${friendlyApiError(e)}',
+                                    isError: true,
                                   );
                                 }
                               } finally {

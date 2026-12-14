@@ -45,12 +45,9 @@ Future<bool> ensureAccess(BuildContext context, String key) async {
     case AccessLevel.allow:
       return true;
     case AccessLevel.deny:
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            'You do not have access: ${accessAction(key)?.label ?? key}.',
-          ),
-        ),
+      AppFeedback.warn(
+        context,
+        'You do not have access: ${accessAction(key)?.label ?? key}.',
       );
       return false;
     case AccessLevel.ask:

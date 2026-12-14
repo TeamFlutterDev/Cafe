@@ -398,6 +398,10 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
   bool get _canSettle => widget.access.can('tab.settle');
 
+  /// Nothing to choose on this bill, so only the bill itself is shown.
+  bool get _receiptOnly =>
+      !_canSettle && !_canDiscount && _billableCovers.length <= 1;
+
   bool get _canDiscount =>
       widget.access.can('tab.discount') &&
       (widget.settings.allowCustomDiscount ||
@@ -617,7 +621,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 780;
+            final wide = !_receiptOnly && constraints.maxWidth >= 780;
             return ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: wide ? 880 : 480,
@@ -705,7 +709,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
               ],
             ),
           ),
-          if (!wide)
+          if (!wide && !_receiptOnly)
             TextButton.icon(
               onPressed: () =>
                   setState(() => _showMobilePreview = !_showMobilePreview),
@@ -736,10 +740,10 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!wide && _showMobilePreview) ...[
+        if (_receiptOnly || (!wide && _showMobilePreview)) ...[
           Container(
             padding: const EdgeInsets.all(14),
-            margin: const EdgeInsets.only(bottom: 16),
+            margin: EdgeInsets.only(bottom: _receiptOnly ? 0 : 16),
             decoration: BoxDecoration(
               color: s.soft,
               borderRadius: BorderRadius.circular(14),
@@ -1269,7 +1273,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                         ),
                       )
                     : const Icon(Icons.print_outlined, size: 17),
-                label: const Text('Print bill only'),
+                label: Text(_canSettle ? 'Print bill only' : 'Print'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: s.ink,
                   backgroundColor: s.surface,

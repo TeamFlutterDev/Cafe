@@ -9,6 +9,7 @@ import '../../core/local/app_mode.dart';
 import '../../core/local/local_db.dart';
 import '../../core/local/local_setup.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/api_helper.dart';
 import '../../core/utils/first_letter_caps_formatter.dart';
 
 typedef SetupTestConnectionFn = Future<ConnectionReport> Function(
@@ -115,9 +116,7 @@ class _SetupFlowState extends State<SetupFlow> {
       if (mounted) widget.onDone();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+        AppFeedback.toast(context, e.toString(), isError: true);
       }
     } finally {
       if (mounted) setState(() => _choosingCloud = false);

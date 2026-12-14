@@ -494,6 +494,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             startInEditSent: editSent,
             canEditSent: canEditSent,
             canBill: access.canBillTable(mainSystem: isMainSystem),
+            billPrintsOnly: !access.can('tab.settle'),
             askPax: settings?.askPax ?? true,
             cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
             gst: settings == null ? const GstRule() : GstRule.of(settings),
@@ -1115,6 +1116,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                       canEditSent: canEditSent,
                       canReprint: canReprint,
                       canBill: canBill,
+                      billPrintsOnly: !access.can('tab.settle'),
                     ),
                 ],
               ),
@@ -1135,6 +1137,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     required bool canEditSent,
     required bool canReprint,
     required bool canBill,
+    required bool billPrintsOnly,
   }) {
     final covers = _summaries;
     final open = covers.where((c) => c.isBillable).toList();
@@ -1162,6 +1165,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             canEditSent: canEditSent,
             canReprint: canReprint,
             canBill: canBill,
+            billPrintsOnly: billPrintsOnly,
             onBillCover: _billCover,
             onNewCover: _openOrder,
             onBillTable: () => _billTable(open, total),
@@ -1185,6 +1189,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             canEditSent: canEditSent,
             canReprint: canReprint,
             canBill: canBill,
+            billPrintsOnly: billPrintsOnly,
             onBillCover: _billCover,
             onNewCover: _openOrder,
             onBillTable: () => _billTable(open, total),

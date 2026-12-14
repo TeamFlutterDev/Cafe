@@ -27,6 +27,7 @@ class TablePanel extends StatefulWidget {
     this.canEditSent = true,
     this.canReprint = true,
     this.canBill = true,
+    this.billPrintsOnly = false,
     this.showWaiterControls = false,
     this.waiterName,
     this.waiterColor = kNoWaiterColor,
@@ -53,6 +54,9 @@ class TablePanel extends StatefulWidget {
 
   /// False hides every Bill button.
   final bool canBill;
+
+  /// The user cannot settle, so the Bill buttons say Print.
+  final bool billPrintsOnly;
   final bool showWaiterControls;
   final String? waiterName;
   final Color waiterColor;
@@ -206,7 +210,7 @@ class _TablePanelState extends State<TablePanel> {
                   border: Border(top: BorderSide(color: s.line)),
                 ),
                 child: TablesButton(
-                  label: 'Bill whole table · ${rupees(widget.total)}',
+                  label: '${widget.billPrintsOnly ? 'Print' : 'Bill'} whole table · ${rupees(widget.total)}',
                   onPressed: widget.onBillTable,
                   busy: widget.busy,
                   background: TablesStyle.brand,
@@ -364,7 +368,7 @@ class _TablePanelState extends State<TablePanel> {
                   ),
                 if (widget.canBill)
                   TablesButton(
-                    label: 'Bill',
+                    label: widget.billPrintsOnly ? 'Print' : 'Bill',
                     height: 36,
                     onPressed: widget.busy || c.total <= 0
                         ? null

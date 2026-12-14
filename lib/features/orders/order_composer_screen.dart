@@ -69,6 +69,7 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
     this.startInEditSent = false,
     this.canEditSent = true,
     this.canBill = true,
+    this.billPrintsOnly = false,
     this.askPax = false,
     this.cancelReasons = kDefaultCancelReasons,
     this.gst = const GstRule(),
@@ -104,6 +105,9 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
 
   /// False hides the Bill button.
   final bool canBill;
+
+  /// The user cannot settle, so the Bill buttons say Print.
+  final bool billPrintsOnly;
   final bool askPax;
   final List<String> cancelReasons;
 
@@ -852,6 +856,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   }),
                   onSend: () => _send(bill: false),
                   onBill: widget.canBill ? () => _send(bill: true) : null,
+                  billPrintsOnly: widget.billPrintsOnly,
                 ),
               ),
             ],
@@ -927,6 +932,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       onClear: notifier.clear,
       onSend: () => _send(bill: false),
       onSendAndBill: widget.canBill ? () => _send(bill: true) : null,
+      billPrintsOnly: widget.billPrintsOnly,
       onClose: onClose,
       showWaiterControls: widget.isMainSystem,
       waiterName: waiter?.fullName,

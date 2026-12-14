@@ -414,8 +414,9 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
           ),
           const SizedBox(height: 6),
 
-          // Middle Box (Strictly Zero Scroll — fits cleanly inside viewport)
-          Expanded(
+          // Middle Box: only as tall as its rows, so the totals follow the last
+          // item. Scrolls only when the window is too short to fit them.
+          Flexible(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
               decoration: BoxDecoration(
@@ -423,15 +424,18 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(color: s.border),
               ),
-              child: _showKotsTab
-                  ? _KotsTabBody(
-                      kots: allKots,
-                      multiTable: uniqueBills.length > 1,
-                    )
-                  : _ItemsTabBody(
-                      totals: widget.totals,
-                      showTag: widget.isMerged || singleBill.covers.length > 1,
-                    ),
+              child: SingleChildScrollView(
+                child: _showKotsTab
+                    ? _KotsTabBody(
+                        kots: allKots,
+                        multiTable: uniqueBills.length > 1,
+                      )
+                    : _ItemsTabBody(
+                        totals: widget.totals,
+                        showTag:
+                            widget.isMerged || singleBill.covers.length > 1,
+                      ),
+              ),
             ),
           ),
 
@@ -545,25 +549,26 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                 ],
 
                 // Totals summary
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Sub ${formatCounterRs(widget.totals.subtotal)}'
-                        '${widget.totals.discountAmount > 0 ? ' · Disc -${formatCounterRs(widget.totals.discountAmount)}' : ''}'
-                        ' · GST ${formatCounterRs(widget.totals.taxTotal)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: s.body(11, color: s.muted),
-                      ),
-                    ),
-                    Text(
-                      formatCounterRs(widget.totals.total),
-                      style: s.mono(11.5, color: s.muted),
-                    ),
-                  ],
-                ),
+                _TotalLine(label: 'Subtotal', amount: widget.totals.subtotal),
+                if (widget.totals.discountAmount > 0)
+                  _TotalLine(
+                    label: 'Discount',
+                    amount: -widget.totals.discountAmount,
+                  ),
+                if (widget.totals.taxTotal > 0) ...[
+                  _TotalLine(label: 'CGST', amount: widget.totals.cgst),
+                  _TotalLine(label: 'SGST', amount: widget.totals.sgst),
+                ],
+                if (widget.totals.serviceCharge > 0)
+                  _TotalLine(
+                    label: 'Service charge',
+                    amount: widget.totals.serviceCharge,
+                  ),
+                if (widget.totals.roundOff != 0)
+                  _TotalLine(
+                    label: 'Round off',
+                    amount: widget.totals.roundOff,
+                  ),
                 const SizedBox(height: 3),
                 Container(
                   padding: const EdgeInsets.only(top: 4),
@@ -575,11 +580,11 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                     children: [
                       Text(
                         widget.isMerged ? 'Merged Payable' : 'Payable Total',
-                        style: s.head(13.5),
+                        style: s.head(15),
                       ),
                       Text(
                         formatCounterRs(payDue),
-                        style: s.mono(17.5, color: CashCounterStyle.brand),
+                        style: s.mono(20, color: CashCounterStyle.brand),
                       ),
                     ],
                   ),
@@ -613,7 +618,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 5,
+                      vertical: 7,
                     ),
                     decoration: BoxDecoration(
                       color: s.soft,
@@ -626,23 +631,23 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       children: [
                         Text(
                           'Cash:',
-                          style: s.body(10.5, weight: FontWeight.w700),
+                          style: s.body(12, weight: FontWeight.w700),
                         ),
                         SizedBox(
-                          width: 68,
-                          height: 26,
+                          width: 80,
+                          height: 34,
                           child: TextField(
                             controller: _cashCtrl,
                             keyboardType: TextInputType.number,
-                            style: s.mono(11.5),
+                            style: s.mono(14),
                             decoration: InputDecoration(
                               hintText: payDue.round().toString(),
                               isDense: true,
                               filled: true,
                               fillColor: s.surface,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
+                                horizontal: 8,
+                                vertical: 8,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(6),
@@ -653,6 +658,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                         ),
                         _DiscChip(
                           label: 'Exact',
+                          large: true,
                           selected: false,
                           onTap: () => setState(
                             () => _cashCtrl.text = payDue.round().toString(),
@@ -660,18 +666,20 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                         ),
                         _DiscChip(
                           label: '₹1k',
+                          large: true,
                           selected: false,
                           onTap: () => setState(() => _cashCtrl.text = '1000'),
                         ),
                         _DiscChip(
                           label: '₹2k',
+                          large: true,
                           selected: false,
                           onTap: () => setState(() => _cashCtrl.text = '2000'),
                         ),
                         Text(
                           'Chg: ${formatCounterRs(change)}',
                           style: s.body(
-                            11,
+                            12.5,
                             weight: FontWeight.w800,
                             color: s.success,
                           ),
@@ -683,7 +691,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 5,
+                      vertical: 7,
                     ),
                     decoration: BoxDecoration(
                       color: s.soft,
@@ -694,7 +702,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       children: [
                         Text(
                           'UPI QR for ${formatCounterRs(payDue)}',
-                          style: s.body(11, weight: FontWeight.w700),
+                          style: s.body(12.5, weight: FontWeight.w700),
                         ),
                         OutlinedButton(
                           onPressed: () =>
@@ -708,7 +716,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                           ),
                           child: Text(
                             '📱 Show QR',
-                            style: s.body(11, weight: FontWeight.w700),
+                            style: s.body(12.5, weight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -718,7 +726,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 5,
+                      vertical: 7,
                     ),
                     decoration: BoxDecoration(
                       color: s.soft,
@@ -728,24 +736,24 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       children: [
                         Text(
                           'Cash:',
-                          style: s.body(10.5, weight: FontWeight.w700),
+                          style: s.body(12, weight: FontWeight.w700),
                         ),
                         const SizedBox(width: 4),
                         SizedBox(
-                          width: 66,
-                          height: 26,
+                          width: 80,
+                          height: 34,
                           child: TextField(
                             controller: _splitCashCtrl,
                             keyboardType: TextInputType.number,
-                            style: s.mono(11.5),
+                            style: s.mono(14),
                             decoration: InputDecoration(
                               hintText: '0',
                               isDense: true,
                               filled: true,
                               fillColor: s.surface,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
+                                horizontal: 8,
+                                vertical: 8,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(6),
@@ -761,24 +769,24 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                         const SizedBox(width: 8),
                         Text(
                           'UPI/Card:',
-                          style: s.body(10.5, weight: FontWeight.w700),
+                          style: s.body(12, weight: FontWeight.w700),
                         ),
                         const SizedBox(width: 4),
                         SizedBox(
-                          width: 66,
-                          height: 26,
+                          width: 80,
+                          height: 34,
                           child: TextField(
                             controller: _splitOtherCtrl,
                             keyboardType: TextInputType.number,
-                            style: s.mono(11.5),
+                            style: s.mono(14),
                             decoration: InputDecoration(
                               hintText: payDue.round().toString(),
                               isDense: true,
                               filled: true,
                               fillColor: s.surface,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
+                                horizontal: 8,
+                                vertical: 8,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(6),
@@ -804,7 +812,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                               : () => widget.onPrintAndMoveToWaiting(singleBill),
                           style: FilledButton.styleFrom(
                             backgroundColor: CashCounterStyle.brand,
-                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(9),
                             ),
@@ -829,7 +837,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                               ? null
                               : widget.onPreviewPrint,
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
                             side: BorderSide(color: s.borderStrong, width: 1.5),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(9),
@@ -839,7 +847,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                             '👁 Preview / Print',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: s.body(12, weight: FontWeight.w700),
+                            style: s.body(13, weight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -870,7 +878,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                               },
                         style: FilledButton.styleFrom(
                           backgroundColor: s.success,
-                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          padding: const EdgeInsets.symmetric(vertical: 15),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(9),
                           ),
@@ -889,7 +897,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: s.body(
-                                  12,
+                                  13.5,
                                   weight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
@@ -900,6 +908,33 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line of the bill breakdown. Shows paise, because half of a GST amount
+/// is often not a whole rupee.
+class _TotalLine extends StatelessWidget {
+  const _TotalLine({required this.label, required this.amount});
+
+  final String label;
+  final double amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = CashCounterStyle(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: s.body(11, color: s.muted)),
+          Text(
+            '${amount < 0 ? '-' : ''}₹${amount.abs().toStringAsFixed(2)}',
+            style: s.mono(11.5, color: s.muted),
           ),
         ],
       ),
@@ -1017,7 +1052,8 @@ class _KotsTabBody extends StatelessWidget {
           ),
         ),
         if (kots.isEmpty)
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Center(
               child: Text(
                 'No KOT tickets linked',
@@ -1264,11 +1300,15 @@ class _DiscChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.large = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Bigger tap target, for the cash quick-fill buttons.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -1277,7 +1317,9 @@ class _DiscChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        padding: large
+            ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7)
+            : const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
           color: selected ? CashCounterStyle.brand : s.surface,
           borderRadius: BorderRadius.circular(6),
@@ -1288,7 +1330,7 @@ class _DiscChip extends StatelessWidget {
         child: Text(
           label,
           style: s.body(
-            10.5,
+            large ? 12 : 10.5,
             weight: FontWeight.w700,
             color: selected ? Colors.white : s.ink,
           ),
@@ -1316,7 +1358,7 @@ class _PayModeBtn extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? s.brandSoft : s.soft,
@@ -1329,7 +1371,7 @@ class _PayModeBtn extends StatelessWidget {
         child: Text(
           label,
           style: s.body(
-            11,
+            12.5,
             weight: FontWeight.w800,
             color: selected ? s.brandInk : s.ink,
           ),

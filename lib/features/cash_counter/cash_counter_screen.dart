@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/access/access_guard.dart';
 import '../../core/backend/backend.dart';
+import '../../core/utils/api_helper.dart';
 import '../../models/access.dart';
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
@@ -1331,14 +1332,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
   void _showSnack(String msg, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: isError ? Colors.red.shade700 : null,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
-    );
+    AppFeedback.toast(context, msg, isError: isError);
   }
 
   @override

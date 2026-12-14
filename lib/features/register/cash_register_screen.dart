@@ -102,12 +102,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
 
   void _snack(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: error ? AppColors.error : null,
-      ),
-    );
+    AppFeedback.toast(context, msg, isError: error);
   }
 
   Future<void> _openCashMovementDialog(CashMovementKind initialKind) async {

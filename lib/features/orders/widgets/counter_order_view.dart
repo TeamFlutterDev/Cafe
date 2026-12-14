@@ -349,6 +349,7 @@ class CounterTicket extends StatelessWidget {
     required this.onChangeSentQty,
     required this.onSend,
     required this.onBill,
+    this.billPrintsOnly = false,
     this.seatingCapacity,
     this.otherSeatedGuests = 0,
     this.hasPaxChange = false,
@@ -384,6 +385,9 @@ class CounterTicket extends StatelessWidget {
 
   /// Null hides the Bill button.
   final VoidCallback? onBill;
+
+  /// The user cannot settle, so the Bill button says Print.
+  final bool billPrintsOnly;
   final int? seatingCapacity;
   final int otherSeatedGuests;
   final bool hasPaxChange;
@@ -581,7 +585,9 @@ class CounterTicket extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: TablesButton(
-                          label: 'Bill this cover',
+                          label: billPrintsOnly
+                              ? 'Print this cover'
+                              : 'Bill this cover',
                           height: 52,
                           onPressed: saving ? null : onBill,
                           background: s.surface,
