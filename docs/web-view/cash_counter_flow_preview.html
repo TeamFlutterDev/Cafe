@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Cash Counter (Table Cards, Merge Labels &amp; Takeaway Ticket Cards)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F1EDE8;
+      --surface-tint: #FFF8F0;
+      --surface-card: #FFFDF9;
+      --border: #E8E2DA;
+      --border-strong: #D5C9BA;
+
+      --ink: #1C1917;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+
+      --brand: #EA580C;
+      --brand-hover: #C2410C;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+
+      --teal: #0D9488;
+      --teal-bg: #CCFBF1;
+      --teal-ink: #115E59;
+
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --purple: #7C3AED;
+      --purple-bg: #EDE9FE;
+
+      --paper: #FFFCF7;
+      --paper-edge: #E5DCCE;
+
+      --shadow-sm: 0 1px 3px rgba(28, 25, 23, 0.06);
+      --shadow-md: 0 8px 24px -6px rgba(28, 25, 23, 0.12);
+      --shadow-lg: 0 22px 48px -12px rgba(28, 25, 23, 0.24);
+
+      --r-l: 18px;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+      /* Slightly bigger, comfortable Table card size while fitting 30-40 bills */
+      --tile-min: 204px;
+      --tile-pad: 11px 12px;
+    }
+
+    body.cozy { --tile-min: 245px; --tile-pad: 13px 14px; }
+
+    body.dark {
+      --bg: #12100E;
+      --surface: #1B1816;
+      --surface-soft: #25211D;
+      --surface-tint: #281E17;
+      --surface-card: #211D1A;
+      --border: #332D28;
+      --border-strong: #473F38;
+
+      --ink: #F5F2EE;
+      --ink-muted: #A8A29E;
+      --ink-subtle: #78716C;
+
+      --brand: #F97316;
+      --brand-hover: #FB923C;
+      --brand-soft: rgba(249, 115, 22, 0.16);
+      --brand-ink: #FDBA74;
+
+      --teal: #2DD4BF;
+      --teal-bg: rgba(45, 212, 191, 0.15);
+      --teal-ink: #5EEAD4;
+
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.15);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.15);
+      --purple: #A78BFA;
+      --purple-bg: rgba(167, 139, 250, 0.15);
+
+      --paper: #221E1A;
+      --paper-edge: #3D352D;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      transition: background 160ms ease, color 160ms ease;
+    }
+    h1, h2, h3, h4 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button, input, select { font-family: inherit; }
+    .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--ink-muted); }
+
+    /* ---------- Preview Bar ---------- */
+    .preview-bar {
+      padding: 8px 20px; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .preview-title h1 { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; }
+    .preview-title p { margin: 2px 0 0; font-size: 11.5px; color: var(--ink-muted); }
+    .preview-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    .mode-switch {
+      display: inline-flex; background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 999px; padding: 2px; gap: 2px;
+    }
+    .mode-btn {
+      border: 0; background: transparent; color: var(--ink-muted);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.on { background: var(--ink); color: var(--surface); }
+
+    .ctrl-btn {
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      border-radius: 999px; padding: 5px 11px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .ctrl-btn:hover { border-color: var(--brand); color: var(--brand); }
+
+    /* ---------- App Shell ---------- */
+    .app-shell {
+      margin: 0 20px 14px;
+      height: calc(100vh - 74px);
+      min-height: 670px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-l);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .appbar {
+      height: 50px; padding: 0 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0; background: var(--surface);
+    }
+    .brand-logo {
+      width: 30px; height: 30px; border-radius: 8px; background: var(--brand); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 12px; flex-shrink: 0;
+    }
+    .app-title-grp strong { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .app-title-grp span { font-size: 10.5px; color: var(--ink-muted); display: block; }
+
+    .drawer-pills { display: flex; align-items: center; gap: 6px; margin-left: 8px; overflow-x: auto; }
+    .kpi-pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+      border-radius: 8px; background: var(--surface-soft); border: 1px solid var(--border);
+      font-size: 11px; white-space: nowrap; cursor: pointer;
+    }
+    .kpi-pill.highlight { background: var(--success-bg); border-color: transparent; }
+    .kpi-pill .lbl { color: var(--ink-muted); font-weight: 600; }
+    .kpi-pill .val { font-family: "JetBrains Mono", monospace; font-weight: 700; }
+    .kpi-pill.highlight .lbl, .kpi-pill.highlight .val { color: var(--success); }
+
+    .appbar-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Top Nav Strip */
+    .counter-nav {
+      display: flex; align-items: center; gap: 7px; padding: 7px 14px;
+      border-bottom: 1px solid var(--border); background: var(--surface); flex-shrink: 0; flex-wrap: wrap;
+    }
+    .nav-pill {
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--ink-muted);
+      border-radius: 10px; padding: 6px 12px; font-size: 12.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .nav-pill.on-tables { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); }
+    .nav-pill.on-takeaway { background: var(--teal-bg); border-color: var(--teal); color: var(--teal-ink); }
+    .nav-pill.on-settled { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+    .nav-pill .cnt { padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 800; background: rgba(0,0,0,0.08); }
+    body.dark .nav-pill .cnt { background: rgba(255,255,255,0.12); }
+
+    .time-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1.5px 6px; border-radius: 6px; font-size: 10px; font-weight: 700;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .time-pill.ok { background: var(--surface-soft); color: var(--ink-muted); }
+    .time-pill.warn { background: var(--warning-bg); color: var(--warning); }
+    .time-pill.late { background: var(--danger-bg); color: var(--danger); }
+
+    .live-clock {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 9px; background: var(--surface-soft);
+      border: 1px solid var(--border); font: 700 11.5px "JetBrains Mono", monospace; color: var(--ink);
+    }
+
+    .search-wrap { margin-left: auto; position: relative; display: flex; align-items: center; }
+    .search-wrap input {
+      width: 240px; padding: 6px 30px 6px 28px; border-radius: 9px;
+      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink); font-size: 12px;
+    }
+    .search-wrap input:focus { outline: none; border-color: var(--brand); background: var(--surface); }
+    .search-wrap .s-ico { position: absolute; left: 9px; font-size: 11.5px; color: var(--ink-subtle); pointer-events: none; }
+    .search-wrap kbd { position: absolute; right: 7px; }
+
+    /* Buttons & Badges */
+    .btn {
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all 130ms var(--ease); white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn.teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.warning { background: var(--warning); border-color: var(--warning); color: #fff; }
+    .btn.dark { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+    .btn.soft { background: var(--surface-soft); border-color: transparent; }
+    .btn.sm { padding: 4px 9px; font-size: 11.5px; border-radius: 7px; }
+    .btn.lg { padding: 10px 14px; font-size: 13px; border-radius: 10px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
+    .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.danger { background: var(--danger-bg); color: var(--danger); }
+    .badge.teal { background: var(--teal-bg); color: var(--teal-ink); }
+    .badge.purple { background: var(--purple-bg); color: var(--purple); }
+    .badge.neutral { background: var(--surface-soft); color: var(--ink-muted); }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot.pulse { animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.55; } }
+    kbd { font: 700 9.5px "JetBrains Mono", monospace; padding: 1px 4px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--surface); color: var(--ink-muted); }
+
+    .screen-view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .screen-view.on { display: flex; }
+    .counter-subview { display: none; flex: 1; min-height: 0; }
+    .counter-subview.on { display: flex; }
+
+    /* =====================================================================
+       UI 1: TABLE-WISE BILLS (BIGGER READABLE CARDS + CLEAR MERGE LABELS)
+       ===================================================================== */
+    .tables-left {
+      flex: 1; min-width: 0; display: flex; flex-direction: column;
+      background: var(--bg); border-right: 1px solid var(--border);
+    }
+    .tables-toolbar {
+      padding: 7px 14px; display: flex; align-items: center; gap: 6px;
+      border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap;
+    }
+    .fchip {
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .fchip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+    .merge-bar {
+      display: none; align-items: center; gap: 7px; padding: 4px 10px;
+      border-radius: 999px; background: var(--purple-bg); color: var(--purple);
+      font-size: 11.5px; font-weight: 800; margin-left: auto;
+    }
+    .merge-bar.on { display: inline-flex; }
+
+    .running-pull-btn {
+      border: 1.5px solid var(--brand); background: var(--brand-soft); color: var(--brand-ink);
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+    }
+    .running-pull-btn:hover, .running-pull-btn.on { background: var(--brand); color: #fff; }
+    .running-hit-banner {
+      margin: 0; padding: 9px 12px; border-radius: 11px;
+      background: var(--brand-soft); border: 1.5px solid var(--brand);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      font-size: 12px; grid-column: 1 / -1;
+    }
+    .tcard.running-card { border-style: dashed; border-color: var(--brand); background: var(--surface-card); }
+
+    .tables-grid {
+      flex: 1; overflow-y: auto; padding: 12px 14px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+      gap: 10px; align-content: start;
+    }
+    .tcard {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px;
+      padding: var(--tile-pad); cursor: pointer; display: flex; flex-direction: column; gap: 7px;
+      transition: all 130ms var(--ease); box-shadow: var(--shadow-sm);
+    }
+    .tcard:hover { border-color: var(--border-strong); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .tcard.selected { border-color: var(--brand); background: var(--surface-tint); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .tcard.merged-picked { border-color: var(--purple); background: var(--purple-bg); box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18); }
+    .tcard.held-card { opacity: 0.78; border-style: dashed; }
+
+    .tcard-row1 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tcard-tbl { font: 800 18px "Plus Jakarta Sans", sans-serif; line-height: 1; }
+    .tcard-amt { font: 800 15.5px "JetBrains Mono", monospace; }
+
+    /* Clear, larger Merge button with readable text */
+    .merge-btn {
+      border: 1.5px solid var(--border-strong); background: var(--surface-soft); color: var(--ink);
+      border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+      transition: all 120ms ease;
+    }
+    .merge-btn:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-bg); }
+    .merge-btn.checked { background: var(--purple); border-color: var(--purple); color: #fff; }
+
+    .tcard-row2 { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); gap: 6px; }
+    .tcard-row2 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Clear cover-wise merge pills */
+    .cov-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+    .cov-chip {
+      border: 1.5px solid var(--border-strong); background: var(--surface-soft); color: var(--ink);
+      border-radius: 7px; padding: 3px 7px; font-size: 11px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .cov-chip:hover { border-color: var(--purple); color: var(--purple); }
+    .cov-chip.picked { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .cov-chip.paid { background: var(--success-bg); border-color: transparent; color: var(--success); cursor: default; }
+
+    .kot-mini-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .kot-dot-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+    }
+    .kot-dot-pill.done { background: var(--success-bg); color: var(--success); }
+    .kot-dot-pill.cooking { background: var(--info-bg); color: var(--info); }
+    .kot-dot-pill.pending { background: var(--warning-bg); color: var(--warning); }
+
+    /* ---------- RIGHT SETTLEMENT PANE (ZERO SCROLL) ---------- */
+    .settle-pane {
+      width: 416px; flex-shrink: 0; background: var(--surface);
+      display: flex; flex-direction: column; overflow: hidden;
+      padding: 10px 14px; gap: 6px; position: relative;
+    }
+    .sp-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .sp-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .sp-sub { font-size: 10.5px; color: var(--ink-muted); margin-top: 2px; }
+
+    .more-menu {
+      position: absolute; top: 44px; right: 14px; z-index: 25;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 10px; box-shadow: var(--shadow-md); padding: 4px;
+      display: none; flex-direction: column; gap: 2px; min-width: 190px;
+    }
+    .more-menu.on { display: flex; }
+    .more-menu button {
+      border: 0; background: transparent; color: var(--ink); text-align: left;
+      padding: 6px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .more-menu button:hover { background: var(--surface-soft); }
+    .more-menu button.danger { color: var(--danger); }
+
+    .sp-cover-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex-shrink: 0; }
+    .sp-kot-bar {
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 8px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
+    }
+    .sp-kot-top { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 800; }
+
+    .sp-seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 1.5px; gap: 2px; }
+    .sp-seg button {
+      border: 0; background: transparent; color: var(--ink-muted);
+      font-size: 10.5px; font-weight: 700; padding: 2.5px 8px; border-radius: 5px; cursor: pointer;
+    }
+    .sp-seg button.on { background: var(--ink); color: var(--surface); }
+
+    .sp-list-box {
+      flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: 9px;
+      padding: 5px 9px; background: var(--surface-card); overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .sp-line {
+      display: flex; align-items: center; gap: 6px; padding: 3px 0;
+      font-size: 11.5px; border-bottom: 1px dashed var(--border);
+    }
+    .sp-line:last-child { border-bottom: 0; }
+    .sp-line .q { width: 22px; font: 700 11px "JetBrains Mono", monospace; color: var(--ink-muted); }
+    .sp-line .n { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-line .p { font: 700 11.5px "JetBrains Mono", monospace; }
+
+    .sp-pay-zone { flex-shrink: 0; border-top: 1px solid var(--border); padding-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+    .disc-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .disc-chip {
+      border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--ink);
+      border-radius: 6px; padding: 2px 6px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .disc-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .disc-input {
+      width: 50px; padding: 2px 5px; border-radius: 6px; border: 1.5px solid var(--border-strong);
+      background: var(--surface); color: var(--ink); font: 700 11px "JetBrains Mono", monospace;
+    }
+
+    .sum-grid { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+    .sum-row { display: flex; justify-content: space-between; color: var(--ink-muted); }
+    .sum-row.total {
+      margin-top: 2px; padding-top: 4px; border-top: 1px dashed var(--border-strong);
+      color: var(--ink); font-size: 13.5px; font-weight: 800;
+    }
+    .sum-row.total .mono { font-size: 17.5px; color: var(--brand); }
+
+    .pay-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .pmode {
+      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink);
+      border-radius: 8px; padding: 5px 3px; font-size: 11px; font-weight: 800; cursor: pointer; text-align: center;
+    }
+    .pmode.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+
+    .cash-calc {
+      background: var(--surface-soft); border-radius: 8px; padding: 4px 8px;
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    }
+    .cash-calc input {
+      width: 74px; padding: 3px 6px; border-radius: 6px; border: 1.5px solid var(--border-strong);
+      background: var(--surface); color: var(--ink); font: 700 11.5px "JetBrains Mono", monospace;
+    }
+    .change-out { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--success); }
+
+    /* =====================================================================
+       UI 2: TAKEAWAY — COMPACT TOKEN-PILLAR CARDS IN 3 STAGE GROUPS + GRID + LIST
+       ===================================================================== */
+    .tw-wrap { flex: 1; display: flex; flex-direction: column; background: var(--bg); min-height: 0; }
+    .tw-toolbar {
+      padding: 7px 14px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    }
+
+    /* 3-Stage Grouped Columns with Small Token-Pillar Cards */
+    .tw-columns {
+      flex: 1; min-height: 0; padding: 10px 14px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    .tw-col {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    }
+    .tw-col-head {
+      padding: 8px 11px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 800; flex-shrink: 0;
+    }
+    .tw-col-head.cook { background: var(--info-bg); color: var(--info); }
+    .tw-col-head.pack { background: var(--warning-bg); color: var(--warning); }
+    .tw-col-head.ready { background: var(--teal-bg); color: var(--teal-ink); }
+    .tw-col-body {
+      flex: 1; overflow-y: auto; padding: 6px;
+      display: flex; flex-direction: column; gap: 5px; background: var(--bg);
+    }
+
+    /* Flat Responsive Ticket Card Grid */
+    .tw-ticket-grid {
+      flex: 1; overflow-y: auto; padding: 9px 12px;
+      display: none; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 7px; align-content: start;
+    }
+    .tw-ticket-grid.on { display: grid; }
+
+    /* Small Compact Token-Pillar Card (used in BOTH Grouped & Grid views) */
+    .tw-ticket-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+      transition: transform 120ms var(--ease), box-shadow 120ms var(--ease);
+    }
+    .tw-ticket-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .tw-ticket-card.stage-packed { border-color: var(--teal); }
+    .tw-ticket-card.stage-pack { border-color: var(--warning); }
+
+    /* Left Color-Coded Token Pillar */
+    .tw-pillar {
+      width: 58px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 5px 4px;
+      gap: 2px;
+      border-right: 1px dashed var(--border-strong);
+    }
+    .tw-pillar.cook { background: var(--info-bg); color: var(--info); }
+    .tw-pillar.pack { background: var(--warning-bg); color: var(--warning); }
+    .tw-pillar.packed { background: var(--teal-bg); color: var(--teal-ink); }
+
+    .tw-pillar .tnum { font: 800 12.5px "JetBrains Mono", monospace; line-height: 1.1; }
+    .tw-pillar .paid-tag {
+      font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success);
+    }
+    .tw-pillar .stage-lbl { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; }
+
+    /* Right Ticket Content — Items clearly shown, ultra-compact! */
+    .tw-body {
+      flex: 1; min-width: 0; padding: 5px 8px;
+      display: flex; flex-direction: column; gap: 3.5px;
+    }
+    .tw-body-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .tw-cust { font-weight: 800; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tw-price { font: 800 12px "JetBrains Mono", monospace; }
+    .tw-items-box {
+      display: flex; flex-wrap: wrap; gap: 2px 5px;
+      padding: 3px 5px; border-radius: 5px;
+      background: var(--surface-soft);
+      font-size: 10.5px; font-weight: 600; color: var(--ink); line-height: 1.25;
+    }
+    .tw-item-chip { white-space: nowrap; }
+    .tw-body-foot { display: flex; align-items: center; gap: 4px; }
+    .tw-body-foot .btn.sm { padding: 3px 7px; font-size: 10.5px; border-radius: 6px; }
+
+    .tw-table-wrap { flex: 1; min-height: 0; padding: 10px 14px; display: none; }
+    .tw-table-wrap.on { display: flex; }
+
+    /* =====================================================================
+       LEDGER TABLES
+       ===================================================================== */
+    .settled-wrap { flex: 1; display: flex; flex-direction: column; background: var(--bg); padding: 10px 14px; gap: 8px; min-height: 0; }
+    .settled-filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .ledger-card { flex: 1; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: auto; width: 100%; }
+    table.ledger { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.ledger th {
+      position: sticky; top: 0; z-index: 2; background: var(--surface-soft);
+      text-align: left; padding: 8px 11px; font-size: 10.5px; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--ink-muted); border-bottom: 1px solid var(--border);
+    }
+    table.ledger td { padding: 7px 11px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.ledger tr:hover td { background: var(--surface-tint); }
+
+    /* Waiter POS */
+    .waiter-layout { flex: 1; display: flex; min-height: 0; }
+    .waiter-left { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--bg); min-width: 0; }
+    .waiter-right { width: 380px; background: var(--surface); display: flex; flex-direction: column; padding: 11px 14px; gap: 7px; overflow: hidden; }
+    .waiter-notice {
+      margin: 9px 12px 0; padding: 7px 11px; border-radius: 9px;
+      background: var(--info-bg); color: var(--info); font-size: 11.5px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .w-grid { padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 7px; overflow-y: auto; }
+    .menu-item-btn {
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
+      border-radius: 10px; padding: 9px; text-align: left; cursor: pointer;
+      display: flex; flex-direction: column; gap: 4px; min-height: 70px; position: relative;
+    }
+    .menu-item-btn:hover { border-color: var(--brand); }
+    .menu-item-btn .name { font-weight: 700; font-size: 12px; }
+    .menu-item-btn .price { margin-top: auto; font: 700 11.5px "JetBrains Mono", monospace; color: var(--ink-muted); }
+    .menu-item-btn .qty-b {
+      position: absolute; top: 6px; right: 6px; min-width: 19px; height: 19px; border-radius: 999px;
+      background: var(--brand); color: #fff; font-size: 10.5px; font-weight: 800; display: grid; place-items: center;
+    }
+
+    /* Flow Map */
+    .flow-view { flex: 1; overflow-y: auto; padding: 16px 20px; background: var(--bg); display: flex; flex-direction: column; gap: 12px; }
+    .flow-lane { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .flow-lane h3 { font-size: 14.5px; font-weight: 800; margin-bottom: 4px; }
+    .flow-lane p { margin: 0 0 10px; font-size: 12px; color: var(--ink-muted); }
+    .flow-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    .fnode { border: 1.5px solid var(--border); background: var(--surface-card); border-radius: 11px; padding: 10px; }
+    .fnode .num { width: 19px; height: 19px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); font-size: 10.5px; font-weight: 800; display: grid; place-items: center; margin-bottom: 4px; }
+    .fnode.purple .num { background: var(--purple-bg); color: var(--purple); }
+    .fnode.teal .num { background: var(--teal-bg); color: var(--teal-ink); }
+    .fnode strong { display: block; font-size: 12px; margin-bottom: 2px; }
+    .fnode span { font-size: 11px; color: var(--ink-muted); line-height: 1.35; display: block; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: absolute; inset: 0; background: rgba(20, 16, 14, 0.55); backdrop-filter: blur(3px);
+      display: none; align-items: center; justify-content: center; z-index: 40; padding: 16px;
+    }
+    .modal-backdrop.on { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
+      box-shadow: var(--shadow-lg); max-width: 880px; width: 100%; max-height: 92%;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal.narrow { max-width: 410px; }
+    .modal-head { padding: 11px 15px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-head h3 { font-size: 15px; font-weight: 800; }
+    .modal-body { flex: 1; overflow-y: auto; padding: 13px 15px; }
+    .modal-foot { padding: 10px 15px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 7px; }
+
+    .tw-builder { display: grid; grid-template-columns: 1.2fr 1fr; min-height: 430px; }
+    .tw-menu { padding: 11px; border-right: 1px solid var(--border); overflow-y: auto; background: var(--bg); }
+    .tw-cart { padding: 11px; display: flex; flex-direction: column; gap: 7px; background: var(--surface); }
+    .tw-menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+
+    .receipt-paper {
+      background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 9px;
+      padding: 14px; font-family: "JetBrains Mono", monospace; font-size: 11px; line-height: 1.45;
+      max-width: 305px; margin: 0 auto; box-shadow: var(--shadow-md);
+    }
+    .receipt-hr { border-top: 1px dashed var(--border-strong); margin: 6px 0; }
+    .r-row { display: flex; justify-content: space-between; gap: 8px; }
+    .paid-stamp { display: inline-block; border: 2px solid var(--success); color: var(--success); font-weight: 800; padding: 2px 8px; border-radius: 5px; transform: rotate(-3deg); margin: 4px 0; }
+    .unpaid-stamp { display: inline-block; border: 2px solid var(--warning); color: var(--warning); font-weight: 800; padding: 2px 8px; border-radius: 5px; margin: 4px 0; }
+
+    .toast-wrap { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none; }
+    .toast { background: var(--ink); color: var(--surface); padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; box-shadow: var(--shadow-lg); }
+
+    @media (max-width: 1080px) {
+      .settle-pane { width: 370px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Preview Bar -->
+  <div class="preview-bar">
+    <div class="preview-title">
+      <h1>RasaBhojan — Cash Counter (Readable Table Cards, Clear Merge Labels &amp; Takeaway Ticket Cards)</h1>
+      <p>Bigger Table cards with clear <strong>☐ Merge</strong> labels + cover-wise merge (<strong>T-01·C1 + T-04·C2</strong>), and a brand-new <strong>Split Token-Pillar</strong> card design for Takeaway!</p>
+    </div>
+    <div class="preview-controls">
+      <div class="mode-switch">
+        <button class="mode-btn on" data-screen="counter" onclick="switchScreen('counter')">🧾 Cash Counter</button>
+        <button class="mode-btn" data-screen="waiter" onclick="switchScreen('waiter')">🧑‍🍳 Waiter POS (Bill Only)</button>
+        <button class="mode-btn" data-screen="flow" onclick="switchScreen('flow')">🔀 Flow + Scenarios</button>
+      </div>
+      <button class="ctrl-btn" onclick="simulateKitchenTick()">⚡ Kitchen Tick</button>
+      <button class="ctrl-btn" onclick="toggleDensity()" id="densityBtn">📐 Larger Cards</button>
+      <button class="ctrl-btn" onclick="toggleTheme()" id="themeBtn">🌙 Dark</button>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+    <header class="appbar">
+      <div class="brand-logo">RB</div>
+      <div class="app-title-grp">
+        <strong id="shellTitle">Cash Counter <span class="badge ok"><span class="dot" style="background:var(--success)"></span> Shift #14</span></strong>
+        <span id="shellSub">Cashier: Priya S. · 32 Table Bills &amp; 32 Takeaway Bills</span>
+      </div>
+
+      <div class="drawer-pills" id="cashierPills">
+        <div class="kpi-pill highlight" onclick="openShiftModal()"><span class="lbl">Drawer</span><span class="val" id="kpiDrawer">₹0</span></div>
+        <div class="kpi-pill" onclick="switchCounterView('settled')"><span class="lbl">Cash</span><span class="val" id="kpiCash">₹0</span></div>
+        <div class="kpi-pill" onclick="switchCounterView('settled')"><span class="lbl">UPI</span><span class="val" id="kpiUpi">₹0</span></div>
+        <div class="kpi-pill" onclick="switchCounterView('settled')"><span class="lbl">Card</span><span class="val" id="kpiCard">₹0</span></div>
+      </div>
+
+      <div class="appbar-actions" id="counterTopActions">
+        <button class="btn soft sm" onclick="openCashMovementModal()">± Cash In/Out</button>
+        <button class="btn soft sm" onclick="openShiftModal()">Z-Report</button>
+        <button class="btn teal" onclick="openTakeawayModal()">+ New Takeaway <kbd style="background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.35)">F2</kbd></button>
+      </div>
+    </header>
+
+    <!-- ==================== SCREEN 1: CASH COUNTER ==================== -->
+    <div class="screen-view on" id="screen-counter">
+      <div class="counter-nav">
+        <button class="nav-pill on-tables" id="nav-tables" onclick="switchCounterView('tables')">
+          🍽️ Table Bills <span class="cnt" id="cnt-tables">0</span>
+        </button>
+        <button class="nav-pill" id="nav-takeaway" onclick="switchCounterView('takeaway')">
+          🛍️ Takeaway Bills <span class="cnt" id="cnt-takeaway">0</span>
+        </button>
+        <button class="nav-pill" id="nav-settled" onclick="switchCounterView('settled')">
+          ✅ Settled <span class="cnt" id="cnt-settled">0</span>
+        </button>
+
+        <div class="live-clock" id="liveClock">🕒 --:--</div>
+
+        <div class="search-wrap">
+          <span class="s-ico">🔍</span>
+          <input type="text" id="searchInput" placeholder="Jump Table (T-04), Token (TW-15), Bill #..." oninput="renderCounter()" />
+          <kbd>/</kbd>
+        </div>
+      </div>
+
+      <!-- SUBVIEW A: TABLE BILLS + CLEAR MERGE LABELS + ZERO-SCROLL RIGHT PANE -->
+      <div class="counter-subview on" id="sub-tables">
+        <section class="tables-left">
+          <div class="tables-toolbar" id="tablesToolbar"></div>
+          <div class="tables-grid" id="tablesGrid"></div>
+        </section>
+        <aside class="settle-pane" id="settlePane"></aside>
+      </div>
+
+      <!-- SUBVIEW B: COMPACT TOKEN-PILLAR CARDS IN 3 STAGE GROUPS + GRID + LIST -->
+      <div class="counter-subview" id="sub-takeaway">
+        <div class="tw-wrap">
+          <div class="tw-toolbar" id="twToolbar"></div>
+          <div class="tw-columns" id="twGroupedView">
+            <div class="tw-col">
+              <div class="tw-col-head cook"><span>🔥 1. Cooking (Paid ✓)</span><span class="badge info" id="twCntCook">0</span></div>
+              <div class="tw-col-body" id="twColCook"></div>
+            </div>
+            <div class="tw-col">
+              <div class="tw-col-head pack"><span>📦 2. Ready to Pack</span><span class="badge warn" id="twCntPack">0</span></div>
+              <div class="tw-col-body" id="twColPack"></div>
+            </div>
+            <div class="tw-col">
+              <div class="tw-col-head ready"><span>🛍️ 3. Packed · Pickup Ready</span><span class="badge teal" id="twCntReady">0</span></div>
+              <div class="tw-col-body" id="twColReady"></div>
+            </div>
+          </div>
+          <div class="tw-ticket-grid" id="twGridView"></div>
+          <div class="tw-table-wrap" id="twDenseView">
+            <div class="ledger-card">
+              <table class="ledger">
+                <thead>
+                  <tr><th>Token</th><th>Bill #</th><th>Customer</th><th>Paid</th><th>Items</th><th>KOT</th><th>Stage</th><th>Wait</th><th style="text-align:right;">Action</th></tr>
+                </thead>
+                <tbody id="twDenseBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBVIEW C: SETTLED LEDGER -->
+      <div class="counter-subview" id="sub-settled">
+        <div class="settled-wrap">
+          <div class="settled-filters" id="settledFilters"></div>
+          <div class="ledger-card">
+            <table class="ledger">
+              <thead>
+                <tr><th>Bill #</th><th>Type</th><th>Table / Cover / Token</th><th>Items</th><th>Mode</th><th>Time</th><th style="text-align:right;">Amount</th><th style="text-align:right;">Print</th></tr>
+              </thead>
+              <tbody id="settledBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== SCREEN 2: WAITER POS (BILL ONLY) ==================== -->
+    <div class="screen-view" id="screen-waiter">
+      <div class="waiter-layout">
+        <div class="waiter-left">
+          <div class="waiter-notice">
+            <span>🧑‍🍳 <strong>Waiter POS Terminal:</strong> Waiter fires KOT &amp; takes <strong>Unpaid Bill</strong> only — Cash Counter marks it Paid.</span>
+            <button class="btn sm primary" onclick="switchScreen('counter')">Go to Cash Counter →</button>
+          </div>
+          <div style="padding: 9px 12px 0; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-size:11px; font-weight:800; color:var(--ink-muted);">TABLE:</span>
+            <div id="waiterTablePills" style="display:flex; gap:5px; flex-wrap:wrap;"></div>
+          </div>
+          <div class="w-grid" id="waiterMenuGrid"></div>
+        </div>
+        <aside class="waiter-right">
+          <div class="sp-head">
+            <div>
+              <div class="sp-title">Table <span id="waiterSelectedTable">T-35</span> <span class="badge brand">Unpaid</span></div>
+              <div class="sp-sub">Waiter: Karthik R. · Previous flow intact</div>
+            </div>
+            <button class="btn sm soft" onclick="clearWaiterCart()">Clear</button>
+          </div>
+          <div class="sp-list-box" id="waiterCartBody" style="overflow-y:auto;"></div>
+          <div class="sp-pay-zone">
+            <div class="sum-grid">
+              <div class="sum-row"><span>Subtotal</span><span class="mono" id="wSub">₹0</span></div>
+              <div class="sum-row"><span>GST (5%)</span><span class="mono" id="wTax">₹0</span></div>
+              <div class="sum-row total"><span>Bill Total (Unpaid)</span><span class="mono" id="wTotal">₹0</span></div>
+            </div>
+            <div style="padding:6px 8px; border-radius:7px; background:var(--surface-soft); border:1px dashed var(--border-strong); font-size:11px; color:var(--ink-muted);">
+              🔒 <strong>Settlement Disabled:</strong> Tap <em>Take Bill</em> to queue at Cash Counter.
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1.4fr; gap:6px;">
+              <button class="btn" onclick="waiterFireKotOnly()">🔥 Fire KOT</button>
+              <button class="btn primary" onclick="waiterTakeBill()">🧾 Take Bill</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ==================== SCREEN 3: FLOW + SCENARIOS ==================== -->
+    <div class="screen-view" id="screen-flow">
+      <div class="flow-view">
+        <div class="flow-lane">
+          <h3>🔗 Cover-Wise &amp; Cross-Table Merge (e.g., Table 1 Cover 1 + Table 4 Cover 2)</h3>
+          <p>Clear <strong>☐ Merge</strong> / <strong>☐ C1</strong> / <strong>☐ C2</strong> pills let you combine any tables or specific covers into 1 payment while unselected covers remain active.</p>
+          <div class="flow-steps">
+            <div class="fnode purple"><div class="num">1</div><strong>Pick Cover on Table 1</strong><span>Tap <code>☐ C1</code> on <code>T-01</code> (<code>T-01 C2</code> stays untouched).</span></div>
+            <div class="fnode purple"><div class="num">2</div><strong>Pick Cover on Table 4</strong><span>Tap <code>☐ C2</code> on <code>T-04</code> (<code>T-04 C1</code> stays untouched).</span></div>
+            <div class="fnode purple"><div class="num">3</div><strong>Combined Settlement</strong><span>Right pane merges <code>T-01·C1 + T-04·C2</code> with preview &amp; 1 payment.</span></div>
+            <div class="fnode"><div class="num">4</div><strong>Other Covers Stay Open</strong><span>Only merged covers settle; <code>T-01·C2</code> &amp; <code>T-04·C1</code> stay waiting.</span></div>
+          </div>
+        </div>
+        <div class="flow-lane">
+          <h3>🛍️ Takeaway Split Token-Pillar Cards (Designed for 30–40 Orders)</h3>
+          <p>Color-coded left Token Pillar (Blue = Cooking, Amber = Ready to Pack, Teal = Packed &amp; Pickup Ready) lets counter staff spot pickup tokens instantly.</p>
+          <div class="flow-steps">
+            <div class="fnode teal"><div class="num">1</div><strong>Collect Upfront (F2)</strong><span>Take payment first, print Token Bill (`#TW-xx`), and fire KOT.</span></div>
+            <div class="fnode teal"><div class="num">2</div><strong>Filter by Stage</strong><span>Filter `All`, `Cooking`, `Ready to Pack`, or `Pickup Ready` — or switch to `List View`.</span></div>
+            <div class="fnode teal"><div class="num">3</div><strong>Pack &amp; Hand Over</strong><span>1-tap `📦 Pack Parcel` and `🛍️ Hand Over` right on the ticket card.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: NEW TAKEAWAY ==================== -->
+    <div class="modal-backdrop" id="takeawayModal">
+      <div class="modal">
+        <div class="modal-head">
+          <div><h3>🛍️ New Takeaway Bill — Collect First &amp; Fire KOT</h3><span class="muted" style="font-size:11px;">Collect upfront ➔ Print PAID Token Bill ➔ KOT fires automatically</span></div>
+          <button class="btn sm soft" onclick="closeModal('takeawayModal')">✕ Esc</button>
+        </div>
+        <div class="tw-builder">
+          <div class="tw-menu">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input id="twMenuSearch" type="text" placeholder="Search items..." oninput="renderTakeawayMenu()" style="flex:1; padding:6px 9px; border-radius:8px; border:1.5px solid var(--border); background:var(--surface); color:var(--ink); font-size:12px;" />
+              <span class="badge teal">Token #<span id="twNextToken">TW-33</span></span>
+            </div>
+            <div class="tw-menu-grid" id="twMenuGrid"></div>
+          </div>
+          <div class="tw-cart">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <input id="twCustName" type="text" placeholder="Customer Name" style="padding:6px 8px; border-radius:7px; border:1.5px solid var(--border); background:var(--surface); color:var(--ink); font-size:11.5px;" />
+              <input id="twCustPhone" type="text" placeholder="Phone (optional)" style="padding:6px 8px; border-radius:7px; border:1.5px solid var(--border); background:var(--surface); color:var(--ink); font-size:11.5px;" />
+            </div>
+            <div id="twCartItems" style="flex:1; overflow-y:auto; min-height:110px; border:1px solid var(--border); border-radius:8px; padding:6px 8px; background:var(--bg);"></div>
+            <label style="display:flex; align-items:center; justify-content:space-between; font-size:11.5px; font-weight:700; cursor:pointer;">
+              <span><input type="checkbox" id="twPackingChk" checked onchange="renderTakeawayCart()" /> Packing Charge (+₹15)</span>
+              <span class="mono" id="twPackAmt">₹15</span>
+            </label>
+            <div class="sum-grid" style="border-top:1px solid var(--border); padding-top:4px;">
+              <div class="sum-row"><span>Items + GST (5%)</span><span class="mono" id="twSubTax">₹0</span></div>
+              <div class="sum-row total"><span>Collect Upfront</span><span class="mono" id="twGrand">₹0</span></div>
+            </div>
+            <div class="pay-modes" id="twPayModes">
+              <button class="pmode on" onclick="setTwMode('CASH')">💵 Cash</button>
+              <button class="pmode" onclick="setTwMode('UPI')">📱 UPI</button>
+              <button class="pmode" onclick="setTwMode('CARD')">💳 Card</button>
+              <button class="pmode" onclick="setTwMode('SPLIT')">⚡ Multi</button>
+            </div>
+            <div class="cash-calc" id="twCashBox">
+              <span style="font-size:10.5px; font-weight:700;">Given:</span>
+              <input type="number" id="twTendered" oninput="updateTwChange()" placeholder="₹" />
+              <button class="disc-chip" onclick="setTwTender(0, true)">Exact</button>
+              <button class="disc-chip" onclick="setTwTender(500)">₹500</button>
+              <span class="change-out" id="twChangeTxt">Change: ₹0</span>
+            </div>
+            <button class="btn teal lg" id="twCollectBtn" onclick="submitNewTakeaway()">💳 Collect, Print Bill &amp; Fire KOT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== OTHER MODALS ==================== -->
+    <div class="modal-backdrop" id="cashMovModal">
+      <div class="modal narrow">
+        <div class="modal-head"><h3>± Cash Movement</h3><button class="btn sm soft" onclick="closeModal('cashMovModal')">✕</button></div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
+            <button class="pmode on" id="cmTypeIn" onclick="setCashMovType('in')">⬇ Cash In</button>
+            <button class="pmode" id="cmTypeOut" onclick="setCashMovType('out')">⬆ Cash Out</button>
+          </div>
+          <input id="cmAmt" type="number" placeholder="Amount ₹" style="padding:8px 10px; border-radius:8px; border:1.5px solid var(--border-strong); background:var(--surface); color:var(--ink); font:700 13.5px 'JetBrains Mono', monospace;" />
+          <input id="cmNote" type="text" placeholder="Reason" style="padding:8px 10px; border-radius:8px; border:1.5px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:12px;" />
+        </div>
+        <div class="modal-foot"><button class="btn soft" onclick="closeModal('cashMovModal')">Cancel</button><button class="btn primary" onclick="saveCashMovement()">Save</button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="shiftModal">
+      <div class="modal narrow">
+        <div class="modal-head"><h3>📊 Shift #14 Summary</h3><button class="btn sm soft" onclick="closeModal('shiftModal')">✕</button></div>
+        <div class="modal-body" id="shiftModalBody"></div>
+        <div class="modal-foot"><button class="btn soft" onclick="toast('Drawer opened!')">🔓 Open Drawer</button><button class="btn primary" onclick="closeModal('shiftModal')">Done</button></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="receiptModal">
+      <div class="modal narrow">
+        <div class="modal-head"><h3 id="receiptModalTitle">🧾 Print Preview</h3><button class="btn sm soft" onclick="closeModal('receiptModal')">✕</button></div>
+        <div class="modal-body" id="receiptModalBody"></div>
+        <div class="modal-foot"><button class="btn soft" onclick="closeModal('receiptModal')">Close</button><button class="btn primary" onclick="toast('🖨 Sent to Thermal Printer'); closeModal('receiptModal')">🖨 Print Now</button></div>
+      </div>
+    </div>
+
+    <div class="toast-wrap" id="toastWrap"></div>
+  </div>
+
+<script>
+  const MENU = [
+    { id: 'm1', name: 'Filter Coffee', price: 60 },
+    { id: 'm2', name: 'Masala Chai', price: 45 },
+    { id: 'm3', name: 'Cold Coffee', price: 140 },
+    { id: 'm4', name: 'Ghee Roast Dosa', price: 160 },
+    { id: 'm5', name: 'Paneer Tikka Wrap', price: 190 },
+    { id: 'm6', name: 'Bun Maska & Jam', price: 85 },
+    { id: 'm7', name: 'Peri Peri Fries', price: 130 },
+    { id: 'm8', name: 'Mushroom Pepper Fry', price: 220 },
+    { id: 'm9', name: 'Veg Dum Biryani', price: 240 },
+    { id: 'm10', name: 'Classic Brownie', price: 120 },
+    { id: 'm11', name: 'Chilli Cheese Toast', price: 135 },
+    { id: 'm12', name: 'Coffee Flask (500ml)', price: 280 },
+  ];
+
+  const WAITERS = [
+    { name: 'Arjun M.', color: '#EA580C' },
+    { name: 'Sneha K.', color: '#2563EB' },
+    { name: 'Karthik R.', color: '#0D9488' },
+    { name: 'Meena P.', color: '#7C3AED' },
+  ];
+
+  const CUSTS = ['Walk-in', 'Ananya V.', 'Rohan D.', 'Kavya S.', 'Vikram R.', 'Priya N.', 'Deepak M.', 'Nisha K.'];
+
+  function seedBills() {
+    const list = [];
+    for (let i = 1; i <= 32; i++) {
+      const w = WAITERS[(i - 1) % WAITERS.length];
+      const m1 = MENU[(i * 2) % MENU.length];
+      const m2 = MENU[(i * 3 + 1) % MENU.length];
+      const m3 = MENU[(i + 5) % MENU.length];
+      const m4 = MENU[(i + 7) % MENU.length];
+      const kotState = i % 4 === 0 ? 'pending' : (i % 3 === 0 ? 'in_progress' : 'done');
+
+      const multiCover = [1, 4, 5, 8, 12, 16, 20].includes(i);
+      const covers = multiCover ? [
+        { id: `bw-${i}-c1`, label: 'C1', fullLabel: 'Cover 1', paid: false, items: [{ name: m1.name, qty: 2, rate: m1.price }, { name: m2.name, qty: 1, rate: m2.price }] },
+        { id: `bw-${i}-c2`, label: 'C2', fullLabel: 'Cover 2', paid: false, items: [{ name: m3.name, qty: 1, rate: m3.price }, { name: m4.name, qty: 2, rate: m4.price }] }
+      ] : [
+        { id: `bw-${i}-c1`, label: 'C1', fullLabel: 'Cover 1', paid: false, items: [{ name: m1.name, qty: (i % 3) + 1, rate: m1.price }, { name: m2.name, qty: (i % 2) + 1, rate: m2.price }] }
+      ];
+
+      const allItems = covers.flatMap(c => c.items);
+      const kots = [{
+        kotNo: `K${300 + i}`, time: '12:55', status: kotState,
+        items: allItems.map((it, idx) => ({ name: it.name, qty: it.qty, status: kotState==='done'?'done':(kotState==='in_progress'&&idx===0?'done':kotState) }))
+      }];
+      if (i % 5 === 0) kots.push({ kotNo: `K${340 + i}`, time: '01:12', status: 'in_progress', items: [{ name: 'Filter Coffee', qty: 2, status: 'in_progress' }] });
+
+      list.push({
+        id: 'bw-' + i, type: 'dinein', status: 'waiting', held: i === 29 || i === 31,
+        billNo: `W-${400 + i}`, table: `T-${String(i).padStart(2, '0')}`,
+        waiter: w.name, waiterColor: w.color, minsAgo: (i * 3) % 24 + 1,
+        preBillPrinted: i % 3 === 0 ? 1 : 0,
+        covers, kots,
+      });
+    }
+
+    // Seed 6 Running Tables (Waiter fired KOT, did NOT tap Take Bill yet!)
+    for (let r = 33; r <= 38; r++) {
+      const w = WAITERS[r % WAITERS.length];
+      const m1 = MENU[r % MENU.length];
+      const m2 = MENU[(r + 3) % MENU.length];
+      const isMultiR = r === 34 || r === 36;
+      const rCovs = isMultiR ? [
+        { id: `br-${r}-c1`, label: 'C1', fullLabel: 'Cover 1', paid: false, items: [{ name: m1.name, qty: 2, rate: m1.price }] },
+        { id: `br-${r}-c2`, label: 'C2', fullLabel: 'Cover 2', paid: false, items: [{ name: m2.name, qty: 2, rate: m2.price }] }
+      ] : [
+        { id: `br-${r}-c1`, label: 'C1', fullLabel: 'Cover 1', paid: false, items: [{ name: m1.name, qty: 2, rate: m1.price }, { name: m2.name, qty: 1, rate: m2.price }] }
+      ];
+      const rItems = rCovs.flatMap(c => c.items);
+      const rKotState = r % 2 === 0 ? 'in_progress' : 'done';
+      list.push({
+        id: 'br-' + r, type: 'dinein', status: 'running', held: false,
+        billNo: `OPEN-${r}`, table: `T-${r}`,
+        waiter: w.name, waiterColor: w.color, minsAgo: (r - 30) * 4,
+        preBillPrinted: 0,
+        covers: rCovs,
+        kots: [{ kotNo: `K${380 + r}`, time: '01:15', status: rKotState, items: rItems.map(it => ({ name: it.name, qty: it.qty, status: rKotState })) }]
+      });
+    }
+
+    for (let j = 1; j <= 32; j++) {
+      const m1 = MENU[(j * 2 + 1) % MENU.length];
+      const m2 = MENU[(j * 5) % MENU.length];
+      const packStatus = j <= 10 ? 'packed' : (j <= 19 ? 'ready_to_pack' : 'pending');
+      const kotStatus = packStatus === 'pending' ? (j % 2 === 0 ? 'in_progress' : 'pending') : 'done';
+      const modes = ['CASH', 'UPI', 'CARD'];
+      const items = [{ name: m1.name, qty: (j % 2) + 1, rate: m1.price }, { name: m2.name, qty: 1, rate: m2.price }];
+      list.push({
+        id: 'bt-' + j, type: 'takeaway', status: 'takeaway_active',
+        token: `TW-${String(j).padStart(2, '0')}`, billNo: `RB-${1050 + j}`,
+        customer: CUSTS[j % CUSTS.length], paid: true, payMode: modes[j % 3],
+        packingCharge: 15, minsAgo: (j * 2) % 18 + 1, packStatus, items,
+        kots: [{ kotNo: `K${400 + j}`, time: '01:05', status: kotStatus, items: items.map((it, idx) => ({ name: it.name, qty: it.qty, status: kotStatus==='done'?'done':(kotStatus==='in_progress'&&idx===0?'done':kotStatus) })) }]
+      });
+    }
+
+    list.push(
+      { id: 'bs-1', type: 'dinein', status: 'settled', billNo: 'RB-1048', table: 'T-33', payMode: 'CASH', settledAt: '12:48 PM', items: [{ name: 'Ghee Roast Dosa', qty: 3, rate: 160 }], kots: [] },
+      { id: 'bs-2', type: 'takeaway', status: 'settled', token: 'TW-00', billNo: 'RB-1049', customer: 'Meera N.', payMode: 'UPI', packingCharge: 15, settledAt: '12:55 PM', items: [{ name: 'Cold Coffee', qty: 2, rate: 140 }], kots: [] }
+    );
+    return list;
+  }
+
+  const state = {
+    screen: 'counter',
+    counterView: 'tables',
+    tableFilter: 'all',
+    tableSort: 'oldest', // oldest | newest | table
+    waiterFilter: 'all',
+    twStageFilter: 'all',
+    twSort: 'oldest',    // oldest | newest
+    twViewMode: 'grouped', // grouped (3 stage columns + small Token-Pillar cards) | cards | dense
+    settledFilter: 'all',
+    settledTimeFilter: 'all', // all | 30m | 2h
+
+    selectedTableBillId: 'bw-1',
+    selectedSingleCoverId: 'all',
+    mergeCovers: [],
+
+    inspectorTab: 'items',
+    moreMenuOpen: false,
+
+    openingFloat: 2500,
+    cashMovements: [
+      { type: 'in', amount: 1000, note: 'Change coins', at: '10:15 AM' },
+      { type: 'out', amount: 320, note: 'Milk & ice', at: '11:40 AM' },
+    ],
+    nextTokenSeq: 33,
+    nextWaitBillSeq: 433,
+    nextBillSeq: 1090,
+
+    discEnabled: false,
+    discKind: 'percent',
+    discVal: 0,
+    payMode: 'CASH',
+    cashTendered: '',
+    splitCash: '',
+    splitOther: '',
+
+    bills: seedBills(),
+    twCart: [],
+    twPayMode: 'CASH',
+    cmType: 'in',
+    waiterTable: 'T-35',
+    waiterCart: [{ id: 'm4', name: 'Ghee Roast Dosa', price: 160, qty: 2 }, { id: 'm1', name: 'Filter Coffee', price: 60, qty: 2 }]
+  };
+
+  const rs = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+  function formatClockFromMinsAgo(minsAgo = 0) {
+    const d = new Date(Date.now() - (minsAgo || 0) * 60000);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function timePillHtml(minsAgo = 0, held = false, withClock = false) {
+    if (held) return `<span class="time-pill ok">⏸ Hold · ${minsAgo}m</span>`;
+    const cls = minsAgo >= 15 ? 'late' : (minsAgo >= 10 ? 'warn' : 'ok');
+    const ico = minsAgo >= 15 ? '🔥' : '🕒';
+    const clk = withClock ? ` · ${formatClockFromMinsAgo(minsAgo)}` : '';
+    return `<span class="time-pill ${cls}">${ico} ${minsAgo}m${clk}</span>`;
+  }
+
+  function updateLiveClock() {
+    const el = document.getElementById('liveClock');
+    if (el) el.textContent = '🕒 ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  function coverRawTotal(c) { const s = c.items.reduce((a,i)=>a+i.qty*i.rate,0); return s + Math.round(s*0.05); }
+  function tableUnpaidCovers(bill) { return (bill.covers || []).filter(c => !c.paid); }
+  function tableUnpaidTotal(bill) { const s = tableUnpaidCovers(bill).flatMap(c=>c.items).reduce((a,i)=>a+i.qty*i.rate,0); return s + Math.round(s*0.05); }
+
+  function calcTargetsTotals(targets, opts = {}) {
+    const items = []; let packing = 0, presetDisc = 0; const seen = new Set();
+    targets.forEach(({ bill, cover }) => {
+      if (cover) cover.items.forEach(it => items.push({ ...it, _tag: (bill.covers.length > 1 || bill.isPartialCover) ? `${bill.table}·${cover.label}` : bill.table }));
+      else (bill.items || []).forEach(it => items.push({ ...it, _tag: bill.table }));
+      if (!seen.has(bill.id)) { seen.add(bill.id); packing += bill.packingCharge || 0; presetDisc += bill.discount || 0; }
+    });
+    const subtotal = items.reduce((s, i) => s + i.qty * i.rate, 0);
+    let disc = presetDisc;
+    if (opts.discKind === 'percent' && opts.discVal > 0) disc = Math.round(subtotal * Math.min(100, opts.discVal) / 100);
+    else if (opts.discKind === 'flat' && opts.discVal > 0) disc = Math.min(subtotal, Math.round(opts.discVal));
+    if (opts.comp) disc = subtotal;
+    const net = Math.max(0, subtotal - disc);
+    const tax = opts.comp ? 0 : Math.round(net * 0.05);
+    const total = opts.comp ? 0 : (net + tax + packing);
+    return { items, subtotal, disc, tax, packing, total };
+  }
+
+  function overallKotState(bill) {
+    const kots = bill.kots || [];
+    if (!kots.length) return { key: 'done', label: 'Ready', cls: 'done' };
+    if (kots.every(k => k.status === 'done')) return { key: 'done', label: 'KOT Ready', cls: 'done' };
+    if (kots.some(k => k.status === 'in_progress')) return { key: 'cooking', label: 'Cooking', cls: 'cooking' };
+    return { key: 'pending', label: 'Pending', cls: 'pending' };
+  }
+
+  function kotMiniHtml(kot) {
+    if (kot.status === 'done') return `<span class="kot-dot-pill done" title="Kitchen Ready / Done">✓ ${kot.kotNo}</span>`;
+    if (kot.status === 'in_progress') return `<span class="kot-dot-pill cooking" title="Cooking in Kitchen"><span class="dot pulse" style="background:var(--info)"></span> ${kot.kotNo}</span>`;
+    return `<span class="kot-dot-pill pending" title="Pending in Kitchen">⏳ ${kot.kotNo}</span>`;
+  }
+
+  function kotFullBadgeHtml(kot) {
+    if (kot.status === 'done') return `<span class="kot-dot-pill done">✓ ${kot.kotNo} · Ready</span>`;
+    if (kot.status === 'in_progress') return `<span class="kot-dot-pill cooking"><span class="dot pulse" style="background:var(--info)"></span> ${kot.kotNo} · Cooking</span>`;
+    return `<span class="kot-dot-pill pending">⏳ ${kot.kotNo} · Pending</span>`;
+  }
+
+  function toast(msg) {
+    const wrap = document.getElementById('toastWrap');
+    wrap.innerHTML = `<div class="toast">${msg}</div>`;
+    clearTimeout(window._tTimer);
+    window._tTimer = setTimeout(() => { wrap.innerHTML = ''; }, 3000);
+  }
+
+  function renderKpis() {
+    let cash = 0, upi = 0, card = 0;
+    state.bills.forEach(b => {
+      if (b.status === 'settled' || (b.type === 'takeaway' && b.paid)) {
+        const t = calcTargetsTotals([{ bill: b }], { comp: b.isComp }).total;
+        if (b.payMode === 'CASH') cash += t; else if (b.payMode === 'UPI') upi += t; else if (b.payMode === 'CARD') card += t;
+        else if (b.payMode === 'SPLIT' && b.split) { cash += b.split.cash || 0; upi += b.split.other || 0; }
+      }
+      if (b.status === 'waiting' && b.covers) {
+        b.covers.filter(c => c.paid && !c.mergedAway).forEach(c => {
+          const ct = coverRawTotal(c);
+          if (c.payMode === 'CASH') cash += ct; else if (c.payMode === 'UPI') upi += ct; else if (c.payMode === 'CARD') card += ct;
+        });
+      }
+    });
+    const movNet = state.cashMovements.reduce((s, m) => s + (m.type === 'in' ? m.amount : -m.amount), 0);
+    document.getElementById('kpiDrawer').textContent = rs(state.openingFloat + cash + movNet);
+    document.getElementById('kpiCash').textContent = rs(cash);
+    document.getElementById('kpiUpi').textContent = rs(upi);
+    document.getElementById('kpiCard').textContent = rs(card);
+
+    document.getElementById('cnt-tables').textContent = state.bills.filter(b => b.status === 'waiting').length;
+    document.getElementById('cnt-takeaway').textContent = state.bills.filter(b => b.status === 'takeaway_active').length;
+    document.getElementById('cnt-settled').textContent = state.bills.filter(b => b.status === 'settled').length;
+  }
+
+  function switchCounterView(v) {
+    state.counterView = v;
+    document.getElementById('nav-tables').className = 'nav-pill' + (v === 'tables' ? ' on-tables' : '');
+    document.getElementById('nav-takeaway').className = 'nav-pill' + (v === 'takeaway' ? ' on-takeaway' : '');
+    document.getElementById('nav-settled').className = 'nav-pill' + (v === 'settled' ? ' on-settled' : '');
+    document.querySelectorAll('.counter-subview').forEach(el => el.classList.remove('on'));
+    document.getElementById('sub-' + v).classList.add('on');
+    updateLiveClock();
+  setInterval(() => {
+    updateLiveClock();
+    state.bills.forEach(b => { if (b.status !== 'settled') b.minsAgo = (b.minsAgo || 0) + 1; });
+    if (state.screen === 'counter') renderCounter();
+  }, 60000);
+  renderCounter();
+  }
+
+  function renderCounter() {
+    renderKpis();
+    if (state.counterView === 'tables') renderTablesView();
+    else if (state.counterView === 'takeaway') renderTakeawayView();
+    else renderSettledLedger();
+  }
+
+  /* ================= UI 1: TABLE BILLS (READABLE CARDS + CLEAR MERGE LABELS) ================= */
+  function isCoverMerged(billId, coverId) { return state.mergeCovers.some(m => m.billId === billId && m.coverId === coverId); }
+  function toggleCoverMerge(billId, coverId) {
+    const idx = state.mergeCovers.findIndex(m => m.billId === billId && m.coverId === coverId);
+    if (idx >= 0) state.mergeCovers.splice(idx, 1); else state.mergeCovers.push({ billId, coverId });
+    state.discEnabled = false; state.discVal = 0; state.cashTendered = '';
+    renderTablesView();
+  }
+  function toggleWholeTableMerge(billId) {
+    const bill = state.bills.find(b => b.id === billId); if (!bill) return;
+    const unpaid = tableUnpaidCovers(bill);
+    const allPicked = unpaid.every(c => isCoverMerged(billId, c.id));
+    if (allPicked) state.mergeCovers = state.mergeCovers.filter(m => m.billId !== billId);
+    else unpaid.forEach(c => { if (!isCoverMerged(billId, c.id)) state.mergeCovers.push({ billId, coverId: c.id }); });
+    state.discEnabled = false; state.discVal = 0; state.cashTendered = '';
+    renderTablesView();
+  }
+  function clearMerge() { state.mergeCovers = []; renderTablesView(); }
+
+  function renderTablesView() {
+    const allWaiting = state.bills.filter(b => b.status === 'waiting');
+    const allRunning = state.bills.filter(b => b.status === 'running');
+    const readyCnt = allWaiting.filter(b => !b.held && overallKotState(b).key === 'done').length;
+    const cookCnt = allWaiting.filter(b => !b.held && overallKotState(b).key !== 'done').length;
+    const lateCnt = allWaiting.filter(b => !b.held && b.minsAgo >= 15).length;
+    const heldCnt = allWaiting.filter(b => b.held).length;
+
+    const mergeLabels = state.mergeCovers.map(m => {
+      const b = state.bills.find(x => x.id === m.billId);
+      const c = b?.covers.find(x => x.id === m.coverId);
+      return b && c ? (b.covers.length > 1 ? `${b.table}·${c.label}` : b.table) : '';
+    }).filter(Boolean);
+
+    document.getElementById('tablesToolbar').innerHTML = `
+      <button class="fchip ${state.tableFilter === 'all' ? 'on' : ''}" onclick="state.tableFilter='all'; renderTablesView()">All (${allWaiting.length})</button>
+      <button class="fchip ${state.tableFilter === 'kot_ready' ? 'on' : ''}" onclick="state.tableFilter='kot_ready'; renderTablesView()">✓ KOT Ready (${readyCnt})</button>
+      <button class="fchip ${state.tableFilter === 'cooking' ? 'on' : ''}" onclick="state.tableFilter='cooking'; renderTablesView()">🍳 Cooking (${cookCnt})</button>
+      <button class="fchip ${state.tableFilter === 'late' ? 'on' : ''}" onclick="state.tableFilter='late'; renderTablesView()">🔥 15m+ (${lateCnt})</button>
+      <button class="fchip ${state.tableFilter === 'held' ? 'on' : ''}" onclick="state.tableFilter='held'; renderTablesView()">⏸ Hold (${heldCnt})</button>
+      <select onchange="state.tableSort=this.value; renderTablesView()" title="Sort by time" style="padding:4px 8px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:11.5px; font-weight:700;">
+        <option value="oldest" ${state.tableSort==='oldest'?'selected':''}>🕒 Oldest First</option>
+        <option value="newest" ${state.tableSort==='newest'?'selected':''}>🕒 Newest First</option>
+        <option value="table" ${state.tableSort==='table'?'selected':''}>🔢 Table #</option>
+      </select>
+      <select onchange="state.waiterFilter=this.value; renderTablesView()" style="padding:4px 9px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:11.5px; font-weight:700;">
+        <option value="all" ${state.waiterFilter==='all'?'selected':''}>All Waiters</option>
+        ${WAITERS.map(w => `<option value="${w.name}" ${state.waiterFilter===w.name?'selected':''}>${w.name}</option>`).join('')}
+      </select>
+      <div class="merge-bar ${state.mergeCovers.length ? 'on' : ''}">
+        <span>${state.mergeCovers.length >= 2
+          ? `🔗 Merging ${state.mergeCovers.length}: ${mergeLabels.join(' + ')}`
+          : `1 selected (${mergeLabels[0] || ''}) — pick 1+ more to merge`}</span>
+        <button class="btn sm soft" onclick="clearMerge()" style="padding:2px 8px;">Clear</button>
+      </div>
+      <button class="running-pull-btn ${state.tableFilter === 'running' ? 'on' : ''}" style="${state.mergeCovers.length ? 'margin-left:4px;' : ''}" onclick="switchToRunningFilter()" title="View active dining tables in this same screen">
+        🔥 Running (${allRunning.length})
+      </button>
+    `;
+
+    const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const isRunningView = state.tableFilter === 'running';
+    const runningHits = (!isRunningView && q) ? allRunning.filter(b => [b.table, b.waiter, b.billNo].join(' ').toLowerCase().includes(q)) : [];
+
+    const sourceList = isRunningView ? allRunning : allWaiting;
+    const filtered = sourceList.filter(b => {
+      if (!isRunningView) {
+        if (state.tableFilter === 'kot_ready' && (b.held || overallKotState(b).key !== 'done')) return false;
+        if (state.tableFilter === 'cooking' && (b.held || overallKotState(b).key === 'done')) return false;
+        if (state.tableFilter === 'late' && (b.held || b.minsAgo < 15)) return false;
+        if (state.tableFilter === 'held' && !b.held) return false;
+      }
+      if (state.waiterFilter !== 'all' && b.waiter !== state.waiterFilter) return false;
+      if (q && ![b.table, b.billNo, b.waiter].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    }).sort((a, b) => {
+      if (state.tableSort === 'oldest') return (b.minsAgo || 0) - (a.minsAgo || 0);
+      if (state.tableSort === 'newest') return (a.minsAgo || 0) - (b.minsAgo || 0);
+      return a.table.localeCompare(b.table);
+    });
+
+    const hitBannerHtml = isRunningView
+      ? `<div class="running-hit-banner"><span>🔥 <strong>Running Tables (No Bill Requested Yet):</strong> Click any table card to preview, print Pre-Bill for waiter, or settle right here on the right panel.</span><button class="btn sm soft" onclick="state.tableFilter='all'; selectFirstInCurrentFilter()">← Back to Waiting (${allWaiting.length})</button></div>`
+      : runningHits.map(r => `
+        <div class="running-hit-banner">
+          <div>
+            <strong>🔥 Running Table ${r.table}</strong>
+            <span class="muted"> · ${r.waiter} · ${rs(tableUnpaidTotal(r))} · Waiter hasn't sent bill yet</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn sm primary" onclick="pullRunningTable('${r.id}', 'print')">🖨 Print Bill &amp; Queue</button>
+            <button class="btn sm success" onclick="selectRunningTable('${r.id}')">Open in Panel ➜</button>
+          </div>
+        </div>
+      `).join('');
+
+    const grid = document.getElementById('tablesGrid');
+    grid.innerHTML = hitBannerHtml + (filtered.length ? filtered.map(b => {
+      const unpaidCovs = tableUnpaidCovers(b);
+      const anyCovMerged = !isRunningView && b.covers.some(c => isCoverMerged(b.id, c.id));
+      const allCovMerged = !isRunningView && unpaidCovs.length > 0 && unpaidCovs.every(c => isCoverMerged(b.id, c.id));
+      const isSel = state.mergeCovers.length >= 2 ? anyCovMerged : (b.id === state.selectedTableBillId);
+      const isMulti = b.covers.length > 1;
+
+      return `
+        <div class="tcard ${isRunningView ? 'running-card' : ''} ${anyCovMerged ? 'merged-picked' : (isSel ? 'selected' : '')} ${b.held ? 'held-card' : ''}" onclick="selectTableBill('${b.id}')">
+          <div class="tcard-row1">
+            <div>
+              <div class="tcard-tbl">${b.table}${b.isPartialCover ? ` <span class="badge purple" style="font-size:10px;vertical-align:middle;">${b.covers[0].label}</span>` : ''}</div>
+            </div>
+            <div class="tcard-amt">${rs(tableUnpaidTotal(b))}</div>
+            ${isRunningView
+              ? `<span class="badge brand">RUNNING</span>`
+              : `<button class="merge-btn ${allCovMerged ? 'checked' : ''}" onclick="event.stopPropagation(); toggleWholeTableMerge('${b.id}')">
+                  ${allCovMerged ? '☑ Merged' : (isMulti ? '☐ Merge All' : '☐ Merge')}
+                </button>`}
+          </div>
+          <div class="tcard-row2">
+            <span><span class="dot" style="background:${b.waiterColor}"></span> ${b.waiter} · ${isRunningView ? formatClockFromMinsAgo(b.minsAgo) : b.billNo}${b.preBillPrinted ? ` · 🖨${b.preBillPrinted}×` : ''}</span>
+            ${timePillHtml(b.minsAgo, b.held)}
+          </div>
+          ${isMulti ? `
+            <div class="cov-strip">
+              ${b.covers.map(c => {
+                if (c.paid) return `<span class="cov-chip paid">✓ ${c.label} Paid</span>`;
+                const picked = !isRunningView && isCoverMerged(b.id, c.id);
+                const runSel = isRunningView && b.id === state.selectedTableBillId && state.selectedSingleCoverId === c.id;
+                return isRunningView
+                  ? `<button class="cov-chip ${runSel ? 'picked' : ''}" onclick="event.stopPropagation(); selectRunningCover('${b.id}','${c.id}')" title="Select ${b.table} ${c.fullLabel}">${c.label} · ${rs(coverRawTotal(c))}</button>`
+                  : `<button class="cov-chip ${picked ? 'picked' : ''}" onclick="event.stopPropagation(); toggleCoverMerge('${b.id}','${c.id}')" title="Merge ${b.table} ${c.fullLabel}">
+                      ${picked ? '☑' : '☐'} ${c.label} · ${rs(coverRawTotal(c))}
+                    </button>`;
+              }).join('')}
+            </div>
+          ` : ''}
+          <div class="kot-mini-row">${b.kots.map(kotMiniHtml).join('')}</div>
+        </div>
+      `;
+    }).join('') : (runningHits.length ? '' : `<div style="grid-column:1/-1; text-align:center; padding:50px; color:var(--ink-muted);">${isRunningView ? 'No running tables right now' : 'No matching waiting bills'}</div>`));
+
+    renderSettlePane();
+  }
+
+  function switchToRunningFilter() {
+    state.tableFilter = state.tableFilter === 'running' ? 'all' : 'running';
+    clearMerge();
+    selectFirstInCurrentFilter();
+  }
+
+  function selectFirstInCurrentFilter() {
+    const targetStatus = state.tableFilter === 'running' ? 'running' : 'waiting';
+    const first = state.bills.find(b => b.status === targetStatus);
+    if (first) state.selectedTableBillId = first.id;
+    state.selectedSingleCoverId = 'all';
+    state.discEnabled = false; state.discVal = 0; state.cashTendered = ''; state.moreMenuOpen = false;
+    renderTablesView();
+  }
+
+  function selectRunningTable(id) {
+    state.tableFilter = 'running';
+    state.selectedTableBillId = id;
+    state.selectedSingleCoverId = 'all';
+    renderTablesView();
+  }
+
+  function selectRunningCover(billId, coverId) {
+    state.tableFilter = 'running';
+    state.selectedTableBillId = billId;
+    state.selectedSingleCoverId = coverId;
+    state.discEnabled = false; state.discVal = 0; state.cashTendered = ''; state.moreMenuOpen = false;
+    renderTablesView();
+  }
+
+  function selectTableBill(id) {
+    if (state.mergeCovers.length >= 2) { toggleWholeTableMerge(id); return; }
+    state.selectedTableBillId = id; state.selectedSingleCoverId = 'all';
+    state.discEnabled = false; state.discVal = 0; state.cashTendered = ''; state.moreMenuOpen = false;
+    renderTablesView();
+  }
+
+  /* ================= ZERO-SCROLL RIGHT SETTLEMENT PANE ================= */
+  function renderSettlePane() {
+    const pane = document.getElementById('settlePane');
+    const isMerged = state.mergeCovers.length >= 2;
+    let targets = [];
+    if (isMerged) {
+      targets = state.mergeCovers.map(m => {
+        const bill = state.bills.find(b => b.id === m.billId && b.status === 'waiting');
+        const cover = bill?.covers.find(c => c.id === m.coverId && !c.paid);
+        return (bill && cover) ? { bill, cover } : null;
+      }).filter(Boolean);
+    } else {
+      const activePool = b => b.status === 'waiting' || b.status === 'running';
+      const preferredStatus = state.tableFilter === 'running' ? 'running' : 'waiting';
+      const single = state.bills.find(b => b.id === state.selectedTableBillId && activePool(b))
+        || state.bills.find(b => b.status === preferredStatus)
+        || state.bills.find(b => b.status === 'waiting');
+      if (single) {
+        state.selectedTableBillId = single.id;
+        const unpaid = tableUnpaidCovers(single);
+        if (state.selectedSingleCoverId !== 'all') {
+          const cov = unpaid.find(c => c.id === state.selectedSingleCoverId);
+          if (cov) targets = [{ bill: single, cover: cov }];
+          else { state.selectedSingleCoverId = 'all'; targets = unpaid.map(c => ({ bill: single, cover: c })); }
+        } else {
+          targets = unpaid.map(c => ({ bill: single, cover: c }));
+        }
+      }
+    }
+
+    if (!targets.length) { pane.innerHTML = `<div style="margin:auto; text-align:center; color:var(--ink-muted);">No unpaid bill selected</div>`; return; }
+
+    const uniqueBills = [...new Map(targets.map(t => [t.bill.id, t.bill])).values()];
+    const totals = calcTargetsTotals(targets, { discKind: state.discKind, discVal: state.discVal });
+    const allKots = uniqueBills.flatMap(b => b.kots.map(k => ({ ...k, _table: b.table })));
+    const anyUnfinished = allKots.some(k => k.status !== 'done');
+    const payDue = totals.total;
+    const tendered = Number(state.cashTendered || 0);
+    const change = tendered > payDue ? tendered - payDue : 0;
+
+    let titleText = '', subText = '';
+    if (isMerged) {
+      const tags = targets.map(t => t.bill.covers.length > 1 ? `${t.bill.table}·${t.cover.label}` : t.bill.table);
+      titleText = `Merge: ${tags.join(' + ')}`;
+      subText = `${targets.length} Covers across ${uniqueBills.length} Table${uniqueBills.length > 1 ? 's' : ''} · Other covers stay open`;
+    } else {
+      const b = uniqueBills[0];
+      titleText = ((b.covers.length > 1 || b.isPartialCover) && (state.selectedSingleCoverId !== 'all' || b.isPartialCover))
+        ? `Table ${b.table} · ${targets[0].cover.fullLabel}`
+        : `Table ${b.table}`;
+      subText = `${b.billNo} · ${b.waiter} · Since ${formatClockFromMinsAgo(b.minsAgo)} (${b.minsAgo}m)`;
+    }
+
+    let middleHtml = '';
+    if (state.inspectorTab === 'items') {
+      const shown = totals.items.slice(0, 6);
+      const hidden = totals.items.length - shown.length;
+      middleHtml = shown.map(i => `
+        <div class="sp-line">
+          <span class="q">${i.qty}×</span>
+          <span class="n">${(isMerged || uniqueBills[0].covers.length > 1) ? `<span class="badge neutral" style="padding:1px 4px;font-size:9.5px;margin-right:3px;">${i._tag}</span>` : ''}${i.name}</span>
+          <span class="p">${rs(i.qty * i.rate)}</span>
+        </div>
+      `).join('') + (hidden > 0 ? `<div style="font-size:10px; color:var(--ink-muted); text-align:center; padding-top:2px;">+ ${hidden} more items</div>` : '');
+    } else {
+      const legendHtml = `
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:3px 0 5px; border-bottom:1px solid var(--border); font-size:10px; font-weight:700; color:var(--ink-muted);">
+          <span><span class="dot" style="background:var(--success)"></span> Green = Ready</span>
+          <span><span class="dot" style="background:var(--info)"></span> Blue = Cooking</span>
+          <span><span class="dot" style="background:var(--warning)"></span> Yellow = Pending</span>
+          <span>🖨 = Bill Printed</span>
+        </div>`;
+      middleHtml = legendHtml + allKots.slice(0, 3).map(k => `
+        <div style="padding:4px 0; border-bottom:1px dashed var(--border); font-size:11px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <strong>${uniqueBills.length > 1 ? k._table + ' · ' : ''}${k.kotNo} <span class="muted" style="font-weight:500;">(${k.time})</span></strong>
+            ${kotFullBadgeHtml(k)}
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:4px 8px; margin-top:3px; font-size:10.5px;">
+            ${k.items.map(it => {
+              const stCls = it.status === 'done' ? 'var(--success)' : it.status === 'in_progress' ? 'var(--info)' : 'var(--warning)';
+              const stTxt = it.status === 'done' ? '✓ Ready' : it.status === 'in_progress' ? '● Cooking' : '⏳ Pending';
+              return `<span>${it.qty}× ${it.name} <b style="color:${stCls}">(${stTxt})</b></span>`;
+            }).join('')}
+          </div>
+        </div>`).join('');
+    }
+
+    const singleBill = uniqueBills[0];
+    const isRunningBill = !isMerged && singleBill.status === 'running';
+    const showSingleCoverTabs = !isMerged && singleBill.covers.length > 1;
+    const totalPrints = uniqueBills.reduce((s, b) => s + (b.preBillPrinted || 0), 0);
+
+    pane.innerHTML = `
+      <div class="sp-head">
+        <div>
+          <div class="sp-title">${titleText} ${isMerged ? `<span class="badge purple">COVER MERGE</span>` : (isRunningBill ? `<span class="badge brand">RUNNING · NO BILL YET</span>` : (singleBill.held ? `<span class="badge neutral">ON HOLD</span>` : `<span class="badge warn">UNPAID</span>`))}</div>
+          <div class="sp-sub">${subText}</div>
+        </div>
+        <div style="display:flex; gap:4px;">
+          <button class="btn sm ${state.discEnabled ? 'primary' : 'soft'}" onclick="toggleDiscount()" title="Toggle Discount">% Disc</button>
+          ${isMerged ? `<button class="btn sm soft" onclick="clearMerge()">Unmerge</button>` : `<button class="btn sm soft" onclick="state.moreMenuOpen=!state.moreMenuOpen; renderSettlePane()">⋯</button>`}
+        </div>
+      </div>
+
+      ${!isMerged ? `
+        <div class="more-menu ${state.moreMenuOpen ? 'on' : ''}">
+          <button onclick="toggleHoldBill('${singleBill.id}')">${singleBill.held ? '▶ Resume Active' : '⏸ Move to Hold / Credit'}</button>
+          <button onclick="settleSpecialBill('${singleBill.id}', 'comp')">🎁 Mark Complimentary (₹0)</button>
+          <button class="danger" onclick="settleSpecialBill('${singleBill.id}', 'void')">🚫 Void / Cancel Bill</button>
+        </div>` : ''}
+
+      ${showSingleCoverTabs ? `
+        <div class="sp-cover-bar">
+          <span style="font-size:10.5px; font-weight:800; color:var(--ink-muted);">Covers:</span>
+          <button class="fchip ${state.selectedSingleCoverId==='all'?'on':''}" onclick="state.selectedSingleCoverId='all'; renderSettlePane()">All Unpaid (${tableUnpaidCovers(singleBill).length})</button>
+          ${singleBill.covers.map(c => c.paid
+            ? `<span class="badge ok">✓ ${c.label} Paid</span>`
+            : `<button class="fchip ${state.selectedSingleCoverId===c.id?'on':''}" onclick="state.selectedSingleCoverId='${c.id}'; renderSettlePane()">${c.label} (${rs(coverRawTotal(c))})</button>`).join('')}
+        </div>` : ''}
+
+      <div class="sp-kot-bar">
+        <div class="sp-kot-top">
+          <span style="display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;">
+            🔥 KOT: ${anyUnfinished ? '<span class="badge warn">Active in Kitchen</span>' : '<span class="badge ok">All Ready</span>'}
+            ${totalPrints ? `<span class="badge info">🖨 Printed ${totalPrints}×</span>` : `<span class="badge neutral">Not Printed</span>`}
+          </span>
+          <div class="sp-seg">
+            <button class="${state.inspectorTab==='items'?'on':''}" onclick="state.inspectorTab='items'; renderSettlePane()">Items (${totals.items.length})</button>
+            <button class="${state.inspectorTab==='kots'?'on':''}" onclick="state.inspectorTab='kots'; renderSettlePane()">KOTs (${allKots.length})</button>
+          </div>
+        </div>
+        <div class="kot-mini-row">${allKots.slice(0, 6).map(kotFullBadgeHtml).join('')}</div>
+      </div>
+
+      <div class="sp-list-box">${middleHtml}</div>
+
+      <div class="sp-pay-zone">
+        ${state.discEnabled ? `
+          <div class="disc-row">
+            <span style="font-size:10.5px; font-weight:800; color:var(--ink-muted);">Disc:</span>
+            <button class="disc-chip ${state.discVal===0?'on':''}" onclick="state.discVal=0; renderSettlePane()">0</button>
+            <button class="disc-chip ${state.discKind==='percent'&&state.discVal===5?'on':''}" onclick="state.discKind='percent'; state.discVal=5; renderSettlePane()">5%</button>
+            <button class="disc-chip ${state.discKind==='percent'&&state.discVal===10?'on':''}" onclick="state.discKind='percent'; state.discVal=10; renderSettlePane()">10%</button>
+            <select onchange="state.discKind=this.value; renderSettlePane()" style="padding:2px 4px; border-radius:5px; border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:10.5px; font-weight:700;">
+              <option value="percent" ${state.discKind==='percent'?'selected':''}>%</option>
+              <option value="flat" ${state.discKind==='flat'?'selected':''}>₹</option>
+            </select>
+            <input class="disc-input" type="number" value="${state.discVal||''}" placeholder="0" oninput="state.discVal=Number(this.value||0); renderSettlePane()" />
+          </div>` : ''}
+
+        <div class="sum-grid">
+          <div class="sum-row"><span>Sub ${rs(totals.subtotal)}${totals.disc ? ` · Disc -${rs(totals.disc)}` : ''} · GST ${rs(totals.tax)}</span><span class="mono">${rs(totals.total)}</span></div>
+          <div class="sum-row total"><span>${isMerged ? 'Merged Payable' : 'Payable Total'}</span><span class="mono">${rs(payDue)}</span></div>
+        </div>
+
+        <div class="pay-modes">
+          <button class="pmode ${state.payMode==='CASH'?'on':''}" onclick="state.payMode='CASH'; renderSettlePane()">💵 Cash</button>
+          <button class="pmode ${state.payMode==='UPI'?'on':''}" onclick="state.payMode='UPI'; renderSettlePane()">📱 UPI</button>
+          <button class="pmode ${state.payMode==='CARD'?'on':''}" onclick="state.payMode='CARD'; renderSettlePane()">💳 Card</button>
+          <button class="pmode ${state.payMode==='SPLIT'?'on':''}" onclick="state.payMode='SPLIT'; renderSettlePane()">⚡ Multi</button>
+        </div>
+
+        ${state.payMode === 'CASH' ? `
+          <div class="cash-calc">
+            <span style="font-size:10.5px; font-weight:700;">Cash:</span>
+            <input type="number" value="${state.cashTendered}" placeholder="${payDue}" oninput="state.cashTendered=this.value; renderSettlePane()" />
+            <button class="disc-chip" onclick="state.cashTendered=${payDue}; renderSettlePane()">Exact</button>
+            <button class="disc-chip" onclick="state.cashTendered=1000; renderSettlePane()">₹1k</button>
+            <button class="disc-chip" onclick="state.cashTendered=2000; renderSettlePane()">₹2k</button>
+            <span class="change-out">Chg: ${rs(change)}</span>
+          </div>` : state.payMode === 'UPI' ? `
+          <div class="cash-calc" style="justify-content:space-between;"><span style="font-size:11px; font-weight:700;">UPI QR for ${rs(payDue)}</span><button class="btn sm" onclick="openUpiQr(${payDue}, '${titleText}')">📱 Show QR</button></div>` : state.payMode === 'SPLIT' ? `
+          <div class="cash-calc"><span style="font-size:10.5px; font-weight:700;">Cash:</span><input type="number" value="${state.splitCash}" placeholder="0" oninput="state.splitCash=this.value; state.splitOther=Math.max(0,${payDue}-Number(this.value||0)); renderSettlePane()" style="width:66px" /><span style="font-size:10.5px; font-weight:700;">UPI/Card:</span><input type="number" value="${state.splitOther!==''?state.splitOther:payDue}" oninput="state.splitOther=this.value" style="width:66px" /></div>` : ''}
+
+        ${isRunningBill ? `
+          <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:7px;">
+            <button class="btn primary" onclick="pullRunningTable('${singleBill.id}', 'print')">🖨 Print Bill &amp; Move to Waiting</button>
+            <button class="btn success" onclick="markSelectedPaid()">✓ Mark Paid (${rs(payDue)})</button>
+          </div>
+        ` : `
+          <div style="display:grid; grid-template-columns: 1fr 1.65fr; gap:7px;">
+            <button class="btn" onclick="openGroupPrintPreview()">👁 Preview / Print</button>
+            <button class="btn success" onclick="markSelectedPaid()">✓ Mark Paid (${rs(payDue)})</button>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function toggleDiscount() {
+    state.discEnabled = !state.discEnabled;
+    if (!state.discEnabled) state.discVal = 0;
+    renderSettlePane();
+  }
+
+  function getCurrentTargets() {
+    if (state.mergeCovers.length >= 2) {
+      return state.mergeCovers.map(m => {
+        const bill = state.bills.find(b => b.id === m.billId && b.status === 'waiting');
+        const cover = bill?.covers.find(c => c.id === m.coverId && !c.paid);
+        return (bill && cover) ? { bill, cover } : null;
+      }).filter(Boolean);
+    }
+    const single = state.bills.find(b => b.id === state.selectedTableBillId && (b.status === 'waiting' || b.status === 'running'));
+    if (!single) return [];
+    const unpaid = tableUnpaidCovers(single);
+    if (state.selectedSingleCoverId !== 'all') {
+      const c = unpaid.find(x => x.id === state.selectedSingleCoverId);
+      if (c) return [{ bill: single, cover: c }];
+    }
+    return unpaid.map(c => ({ bill: single, cover: c }));
+  }
+
+  function markSelectedPaid() {
+    const targets = getCurrentTargets(); if (!targets.length) return;
+    const isMerged = state.mergeCovers.length >= 2;
+    const uniqueBills = [...new Map(targets.map(t => [t.bill.id, t.bill])).values()];
+
+    const totals = calcTargetsTotals(targets, { discKind: state.discKind, discVal: state.discVal });
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const finalBillNo = `RB-${state.nextBillSeq++}`;
+
+    targets.forEach(({ bill, cover }) => { cover.paid = true; cover.payMode = state.payMode; if (isMerged) cover.mergedAway = true; });
+    uniqueBills.forEach(b => {
+      if (tableUnpaidCovers(b).length === 0) {
+        if (!isMerged && b.covers.length === 1) {
+          b.status = 'settled'; b.billNo = finalBillNo; b.payMode = state.payMode; b.discount = totals.disc; b.settledAt = now;
+          if (state.payMode === 'SPLIT') b.split = { cash: Number(state.splitCash || 0), other: Number(state.splitOther || totals.total) };
+        } else { state.bills = state.bills.filter(x => x.id !== b.id); }
+      }
+    });
+
+    if (isMerged || uniqueBills[0].covers.length > 1 || uniqueBills[0].isPartialCover) {
+      const tagLabel = targets.map(t => (t.bill.covers.length > 1 || t.bill.isPartialCover) ? `${t.bill.table}·${t.cover.label}` : t.bill.table).join(' + ');
+      const settledRec = {
+        id: 'bm-' + Date.now(), type: 'dinein', status: 'settled', billNo: finalBillNo, table: tagLabel,
+        mergedFrom: isMerged ? targets.map(t => `${t.bill.billNo}(${t.cover.label})`).join(', ') : '',
+        payMode: state.payMode, settledAt: now, discount: totals.disc, items: totals.items, kots: uniqueBills.flatMap(b => b.kots)
+      };
+      if (state.payMode === 'SPLIT') settledRec.split = { cash: Number(state.splitCash || 0), other: Number(state.splitOther || totals.total) };
+      state.bills.unshift(settledRec);
+      toast(`✓ ${tagLabel} Paid (${finalBillNo} · ${rs(totals.total)})! Remaining covers stay open.`);
+    } else { toast(`✓ ${uniqueBills[0].table} Paid (${finalBillNo} · ${rs(totals.total)})`); }
+
+    if (isMerged) state.mergeCovers = [];
+    state.selectedSingleCoverId = 'all'; state.discEnabled = false; state.discVal = 0; state.cashTendered = '';
+    const keepStatus = state.tableFilter === 'running' ? 'running' : 'waiting';
+    const nextBill = state.bills.find(b => b.status === keepStatus) || state.bills.find(b => b.status === 'waiting');
+    if (!state.bills.some(b => b.id === state.selectedTableBillId && (b.status === 'waiting' || b.status === 'running'))) {
+      state.selectedTableBillId = nextBill ? nextBill.id : null;
+    }
+    updateLiveClock();
+  setInterval(() => {
+    updateLiveClock();
+    state.bills.forEach(b => { if (b.status !== 'settled') b.minsAgo = (b.minsAgo || 0) + 1; });
+    if (state.screen === 'counter') renderCounter();
+  }, 60000);
+  renderCounter();
+  }
+
+  function openGroupPrintPreview() {
+    const targets = getCurrentTargets(); if (!targets.length) return;
+    const isMerged = state.mergeCovers.length >= 2;
+    const t = calcTargetsTotals(targets, { discKind: state.discKind, discVal: state.discVal });
+    const titleLabel = targets.map(x => (x.bill.covers.length > 1 || x.bill.isPartialCover) ? `${x.bill.table}·${x.cover.label}` : x.bill.table).join(' + ');
+    document.getElementById('receiptModalTitle').textContent = `👁 Print Preview — ${titleLabel}`;
+    document.getElementById('receiptModalBody').innerHTML = `
+      <div class="receipt-paper">
+        <div style="text-align:center;"><strong style="font-size:14px;">RASABHOJAN CAFÉ</strong><br/><span>${isMerged ? '*** MERGED COVER BILL ***' : '*** BILL PREVIEW ***'}</span><div><span class="unpaid-stamp">AWAITING PAYMENT</span></div></div>
+        <div class="receipt-hr"></div>
+        <div class="r-row"><span>Tables/Covers:</span><span>${titleLabel}</span></div>
+        <div class="receipt-hr"></div>
+        ${t.items.map(i => `<div class="r-row"><span>${i.qty}x ${i._tag ? `[${i._tag}] ` : ''}${i.name}</span><span>${rs(i.qty * i.rate)}</span></div>`).join('')}
+        <div class="receipt-hr"></div>
+        <div class="r-row"><span>Subtotal</span><span>${rs(t.subtotal)}</span></div>
+        ${t.disc ? `<div class="r-row"><span>Discount</span><span>-${rs(t.disc)}</span></div>` : ''}
+        <div class="r-row"><span>GST (5%)</span><span>${rs(t.tax)}</span></div>
+        <div class="r-row" style="font-size:13px; font-weight:800;"><span>PAYABLE</span><span>${rs(t.total)}</span></div>
+      </div>`;
+    document.getElementById('receiptModal').classList.add('on');
+  }
+
+  function toggleHoldBill(id) { const b=state.bills.find(x=>x.id===id); if(!b)return; b.held=!b.held; state.moreMenuOpen=false; toast(b.held?`⏸ ${b.table} on Hold`:`▶ ${b.table} resumed`); renderCounter(); }
+  function settleSpecialBill(id, kind) {
+    const b=state.bills.find(x=>x.id===id); if(!b)return; state.moreMenuOpen=false;
+    b.status='settled'; b.billNo=`RB-${state.nextBillSeq++}`; b.settledAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); b.items=b.covers.flatMap(c=>c.items);
+    if(kind==='comp'){b.payMode='COMP';b.isComp=true;toast(`🎁 ${b.table} Comp`);} else {b.payMode='VOID';b.isComp=true;toast(`🚫 ${b.table} Void`);}
+    const nextW=state.bills.find(x=>x.status==='waiting'); state.selectedTableBillId=nextW?nextW.id:null; renderCounter();
+  }
+
+  /* ================= UI 2: SMALL TOKEN-PILLAR CARDS + 3 STAGE GROUPS + GRID + LIST ================= */
+  function buildTakeawayCardHtml(b) {
+    const t = calcTargetsTotals([{ bill: b }]);
+    const isPacked = b.packStatus === 'packed';
+    const isReadyPack = b.packStatus === 'ready_to_pack';
+    const pillarCls = isPacked ? 'packed' : (isReadyPack ? 'pack' : 'cook');
+    const cardCls = isPacked ? 'stage-packed' : (isReadyPack ? 'stage-pack' : '');
+    const stageText = isPacked ? 'PICKUP' : (isReadyPack ? 'TO PACK' : 'COOKING');
+    const ctaBtn = isPacked
+      ? `<button class="btn sm success" style="flex:1;" onclick="handOverTakeaway('${b.id}')">🛍️ Hand Over</button>`
+      : isReadyPack
+        ? `<button class="btn sm warning" style="flex:1;" onclick="markTakeawayPacked('${b.id}')">📦 Pack Parcel</button>`
+        : `<button class="btn sm teal" style="flex:1;" onclick="markTakeawayPacked('${b.id}')">📦 Mark Packed</button>`;
+
+    return `
+      <div class="tw-ticket-card ${cardCls}">
+        <div class="tw-pillar ${pillarCls}">
+          <span class="tnum">#${b.token}</span>
+          <span class="paid-tag">${b.payMode}</span>
+          <span class="stage-lbl">${stageText}</span>
+        </div>
+        <div class="tw-body">
+          <div class="tw-body-top">
+            <span class="tw-cust">${b.customer} <span class="muted" style="font-weight:500; font-size:10px;">· ${formatClockFromMinsAgo(b.minsAgo)}</span></span>
+            ${timePillHtml(b.minsAgo)}
+            <span class="tw-price">${rs(t.total)}</span>
+          </div>
+          <div class="tw-items-box">
+            ${b.items.map(i => `<span class="tw-item-chip"><b>${i.qty}×</b> ${i.name}</span>`).join('<span class="muted">·</span>')}
+          </div>
+          <div class="tw-body-foot">
+            <div class="kot-mini-row">${b.kots.map(kotMiniHtml).join('')}</div>
+            <button class="btn sm soft" style="margin-left:auto;" onclick="openThermalPreview('${b.id}')">👁 Slip</button>
+            ${ctaBtn.replace('style="flex:1;"', '')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderTakeawayView() {
+    const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const allTw = state.bills.filter(b => b.status === 'takeaway_active');
+    const cook = allTw.filter(b => b.packStatus === 'pending');
+    const pack = allTw.filter(b => b.packStatus === 'ready_to_pack');
+    const ready = allTw.filter(b => b.packStatus === 'packed');
+
+    document.getElementById('twToolbar').innerHTML = `
+      ${state.twViewMode !== 'grouped' ? `
+        <button class="fchip ${state.twStageFilter==='all'?'on':''}" onclick="state.twStageFilter='all'; renderTakeawayView()">All (${allTw.length})</button>
+        <button class="fchip ${state.twStageFilter==='packed'?'on':''}" onclick="state.twStageFilter='packed'; renderTakeawayView()">🛍️ Pickup (${ready.length})</button>
+        <button class="fchip ${state.twStageFilter==='ready_to_pack'?'on':''}" onclick="state.twStageFilter='ready_to_pack'; renderTakeawayView()">📦 Ready to Pack (${pack.length})</button>
+        <button class="fchip ${state.twStageFilter==='pending'?'on':''}" onclick="state.twStageFilter='pending'; renderTakeawayView()">🔥 Cooking (${cook.length})</button>
+      ` : `<span class="muted" style="font-size:11.5px; font-weight:700;">Grouped by Stage · Time-Sorted (${allTw.length} active)</span>`}
+      <select onchange="state.twSort=this.value; renderTakeawayView()" style="padding:4px 8px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:11.5px; font-weight:700;">
+        <option value="oldest" ${state.twSort==='oldest'?'selected':''}>🕒 Oldest First</option>
+        <option value="newest" ${state.twSort==='newest'?'selected':''}>🕒 Newest First</option>
+      </select>
+      <div class="sp-seg" style="margin-left:auto;">
+        <button class="${state.twViewMode==='grouped'?'on':''}" onclick="state.twViewMode='grouped'; renderTakeawayView()">Grouped Board</button>
+        <button class="${state.twViewMode==='cards'?'on':''}" onclick="state.twViewMode='cards'; renderTakeawayView()">All Cards</button>
+        <button class="${state.twViewMode==='dense'?'on':''}" onclick="state.twViewMode='dense'; renderTakeawayView()">List (40+)</button>
+      </div>
+      <button class="btn teal sm" onclick="openTakeawayModal()">+ New Takeaway (F2)</button>
+    `;
+
+    const matchQ = b => !q || [b.token, b.billNo, b.customer, b.payMode, ...b.items.map(i=>i.name)].filter(Boolean).join(' ').toLowerCase().includes(q);
+    const sortByTime = (a, b) => state.twSort === 'oldest' ? ((b.minsAgo||0) - (a.minsAgo||0)) : ((a.minsAgo||0) - (b.minsAgo||0));
+    const stageOrder = { packed: 0, ready_to_pack: 1, pending: 2 };
+    const list = allTw
+      .filter(b => state.twStageFilter === 'all' || b.packStatus === state.twStageFilter)
+      .filter(matchQ)
+      .sort((a, b) => (stageOrder[a.packStatus] ?? 9) - (stageOrder[b.packStatus] ?? 9) || sortByTime(a, b));
+
+    const groupedEl = document.getElementById('twGroupedView');
+    const gridEl = document.getElementById('twGridView');
+    const denseEl = document.getElementById('twDenseView');
+
+    groupedEl.style.display = state.twViewMode === 'grouped' ? 'grid' : 'none';
+    gridEl.classList.toggle('on', state.twViewMode === 'cards');
+    denseEl.classList.toggle('on', state.twViewMode === 'dense');
+
+    if (state.twViewMode === 'grouped') {
+      const fCook = cook.filter(matchQ).sort(sortByTime);
+      const fPack = pack.filter(matchQ).sort(sortByTime);
+      const fReady = ready.filter(matchQ).sort(sortByTime);
+      document.getElementById('twCntCook').textContent = fCook.length;
+      document.getElementById('twCntPack').textContent = fPack.length;
+      document.getElementById('twCntReady').textContent = fReady.length;
+      const empty = msg => `<div class="muted" style="text-align:center; padding:32px 10px; font-size:11.5px;">${msg}</div>`;
+      document.getElementById('twColCook').innerHTML = fCook.length ? fCook.map(buildTakeawayCardHtml).join('') : empty('None cooking');
+      document.getElementById('twColPack').innerHTML = fPack.length ? fPack.map(buildTakeawayCardHtml).join('') : empty('None ready to pack');
+      document.getElementById('twColReady').innerHTML = fReady.length ? fReady.map(buildTakeawayCardHtml).join('') : empty('None waiting for pickup');
+    } else if (state.twViewMode === 'cards') {
+      gridEl.innerHTML = list.length ? list.map(buildTakeawayCardHtml).join('') : `<div style="grid-column:1/-1; text-align:center; padding:50px; color:var(--ink-muted);">No matching takeaway bills</div>`;
+    } else {
+      document.getElementById('twDenseBody').innerHTML = list.map(b => {
+        const t = calcTargetsTotals([{ bill: b }]);
+        const stBadge = b.packStatus==='packed' ? `<span class="badge teal">Pickup Ready</span>` : b.packStatus==='ready_to_pack' ? `<span class="badge warn">Ready to Pack</span>` : `<span class="badge info">Cooking</span>`;
+        return `
+          <tr>
+            <td><span class="badge teal mono">#${b.token}</span></td>
+            <td class="mono">${b.billNo}</td>
+            <td><strong>${b.customer}</strong></td>
+            <td><span class="badge ok">${rs(t.total)} · ${b.payMode}</span></td>
+            <td>${b.items.map(i=>`<b>${i.qty}×</b> ${i.name}`).join(', ')}</td>
+            <td>${b.kots.map(kotMiniHtml).join(' ')}</td>
+            <td>${stBadge}</td>
+            <td>${timePillHtml(b.minsAgo, false, true)}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn sm soft" onclick="openThermalPreview('${b.id}')">👁 Slip</button>
+              ${b.packStatus !== 'packed'
+                ? `<button class="btn sm teal" onclick="markTakeawayPacked('${b.id}')">📦 Pack</button>`
+                : `<button class="btn sm success" onclick="handOverTakeaway('${b.id}')">🛍️ Hand Over</button>`}
+            </td>
+          </tr>`;
+      }).join('');
+    }
+  }
+
+  function markTakeawayPacked(id) { const b=state.bills.find(x=>x.id===id); if(!b)return; b.kots.forEach(k=>{k.status='done';k.items.forEach(i=>i.status='done');}); b.packStatus='packed'; toast(`📦 #${b.token} packed!`); renderCounter(); }
+  function handOverTakeaway(id) { const b=state.bills.find(x=>x.id===id); if(!b)return; b.packStatus='handed_over'; b.status='settled'; b.settledAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); toast(`🛍️ Handed over #${b.token}`); renderCounter(); }
+
+  /* ================= SETTLED, TAKEAWAY MODAL, WAITER POS & EXTRAS ================= */
+  function renderSettledLedger() {
+    const filters = [['all','All'],['dinein','🍽️ Tables'],['takeaway','🛍️ Takeaway'],['CASH','Cash'],['UPI','UPI'],['CARD','Card']];
+    document.getElementById('settledFilters').innerHTML = filters.map(([k, lbl]) => `<button class="fchip ${state.settledFilter===k?'on':''}" onclick="state.settledFilter='${k}'; renderSettledLedger()">${lbl}</button>`).join('');
+    const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const rows = state.bills.filter(b => b.status === 'settled').filter(b => {
+      if ((state.settledFilter==='dinein'||state.settledFilter==='takeaway') && b.type !== state.settledFilter) return false;
+      if (['CASH','UPI','CARD'].includes(state.settledFilter) && b.payMode !== state.settledFilter) return false;
+      if (q && ![b.billNo, b.table, b.token, b.customer, b.payMode].filter(Boolean).join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    document.getElementById('settledBody').innerHTML = rows.map(b => {
+      const t = calcTargetsTotals([{ bill: b }], { comp: b.isComp });
+      const itemsList = b.items || (b.covers ? b.covers.flatMap(c => c.items) : []);
+      return `<tr><td class="mono" style="font-weight:700;">${b.billNo} ${b.mergedFrom ? `<span class="badge purple">MERGED</span>` : ''}</td><td>${b.type==='dinein' ? `<span class="badge brand">Table</span>` : `<span class="badge teal">Takeaway</span>`}</td><td><strong>${b.type==='dinein' ? b.table : `#${b.token} · ${b.customer}`}</strong></td><td class="muted">${itemsList.map(i=>`${i.qty}×${i.name}`).join(', ')}</td><td><span class="badge ${b.payMode==='VOID'?'danger':b.payMode==='COMP'?'warn':'ok'}">${b.payMode}</span></td><td class="mono muted">${b.settledAt}</td><td class="mono" style="text-align:right; font-weight:800;">${rs(t.total)}</td><td style="text-align:right;"><button class="btn sm soft" onclick="openThermalPreview('${b.id}', true)">👁 Print</button></td></tr>`;
+    }).join('');
+  }
+
+  function openTakeawayModal() {
+    state.twCart = [{ id: 'm1', name: 'Filter Coffee', price: 60, qty: 2 }, { id: 'm5', name: 'Paneer Tikka Wrap', price: 190, qty: 1 }];
+    state.twPayMode = 'CASH';
+    document.getElementById('twNextToken').textContent = `TW-${String(state.nextTokenSeq).padStart(2, '0')}`;
+    document.getElementById('twCustName').value = ''; document.getElementById('twTendered').value = '';
+    renderTakeawayMenu(); renderTakeawayCart();
+    document.getElementById('takeawayModal').classList.add('on');
+  }
+  function renderTakeawayMenu() {
+    const q = (document.getElementById('twMenuSearch').value || '').trim().toLowerCase();
+    document.getElementById('twMenuGrid').innerHTML = MENU.filter(m => !q || m.name.toLowerCase().includes(q)).map(m => {
+      const inC = state.twCart.find(c => c.id === m.id);
+      return `<button class="menu-item-btn" style="min-height:60px; padding:7px;" onclick="addTwItem('${m.id}')">${inC?`<span class="qty-b">${inC.qty}</span>`:''}<span class="name" style="font-size:11px;">${m.name}</span><span class="price">${rs(m.price)}</span></button>`;
+    }).join('');
+  }
+  function addTwItem(id) { const m=MENU.find(x=>x.id===id); const ex=state.twCart.find(x=>x.id===id); if(ex)ex.qty++; else state.twCart.push({id:m.id,name:m.name,price:m.price,qty:1}); renderTakeawayMenu(); renderTakeawayCart(); }
+  function chgTwQty(id, d) { const i=state.twCart.findIndex(x=>x.id===id); if(i<0)return; state.twCart[i].qty+=d; if(state.twCart[i].qty<=0)state.twCart.splice(i,1); renderTakeawayMenu(); renderTakeawayCart(); }
+  function calcTwTotals() { const sub=state.twCart.reduce((s,i)=>s+i.qty*i.price,0); const pack=(state.twCart.length&&document.getElementById('twPackingChk').checked)?15:0; const tax=Math.round(sub*0.05); return {sub,tax,pack,grand:sub+tax+pack}; }
+  function renderTakeawayCart() {
+    const t = calcTwTotals();
+    document.getElementById('twPackAmt').textContent = rs(t.pack); document.getElementById('twSubTax').textContent = rs(t.sub + t.tax); document.getElementById('twGrand').textContent = rs(t.grand);
+    document.getElementById('twCollectBtn').disabled = !state.twCart.length; document.getElementById('twCollectBtn').textContent = `💳 Collect ${rs(t.grand)}, Print Bill & Fire KOT`;
+    document.getElementById('twCartItems').innerHTML = state.twCart.map(i => `<div class="sp-line"><span class="n" style="font-size:11px;">${i.name}</span><div style="display:flex; gap:3px;"><button class="disc-chip" onclick="chgTwQty('${i.id}',-1)">−</button><span class="mono" style="font-size:11px;">${i.qty}</span><button class="disc-chip" onclick="chgTwQty('${i.id}',1)">+</button></div><span class="p">${rs(i.qty*i.price)}</span></div>`).join('');
+    updateTwChange();
+  }
+  function setTwMode(m) { state.twPayMode=m; document.querySelectorAll('#twPayModes .pmode').forEach((b,idx)=>b.classList.toggle('on',['CASH','UPI','CARD','SPLIT'][idx]===m)); document.getElementById('twCashBox').style.display=m==='CASH'?'flex':'none'; }
+  function setTwTender(v, ex=false) { document.getElementById('twTendered').value=ex?calcTwTotals().grand:v; updateTwChange(); }
+  function updateTwChange() { const t=calcTwTotals(); const g=Number(document.getElementById('twTendered').value||0); document.getElementById('twChangeTxt').textContent=`Change: ${rs(g>t.grand?g-t.grand:0)}`; }
+  function submitNewTakeaway() {
+    if (!state.twCart.length) return;
+    const t = calcTwTotals(), token = `TW-${String(state.nextTokenSeq++).padStart(2,'0')}`, billNo = `RB-${state.nextBillSeq++}`, kotNo = `K${450+state.bills.length}`, newId = 'bt-'+Date.now();
+    state.bills.unshift({ id:newId, type:'takeaway', status:'takeaway_active', token, billNo, customer:document.getElementById('twCustName').value.trim()||'Walk-in', paid:true, payMode:state.twPayMode, packingCharge:t.pack, minsAgo:0, packStatus:'pending', items:state.twCart.map(c=>({name:c.name,qty:c.qty,rate:c.price})), kots:[{kotNo,time:'Now',status:'pending',items:state.twCart.map(c=>({name:c.name,qty:c.qty,status:'pending'}))}] });
+    closeModal('takeawayModal'); switchScreen('counter'); switchCounterView('takeaway');
+    toast(`✓ Collected ${rs(t.grand)} · Token #${token} Printed & ${kotNo} Fired!`);
+    openThermalPreview(newId);
+  }
+
+  function renderWaiterView() {
+    const tables = ['T-33', 'T-34', 'T-35', 'T-36', 'T-37'];
+    document.getElementById('waiterTablePills').innerHTML = tables.map(t => `<button class="fchip ${state.waiterTable===t?'on':''}" onclick="state.waiterTable='${t}'; renderWaiterView()">${t}</button>`).join('');
+    document.getElementById('waiterSelectedTable').textContent = state.waiterTable;
+    document.getElementById('waiterMenuGrid').innerHTML = MENU.map(m => { const inC=state.waiterCart.find(c=>c.id===m.id); return `<button class="menu-item-btn" onclick="addWaiterItem('${m.id}')">${inC?`<span class="qty-b">${inC.qty}</span>`:''}<span class="name">${m.name}</span><span class="price">${rs(m.price)}</span></button>`; }).join('');
+    document.getElementById('waiterCartBody').innerHTML = state.waiterCart.map(i => `<div class="sp-line"><span class="n">${i.name}</span><div style="display:flex; gap:3px;"><button class="disc-chip" onclick="chgWaiterQty('${i.id}',-1)">−</button><span class="mono" style="font-size:11px;">${i.qty}</span><button class="disc-chip" onclick="chgWaiterQty('${i.id}',1)">+</button></div><span class="p">${rs(i.qty*i.price)}</span></div>`).join('');
+    const sub=state.waiterCart.reduce((s,i)=>s+i.qty*i.price,0), tax=Math.round(sub*0.05);
+    document.getElementById('wSub').textContent=rs(sub); document.getElementById('wTax').textContent=rs(tax); document.getElementById('wTotal').textContent=rs(sub+tax);
+  }
+  function addWaiterItem(id) { const m=MENU.find(x=>x.id===id), ex=state.waiterCart.find(x=>x.id===id); if(ex)ex.qty++; else state.waiterCart.push({id:m.id,name:m.name,price:m.price,qty:1}); renderWaiterView(); }
+  function chgWaiterQty(id, d) { const i=state.waiterCart.findIndex(x=>x.id===id); if(i<0)return; state.waiterCart[i].qty+=d; if(state.waiterCart[i].qty<=0)state.waiterCart.splice(i,1); renderWaiterView(); }
+  function clearWaiterCart() { state.waiterCart=[]; renderWaiterView(); }
+  function pullRunningTable(id, mode) {
+    const b = state.bills.find(x => x.id === id);
+    if (!b) return;
+    const unpaid = tableUnpaidCovers(b);
+    const chosenCover = (state.selectedSingleCoverId !== 'all')
+      ? unpaid.find(c => c.id === state.selectedSingleCoverId)
+      : null;
+
+    // If a specific cover (e.g. C1) was selected on a multi-cover running table,
+    // move ONLY that cover to Waiting Bills & keep remaining covers in Running!
+    if (chosenCover && unpaid.length > 1) {
+      b.covers = b.covers.filter(c => c.id !== chosenCover.id);
+      if (b.covers.length === 1) b.isPartialCover = true;
+      const newBillId = 'bw-' + Date.now();
+      const newWaitBill = {
+        id: newBillId,
+        type: 'dinein',
+        status: 'waiting',
+        held: false,
+        isPartialCover: true,
+        billNo: `W-${state.nextWaitBillSeq++}`,
+        table: b.table,
+        waiter: b.waiter,
+        waiterColor: b.waiterColor,
+        minsAgo: b.minsAgo,
+        preBillPrinted: mode === 'print' ? 1 : 0,
+        covers: [chosenCover],
+        kots: b.kots,
+      };
+      state.bills.unshift(newWaitBill);
+      state.tableFilter = 'all';
+      state.selectedTableBillId = newBillId;
+      state.selectedSingleCoverId = chosenCover.id;
+      updateLiveClock();
+  setInterval(() => {
+    updateLiveClock();
+    state.bills.forEach(b => { if (b.status !== 'settled') b.minsAgo = (b.minsAgo || 0) + 1; });
+    if (state.screen === 'counter') renderCounter();
+  }, 60000);
+  renderCounter();
+      if (mode === 'print') {
+        toast(`🖨 Pre-Bill printed for ${b.table} · ${chosenCover.fullLabel} (${newWaitBill.billNo})! Other cover stays Running.`);
+        openGroupPrintPreview();
+      } else {
+        toast(`💳 ${b.table} · ${chosenCover.fullLabel} (${newWaitBill.billNo}) ready to settle!`);
+      }
+      return;
+    }
+
+    b.status = 'waiting';
+    b.billNo = `W-${state.nextWaitBillSeq++}`;
+    if (mode === 'print') b.preBillPrinted = (b.preBillPrinted || 0) + 1;
+    state.tableFilter = 'all';
+    state.selectedTableBillId = b.id;
+    state.selectedSingleCoverId = chosenCover ? chosenCover.id : 'all';
+    updateLiveClock();
+  setInterval(() => {
+    updateLiveClock();
+    state.bills.forEach(b => { if (b.status !== 'settled') b.minsAgo = (b.minsAgo || 0) + 1; });
+    if (state.screen === 'counter') renderCounter();
+  }, 60000);
+  renderCounter();
+    if (mode === 'print') {
+      toast(`🖨 Pre-Bill printed for ${b.table} (${b.billNo}) & moved to Waiting Bills!`);
+      openGroupPrintPreview();
+    } else {
+      toast(`💳 ${b.table} (${b.billNo}) ready to settle!`);
+    }
+  }
+
+  function waiterFireKotOnly() {
+    if (!state.waiterCart.length) return toast('Add items first');
+    const kotNo = `K${450 + state.bills.length}`;
+    let existing = state.bills.find(b => b.table === state.waiterTable && (b.status === 'running' || b.status === 'waiting'));
+    if (existing) {
+      existing.covers[0].items.push(...state.waiterCart.map(c => ({ name: c.name, qty: c.qty, rate: c.price })));
+      existing.kots.push({ kotNo, time: 'Now', status: 'pending', items: state.waiterCart.map(c => ({ name: c.name, qty: c.qty, status: 'pending' })) });
+    } else {
+      const newId = 'br-' + Date.now();
+      state.bills.unshift({
+        id: newId, type: 'dinein', status: 'running', held: false, billNo: `OPEN-${state.waiterTable}`,
+        table: state.waiterTable, waiter: 'Karthik R.', waiterColor: '#0D9488', minsAgo: 0, preBillPrinted: 0,
+        covers: [{ id: `${newId}-c1`, label: 'C1', fullLabel: 'Cover 1', paid: false, items: state.waiterCart.map(c => ({ name: c.name, qty: c.qty, rate: c.price })) }],
+        kots: [{ kotNo, time: 'Now', status: 'pending', items: state.waiterCart.map(c => ({ name: c.name, qty: c.qty, status: 'pending' })) }]
+      });
+    }
+    state.waiterCart = [];
+    renderWaiterView();
+    toast(`🔥 ${kotNo} fired for ${state.waiterTable} (Running Table — not billed yet)`);
+  }
+  function waiterTakeBill() {
+    if (!state.waiterCart.length) return;
+    const billNo=`W-${state.nextWaitBillSeq++}`, kotNo=`K${450+state.bills.length}`, newId='bw-'+Date.now();
+    state.bills.unshift({ id:newId, type:'dinein', status:'waiting', billNo, table:state.waiterTable, waiter:'Karthik R.', waiterColor:'#0D9488', minsAgo:0, covers:[{id:`${newId}-c1`,label:'C1',fullLabel:'Cover 1',paid:false,items:state.waiterCart.map(c=>({name:c.name,qty:c.qty,rate:c.price}))}], kots:[{kotNo,time:'Now',status:'pending',items:state.waiterCart.map(c=>({name:c.name,qty:c.qty,status:'pending'}))}] });
+    state.selectedTableBillId=newId; state.waiterCart=[]; renderKpis(); renderWaiterView(); toast(`🧾 ${billNo} (${state.waiterTable}) sent to Cash Counter!`);
+  }
+
+  function openCashMovementModal() { document.getElementById('cmAmt').value=''; document.getElementById('cmNote').value=''; setCashMovType('in'); document.getElementById('cashMovModal').classList.add('on'); }
+  function setCashMovType(t) { state.cmType=t; document.getElementById('cmTypeIn').classList.toggle('on',t==='in'); document.getElementById('cmTypeOut').classList.toggle('on',t==='out'); }
+  function saveCashMovement() { const amt=Number(document.getElementById('cmAmt').value||0); if(amt<=0)return; state.cashMovements.unshift({type:state.cmType,amount:amt,note:document.getElementById('cmNote').value.trim()||'Register entry',at:'Now'}); closeModal('cashMovModal'); renderKpis(); toast('Saved'); }
+  function openShiftModal() { document.getElementById('shiftModalBody').innerHTML=`<div class="sum-grid" style="font-size:12px; gap:5px;"><div class="sum-row"><span>Opening Float</span><span class="mono">${rs(state.openingFloat)}</span></div><div class="sum-row"><span>Cash Sales</span><span class="mono">${document.getElementById('kpiCash').textContent}</span></div><div class="sum-row"><span>UPI Sales</span><span class="mono">${document.getElementById('kpiUpi').textContent}</span></div><div class="sum-row"><span>Card Sales</span><span class="mono">${document.getElementById('kpiCard').textContent}</span></div><div class="sum-row total"><span>Expected Cash</span><span class="mono">${document.getElementById('kpiDrawer').textContent}</span></div></div>`; document.getElementById('shiftModal').classList.add('on'); }
+  function openThermalPreview(id, isDup=false) {
+    const b=state.bills.find(x=>x.id===id); if(!b)return;
+    const items=b.items||(b.covers?b.covers.flatMap(c=>c.items):[]);
+    const sub=items.reduce((s,i)=>s+i.qty*i.rate,0), tax=b.isComp?0:Math.round(sub*0.05), pack=b.packingCharge||0, tot=b.isComp?0:(sub+tax+pack);
+    document.getElementById('receiptModalTitle').textContent=b.type==='takeaway'?`🛍️ Takeaway Slip #${b.token}`:`🧾 Print Preview (${b.billNo})`;
+    document.getElementById('receiptModalBody').innerHTML=`<div class="receipt-paper"><div style="text-align:center;"><strong style="font-size:14px;">RASABHOJAN CAFÉ</strong><br/><span>${isDup?'*** DUPLICATE ***':'*** TAX INVOICE ***'}</span>${b.type==='takeaway'?`<div style="margin-top:4px;font-size:13px;font-weight:800;border:1.5px solid currentColor;padding:2px;">TOKEN #${b.token}</div>`:''}<div><span class="paid-stamp">PAID · ${b.payMode}</span></div></div><div class="receipt-hr"></div><div class="r-row"><span>Bill: ${b.billNo}</span><span>${b.type==='dinein'?b.table:'Takeaway'}</span></div><div class="receipt-hr"></div>${items.map(i=>`<div class="r-row"><span>${i.qty}x ${i.name}</span><span>${rs(i.qty*i.rate)}</span></div>`).join('')}<div class="receipt-hr"></div><div class="r-row"><span>GST (5%)</span><span>${rs(tax)}</span></div>${pack?`<div class="r-row"><span>Packing</span><span>${rs(pack)}</span></div>`:''}<div class="r-row" style="font-size:13px;font-weight:800;"><span>TOTAL PAID</span><span>${rs(tot)}</span></div></div>`;
+    document.getElementById('receiptModal').classList.add('on');
+  }
+  function openUpiQr(amt, label) {
+    document.getElementById('receiptModalTitle').textContent='📱 Scan & Pay UPI';
+    document.getElementById('receiptModalBody').innerHTML=`<div style="text-align:center;padding:8px;"><div class="mono" style="font-size:22px;font-weight:800;color:var(--brand);">${rs(amt)}</div><div class="muted" style="font-size:11px;margin-bottom:10px;">${label}</div><div style="width:150px;height:150px;margin:0 auto;border-radius:10px;border:2px solid var(--border-strong);background:#fff;display:grid;place-items:center;"><svg viewBox="0 0 100 100" width="124" height="124"><rect x="4" y="4" width="28" height="28" fill="none" stroke="#111" stroke-width="6"/><rect x="12" y="12" width="12" height="12" fill="#111"/><rect x="68" y="4" width="28" height="28" fill="none" stroke="#111" stroke-width="6"/><rect x="76" y="12" width="12" height="12" fill="#111"/><rect x="4" y="68" width="28" height="28" fill="none" stroke="#111" stroke-width="6"/><rect x="12" y="76" width="12" height="12" fill="#111"/><path d="M40 8h8v8h-8zM54 8h8v14h-8zM40 24h8v12h-8zM8 42h14v8H8zM30 42h18v8H30zM56 40h12v10H56zM76 42h18v8H76zM42 58h14v12H42zM64 60h12v8H64zM84 58h10v16H84zM44 78h16v14H44zM68 78h10v14H68zM84 82h10v10H84z" fill="#111"/></svg></div></div>`;
+    document.getElementById('receiptModal').classList.add('on');
+  }
+  function closeModal(id) { document.getElementById(id).classList.remove('on'); }
+  function simulateKitchenTick() {
+    let n = 0;
+    state.bills.forEach(b => {
+      if (b.status === 'settled' || n >= 8) return;
+      for (const k of b.kots) {
+        if (k.status === 'pending') { k.status = 'in_progress'; n++; break; }
+        if (k.status === 'in_progress') { k.status = 'done'; k.items.forEach(i=>i.status='done'); n++; break; }
+      }
+      if (b.type === 'takeaway' && b.status === 'takeaway_active' && overallKotState(b).key === 'done' && b.packStatus === 'pending') b.packStatus = 'ready_to_pack';
+    });
+    toast(n ? `⚡ Kitchen updated ${n} KOTs!` : 'All active KOTs Ready!');
+    updateLiveClock();
+  setInterval(() => {
+    updateLiveClock();
+    state.bills.forEach(b => { if (b.status !== 'settled') b.minsAgo = (b.minsAgo || 0) + 1; });
+    if (state.screen === 'counter') renderCounter();
+  }, 60000);
+  renderCounter();
+  }
+
+  function switchScreen(s) {
+    state.screen = s;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('on', b.dataset.screen === s));
+    document.querySelectorAll('.screen-view').forEach(v => v.classList.remove('on'));
+    document.getElementById('screen-' + s).classList.add('on');
+    const isC = s === 'counter';
+    document.getElementById('cashierPills').style.display = isC ? 'flex' : 'none';
+    document.getElementById('counterTopActions').style.display = isC ? 'flex' : 'none';
+    if (isC) renderCounter(); else if (s === 'waiter') renderWaiterView();
+  }
+  function toggleTheme() { document.body.classList.toggle('dark'); document.getElementById('themeBtn').textContent = document.body.classList.contains('dark') ? '☀️ Light' : '🌙 Dark'; }
+  function toggleDensity() { document.body.classList.toggle('cozy'); document.getElementById('densityBtn').textContent = document.body.classList.contains('cozy') ? '📐 Compact Cards' : '📐 Larger Cards'; }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') ['takeawayModal','cashMovModal','shiftModal','receiptModal'].forEach(closeModal);
+    if (e.key === 'F2') { e.preventDefault(); openTakeawayModal(); }
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); document.getElementById('searchInput')?.focus(); }
+  });
+
+  updateLiveClock();
+  setInterval(() => {
+    updateLiveClock();
+    state.bills.forEach(b => { if (b.status !== 'settled') b.minsAgo = (b.minsAgo || 0) + 1; });
+    if (state.screen === 'counter') renderCounter();
+  }, 60000);
+  renderCounter();
+</script>
+</body>
+</html>

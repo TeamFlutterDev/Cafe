@@ -190,14 +190,19 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Compare matrix'));
     await tester.pumpAndSettle();
-    expect(find.text('15 Screens (Zero Scroll)'), findsOneWidget);
-    expect(find.text('All 54 Actions (Audit)'), findsOneWidget);
+    final screenCount = kAccessScreens.length;
+    final actionCount = kAccessScreens.fold<int>(
+      0,
+      (sum, screen) => sum + screen.actions.length,
+    );
+    expect(find.text('$screenCount Screens (Zero Scroll)'), findsOneWidget);
+    expect(find.text('All $actionCount Actions (Audit)'), findsOneWidget);
 
-    await tester.tap(find.text('All 54 Actions (Audit)'));
+    await tester.tap(find.text('All $actionCount Actions (Audit)'));
     await tester.pumpAndSettle();
     expect(find.text('Open screen'), findsWidgets);
 
-    await tester.tap(find.text('15 Screens (Zero Scroll)'));
+    await tester.tap(find.text('$screenCount Screens (Zero Scroll)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('8/11 · 2 PIN').first);
     await tester.pumpAndSettle();
