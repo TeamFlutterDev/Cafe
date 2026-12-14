@@ -10,6 +10,7 @@ library;
 
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/split_payment.dart';
 import '../../local/local_connectivity.dart';
 import '../../local/local_db.dart';
 import '../../local/offline_sync_models.dart';
@@ -526,6 +527,7 @@ class StrictRemoteLocalBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _online(
     () => remote.settleOrPreBillCovers(
       companyId: companyId,
@@ -544,6 +546,7 @@ class StrictRemoteLocalBackend implements PosBackend {
       serviceChargePercent: serviceChargePercent,
       waiterId: waiterId,
       waiterName: waiterName,
+      split: split,
     ),
   );
 

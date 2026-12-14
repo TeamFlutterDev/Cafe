@@ -2,6 +2,7 @@ import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../dashboard_queries.dart';
 import '../../../models/gst_rule.dart';
+import '../../../models/split_payment.dart';
 import 'local_backend_base.dart';
 import 'local_company_api.dart';
 import 'local_orders_api.dart';
@@ -324,6 +325,7 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) async {
     if (covers.isEmpty) {
       throw Exception('Select at least one cover with items.');
@@ -341,6 +343,14 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
         serviceChargePercent: serviceChargePercent,
         pricesIncludeGst: settings.pricesIncludeGst,
       );
+      final splitByCover = <String, SplitPayment>{};
+      if (split != null && !printOnly) {
+        final shares = [for (final g in groups) ...g.coverShares];
+        final parts = split.allocate([for (final s in shares) s.total]);
+        for (var i = 0; i < shares.length; i++) {
+          splitByCover[shares[i].cover.cover.id] = parts[i];
+        }
+      }
       final coverIds = covers.map((c) => c.cover.id).toList();
       final open = await rowsIn(
         "SELECT id, cover_id, bill_number FROM bill_master WHERE status = 'open' AND cover_id IN ({in}) FOR UPDATE",
@@ -400,6 +410,8 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
             'bill_number': assignedBillNo,
             if (!printOnly) 'status': 'paid',
             if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
+            if (!printOnly)
+              'payment_ref': splitByCover[share.cover.cover.id]?.toRef(),
             if (!printOnly) 'billed_by': billedBy,
             if (!printOnly) 'bill_date': now,
             'subtotal': share.subtotal,

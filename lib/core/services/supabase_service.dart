@@ -7,6 +7,7 @@ import '../../models/counter_billing.dart';
 import '../../models/gst_rule.dart';
 import '../../models/master_lists.dart';
 import '../../models/menu_timing.dart';
+import '../../models/split_payment.dart';
 import '../constants/app_constants.dart';
 import 'device_settings_service.dart';
 
@@ -2696,6 +2697,7 @@ class SupabaseService {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) async {
     final rule = await _gstRule(companyId);
     final groups = computeBillGroups(
@@ -2734,6 +2736,15 @@ class SupabaseService {
     final fy = financialYearFor(bizDate);
     final businessDateStr = formatBusinessDate(bizDate);
 
+    final splitByCover = <String, SplitPayment>{};
+    if (split != null && !printOnly) {
+      final shares = [for (final g in groups) ...g.coverShares];
+      final parts = split.allocate([for (final s in shares) s.total]);
+      for (var i = 0; i < shares.length; i++) {
+        splitByCover[shares[i].cover.cover.id] = parts[i];
+      }
+    }
+    final splitRefByBill = <String, String>{};
     final updates = <Map<String, dynamic>>[];
     final billCovers = <Map<String, dynamic>>[];
     final affectedBillIds = <String>[];
@@ -2776,6 +2787,8 @@ class SupabaseService {
         }
         final billId = row['id'] as String;
         affectedBillIds.add(billId);
+        final part = splitByCover[share.cover.cover.id];
+        if (part != null) splitRefByBill[billId] = part.toRef();
         final isPrimary = billId == primaryBillId;
         final existingNo = row['bill_number']?.toString();
         final assignedBillNo = isPrimary
@@ -2844,6 +2857,19 @@ class SupabaseService {
         throw _needsSql('Step 5: apply_bill_settlement');
       }
       rethrow;
+    }
+
+    // apply_bill_settlement doesn't write payment_ref. The bills are already
+    // paid here, so a failure must not be reported as a failed settlement.
+    try {
+      for (final e in splitRefByBill.entries) {
+        await client
+            .from('bill_master')
+            .update({'payment_ref': e.value})
+            .eq('id', e.key);
+      }
+    } catch (e) {
+      debugPrint('Saving the Multi payment breakdown failed: $e');
     }
 
     return (billNumber: displayBillNumber ?? '', billIds: affectedBillIds);

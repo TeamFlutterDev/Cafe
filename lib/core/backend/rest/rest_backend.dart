@@ -2,6 +2,7 @@ import '../../../models/dashboard.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/split_payment.dart';
 import '../../utils/api_helper.dart';
 import '../pos_backend.dart';
 import 'api_client.dart';
@@ -623,6 +624,7 @@ class RestBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) async {
     final res = await _api.post(
       '/sessions/$sessionId/counter-bill',
@@ -638,6 +640,7 @@ class RestBackend implements PosBackend {
         'gst_type': gstType.wire,
         'round_off': roundOffMode.wire,
         'payment_mode': paymentMode,
+        if (split != null) 'payment_ref': split.toRef(),
         'print_only': printOnly,
         'service_charge_percent': serviceChargePercent,
         if (waiterId != null) 'waiter_id': waiterId,

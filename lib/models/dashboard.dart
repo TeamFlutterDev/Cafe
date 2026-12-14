@@ -2,6 +2,7 @@
 library;
 
 import 'models.dart';
+import 'split_payment.dart';
 
 enum OrderStage { late, ready, cooking, billed }
 
@@ -214,8 +215,15 @@ class DashSummary {
     List<dynamic> list(String key) => j[key] as List? ?? const [];
     final payments = <String, double>{};
     for (final p in list('payments')) {
-      final mode = '${p['mode'] ?? 'cash'}'.toLowerCase();
-      payments[mode] = (payments[mode] ?? 0) + _num(p['total']);
+      final amounts = SplitPayment.amountsByMode(
+        mode: '${p['mode'] ?? 'cash'}',
+        ref: p['ref'] as String?,
+        total: _num(p['total']),
+        bills: _num(p['bills'] ?? 1).toInt(),
+      );
+      for (final e in amounts.entries) {
+        payments[e.key] = (payments[e.key] ?? 0) + e.value;
+      }
     }
     return DashSummary(
       payments: payments,
@@ -246,8 +254,14 @@ Map<String, dynamic> summaryFromBills({
   final waiters = <String, double>{};
   final items = <String, double>{};
   for (final b in today.where((b) => b['status'] == 'paid')) {
-    final mode = '${b['payment_mode'] ?? 'cash'}';
-    payments[mode] = (payments[mode] ?? 0) + _num(b['total_amount']);
+    final amounts = SplitPayment.amountsByMode(
+      mode: '${b['payment_mode'] ?? 'cash'}',
+      ref: b['payment_ref'] as String?,
+      total: _num(b['total_amount']),
+    );
+    for (final e in amounts.entries) {
+      payments[e.key] = (payments[e.key] ?? 0) + e.value;
+    }
     final w = b['waiter_id'];
     if (w != null) {
       waiters['$w'] = (waiters['$w'] ?? 0) + _num(b['total_amount']);

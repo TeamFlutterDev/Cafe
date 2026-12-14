@@ -11,6 +11,7 @@ import '../../models/access.dart';
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
 import '../../models/models.dart';
+import '../../models/split_payment.dart';
 import '../../providers/cash_register_provider.dart';
 import '../../providers/providers.dart';
 import '../printing/bill_printing.dart';
@@ -51,7 +52,16 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
   bool _discEnabled = false;
   DiscountKind _discKind = DiscountKind.percent;
   double _discValue = 0;
-  String _payMode = 'CASH';
+  /// Picked by the cashier for [_payModeTarget] only; never preselected, so a
+  /// mode chosen for one bill can't carry over to the next.
+  String? _payMode;
+  String? _payModeTarget;
+
+  String _targetKey(List<CounterTargetCover> targets) =>
+      targets.map((t) => t.mergeKey).join(',');
+
+  String? _payModeFor(List<CounterTargetCover> targets) =>
+      _payModeTarget == _targetKey(targets) ? _payMode : null;
 
   TakeawayViewMode _takeawayViewMode = TakeawayViewMode.grouped;
   TakeawaySort _takeawaySort = TakeawaySort.oldest;
@@ -598,8 +608,10 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     required ComputedTargetTotals totals,
     required CompanySettings settings,
     double? cashTendered,
+    SplitPayment? split,
   }) async {
-    if (targets.isEmpty) return;
+    final payMode = _payModeFor(targets);
+    if (targets.isEmpty || payMode == null) return;
     if (!await ensureAccess(context, 'cc.settle')) return;
     if (!mounted) return;
     if (_discEnabled && _discValue > 0) {
@@ -627,7 +639,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
           ? targets.map((t) => t.displayTag).toSet().join(' + ')
           : null;
 
-      final wirePayMode = switch (_payMode.toUpperCase()) {
+      final wirePayMode = switch (payMode) {
         'UPI' => 'upi',
         'CARD' => 'card',
         'SPLIT' => 'split',
@@ -636,6 +648,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
       final totalRawSub = targets.fold<double>(0, (s, t) => s + t.cover.subtotal);
 
+      var splitLeft = split;
       for (final entry in bySession.entries) {
         final sessionTargets = entry.value;
         final bill = sessionTargets.first.bill;
@@ -651,12 +664,33 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
           effVal = (effVal * share * 100).round() / 100.0;
         }
 
+        // Each table settles on its own: give it its part of the Multi cash.
+        final sessionSplit = splitLeft?.allocate([
+          for (final g in computeBillGroups(
+            selectedCovers: summaries,
+            splitMode: BillSplitMode.combined,
+            discountKind: effKind,
+            discountValue: effVal,
+            gstType: settings.gstType,
+            roundOffMode: settings.roundOff,
+            pricesIncludeGst: settings.pricesIncludeGst,
+          ))
+            g.total,
+        ]).first;
+        if (splitLeft != null && sessionSplit != null) {
+          splitLeft = SplitPayment(
+            cash: splitLeft.cash - sessionSplit.cash,
+            otherMode: splitLeft.otherMode,
+          );
+        }
+
         final res = await Backend.settleOrPreBillCovers(
           companyId: widget.companyId,
           sessionId: bill.sessionId,
           tableId: bill.table.id,
           tableName: bill.table.tableNumber,
           billedBy: user.id,
+          split: sessionSplit,
           covers: summaries,
           splitMode: BillSplitMode.combined,
           discountKind: effKind,
@@ -731,7 +765,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         _selectedSingleCoverId = null;
         _discEnabled = false;
         _discValue = 0;
-        _payMode = 'CASH';
+        _payMode = null;
+        _payModeTarget = null;
       });
 
       await _refreshLive(silent: false);
@@ -1149,7 +1184,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             billNumber: billNo,
             settings: settings,
             printOnly: true,
-            paymentMode: _payMode.toLowerCase(),
+            paymentMode: (_payModeFor(targets) ?? 'CASH').toLowerCase(),
             tableName: label,
             discountKind: _discEnabled ? _discKind : DiscountKind.percent,
             discountValue: _discEnabled ? _discValue : 0,
@@ -1395,19 +1430,14 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     final openReg = regState.liveOpenSession;
     final todayPaid = bills.where((b) => b.status == 'paid').toList();
     final cashTotal = openReg?.cashSales ??
-        todayPaid
-            .where((b) => b.paymentMode.toLowerCase() == 'cash')
-            .fold<double>(0, (sum, b) => sum + b.totalAmount);
+        todayPaid.fold<double>(0, (sum, b) => sum + b.paidBy('cash'));
     final upiTotal = openReg?.upiSales ??
-        todayPaid
-            .where((b) => b.paymentMode.toLowerCase() == 'upi')
-            .fold<double>(0, (sum, b) => sum + b.totalAmount);
+        todayPaid.fold<double>(0, (sum, b) => sum + b.paidBy('upi'));
     final cardTotal = openReg?.cardSales ??
-        todayPaid
-            .where((b) =>
-                b.paymentMode.toLowerCase() == 'card' ||
-                b.paymentMode.toLowerCase() == 'split')
-            .fold<double>(0, (sum, b) => sum + b.totalAmount);
+        todayPaid.fold<double>(
+          0,
+          (sum, b) => sum + b.paidBy('card') + b.paidBy('split'),
+        );
     final drawerTotal = openReg?.expectedDrawerCash ?? cashTotal;
 
     final takeawaysByBillId = {
@@ -1914,7 +1944,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             discEnabled: _discEnabled,
             discKind: _discKind,
             discValue: _discValue,
-            payMode: _payMode,
+            payMode: _payModeFor(targets),
             canDiscount: access.can('cc.discount'),
             canSettle: access.can('cc.settle'),
             canHold: access.can('cc.hold'),
@@ -1937,7 +1967,10 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             },
             onDiscKindChanged: (k) => setState(() => _discKind = k),
             onDiscValueChanged: (v) => setState(() => _discValue = v),
-            onPayModeChanged: (m) => setState(() => _payMode = m),
+            onPayModeChanged: (m) => setState(() {
+              _payMode = m;
+              _payModeTarget = _targetKey(targets);
+            }),
             onClearMerge: () => setState(() => _mergeKeys.clear()),
             onToggleHold: _toggleHold,
             onMarkComp: (b) => _markComp(b, settings),
@@ -1953,11 +1986,12 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
               printPreBill: true,
               settings: settings,
             ),
-            onMarkPaid: (cashTendered, _, _) => _markPaid(
+            onMarkPaid: (cashTendered, split) => _markPaid(
               targets: targets,
               totals: totals,
               settings: settings,
               cashTendered: cashTendered,
+              split: split,
             ),
           ),
         ),

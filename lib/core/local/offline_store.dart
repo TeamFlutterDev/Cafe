@@ -13,6 +13,7 @@ import '../../models/counter_billing.dart';
 import '../../models/gst_rule.dart';
 import '../../models/menu_timing.dart';
 import '../../models/models.dart';
+import '../../models/split_payment.dart';
 import '../services/device_settings_service.dart';
 import 'offline_db.dart';
 import 'offline_sync_models.dart';

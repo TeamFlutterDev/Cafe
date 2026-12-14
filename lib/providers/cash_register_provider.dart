@@ -25,7 +25,7 @@ final cashRegisterBillsFetcherProvider =
           const cols =
               'id, company_id, billed_by, table_session_id, cover_id, bill_number, '
               'bill_type, subtotal, discount_amount, discount_type, cgst_amount, '
-              'sgst_amount, igst_amount, total_amount, payment_mode, status, '
+              'sgst_amount, igst_amount, total_amount, payment_mode, payment_ref, status, '
               'bill_date, created_at, is_printed, printed_at, print_count, '
               'table_name, settlement_no';
           const sql =

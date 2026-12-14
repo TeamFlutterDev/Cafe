@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 import '../services/supabase_service.dart';
 import 'pos_backend.dart';
 
@@ -491,6 +492,7 @@ class SupabaseBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _timedLong(
     SupabaseService.settleOrPreBillCovers(
       companyId: companyId,
@@ -509,6 +511,7 @@ class SupabaseBackend implements PosBackend {
       serviceChargePercent: serviceChargePercent,
       waiterId: waiterId,
       waiterName: waiterName,
+      split: split,
     ),
   );
 

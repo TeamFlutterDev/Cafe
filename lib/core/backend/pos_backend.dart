@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 
 /// The app's whole data-access surface, as an interface.
 ///
@@ -304,6 +305,7 @@ abstract interface class PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   });
 
   Future<void> reprintBill(String billId);
