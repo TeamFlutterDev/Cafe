@@ -92,6 +92,7 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
   bool _hasTableManagement = true;
   bool _hasItemVariants = false;
   bool _showItemImages = true;
+  bool _hasBuffetMaster = false;
 
   @override
   void initState() {
@@ -153,6 +154,8 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
         _hasTableManagement = data['has_table_management'] ?? true;
         _hasItemVariants = data['has_item_variants'] ?? false;
         _showItemImages = data['show_item_images'] ?? true;
+        _hasBuffetMaster =
+            data['has_buffet_master'] == true || data['has_buffet_master'] == 1;
         _selectedCountry = data['country'] ?? 'India';
         _selectedState = data['state'];
         _selectedDistrict = data['city'];
@@ -198,6 +201,7 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
       'has_table_management': _hasTableManagement,
       'has_item_variants': _hasItemVariants,
       'show_item_images': _showItemImages,
+      'has_buffet_master': _hasBuffetMaster,
     };
     try {
       final update = widget.saveCompany ?? Backend.updateCompany;
@@ -913,6 +917,12 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
       value: _showItemImages,
       onChanged: (v) => _setFlag(() => _showItemImages = v),
     ),
+    _CompactSwitchTile(
+      title: 'Buffet master',
+      subtitle: 'Session-wise per-person rates',
+      value: _hasBuffetMaster,
+      onChanged: (v) => _setFlag(() => _hasBuffetMaster = v),
+    ),
   ];
 
   Widget _operationsCard({
@@ -929,10 +939,10 @@ class _CompanyMasterScreenState extends ConsumerState<CompanyMasterScreen> {
           if (columns == 2) ...[
             _flexRow([(switches[0], 1), (switches[1], 1)], gap: 8),
             const SizedBox(height: 8),
-            _flexRow([(switches[2], 1), (const SizedBox.shrink(), 1)], gap: 8),
+            _flexRow([(switches[2], 1), (switches[3], 1)], gap: 8),
           ] else
             for (var i = 0; i < switches.length; i++) ...[
-              if (i > 0) const SizedBox(height: 5),
+              if (i > 0) const SizedBox(height: 3),
               switches[i],
             ],
         ],
@@ -1021,7 +1031,7 @@ class _CompactSwitchTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         onTap: () => onChanged(!value),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+          padding: const EdgeInsets.fromLTRB(12, 2, 6, 2),
           child: Row(
             children: [
               Expanded(
@@ -1034,7 +1044,7 @@ class _CompactSwitchTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: t.text,
                       ),
@@ -1043,20 +1053,23 @@ class _CompactSwitchTile extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(fontSize: 11.5, color: t.muted),
+                      style: GoogleFonts.inter(fontSize: 11, color: t.muted),
                     ),
                   ],
                 ),
               ),
-              Transform.scale(
-                scale: 0.84,
-                alignment: Alignment.centerRight,
-                child: Switch(
-                  value: value,
-                  onChanged: onChanged,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: AdminTokens.success,
+              SizedBox(
+                height: 28,
+                child: Transform.scale(
+                  scale: 0.78,
+                  alignment: Alignment.centerRight,
+                  child: Switch(
+                    value: value,
+                    onChanged: onChanged,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: AdminTokens.success,
+                  ),
                 ),
               ),
             ],

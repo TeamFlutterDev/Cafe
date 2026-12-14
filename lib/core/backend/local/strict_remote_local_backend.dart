@@ -443,6 +443,18 @@ class StrictRemoteLocalBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
+      _online(() => remote.getBuffetSessions(companyId));
+
+  @override
+  Future<void> saveBuffetSession(Map<String, dynamic> data) =>
+      _online(() => remote.saveBuffetSession(data));
+
+  @override
+  Future<void> deleteBuffetSession(String sessionId) =>
+      _online(() => remote.deleteBuffetSession(sessionId));
+
+  @override
   Future<List<Map<String, dynamic>>> getItemCategories(String companyId) =>
       _online(() => remote.getItemCategories(companyId));
 

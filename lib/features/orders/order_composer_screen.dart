@@ -8,10 +8,12 @@ import 'package:cafe/features/orders/widgets/cart_pane.dart';
 import 'package:cafe/features/orders/widgets/menu_tile.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
+import 'package:cafe/models/buffet_session.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/master_lists.dart';
 import 'package:cafe/models/models.dart';
+import 'package:cafe/features/pos/widgets/buffet_option_widgets.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/features/printing/kot_routing.dart';
 import 'package:cafe/features/printing/print_coordinator.dart';
@@ -745,6 +747,46 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   }
 
   /// The main-system screen of the locked preview.
+  Widget? _buildBuffetBanner(List<CartItem> cart, {bool compact = false}) {
+    final company = ref.watch(companyProvider(widget.companyId)).value;
+    if (!(company?.hasBuffetMaster ?? false)) return null;
+    final sessions =
+        ref.watch(buffetSessionsProvider(widget.companyId)).value ??
+        const <BuffetSession>[];
+    final now = ref.watch(menuClockProvider).value ?? DateTime.now();
+    final settings =
+        ref.watch(companySettingsProvider(widget.companyId)).value ??
+        CompanySettings.defaultsFor(
+          widget.companyId,
+          companyCode: company?.companyCode,
+          hasGst: company?.hasGst ?? true,
+        );
+    return BuffetOptionBanner(
+      sessions: sessions,
+      now: now,
+      cart: cart,
+      compact: compact,
+      onTap: () async {
+        if (_saving) return;
+        final res = await showBuffetGuestPicker(
+          context,
+          sessions: sessions,
+          now: now,
+          settings: settings,
+          currentCart: cart,
+          initialGuests: _pax,
+        );
+        if (res == null || !mounted) return;
+        ref
+            .read(cartProvider(_tableId).notifier)
+            .setBuffetSession(res.session, res.guests);
+        if (res.guests > _pax) {
+          setState(() => _pax = res.guests);
+        }
+      },
+    );
+  }
+
   Widget _counterLayout(
     double width,
     List<String> categories,
@@ -803,6 +845,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   timingChip: timing.isConfigured
                       ? MenuTimingChip(companyId: widget.companyId)
                       : null,
+                  buffetBanner: _buildBuffetBanner(cart, compact: true),
                 ),
               ),
               VerticalDivider(width: 1, color: s.border),
@@ -1098,6 +1141,11 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
               alignment: Alignment.centerLeft,
               child: MenuTimingChip(companyId: widget.companyId),
             ),
+          ),
+        if (_buildBuffetBanner(cart) case final banner?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: banner,
           ),
         Expanded(
           child: visible.isEmpty

@@ -422,6 +422,18 @@ class SupabaseBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
+      _timed(SupabaseService.getBuffetSessions(companyId));
+
+  @override
+  Future<void> saveBuffetSession(Map<String, dynamic> data) =>
+      _timed(SupabaseService.saveBuffetSession(data));
+
+  @override
+  Future<void> deleteBuffetSession(String sessionId) =>
+      _timed(SupabaseService.deleteBuffetSession(sessionId));
+
+  @override
   Future<bool> isTableOccupied(String tableId) =>
       _timed(SupabaseService.isTableOccupied(tableId));
 

@@ -8,6 +8,7 @@ class Company {
   final bool hasTableManagement;
   final bool hasItemVariants;
   final bool showItemImages;
+  final bool hasBuffetMaster;
   final String? logoUrl;
   final bool isActive;
   final DateTime? createdAt;
@@ -20,6 +21,7 @@ class Company {
     this.hasTableManagement = true,
     this.hasItemVariants = false,
     this.showItemImages = true,
+    this.hasBuffetMaster = false,
     this.logoUrl,
     this.isActive = true,
     this.createdAt,
@@ -33,6 +35,8 @@ class Company {
     hasTableManagement: json['has_table_management'] as bool? ?? true,
     hasItemVariants: json['has_item_variants'] as bool? ?? false,
     showItemImages: json['show_item_images'] as bool? ?? true,
+    hasBuffetMaster:
+        json['has_buffet_master'] == true || json['has_buffet_master'] == 1,
     logoUrl: json['logo_url'] as String?,
     isActive: json['is_active'] as bool? ?? true,
     createdAt: json['created_at'] != null
@@ -47,6 +51,7 @@ class Company {
     'has_table_management': hasTableManagement,
     'has_item_variants': hasItemVariants,
     'show_item_images': showItemImages,
+    'has_buffet_master': hasBuffetMaster,
     'is_active': isActive,
   };
 }
@@ -1561,8 +1566,17 @@ class CartItem {
   final ItemVariant? variant;
   int qty;
   String? notes;
+  final String? buffetSessionId;
 
-  CartItem({required this.item, this.variant, this.qty = 1, this.notes});
+  CartItem({
+    required this.item,
+    this.variant,
+    this.qty = 1,
+    this.notes,
+    this.buffetSessionId,
+  });
+
+  bool get isBuffet => buffetSessionId != null;
 
   double get total => rate * qty;
   String get itemName =>
@@ -1574,6 +1588,31 @@ class CartItem {
   /// price-inheritance rule (override vs. group base rate) is applied in
   /// exactly one place.
   double get rate => item.effectiveRateFor(variant);
+
+  CartItem copyWith({
+    int? qty,
+    String? notes,
+    bool clearNotes = false,
+  }) => CartItem(
+    item: item,
+    variant: variant,
+    qty: qty ?? this.qty,
+    notes: clearNotes ? null : (notes ?? this.notes),
+    buffetSessionId: buffetSessionId,
+  );
+
+  Map<String, dynamic> toBillItemJson({String? fallbackNotes}) => {
+    'item_id': isBuffet ? null : item.id,
+    'variant_id': isBuffet ? null : variant?.id,
+    'qty': qty,
+    'rate': rate,
+    'item_name': itemName,
+    'hsn_code': variant?.hsnCode ?? item.hsnCode,
+    'gst_rate': variant?.gstRate ?? item.gstRate,
+    'is_taxable': item.isTaxable,
+    'discount_item': 0,
+    'notes': notes ?? fallbackNotes,
+  };
 }
 
 // ─── ROLE MASTER ──────────────────────────────────────────────────────────────

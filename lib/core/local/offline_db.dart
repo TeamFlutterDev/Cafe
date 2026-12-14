@@ -20,6 +20,7 @@ const Set<String> kOfflineBoolColumns = {
   'is_active',
   'is_verified',
   'show_item_images',
+  'has_buffet_master',
   'bill_include_fy',
   'takeaway_separate_series',
   'ask_pax',
@@ -504,6 +505,13 @@ class OfflineDb implements OfflineSqlRunner {
     if (!names.contains('item_name_snapshot')) {
       await db.execute('ALTER TABLE kot_item ADD COLUMN item_name_snapshot TEXT');
     }
+    final compCols = await db.rawQuery('PRAGMA table_info("company_master")');
+    final compNames = {for (final r in compCols) r['name'] as String};
+    if (!compNames.contains('has_buffet_master')) {
+      await db.execute(
+        'ALTER TABLE company_master ADD COLUMN has_buffet_master INTEGER NOT NULL DEFAULT 0',
+      );
+    }
     final outboxCols = await db.rawQuery('PRAGMA table_info("sync_outbox")');
     final outboxNames = {for (final r in outboxCols) r['name'] as String};
     if (!outboxNames.contains('synced_at')) {
@@ -542,6 +550,7 @@ const List<String> _mirrorStatements = [
     is_active INTEGER NOT NULL DEFAULT 1,
     is_verified INTEGER NOT NULL DEFAULT 1,
     show_item_images INTEGER NOT NULL DEFAULT 1,
+    has_buffet_master INTEGER NOT NULL DEFAULT 0,
     created_at TEXT,
     updated_at TEXT
   )
@@ -785,6 +794,23 @@ const List<String> _mirrorStatements = [
     name TEXT NOT NULL,
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
+    days_mask INTEGER NOT NULL DEFAULT 127,
+    color TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT,
+    updated_at TEXT
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS buffet_session (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    rate_per_person REAL NOT NULL DEFAULT 0,
+    gst_rate REAL NOT NULL DEFAULT 5,
     days_mask INTEGER NOT NULL DEFAULT 127,
     color TEXT,
     sort_order INTEGER NOT NULL DEFAULT 0,
@@ -1162,6 +1188,7 @@ const List<String> _mirrorStatements = [
   'CREATE INDEX IF NOT EXISTS ix_item_cat_company ON item_category (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_table_sec_company ON table_section (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_menu_sess_company ON menu_session (company_id, is_active, sort_order)',
+  'CREATE INDEX IF NOT EXISTS ix_buffet_sess_company ON buffet_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_ims_company ON item_menu_session (company_id, item_id)',
   'CREATE INDEX IF NOT EXISTS ix_table_company ON table_master (company_id, table_number)',
   'CREATE INDEX IF NOT EXISTS ix_ts_company_status ON table_session (company_id, status)',

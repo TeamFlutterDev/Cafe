@@ -29,6 +29,7 @@ const List<String> kPulledTables = [
   'item_category',
   'table_section',
   'menu_session',
+  'buffet_session',
   'table_master',
   'item_master',
   'item_variant',
@@ -62,6 +63,7 @@ const Set<String> kMasterPulledTables = {
   'item_category',
   'table_section',
   'menu_session',
+  'buffet_session',
   'item_master',
   'item_variant',
   'item_menu_session',
@@ -74,6 +76,7 @@ const Set<String> _optionalPulledTables = {
   'device_sync_status',
   'access_role',
   'user_access',
+  'buffet_session',
 };
 
 /// Timestamp keys that must be converted from ISO strings back to `DateTime`

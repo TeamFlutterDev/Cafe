@@ -154,6 +154,22 @@ mixin LocalCompanyApi on LocalBackendBase {
     }
   });
 
+  // ─── Buffet Master ─────────────────────────────────────────────────────────
+
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
+      db.rows(
+        'SELECT * FROM buffet_session WHERE company_id = :c ORDER BY sort_order, name',
+        {'c': companyId},
+      );
+
+  Future<void> saveBuffetSession(Map<String, dynamic> data) =>
+      db.save('buffet_session', data, upsert: true);
+
+  Future<void> deleteBuffetSession(String sessionId) => db.exec(
+    'DELETE FROM buffet_session WHERE id = :id',
+    {'id': sessionId},
+  );
+
   // ─── Printing ──────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getPrinters(String companyId) => db.rows(

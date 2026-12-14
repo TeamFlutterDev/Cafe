@@ -245,6 +245,16 @@ abstract interface class PosBackend {
     required List<String> sessionIds,
   });
 
+  // ─── BUFFET MASTER (session-wise per-person rates) ─────
+  /// All buffet sessions of the company (active and inactive).
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId);
+
+  /// Insert or update a buffet session.
+  Future<void> saveBuffetSession(Map<String, dynamic> data);
+
+  /// Delete a buffet session by ID.
+  Future<void> deleteBuffetSession(String sessionId);
+
   Future<bool> isTableOccupied(String tableId);
 
   // ─── CATEGORIES & SECTIONS (master lists) ──────────────
