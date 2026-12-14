@@ -168,9 +168,9 @@ Future<void> printCounterBillsPdf(
                 row('Discount', '-${money(g.discountAmount)}',
                     style: const pw.TextStyle(fontSize: 9)),
               if (settings.gstType == GstType.regular && g.taxTotal > 0) ...[
-                row('CGST', money(g.cgst),
+                row(g.taxIncluded ? 'CGST (incl.)' : 'CGST', money(g.cgst),
                     style: const pw.TextStyle(fontSize: 8.5)),
-                row('SGST', money(g.sgst),
+                row(g.taxIncluded ? 'SGST (incl.)' : 'SGST', money(g.sgst),
                     style: const pw.TextStyle(fontSize: 8.5)),
               ],
               if (g.serviceCharge > 0)
@@ -386,6 +386,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
     gstType: widget.settings.gstType,
     roundOffMode: widget.settings.roundOff,
     serviceChargePercent: widget.settings.serviceChargePercent,
+    pricesIncludeGst: widget.settings.pricesIncludeGst,
   );
 
   double get _selectedSubtotal =>
@@ -1514,8 +1515,18 @@ class _ReceiptPreviewPane extends StatelessWidget {
                 s.success,
               ),
             if (settings.gstType == GstType.regular && g.taxTotal > 0) ...[
-              _kv(s, 'CGST', '₹${g.cgst.toStringAsFixed(2)}', paperInk),
-              _kv(s, 'SGST', '₹${g.sgst.toStringAsFixed(2)}', paperInk),
+              _kv(
+                s,
+                g.taxIncluded ? 'CGST (incl.)' : 'CGST',
+                '₹${g.cgst.toStringAsFixed(2)}',
+                paperInk,
+              ),
+              _kv(
+                s,
+                g.taxIncluded ? 'SGST (incl.)' : 'SGST',
+                '₹${g.sgst.toStringAsFixed(2)}',
+                paperInk,
+              ),
             ],
             if (g.serviceCharge > 0)
               _kv(

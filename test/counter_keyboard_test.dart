@@ -67,6 +67,7 @@ void main() {
       container = ProviderContainer(
         overrides: [
           allItemsProvider.overrideWith((ref, id) async => _items),
+          itemCategoriesProvider.overrideWith((ref, id) async => const []),
           companyProvider.overrideWith((ref, id) async => null),
           menuTimingProvider.overrideWith(
             (ref, id) async => MenuTimingData.empty,
@@ -221,6 +222,7 @@ void main() {
         companyUsersProvider.overrideWith((ref, id) async => <UserProfile>[]),
         companyProvider.overrideWith((ref, id) async => null),
         allItemsProvider.overrideWith((ref, id) async => _items),
+        itemCategoriesProvider.overrideWith((ref, id) async => const []),
         menuTimingProvider.overrideWith(
           (ref, id) async => MenuTimingData.empty,
         ),

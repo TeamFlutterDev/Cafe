@@ -365,6 +365,10 @@ class SyncedLocalBackend implements PosBackend {
       _requireOnlineMaster(() => remote.updateCompany(companyId, data));
 
   @override
+  Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      _requireOnlineMaster(() => remote.saveCompanyHsn(data));
+
+  @override
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       _masterRead(
         () => remote.getCompanyHsns(companyId),

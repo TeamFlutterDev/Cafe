@@ -3,8 +3,18 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    // Firebase Cloud Messaging
-    id("com.google.gms.google-services")
+}
+
+// Apply Google Services only when google-services.json is present so builds
+// succeed without Firebase config (PushService no-ops gracefully at runtime).
+val hasGoogleServicesConfig = listOf(
+    "google-services.json",
+    "src/debug/google-services.json",
+    "src/release/google-services.json",
+    "src/profile/google-services.json",
+).any { file(it).exists() }
+if (hasGoogleServicesConfig) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {

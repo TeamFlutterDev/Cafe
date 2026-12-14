@@ -63,6 +63,7 @@ class SyncOutboxItem {
     required this.attempts,
     required this.createdAt,
     this.lastError,
+    this.syncedAt,
   });
 
   final String id;
@@ -72,16 +73,19 @@ class SyncOutboxItem {
   final String details;
   final List<SyncMutation> operations;
 
-  /// `'pending'` or `'failed'`.
+  /// `'pending'`, `'failed'`, or `'synced'`.
   final String status;
   final int attempts;
   final String? lastError;
   final DateTime createdAt;
+  final DateTime? syncedAt;
 
   bool get isFailed => status == 'failed';
+  bool get isSynced => status == 'synced';
 
   factory SyncOutboxItem.fromRow(Map<String, dynamic> row) {
     final rawOps = jsonDecode(row['payload_json'] as String) as List<dynamic>;
+    final rawSyncedAt = row['synced_at'] as String?;
     return SyncOutboxItem(
       id: row['id'] as String,
       companyId: row['company_id'] as String,
@@ -96,6 +100,9 @@ class SyncOutboxItem {
       attempts: (row['attempts'] as num?)?.toInt() ?? 0,
       lastError: row['last_error'] as String?,
       createdAt: DateTime.parse(row['created_at'] as String).toUtc(),
+      syncedAt: rawSyncedAt == null || rawSyncedAt.isEmpty
+          ? null
+          : DateTime.parse(rawSyncedAt).toUtc(),
     );
   }
 }
@@ -136,6 +143,7 @@ class SyncSnapshot {
     this.lastPullAt,
     this.pendingItems = const [],
     this.failedItems = const [],
+    this.recentSyncedItems = const [],
     this.devices = const [],
     this.syncing = false,
     this.schemaMismatch = false,
@@ -147,6 +155,7 @@ class SyncSnapshot {
   final DateTime? lastPullAt;
   final List<SyncOutboxItem> pendingItems;
   final List<SyncOutboxItem> failedItems;
+  final List<SyncOutboxItem> recentSyncedItems;
   final List<DeviceInfo> devices;
   final bool syncing;
   final bool schemaMismatch;
@@ -154,6 +163,7 @@ class SyncSnapshot {
 
   int get waitingCount => pendingItems.length;
   int get failedCount => failedItems.length;
+  int get recentSyncedCount => recentSyncedItems.length;
   bool get isOffline => state == SyncConnectionState.offline;
 }
 

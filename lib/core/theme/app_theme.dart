@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
@@ -61,10 +62,14 @@ class AppTheme {
       primary: AppColors.primaryAmber,
       onPrimary: Colors.black,
       primaryContainer: AppColors.primaryAmber.withValues(alpha: 0.2),
+      onPrimaryContainer: AppColors.primaryAmber,
       secondary: AppColors.accentTeal,
       onSecondary: Colors.white,
+      secondaryContainer: AppColors.accentTeal.withValues(alpha: 0.25),
+      onSecondaryContainer: AppColors.textWhite,
       surface: AppColors.darkSurface,
       onSurface: AppColors.textWhite,
+      onSurfaceVariant: AppColors.textWhiteMuted,
       error: AppColors.error,
       outline: AppColors.darkBorder,
     );
@@ -143,17 +148,14 @@ class AppTheme {
         color: AppColors.darkBorder.withValues(alpha: 0.3),
         thickness: 1,
       ),
-      chipTheme: ChipThemeData(
+      chipTheme: _buildChipTheme(
         backgroundColor: AppColors.darkCard,
         selectedColor: AppColors.primaryAmber.withValues(alpha: 0.2),
-        labelStyle: GoogleFonts.inter(
-          fontSize: AppTypography.subtitleSize,
-          fontWeight: FontWeight.w600,
-        ),
-        side: BorderSide(color: AppColors.darkBorder.withValues(alpha: 0.3)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        disabledColor: AppColors.darkCard.withValues(alpha: 0.5),
+        borderColor: AppColors.darkBorder.withValues(alpha: 0.3),
+        textColor: AppColors.textWhite,
+        mutedColor: AppColors.textWhiteMuted,
+        selectedTextColor: AppColors.primaryAmber,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.darkSurface,
@@ -184,10 +186,14 @@ class AppTheme {
       primary: AppColors.primaryOrange,
       onPrimary: Colors.white,
       primaryContainer: AppColors.primaryOrange.withValues(alpha: 0.1),
+      onPrimaryContainer: const Color(0xFFC44500),
       secondary: AppColors.accentTeal,
       onSecondary: Colors.white,
+      secondaryContainer: AppColors.accentTeal.withValues(alpha: 0.15),
+      onSecondaryContainer: const Color(0xFF004D40),
       surface: AppColors.lightSurface,
       onSurface: AppColors.textDark,
+      onSurfaceVariant: AppColors.textDarkMuted,
       error: AppColors.error,
       outline: AppColors.lightBorder,
     );
@@ -266,17 +272,14 @@ class AppTheme {
         color: AppColors.lightBorder.withValues(alpha: 0.4),
         thickness: 1,
       ),
-      chipTheme: ChipThemeData(
+      chipTheme: _buildChipTheme(
         backgroundColor: AppColors.lightCard,
         selectedColor: AppColors.primaryOrange.withValues(alpha: 0.15),
-        labelStyle: GoogleFonts.inter(
-          fontSize: AppTypography.subtitleSize,
-          fontWeight: FontWeight.w600,
-        ),
-        side: BorderSide(color: AppColors.lightBorder.withValues(alpha: 0.4)),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        disabledColor: AppColors.lightBorder.withValues(alpha: 0.25),
+        borderColor: AppColors.lightBorder.withValues(alpha: 0.4),
+        textColor: AppColors.textDark,
+        mutedColor: AppColors.textDarkMuted,
+        selectedTextColor: const Color(0xFFC44500),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.lightSurface,
@@ -297,6 +300,54 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
         ),
         behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // ─── CHIP THEME ─────────────────────────────────────────
+  /// Explicit foreground/checkmark colors for chips in all states (enabled,
+  /// selected, disabled) so label text never falls back to a null/white color.
+  static ChipThemeData _buildChipTheme({
+    required Color backgroundColor,
+    required Color selectedColor,
+    required Color disabledColor,
+    required Color borderColor,
+    required Color textColor,
+    required Color mutedColor,
+    required Color selectedTextColor,
+  }) {
+    Color resolveLabel(Set<WidgetState> states) {
+      if (states.contains(WidgetState.selected)) {
+        return states.contains(WidgetState.disabled)
+            ? selectedTextColor.withValues(alpha: 0.75)
+            : selectedTextColor;
+      }
+      if (states.contains(WidgetState.disabled)) {
+        return mutedColor;
+      }
+      return textColor;
+    }
+
+    return ChipThemeData(
+      backgroundColor: backgroundColor,
+      selectedColor: selectedColor,
+      disabledColor: disabledColor,
+      labelStyle: GoogleFonts.inter(
+        fontSize: AppTypography.subtitleSize,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith(resolveLabel),
+      ),
+      secondaryLabelStyle: GoogleFonts.inter(
+        fontSize: AppTypography.subtitleSize,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith(resolveLabel),
+      ),
+      checkmarkColor: selectedTextColor,
+      deleteIconColor: mutedColor,
+      iconTheme: IconThemeData(color: textColor, size: 18),
+      side: BorderSide(color: borderColor),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
       ),
     );
   }
@@ -374,4 +425,56 @@ class AppTheme {
       ),
     );
   }
+
+  // ─── WEB ADAPTATION ──────────────────────────────────
+  /// Desktop-browser tuning layered on top of [lightTheme] / [darkTheme]:
+  /// compact density (mouse, not thumbs), 40-px buttons instead of ~52-px,
+  /// tooltips that don't linger, and scrollbars that are visible on hover.
+  /// Colours, typography and shapes are untouched, so the brand is identical.
+  static ThemeData adaptForWeb(ThemeData base) {
+    const buttonPadding = WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+    );
+    return base.copyWith(
+      visualDensity: VisualDensity.compact,
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: (base.elevatedButtonTheme.style ?? const ButtonStyle())
+            .copyWith(padding: buttonPadding),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: (base.outlinedButtonTheme.style ?? const ButtonStyle())
+            .copyWith(padding: buttonPadding),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+          padding: buttonPadding,
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ),
+      tooltipTheme: base.tooltipTheme.copyWith(
+        waitDuration: const Duration(milliseconds: 400),
+      ),
+      scrollbarTheme: base.scrollbarTheme.copyWith(
+        thickness: const WidgetStatePropertyAll(8),
+        radius: const Radius.circular(8),
+      ),
+    );
+  }
+}
+
+/// Web scrolling: lets a mouse drag horizontal chip rows / carousels (the
+/// default behaviour only drags on touch), keeps trackpad and stylus working.
+class WebScrollBehavior extends MaterialScrollBehavior {
+  const WebScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  };
 }

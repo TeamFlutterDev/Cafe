@@ -7,13 +7,16 @@ import '../../../core/utils/api_helper.dart';
 import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/network_error_view.dart';
 import '../../../core/widgets/pos_widgets.dart';
-import '../../../core/widgets/window_class.dart';
+import '../../../core/widgets/web_layout.dart';
+import '../../../core/widgets/web_panel_controls.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
 import '../../printing/bill_printing.dart';
+import '../../../models/counter_billing.dart';
+import '../models/pos_terminal_state.dart';
 
 /// Classic POS Screen — Traditional list-based UI
 /// Left: Scrollable item list with groups | Right: Cart & bill
@@ -35,6 +38,10 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
   List<Object>? _cachedRows;
 
   bool get _paying => _payingMode != null;
+
+  /// Web: the side cart was closed with its ✕ — the item list takes the full
+  /// width and the phone-style bottom bar / edge tab take over.
+  bool _cartHidden = false;
 
   @override
   void dispose() {
@@ -59,9 +66,10 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
         ref.watch(currentAccessProvider).can('pos.discount') &&
         (settings.allowCustomDiscount || settings.discountPresets.isNotEmpty);
     final discount = canDiscount ? ref.watch(discountProvider) : 0.0;
-    final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-    final discountAmount = subtotal * (discount / 100);
-    final total = subtotal - discountAmount;
+    final totals = _totalsFor(cart, settings, discount);
+    final subtotal = totals.subtotal;
+    final discountAmount = totals.discountAmount;
+    final total = totals.total;
 
     // `LayoutBuilder`, not `MediaQuery`, because this screen may be rendered
     // next to the permanent web nav panel (home_shell.dart) that eats 300px
@@ -69,10 +77,13 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     // width and misjudge whether there's real room for a side-by-side cart.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isTablet = constraints.maxWidth > 800;
+        final roomForPanel = constraints.maxWidth > 800;
+        final isTablet = roomForPanel && !(WebLayout.enabled && _cartHidden);
         return Scaffold(
       body: SafeArea(
-        child: Row(
+        child: Stack(
+          children: [
+            Row(
           children: [
             // ─── LEFT: Item List ────────────────────────
             Expanded(
@@ -143,7 +154,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                             ),
                           ],
                         ),
-                        if (!context.isWideWindow)
+                        if (context.showScreenMenuButton)
                           IconButton(
                             icon: const Icon(Icons.menu_rounded, size: 20),
                             onPressed: () => Scaffold.of(context).openDrawer(),
@@ -215,6 +226,26 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   discount,
                   isDark,
                   user,
+                  onClose: WebLayout.enabled
+                      ? () => setState(() => _cartHidden = true)
+                      : null,
+                ),
+              ),
+          ],
+        ),
+            if (WebLayout.enabled && roomForPanel && _cartHidden)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: PanelReopenTab(
+                    edge: PanelEdge.right,
+                    icon: Icons.shopping_cart_rounded,
+                    label: 'Cart',
+                    count: cart.length,
+                    onPressed: () => setState(() => _cartHidden = false),
+                  ),
                 ),
               ),
           ],
@@ -545,6 +576,20 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     );
   }
 
+  PosTotals _totalsFor(
+    List<CartItem> cart,
+    CompanySettings settings,
+    double discountPercent,
+  ) => computePosTotals(
+    cart: cart,
+    settings: settings,
+    discountKind: DiscountKind.percent,
+    discountValue: discountPercent,
+    allowDiscount: discountPercent > 0,
+    packingEnabled: false,
+    serviceEnabled: false,
+  );
+
   Widget _buildCartPanel(
     List<CartItem> cart,
     CartNotifier cartNotifier,
@@ -553,8 +598,9 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     double discountAmount,
     double discount,
     bool isDark,
-    UserProfile user,
-  ) {
+    UserProfile user, {
+    VoidCallback? onClose,
+  }) {
     return Column(
       children: [
         Container(
@@ -580,6 +626,8 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                     ),
                   ),
                 ),
+              if (onClose != null)
+                PanelCloseButton(onPressed: onClose, tooltip: 'Close cart'),
             ],
           ),
         ),
@@ -639,6 +687,23 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
+                // Total less everything else shown is the GST and round-off.
+                if (total - subtotal + discountAmount > 0.004) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('GST', style: GoogleFonts.inter(fontSize: 13)),
+                      Text(
+                        '₹${(total - subtotal + discountAmount).toStringAsFixed(2)}',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -783,9 +848,14 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
               (settings?.allowCustomDiscount != false ||
                   (settings?.discountPresets.isNotEmpty ?? false));
           final disc = canDiscount ? modalRef.watch(discountProvider) : 0.0;
-          final sub = liveCart.fold<double>(0, (s, ci) => s + ci.total);
-          final discAmt = sub * (disc / 100);
-          final tot = (sub - discAmt).clamp(0.0, double.infinity);
+          final totals = _totalsFor(
+            liveCart,
+            settings ?? CompanySettings(companyId: user.companyId),
+            disc,
+          );
+          final sub = totals.subtotal;
+          final discAmt = totals.discountAmount;
+          final tot = totals.total;
           return SafeArea(
             child: SizedBox(
               height: MediaQuery.sizeOf(context).height * 0.72,
@@ -823,8 +893,9 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           ref.read(currentAccessProvider).can('pos.discount') &&
           (settings.allowCustomDiscount || settings.discountPresets.isNotEmpty);
       final discount = canDiscount ? ref.read(discountProvider) : 0.0;
-      final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-      final discountAmount = subtotal * (discount / 100);
+      final totals = _totalsFor(cart, settings, discount);
+      final subtotal = totals.subtotal;
+      final discountAmount = totals.discountAmount;
       final created = await safeApiCall(
         () => Backend.createBill(
           companyId: user.companyId,
@@ -853,7 +924,6 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
         timeout: const Duration(seconds: 20),
       );
       final billNo = (created['bill_number'] as String?) ?? 'BILL';
-      final totalTax = (created['tax_amount'] as num?)?.toDouble() ?? 0.0;
       if (mounted) {
         final printSummary = await printCartBillThermal(
           context,
@@ -863,8 +933,9 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           subtotal: subtotal,
           discountAmount: discountAmount,
           discountLabel: discount > 0 ? 'Discount (${discount.toStringAsFixed(0)}%)' : null,
-          cgst: totalTax / 2,
-          sgst: totalTax / 2,
+          cgst: totals.cgst,
+          sgst: totals.sgst,
+          roundOff: totals.roundOff,
           total: total,
           paymentMode: mode,
           settings: settings,

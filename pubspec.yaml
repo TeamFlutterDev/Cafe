@@ -54,12 +54,14 @@ dependencies:
   http: ^1.2.0
   cached_network_image: ^3.4.1
   fl_chart: ^1.2.0
-  firebase_core: ^3.6.0
-  firebase_messaging: ^15.1.3
+  # FIREBASE DISABLED: firebase_core's Windows plugin needs CMake >= 3.22
+  # (VS 2019 ships 3.20). Re-enable along with lib/core/services/push_service.dart.
+  # firebase_core: ^5.2.0
+  # firebase_messaging: ^17.1.0
   flutter_local_notifications: ^18.0.1
   flutter_secure_storage: ^10.3.4
   data_table_2: ^2.7.2
-  audioplayers: ^6.8.1
+  audioplayers: ^5.2.1
   print_bluetooth_thermal: ^1.2.5
   mysql_client: ^0.0.27
   dbcrypt: ^2.0.0

@@ -28,6 +28,15 @@ enum DatabaseDiscoveryOutcome {
   noDatabaseFound,
 }
 
+/// One restaurant (company) stored in a RasaBhojan database.
+class CompanyOption {
+  const CompanyOption({required this.id, this.name, this.code});
+
+  final String id;
+  final String? name;
+  final String? code;
+}
+
 class DiscoveredDatabase {
   const DiscoveredDatabase({
     required this.name,
@@ -39,6 +48,7 @@ class DiscoveredDatabase {
     this.companyCode,
     this.itemCount = 0,
     this.tableMasterCount = 0,
+    this.companies = const [],
   });
 
   final String name;
@@ -51,9 +61,14 @@ class DiscoveredDatabase {
   final int itemCount;
   final int tableMasterCount;
 
+  /// Every restaurant in this database, oldest first. Two or more means the
+  /// user must choose which one this device uses.
+  final List<CompanyOption> companies;
+
   bool get isEmptySchema => tableCount == 0;
   bool get isRasaBhojan => schemaVersion > 0;
-  bool get schemaOutdated => isRasaBhojan && schemaVersion < kLocalSchemaVersion;
+  bool get schemaOutdated =>
+      isRasaBhojan && schemaVersion < kLocalSchemaVersion;
   bool get hasRestaurant => companyCount > 0;
 }
 
@@ -117,7 +132,8 @@ class ConnectionReport {
   final String? existingCompanyCode;
 
   bool get schemaInstalled => schemaVersion > 0;
-  bool get schemaOutdated => schemaInstalled && schemaVersion < kLocalSchemaVersion;
+  bool get schemaOutdated =>
+      schemaInstalled && schemaVersion < kLocalSchemaVersion;
   bool get hasRestaurant => companyCount > 0;
 }
 
@@ -200,7 +216,10 @@ class LocalSetup {
   }
 
   /// Installs (or upgrades) the tables. Needs a user that may CREATE tables.
-  static Future<void> installSchema(LocalDbConfig config, {String? script}) async {
+  static Future<void> installSchema(
+    LocalDbConfig config, {
+    String? script,
+  }) async {
     final db = LocalDb(config, poolSize: 1);
     try {
       await LocalSchema.apply(db, script: script);
@@ -224,15 +243,22 @@ class LocalSetup {
     final name = companyName.trim();
     final code = sanitizePrefix(companyCode);
     final username = adminUsername.trim();
-    if (name.isEmpty) throw const LocalDbException('Enter the restaurant name.');
+    if (name.isEmpty)
+      throw const LocalDbException('Enter the restaurant name.');
     if (code.isEmpty) {
-      throw const LocalDbException('Enter a short restaurant code (letters and numbers).');
+      throw const LocalDbException(
+        'Enter a short restaurant code (letters and numbers).',
+      );
     }
     if (username.length < 3) {
-      throw const LocalDbException('The admin user name needs at least 3 characters.');
+      throw const LocalDbException(
+        'The admin user name needs at least 3 characters.',
+      );
     }
     if (adminPassword.length < 6) {
-      throw const LocalDbException('The admin password needs at least 6 characters.');
+      throw const LocalDbException(
+        'The admin password needs at least 6 characters.',
+      );
     }
 
     final companyId = _uuid.v4();
@@ -247,27 +273,27 @@ class LocalSetup {
         'has_gst': hasGst,
         'is_verified': true,
       }, via: tx);
-      await db.save(
-        'company_settings',
-        {
-          'id': _uuid.v4(),
-          ...CompanySettings.defaultsFor(
-            companyId,
-            companyCode: code,
-            hasGst: hasGst,
-          ).toJson(),
-        },
-        via: tx,
-      );
+      await db.save('company_settings', {
+        'id': _uuid.v4(),
+        ...CompanySettings.defaultsFor(
+          companyId,
+          companyCode: code,
+          hasGst: hasGst,
+        ).toJson(),
+      }, via: tx);
       await db.save('user_profiles', {
         'id': userId,
         'company_id': companyId,
         'employee_code': 'ADMIN01',
-        'user_name': adminName.trim().isEmpty ? 'Administrator' : adminName.trim(),
+        'user_name': adminName.trim().isEmpty
+            ? 'Administrator'
+            : adminName.trim(),
         'username': username,
         'password_hash': hash,
         'user_role': 'admin',
-        'user_email': (adminEmail ?? '').trim().isEmpty ? null : adminEmail!.trim(),
+        'user_email': (adminEmail ?? '').trim().isEmpty
+            ? null
+            : adminEmail!.trim(),
         'user_active': true,
       }, via: tx);
       await db.save('user_permission', {
@@ -295,7 +321,10 @@ class LocalSetup {
   }
 
   /// The device codes already used by this restaurant.
-  static Future<List<RegisteredDevice>> devices(LocalDb db, String companyId) async {
+  static Future<List<RegisteredDevice>> devices(
+    LocalDb db,
+    String companyId,
+  ) async {
     final rows = await db.rows(
       'SELECT id, device_code, name FROM devices WHERE company_id = :c '
       'ORDER BY device_code',
@@ -312,7 +341,10 @@ class LocalSetup {
   }
 
   /// `P` + next number for phones/tablets, `D` + next number for computers.
-  static String nextDeviceCode(Iterable<String> existing, {required bool desktop}) {
+  static String nextDeviceCode(
+    Iterable<String> existing, {
+    required bool desktop,
+  }) {
     final prefix = desktop ? 'D' : 'P';
     var max = 0;
     for (final c in existing) {
@@ -338,7 +370,9 @@ class LocalSetup {
     if (label.isEmpty) throw const LocalDbException('Give this device a name.');
     for (var attempt = 0; attempt < 6; attempt++) {
       final existing = await devices(db, companyId);
-      final code = nextDeviceCode([for (final d in existing) d.code], desktop: desktop);
+      final code = nextDeviceCode([
+        for (final d in existing) d.code,
+      ], desktop: desktop);
       final id = _uuid.v4();
       try {
         await db.save('devices', {
@@ -352,7 +386,8 @@ class LocalSetup {
         });
         return RegisteredDevice(id: id, code: code, name: label);
       } on LocalDbException catch (e) {
-        if (!e.message.contains('already exists')) rethrow; // someone took the code
+        if (!e.message.contains('already exists'))
+          rethrow; // someone took the code
       }
     }
     throw const LocalDbException('Could not get a device code. Try again.');
@@ -420,7 +455,9 @@ class LocalSetup {
         'The restricted app MySQL password needs at least 6 characters.',
       );
     }
-    final escapedPw = appPassword.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
+    final escapedPw = appPassword
+        .replaceAll(r'\', r'\\')
+        .replaceAll("'", r"\'");
 
     const deletableTables = [
       'bill_item',
@@ -437,9 +474,7 @@ class LocalSetup {
       await db.exec(
         "CREATE USER IF NOT EXISTS '$user'@'$host' IDENTIFIED BY '$escapedPw'",
       );
-      await db.exec(
-        "ALTER USER '$user'@'$host' IDENTIFIED BY '$escapedPw'",
-      );
+      await db.exec("ALTER USER '$user'@'$host' IDENTIFIED BY '$escapedPw'");
       await db.exec(
         "GRANT SELECT, INSERT, UPDATE ON `$database`.* TO '$user'@'$host'",
       );
@@ -496,13 +531,18 @@ class LocalSetup {
   }
 
   /// Marks the device as seen (shown on the devices list).
-  static Future<void> touchDevice(LocalDb db, String deviceId, {String? appVersion}) =>
-      db.updateWhere(
+  static Future<void> touchDevice(
+    LocalDb db,
+    String deviceId, {
+    String? appVersion,
+  }) => db
+      .updateWhere(
         'devices',
         {'last_seen_at': DateTime.now().toUtc(), 'app_version': appVersion},
         'id = :id',
         {'id': deviceId},
-      ).then((_) {});
+      )
+      .then((_) {});
 
   /// Checks the active database's installed schema version and whether the
   /// current MySQL user can alter tables in place. Updates [db.schemaOutdated].
@@ -552,10 +592,15 @@ class LocalSetup {
       if (dotIdx == -1) continue;
 
       var scopeDb = scopePart.substring(0, dotIdx).trim();
-      if (scopeDb.startsWith('`') && scopeDb.endsWith('`') && scopeDb.length >= 2) {
+      if (scopeDb.startsWith('`') &&
+          scopeDb.endsWith('`') &&
+          scopeDb.length >= 2) {
         scopeDb = scopeDb.substring(1, scopeDb.length - 1);
       }
-      scopeDb = scopeDb.replaceAll(r'\_', '_').replaceAll(r'\%', '%').toLowerCase();
+      scopeDb = scopeDb
+          .replaceAll(r'\_', '_')
+          .replaceAll(r'\%', '%')
+          .toLowerCase();
       if (scopeDb != '*' && scopeDb != targetDb) continue;
 
       if (privsPart.contains('ALL PRIVILEGES')) {
@@ -598,12 +643,15 @@ class LocalSetup {
   /// and classifies the MySQL server into one of the preview scenarios
   /// (`noDatabaseFound`, `emptyDatabase`, `singleRestaurant`, `multipleRestaurants`,
   /// or `schemaInstalledNoCompany`).
-  static Future<ServerDiscoveryReport> discoverServer(LocalDbConfig config) async {
+  static Future<ServerDiscoveryReport> discoverServer(
+    LocalDbConfig config,
+  ) async {
     final manualDb = config.database.trim();
     if (manualDb.isNotEmpty) {
       try {
         final report = await testConnection(config);
         String? coId;
+        var companies = const <CompanyOption>[];
         var itemCount = 0;
         var tableCount = 0;
         if (report.schemaInstalled) {
@@ -614,9 +662,10 @@ class LocalSetup {
                 'SELECT id FROM company_master ORDER BY created_at LIMIT 1',
               );
               coId = coRow?['id'] as String?;
+              companies = await _listCompanies(db, '`company_master`');
             }
-            itemCount = await _safeCount(db, 'item_group');
-            tableCount = await _safeCount(db, 'cafe_table');
+            itemCount = await _safeCount(db, 'item_master');
+            tableCount = await _safeCount(db, 'table_master');
           } finally {
             await db.close();
           }
@@ -634,6 +683,7 @@ class LocalSetup {
                 companyCode: report.existingCompanyCode,
                 itemCount: itemCount,
                 tableMasterCount: tableCount,
+                companies: companies,
               ),
             ],
             requestedManualDatabase: manualDb,
@@ -685,7 +735,7 @@ class LocalSetup {
       final markerRows = await db.rows(
         'SELECT TABLE_SCHEMA AS db_name, TABLE_NAME AS tbl '
         'FROM information_schema.TABLES '
-        "WHERE TABLE_NAME IN ('_meta', 'company_master')",
+        "WHERE TABLE_NAME IN ('schema_version', 'company_master')",
       );
       final markers = <String, Set<String>>{};
       for (final r in markerRows) {
@@ -706,7 +756,7 @@ class LocalSetup {
           continue;
         }
         final dbMarkers = markers[name] ?? const {};
-        if (!dbMarkers.contains('_meta') ||
+        if (!dbMarkers.contains('schema_version') ||
             !dbMarkers.contains('company_master')) {
           ignored.add(name);
           continue;
@@ -742,10 +792,10 @@ class LocalSetup {
   }) async {
     final qName = _quoteIdent(schemaName);
     try {
-      final metaRow = await serverDb.one(
-        "SELECT value_text FROM $qName.`_meta` WHERE key_name = 'schema_version'",
+      final versionRow = await serverDb.one(
+        'SELECT MAX(version) AS v FROM $qName.`schema_version`',
       );
-      final schemaVer = int.tryParse('${metaRow?['value_text'] ?? ''}') ?? 0;
+      final schemaVer = (versionRow?['v'] as num?)?.toInt() ?? 0;
       if (schemaVer <= 0) return null;
 
       final cntRow = await serverDb.one(
@@ -764,8 +814,11 @@ class LocalSetup {
         coName = first?['company_name'] as String?;
         coCode = first?['company_code'] as String?;
       }
-      final items = await _safeCountQualified(serverDb, qName, 'item_group');
-      final tables = await _safeCountQualified(serverDb, qName, 'cafe_table');
+      final companies = coCount > 0
+          ? await _listCompanies(serverDb, '$qName.`company_master`')
+          : const <CompanyOption>[];
+      final items = await _safeCountQualified(serverDb, qName, 'item_master');
+      final tables = await _safeCountQualified(serverDb, qName, 'table_master');
       return DiscoveredDatabase(
         name: schemaName,
         tableCount: tableCount,
@@ -776,10 +829,30 @@ class LocalSetup {
         companyCode: coCode,
         itemCount: items,
         tableMasterCount: tables,
+        companies: companies,
       );
     } on Object {
       return null;
     }
+  }
+
+  /// Every company in [qualifiedTable] (already quoted), oldest first.
+  static Future<List<CompanyOption>> _listCompanies(
+    LocalDb db,
+    String qualifiedTable,
+  ) async {
+    final rows = await db.rows(
+      'SELECT id, company_name, company_code FROM $qualifiedTable '
+      'ORDER BY created_at',
+    );
+    return [
+      for (final r in rows)
+        CompanyOption(
+          id: '${r['id']}',
+          name: r['company_name'] as String?,
+          code: r['company_code'] as String?,
+        ),
+    ];
   }
 
   static Future<int> _safeCount(LocalDb db, String table) async {
@@ -804,8 +877,7 @@ class LocalSetup {
     }
   }
 
-  static String _quoteIdent(String ident) =>
-      '`${ident.replaceAll('`', '``')}`';
+  static String _quoteIdent(String ident) => '`${ident.replaceAll('`', '``')}`';
 
   /// Validates and creates [databaseName] on [serverConfig] (if missing) and
   /// installs the bundled [LocalSchema] tables inside it in one operation.

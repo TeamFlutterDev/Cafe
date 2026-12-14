@@ -16,6 +16,9 @@ import 'core/local/sync_engine.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/onboarding/first_login_promo_screen.dart';
 import 'features/onboarding/onboarding_banner.dart';
+import 'features/onboarding/onboarding_guide_provider.dart';
+import 'features/onboarding/onboarding_style.dart';
+import 'features/onboarding/pos_empty_menu.dart';
 import 'features/setup/local_storage_setup_dialog.dart';
 import 'core/widgets/app_image.dart';
 import 'core/widgets/shell_notifications.dart';
@@ -41,6 +44,7 @@ import 'features/admin/presentation/company_master_screen.dart';
 import 'features/admin/presentation/settings_screen.dart';
 import 'features/admin/presentation/roles_access_screen.dart';
 import 'features/admin/presentation/user_master_screen.dart';
+import 'features/admin/presentation/hsn_master_screen.dart';
 import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
@@ -85,6 +89,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   bool _navChangedLocally = false;
   bool _signingOut = false;
   bool _showPromoOverlay = false;
+
+  /// Null for staff, and for an admin whose setup guide is not showing.
+  OnboardingGuide? _guide;
   final ValueNotifier<bool> _openSchemaUpdateRequest = ValueNotifier<bool>(false);
   final ValueNotifier<String?> _openRecipeVariantRequest =
       ValueNotifier<String?>(null);
@@ -127,10 +134,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   void _onServerChangeRequested() {
     if (!mounted) return;
     unawaited(() async {
-      final result = await LocalStorageSetupDialog.show(
-        context,
-        initialPinVerified: true,
-      );
+      final result = await LocalStorageSetupDialog.show(context);
       if (result != null && mounted) {
         await ref.read(authStateProvider.notifier).signOut(clearRemote: false);
       }
@@ -372,6 +376,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
 
     final isWide = context.isWideWindow;
 
+    // Watching it here keeps the guide's choices until sign-out.
+    _guide = user.role == 'admin'
+        ? ref.watch(onboardingGuideProvider(user.companyId))
+        : null;
+
     final Widget posScreen;
     switch (selectedTheme) {
       case AppConstants.uiQuickBill:
@@ -382,7 +391,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         posScreen = const ModernPosScreen();
     }
 
-    final groups = _buildNavGroups(user, access, posScreen);
+    final groups = _buildNavGroups(
+      user,
+      access,
+      posScreen,
+      gstRegistered:
+          ref.watch(companyProvider(user.companyId)).value?.hasGst ?? false,
+    );
     final profileItem = _NavItem(
       id: 'profile',
       icon: Icons.person_outline_rounded,
@@ -398,7 +413,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       },
       child: NotificationListener<OpenSyncNotification>(
         onNotification: (_) {
-          _selectNavItem('sync', groupId: 'store-admin');
+          showSyncQueueDialog(context);
           return true;
         },
         child: NotificationListener<OpenStockRecipeNotification>(
@@ -517,23 +532,69 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
 
   Widget _wrapMasterOfflineBanner(_NavItem item) {
     final isAdmin = widget.user.role == 'admin';
-    return Column(
-      children: [
-        if (isAdmin && item.id == 'pos')
-          WorkspaceOnboardingBanner(
-            companyId: widget.user.companyId,
-            onNavigateToSection: (id, {groupId}) =>
-                _selectNavItem(id, groupId: groupId),
-            onWatchPromo: () => setState(() => _showPromoOverlay = true),
-          ),
-        if (item.isMaster)
-          const LocalOfflineBanner(
-            kind: OfflineBannerKind.warning,
-            message:
-                'Editing items, prices, users or tables needs the server connection.',
-          ),
-        Expanded(child: item.screen),
-      ],
+    final companyId = widget.user.companyId;
+    final guided = _guide != null;
+    // The shell's own context: the Scaffold below hides the keyboard inset.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
+    void open(String id, {String? groupId}) =>
+        _selectNavItem(id, groupId: groupId);
+
+    final screen = item.id == 'pos'
+        ? PosMenuGate(
+            companyId: companyId,
+            isAdmin: isAdmin,
+            onNavigateToSection: open,
+            onSignOut: () =>
+                unawaited(ref.read(authStateProvider.notifier).signOut()),
+            child: item.screen,
+          )
+        : item.screen;
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The guide scrolls inside its share so the screen stays usable.
+        final share = keyboardOpen ? 0.0 : (box.maxWidth < 600 ? 0.45 : 0.62);
+        return Column(
+          children: [
+            if (isAdmin)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * share),
+                child: SingleChildScrollView(
+                  child: SafeArea(
+                    top: guided,
+                    bottom: false,
+                    child: WorkspaceOnboardingBanner(
+                      companyId: companyId,
+                      onNavigateToSection: open,
+                      onWatchPromo: () =>
+                          setState(() => _showPromoOverlay = true),
+                    ),
+                  ),
+                ),
+              ),
+            if (item.isMaster)
+              const LocalOfflineBanner(
+                kind: OfflineBannerKind.warning,
+                message:
+                    'Editing items, prices, users or tables needs the server connection.',
+              ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: guided,
+                child: screen,
+              ),
+            ),
+            if (isAdmin)
+              GuideNextStep(
+                companyId: companyId,
+                section: item.id,
+                onNavigateToSection: open,
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -561,8 +622,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   List<_NavGroup> _buildNavGroups(
     UserProfile user,
     Access access,
-    Widget posScreen,
-  ) {
+    Widget posScreen, {
+    required bool gstRegistered,
+  }) {
     final allGroups = <_NavGroup>[
       _NavGroup(
         id: 'pos-service',
@@ -646,6 +708,14 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               icon: Icons.label_rounded,
               label: 'Categories & Sections',
               screen: CategorySectionMasterScreen(),
+              isMaster: true,
+            ),
+          if (gstRegistered && access.can('itm.view'))
+            _NavItem(
+              id: 'hsn',
+              icon: Icons.percent_rounded,
+              label: 'HSN / GST',
+              screen: HsnMasterScreen(companyId: user.companyId),
               isMaster: true,
             ),
           if (access.can('itm.view'))
@@ -1230,6 +1300,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                       ),
                       if (item.isLocalOnly)
                         _SyncNavItemBadge(isSelected: isSelected),
+                      if (_guideBadge(item.id) case final badge?)
+                        _GuideNavBadge(label: badge.$1, done: badge.$2),
                     ],
                   ),
                 ),
@@ -1239,6 +1311,25 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         ),
       ),
     );
+  }
+
+  /// Setup progress next to a menu entry while the guide is showing.
+  (String, bool)? _guideBadge(String id) {
+    final g = _guide;
+    if (g == null) return null;
+    String status(bool done, String todo) => done ? 'Done' : todo;
+    return switch (id) {
+      'pos' => ('${g.itemCount} items', g.itemsDone),
+      'tables' => ('${g.tableCount} tables', g.tablesDone),
+      'company' => (status(g.companyDone, 'Basic'), g.companyDone),
+      'items' => (
+        g.itemsDone ? '${g.itemCount} added' : 'Required',
+        g.itemsDone,
+      ),
+      'table-master' => (status(g.tablesDone, 'Optional'), g.tablesDone),
+      'users' || 'printing' => (status(g.teamDone, 'Optional'), g.teamDone),
+      _ => null,
+    };
   }
 
   /// Collapsed nav ("diexpand"): 4 module icons with hover/tap flyout popovers,
@@ -2467,6 +2558,34 @@ class _DrawerLocalDeviceBar extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _GuideNavBadge extends StatelessWidget {
+  const _GuideNavBadge({required this.label, required this.done});
+
+  final String label;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = done ? GuideStyle.success : GuideStyle.warning;
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
     );
   }
 }

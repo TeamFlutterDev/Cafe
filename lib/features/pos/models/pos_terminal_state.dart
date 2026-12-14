@@ -1,5 +1,6 @@
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/gst_rule.dart';
 import '../../../models/models.dart';
 
 enum PosOrderType { quick, takeaway, dinein }
@@ -157,15 +158,11 @@ PosTotals computePosTotals({
   if (settings.gstType == GstType.regular && netSales > 0) {
     var rawTax = 0.0;
     for (final ci in cart) {
-      if (!ci.item.isTaxable) continue;
-      final gstRate = ci.variant?.gstRate ?? ci.item.gstRate;
-      if (gstRate <= 0) continue;
-      final lineNet = ci.total * taxableRatio;
-      if (settings.pricesIncludeGst) {
-        rawTax += lineNet - (lineNet / (1 + gstRate / 100));
-      } else {
-        rawTax += lineNet * (gstRate / 100);
-      }
+      rawTax += GstRule.of(settings).taxOn(
+        ci.total * taxableRatio,
+        ci.variant?.gstRate ?? ci.item.gstRate,
+        taxable: ci.item.isTaxable,
+      );
     }
     cgst = _r2(rawTax / 2);
     sgst = _r2(rawTax / 2);

@@ -59,6 +59,22 @@ class SupabaseBackend implements PosBackend {
     ),
   );
 
+  // ─── ROLES ─────────────────────────────────────────────
+  @override
+  Future<List<Map<String, dynamic>>> getRoles(String companyId) =>
+      SupabaseService.getRoles(companyId);
+
+  @override
+  Future<Map<String, dynamic>?> getRoleByName(String companyId, String roleName) =>
+      SupabaseService.getRoleByName(companyId, roleName);
+
+  @override
+  Future<void> upsertRole(Map<String, dynamic> data) =>
+      SupabaseService.upsertRole(data);
+
+  @override
+  Future<void> deleteRole(String roleId) => SupabaseService.deleteRole(roleId);
+
   // ─── USERS ─────────────────────────────────────────────
   @override
   Future<List<Map<String, dynamic>>> getUsersForCompany(String companyId) =>
@@ -152,6 +168,10 @@ class SupabaseBackend implements PosBackend {
   @override
   Future<void> updateCompany(String companyId, Map<String, dynamic> data) =>
       _timed(SupabaseService.updateCompany(companyId, data));
+
+  @override
+  Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      _timed(SupabaseService.saveCompanyHsn(data));
 
   @override
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>

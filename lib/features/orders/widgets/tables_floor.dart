@@ -219,7 +219,6 @@ class TablesFloor extends StatefulWidget {
     this.waiters = const [],
     this.waiterFilter,
     this.onWaiterFilter,
-    this.isMainSystem = false,
     this.showRunningTotal = false,
     this.cardMinWidth = 176,
     this.onCardMinWidthChanged,
@@ -238,7 +237,6 @@ class TablesFloor extends StatefulWidget {
   final List<UserProfile> waiters;
   final String? waiterFilter;
   final ValueChanged<String?>? onWaiterFilter;
-  final bool isMainSystem;
   final bool showRunningTotal;
   final double cardMinWidth;
   final ValueChanged<double>? onCardMinWidthChanged;
@@ -396,7 +394,7 @@ class _TablesFloorState extends State<TablesFloor> {
                           onChanged: widget.onCardMinWidthChanged!,
                           columns: gridCols,
                         ),
-                      if (widget.isMainSystem && widget.onJumpToTable != null)
+                      if (widget.onJumpToTable != null)
                         _JumpToTableField(
                           s: s,
                           controller: widget.jumpController,
@@ -662,7 +660,7 @@ class _TablesFloorState extends State<TablesFloor> {
                             _openMobileDensitySheet(context, s, gridCols),
                       ),
                     ],
-                    if (widget.isMainSystem && widget.onJumpToTable != null) ...[
+                    if (widget.onJumpToTable != null) ...[
                       const SizedBox(width: 5),
                       _mobileIconPill(
                         s,
@@ -678,7 +676,6 @@ class _TablesFloorState extends State<TablesFloor> {
                 ),
               ),
               if (_mobileJumpOpen &&
-                  widget.isMainSystem &&
                   widget.onJumpToTable != null) ...[
                 const SizedBox(height: 7),
                 _JumpToTableField(

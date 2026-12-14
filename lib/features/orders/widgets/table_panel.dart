@@ -452,12 +452,14 @@ class TableSeatBanner extends StatelessWidget {
     super.key,
     required this.seats,
     required this.seatedGuests,
+    this.otherSeatedGuests = 0,
     this.subtitle,
     this.note,
   });
 
   final int seats;
   final int seatedGuests;
+  final int otherSeatedGuests;
   final String? subtitle;
   final String? note;
 
@@ -466,8 +468,12 @@ class TableSeatBanner extends StatelessWidget {
     final s = TablesStyle(context);
     final safeSeats = seats < 1 ? 1 : seats;
     final safeSeated = seatedGuests < 0 ? 0 : seatedGuests;
+    final safeOther = otherSeatedGuests.clamp(0, safeSeated);
+    final thisCoverGuests = safeSeated - safeOther;
     final over = safeSeated > safeSeats;
     final freeSeats = (safeSeats - safeSeated).clamp(0, safeSeats);
+    const otherSeatColor = Color(0xFF64748B);
+    final thisCoverColor = over ? const Color(0xFFD97706) : TablesStyle.brand;
 
     final Color bannerBg;
     final Color bannerBorder;
@@ -524,6 +530,26 @@ class TableSeatBanner extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: s.text(12, color: s.mute),
                 ),
+                if (safeOther > 0 && subtitle == null) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _SeatLegendChip(
+                        color: otherSeatColor,
+                        label: '$safeOther other cover',
+                        textColor: s.mute,
+                      ),
+                      _SeatLegendChip(
+                        color: thisCoverColor,
+                        label: '$thisCoverGuests this cover',
+                        textColor: s.mute,
+                      ),
+                    ],
+                  ),
+                ],
                 if (note != null) ...[
                   const SizedBox(height: 2),
                   Text(
@@ -553,10 +579,10 @@ class TableSeatBanner extends StatelessWidget {
                     width: 12,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: i < safeSeated
-                          ? (over
-                                ? const Color(0xFFD97706)
-                                : TablesStyle.brand)
+                      color: i < safeOther
+                          ? otherSeatColor
+                          : i < safeSeated
+                          ? thisCoverColor
                           : s.free.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(3),
                       border: i < safeSeated
@@ -569,6 +595,44 @@ class TableSeatBanner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SeatLegendChip extends StatelessWidget {
+  const _SeatLegendChip({
+    required this.color,
+    required this.label,
+    required this.textColor,
+  });
+
+  final Color color;
+  final String label;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: textColor,
+          ),
+        ),
+      ],
     );
   }
 }

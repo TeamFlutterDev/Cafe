@@ -13,6 +13,8 @@ import '../../../models/models.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
 import '../../printing/bill_printing.dart';
+import '../../../models/counter_billing.dart';
+import '../models/pos_terminal_state.dart';
 
 /// Quick Bill Screen — tea shops, fast billing
 /// Minimal UI — just a grid of items and instant billing
@@ -55,8 +57,11 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
 
     final itemGroupsAsync = ref.watch(itemGroupsProvider(user.companyId));
     // Quick Bill never exposes or applies discounts, regardless of stale provider state.
-    final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
-    final total = subtotal;
+    final total = _totalsFor(
+      cart,
+      ref.watch(companySettingsProvider(user.companyId)).value ??
+          CompanySettings(companyId: user.companyId),
+    ).total;
 
     return Scaffold(
       body: SafeArea(
@@ -367,6 +372,17 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
     );
   }
 
+  PosTotals _totalsFor(List<CartItem> cart, CompanySettings settings) =>
+      computePosTotals(
+        cart: cart,
+        settings: settings,
+        discountKind: DiscountKind.percent,
+        discountValue: 0,
+        allowDiscount: false,
+        packingEnabled: false,
+        serviceEnabled: false,
+      );
+
   Future<void> _pay(
     BuildContext context,
     WidgetRef ref,
@@ -380,10 +396,11 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
     try {
       if (!await ensureAccess(context, 'pos.bill') || !context.mounted) return;
       const discountAmount = 0.0;
-      final subtotal = cart.fold<double>(0, (sum, ci) => sum + ci.total);
       final settings =
           ref.read(companySettingsProvider(user.companyId)).value ??
           CompanySettings(companyId: user.companyId);
+      final totals = _totalsFor(cart, settings);
+      final subtotal = totals.subtotal;
       final created = await safeApiCall(
         () => Backend.createBill(
           companyId: user.companyId,
@@ -413,7 +430,6 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
         timeout: const Duration(seconds: 20),
       );
       final billNo = (created['bill_number'] as String?) ?? 'BILL';
-      final totalTax = (created['tax_amount'] as num?)?.toDouble() ?? 0.0;
       if (context.mounted) {
         final printSummary = await printCartBillThermal(
           context,
@@ -421,8 +437,9 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
           billNumber: billNo,
           cart: cart,
           subtotal: subtotal,
-          cgst: totalTax / 2,
-          sgst: totalTax / 2,
+          cgst: totals.cgst,
+          sgst: totals.sgst,
+          roundOff: totals.roundOff,
           total: total,
           paymentMode: mode,
           settings: settings,

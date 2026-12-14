@@ -52,6 +52,17 @@ class Backend {
     newPassword: newPassword,
   );
 
+  // ─── ROLES ─────────────────────────────────────────────
+  static Future<List<Map<String, dynamic>>> getRoles(String companyId) =>
+      _i.getRoles(companyId);
+
+  static Future<Map<String, dynamic>?> getRoleByName(String companyId, String roleName) =>
+      _i.getRoleByName(companyId, roleName);
+
+  static Future<void> upsertRole(Map<String, dynamic> data) => _i.upsertRole(data);
+
+  static Future<void> deleteRole(String roleId) => _i.deleteRole(roleId);
+
   // ─── USERS ─────────────────────────────────────────────
   static Future<List<Map<String, dynamic>>> getUsersForCompany(String companyId) =>
       _i.getUsersForCompany(companyId);
@@ -126,6 +137,10 @@ class Backend {
 
   static Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId) =>
       _i.getCompanyHsns(companyId);
+
+  /// Adds or updates one HSN / GST code (matched on `id`).
+  static Future<void> saveCompanyHsn(Map<String, dynamic> data) =>
+      _i.saveCompanyHsn(data);
 
   // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
   static Future<Map<String, dynamic>?> getCompanySettings(String companyId) =>

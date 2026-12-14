@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cafe POS — HSN / GST Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#E65100;--soft:#FFF3E0;--bg:#F8F6F3;--surface:#fff;--line:#E0D5C8;--text:#1C1C1E;--muted:#6E6E73;--ok:#2E7D32;--ok-soft:#E8F5E9;--bad:#C62828;--bad-soft:#FFEBEE}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px Inter,sans-serif;background:var(--bg);color:var(--text)}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;letter-spacing:-.3px}
+h1{font-size:22px}h2{font-size:17px}h3{font-size:15px}
+.muted{color:var(--muted);font-size:12.5px}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;flex-wrap:wrap;padding:10px 20px;background:#3E2723}
+.tabs button{border:0;border-radius:999px;padding:8px 14px;font:600 13px Inter;background:transparent;color:#EFE6DF;cursor:pointer}
+.tabs button.on{background:var(--primary);color:#fff}
+.shell{display:grid;grid-template-columns:210px 1fr;min-height:calc(100vh - 52px)}
+aside{background:var(--surface);border-right:1px solid var(--line);padding:16px 10px}
+aside p{font:700 11px Inter;color:var(--muted);margin:6px 10px}
+aside div{padding:9px 12px;border-radius:10px;font-weight:500}
+aside div.on{background:var(--soft);color:var(--primary);font-weight:700}
+aside em{font:700 10px Inter;font-style:normal;background:var(--primary);color:#fff;border-radius:99px;padding:1px 6px;margin-left:4px}
+main{padding:24px;max-width:1100px;width:100%}
+.page{display:none}.page.on{display:block}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font:600 13px Inter;cursor:pointer;color:var(--text)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn:focus-visible,.tabs button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #FFAB00;outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+input,select{font:500 14px Inter;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);width:100%}
+.bar input{flex:1;min-width:200px;width:auto}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{text-align:left;font:700 11px Inter;color:var(--muted);padding:8px;border-bottom:1px solid var(--line)}
+td{padding:12px 8px;border-bottom:1px solid #F0E9E0;font-variant-numeric:tabular-nums}
+tr.row{cursor:pointer}tr.row:hover{background:var(--soft)}
+.chip{display:inline-block;border-radius:99px;padding:2px 9px;font:700 11px Inter;background:var(--ok-soft);color:var(--ok)}
+.chip.off{background:#EEE;color:var(--muted)}
+.empty{text-align:center;padding:36px 12px}
+dialog{border:0;border-radius:18px;padding:22px;width:min(440px,94vw);margin:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(30,20,15,.45)}
+label{display:block;font:600 12.5px Inter;margin:12px 0 5px}
+.slabs{display:flex;gap:6px;flex-wrap:wrap}
+.slabs button.on{background:var(--soft);border-color:var(--primary);color:var(--primary)}
+.split{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.split div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.split b{display:block;font-size:16px}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.err{color:var(--bad);font-size:12.5px;margin-top:6px;min-height:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bill{border:1px solid var(--line);border-radius:12px;padding:14px;background:#FFFDF9}
+.bill.before{border-color:#F3B9B9}.bill.after{border-color:#A9D5AB}
+.ln{display:flex;justify-content:space-between;padding:3px 0;font-variant-numeric:tabular-nums}
+.ln.total{border-top:1px dashed var(--line);margin-top:6px;padding-top:8px;font:700 18px 'Space Grotesk'}
+.tag{font:700 11px Inter;border-radius:99px;padding:3px 9px;display:inline-block;margin-bottom:8px}
+.before .tag{background:var(--bad-soft);color:var(--bad)}.after .tag{background:var(--ok-soft);color:var(--ok)}
+.itemform{max-width:440px}
+.hsnrow{display:flex;gap:8px}
+@media(max-width:760px){.shell{grid-template-columns:1fr}aside{display:none}.two{grid-template-columns:1fr}main{padding:16px}}
+</style>
+</head>
+<body>
+<nav class="tabs" aria-label="Preview screens">
+  <button class="on" data-p="list">1. HSN / GST screen</button>
+  <button data-p="item">2. Item Group form</button>
+  <button data-p="fix">3. Billing fixes (before / after)</button>
+</nav>
+
+<div class="shell">
+<aside>
+  <p>CATALOG</p>
+  <div>Categories &amp; Sections</div>
+  <div id="navHsn" class="on">HSN / GST <em>NEW</em></div>
+  <div id="navItem">Item Group</div>
+  <div>Item Variant</div>
+  <div>Stock &amp; Inventory</div>
+</aside>
+
+<main>
+<section class="page on" id="list">
+  <div class="head">
+    <div><h1>HSN / GST</h1><div class="muted">Tax codes that item groups and variants use.</div></div>
+    <button class="btn primary" onclick="openForm()">+ Add HSN code</button>
+  </div>
+  <div class="card">
+    <div class="bar">
+      <input id="q" placeholder="Search code or description" oninput="render()">
+      <button class="btn" onclick="toggleEmpty()" id="emptyBtn">Preview empty state</button>
+    </div>
+    <div id="table" class="scroll"></div>
+  </div>
+  <div class="muted">Click a row to edit. A code in use cannot be deleted, only switched off, so old bills keep their tax.</div>
+</section>
+
+<section class="page" id="item">
+  <div class="head"><div><h1>Edit item group</h1><div class="muted">Only the HSN row changes; the rest of the form stays as it is.</div></div></div>
+  <div class="card itemform">
+    <label for="iname">Item name</label><input id="iname" value="Filter Coffee">
+    <label for="irate">Base rate (₹)</label><input id="irate" value="30">
+    <label for="ihsn">Default HSN / GST</label>
+    <div class="hsnrow">
+      <select id="ihsn"></select>
+      <button class="btn" onclick="openForm(null,true)" style="white-space:nowrap">+ New HSN</button>
+    </div>
+    <div class="muted" style="margin-top:6px">Selling items inherit this unless they override it.</div>
+  </div>
+</section>
+
+<section class="page" id="fix">
+  <div class="head"><div><h1>Billing fixes</h1><div class="muted">Example: 1 Masala Dosa, menu price ₹105, GST 5%.</div></div></div>
+  <div class="card">
+    <h3>1. "Prices include GST" on a table bill</h3>
+    <div class="muted" style="margin:4px 0 12px">Setting is ON, so ₹105 already contains the tax.</div>
+    <div class="two">
+      <div class="bill before"><span class="tag">NOW — charged twice</span>
+        <div class="ln"><span>Subtotal</span><span>105.00</span></div><div class="ln"><span>CGST 2.5%</span><span>2.63</span></div><div class="ln"><span>SGST 2.5%</span><span>2.63</span></div><div class="ln total"><span>TOTAL</span><span>₹110.26</span></div></div>
+      <div class="bill after"><span class="tag">AFTER FIX</span>
+        <div class="ln"><span>Subtotal</span><span>105.00</span></div><div class="ln"><span>CGST 2.5% (incl.)</span><span>2.50</span></div><div class="ln"><span>SGST 2.5% (incl.)</span><span>2.50</span></div><div class="ln total"><span>TOTAL</span><span>₹105.00</span></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>2. Open table amount for Composition / No GST</h3>
+    <div class="muted" style="margin:4px 0 12px">Menu price ₹105, GST type is Composition.</div>
+    <div class="two">
+      <div class="bill before"><span class="tag">NOW — before settling</span><div class="ln total"><span>Table amount</span><span>₹110.25</span></div></div>
+      <div class="bill after"><span class="tag">AFTER FIX</span><div class="ln total"><span>Table amount</span><span>₹105.00</span></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>3. IGST</h3>
+    <p style="margin-top:6px">No billing change. Dine-in and counter sales are taxed where the food is served, so CGST + SGST applies. The new HSN screen still shows the IGST rate for reference.</p>
+  </div>
+</section>
+</main>
+</div>
+
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt">Add HSN code</h2>
+  <label for="code">HSN / SAC code *</label><input id="code" inputmode="numeric" maxlength="8" placeholder="996331">
+  <label for="desc">Description</label><input id="desc" placeholder="Restaurant food service">
+  <label>GST rate *</label>
+  <div class="slabs" id="slabs"></div>
+  <input id="custom" inputmode="decimal" placeholder="Other rate %" style="margin-top:8px" oninput="setRate(this.value,true)">
+  <div class="split"><div><span class="muted">CGST</span><b id="c">–</b></div><div><span class="muted">SGST</span><b id="s">–</b></div><div><span class="muted">IGST</span><b id="i">–</b></div></div>
+  <label><input type="checkbox" id="active" style="width:auto" checked> Active (shown in item dropdowns)</label>
+  <div class="err" id="err" role="alert"></div>
+  <div class="actions"><button class="btn" onclick="dlg.close()">Cancel</button><button class="btn primary" onclick="save()">Save</button></div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+let rows=[
+ {code:'996331',desc:'Restaurant food service',rate:5,used:14,on:true},
+ {code:'996332',desc:'Cafe hot beverages & bakery',rate:5,used:8,on:true},
+ {code:'210690',desc:'Specialty cold beverages',rate:18,used:3,on:true},
+ {code:'220210',desc:'Packaged drinks',rate:18,used:0,on:false}];
+let editing=null,rate=null,fromItem=false,empty=false;
+const pct=v=>+v.toFixed(2)+'%';
+const esc=t=>t.replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+function render(){
+  const q=$('q').value.toLowerCase();
+  const list=empty?[]:rows.filter(r=>(r.code+r.desc).toLowerCase().includes(q));
+  $('table').innerHTML=list.length?`<table><thead><tr><th>CODE</th><th>DESCRIPTION</th><th>GST</th><th>CGST + SGST</th><th>ITEMS</th><th>STATUS</th></tr></thead><tbody>${
+    list.map(r=>`<tr class="row" tabindex="0" onclick="openForm(${rows.indexOf(r)})" onkeydown="if(event.key==='Enter')openForm(${rows.indexOf(r)})"><td><b>${r.code}</b></td><td>${esc(r.desc)}</td><td><b>${pct(r.rate)}</b></td><td>${pct(r.rate/2)} + ${pct(r.rate/2)}</td><td>${r.used}</td><td><span class="chip ${r.on?'':'off'}">${r.on?'Active':'Off'}</span></td></tr>`).join('')
+  }</tbody></table>`
+  :`<div class="empty"><h3>No HSN codes ${q&&!empty?'match your search':'yet'}</h3><p class="muted" style="margin:6px 0 14px">Items are billed without GST until you add one.</p>${q&&!empty?'':'<button class="btn primary" onclick="addStarter()">Add common cafe codes</button> <button class="btn" onclick="openForm()">Add manually</button>'}</div>`;
+  const keep=$('ihsn').value;
+  $('ihsn').innerHTML='<option value="">No HSN / tax</option>'+rows.filter(r=>r.on).map(r=>`<option value="${r.code}">${r.code} · ${pct(r.rate)} GST</option>`).join('');
+  $('ihsn').value=keep;
+}
+function toggleEmpty(){empty=!empty;$('emptyBtn').textContent=empty?'Show sample list':'Preview empty state';render()}
+function addStarter(){empty=false;$('emptyBtn').textContent='Preview empty state';render()}
+function setRate(v,typed){
+  const n=parseFloat(v);rate=isNaN(n)?null:n;
+  if(!typed)$('custom').value='';
+  document.querySelectorAll('#slabs button').forEach(b=>b.classList.toggle('on',!typed&&+b.dataset.r===rate));
+  $('c').textContent=$('s').textContent=rate===null?'–':pct(rate/2);
+  $('i').textContent=rate===null?'–':pct(rate);
+}
+$('slabs').innerHTML=[0,5,18,40].map(r=>`<button type="button" class="btn" data-r="${r}" onclick="setRate(${r})">${r}%</button>`).join('');
+function openForm(index,item){
+  editing=index??null;fromItem=!!item;
+  const r=editing===null?{code:'',desc:'',rate:'',on:true}:rows[editing];
+  $('dt').textContent=editing===null?'Add HSN code':'Edit HSN code';
+  $('code').value=r.code;$('desc').value=r.desc;$('active').checked=r.on;$('err').textContent='';
+  setRate(r.rate);$('dlg').showModal();
+}
+function save(){
+  const code=$('code').value.trim();
+  if(!/^\d{4,8}$/.test(code))return $('err').textContent='Enter 4 to 8 digits.';
+  if(rows.some((r,i)=>r.code===code&&i!==editing))return $('err').textContent='This code already exists.';
+  if(rate===null||rate<0||rate>100)return $('err').textContent='Choose a GST rate between 0 and 100.';
+  const data={code,desc:$('desc').value.trim(),rate,on:$('active').checked,used:editing===null?0:rows[editing].used};
+  if(editing===null)rows=[...rows,data];else rows=rows.map((r,i)=>i===editing?data:r);
+  empty=false;render();
+  if(fromItem)$('ihsn').value=code;
+  $('dlg').close();
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));
+  $('navHsn').classList.toggle('on',b.dataset.p==='list');
+  $('navItem').classList.toggle('on',b.dataset.p==='item');
+});
+render();
+</script>
+</body>
+</html>
