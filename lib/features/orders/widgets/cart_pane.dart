@@ -341,12 +341,33 @@ class CartPane extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(ci.itemName, style: s.text(14, weight: FontWeight.w600)),
+                    if (ci.isBuffet)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: s.brandSoft,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'BUFFET',
+                          style: s.text(
+                            10,
+                            weight: FontWeight.w800,
+                            color: TablesStyle.brand,
+                          ),
+                        ),
+                      ),
                     if (outOfTimeItemIds.contains(ci.item.id))
                       const OutOfTimeBadge(compact: true),
                   ],
                 ),
                 Text(
-                  '${rupees(ci.rate)} each',
+                  ci.isBuffet
+                      ? '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}'
+                      : '${rupees(ci.rate)} each',
                   style: s.text(12, color: s.mute),
                 ),
               ],

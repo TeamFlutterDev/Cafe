@@ -19,6 +19,7 @@ import '../../../core/widgets/saved_dialog.dart';
 import '../../../core/widgets/shell_notifications.dart';
 import '../../../core/widgets/window_class.dart';
 import '../../../models/access.dart';
+import '../../../models/buffet_session.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/master_lists.dart';
@@ -31,6 +32,7 @@ import '../../printing/print_coordinator.dart';
 import '../../printing/printing_providers.dart';
 import '../../printing/receipt_layouts.dart';
 import '../models/pos_terminal_state.dart';
+import '../widgets/buffet_option_widgets.dart';
 import '../widgets/menu_timing_chip.dart';
 import '../widgets/pos_order_drawer.dart';
 import '../widgets/pos_top_bar.dart';
@@ -451,6 +453,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     final heldOrders = ref.watch(heldOrdersProvider);
     final tokenNumber = ref.watch(quickOrderTokenProvider);
     final timing = watchMenuTiming(ref, user.companyId);
+    final buffetEnabled = company?.hasBuffetMaster ?? false;
+    final buffetSessions = buffetEnabled
+        ? (ref.watch(buffetSessionsProvider(user.companyId)).value ??
+              const <BuffetSession>[])
+        : const <BuffetSession>[];
 
     final resolvedTable =
         _selectedTable ?? (tables.isNotEmpty ? tables.first : null);
@@ -596,6 +603,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   totalDietCount: totalDietCount,
                   visibleEntries: visibleEntries,
                   timing: timing,
+                  settings: settings,
+                  buffetEnabled: buffetEnabled,
+                  buffetSessions: buffetSessions,
                   cart: cart,
                   totals: totals,
                   heldOrders: heldOrders,
@@ -650,6 +660,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required int totalDietCount,
     required List<PosSellableEntry> visibleEntries,
     required MenuTimingView timing,
+    required CompanySettings settings,
+    required bool buffetEnabled,
+    required List<BuffetSession> buffetSessions,
     required List<CartItem> cart,
     required PosTotals totals,
     required List<HeldPosOrder> heldOrders,
@@ -758,6 +771,40 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   onToggleMic: _isListening ? _stopListening : _startListening,
                   onSelectDiet: (d) => setState(() => _dietFilter = d),
                 ),
+                if (buffetEnabled)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompactMobile ? 8 : 14,
+                      6,
+                      isCompactMobile ? 8 : 14,
+                      2,
+                    ),
+                    child: BuffetOptionBanner(
+                      sessions: buffetSessions,
+                      now: timing.now,
+                      cart: cart,
+                      compact: isCompactMobile,
+                      onTap: () async {
+                        final res = await showBuffetGuestPicker(
+                          context,
+                          sessions: buffetSessions,
+                          now: timing.now,
+                          settings: settings,
+                          currentCart: cart,
+                          initialGuests: _pax,
+                        );
+                        if (res == null || !mounted) return;
+                        ref
+                            .read(cartProvider(null).notifier)
+                            .setBuffetSession(res.session, res.guests);
+                        setState(() {
+                          _pax = res.guests;
+                          if (_cartPanelCollapsed) _cartPanelCollapsed = false;
+                        });
+                        _collapseLeftNav();
+                      },
+                    ),
+                  ),
                 if (!isCompactMobile || _searchQuery.trim().isNotEmpty)
                   _buildGridMetaBar(isDark, timing, visibleEntries.length),
                 Expanded(
@@ -1635,18 +1682,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
           billType: billType,
           billItems: [
             for (final ci in cart)
-              {
-                'item_id': ci.item.id,
-                'variant_id': ci.variant?.id,
-                'qty': ci.qty,
-                'rate': ci.rate,
-                'item_name': ci.itemName,
-                'hsn_code': ci.variant?.hsnCode ?? ci.item.hsnCode,
-                'gst_rate': ci.variant?.gstRate ?? ci.item.gstRate,
-                'is_taxable': ci.item.isTaxable,
-                'discount_item': 0,
-                'notes': ci.notes ?? (_orderNote.trim().isEmpty ? null : _orderNote.trim()),
-              },
+              ci.toBillItemJson(
+                fallbackNotes: _orderNote.trim().isEmpty
+                    ? null
+                    : _orderNote.trim(),
+              ),
           ],
         ),
         timeout: const Duration(seconds: 20),

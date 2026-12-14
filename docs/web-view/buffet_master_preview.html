@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Buffet Master &amp; Item Add Calculation Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --surface-soft: #F2EEE8;
+      --surface-card: #FFFDF9;
+      --surface-tint: #FFF8F0;
+      --surface-elevated: #FFF3E0;
+      --border: #E5DDD2;
+      --border-strong: #D4C8B8;
+
+      --ink: #1C1C1E;
+      --ink-muted: #6E6E73;
+      --ink-subtle: #9A9893;
+
+      --brand: #E65100;
+      --brand-2: #FF8F00;
+      --brand-hover: #C84500;
+      --brand-soft: #FFF1E6;
+      --brand-ink: #9A3412;
+
+      --morning: #D97706;
+      --afternoon: #0D9488;
+      --evening: #DB2777;
+      --night: #4338CA;
+
+      --success: #16A34A;
+      --success-bg: #DCFCE7;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+
+      --veg: #1B873F;
+      --nonveg: #C62828;
+
+      --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.04);
+      --shadow-sm: 0 4px 12px -2px rgba(28, 25, 23, 0.07);
+      --shadow-md: 0 10px 26px -6px rgba(28, 25, 23, 0.12);
+      --shadow-lg: 0 22px 48px -12px rgba(28, 25, 23, 0.22);
+
+      --r-s: 8px;
+      --r-m: 14px;
+      --r-l: 18px;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --surface-soft: #222233;
+      --surface-card: #222233;
+      --surface-tint: #28211A;
+      --surface-elevated: #2A2A3E;
+      --border: #2F2F48;
+      --border-strong: #414162;
+
+      --ink: #F5F5F5;
+      --ink-muted: #B0B0C0;
+      --ink-subtle: #787890;
+
+      --brand: #FF8F00;
+      --brand-2: #FF6E40;
+      --brand-hover: #FFA726;
+      --brand-soft: rgba(255, 143, 0, 0.15);
+      --brand-ink: #FFCC80;
+
+      --morning: #FBBF24;
+      --afternoon: #2DD4BF;
+      --evening: #F472B6;
+      --night: #818CF8;
+
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.16);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.14);
+
+      --veg: #4ADE80;
+      --nonveg: #F87171;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
+      --shadow-md: 0 14px 30px -6px rgba(0, 0, 0, 0.55);
+      --shadow-lg: 0 26px 52px -12px rgba(0, 0, 0, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    button, input, select { font-family: inherit; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .heading-font { font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    /* ── Top Preview Review Toolbar ── */
+    .preview-bar {
+      min-height: 48px;
+      background: #121110;
+      color: #F5F5F4;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #292524;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+      z-index: 50;
+    }
+    .preview-bar::-webkit-scrollbar { display: none; }
+    .pv-left { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+    .pv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+    .pv-tag {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 2px 7px; border-radius: 999px; background: rgba(255, 143, 0, 0.2); color: #FBBF24;
+    }
+    .pv-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .pv-group {
+      display: inline-flex;
+      align-items: center;
+      background: #1E1C1A;
+      border: 1px solid #302C28;
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .pv-label { font-size: 10.5px; color: #A8A29E; font-weight: 600; padding: 0 6px; white-space: nowrap; }
+    .pv-btn {
+      border: none; background: transparent; color: #A8A29E;
+      font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.active { background: #E65100; color: #FFF; }
+    .pv-btn.on { background: #16A34A; color: #FFF; }
+    .pv-btn.off { background: #DC2626; color: #FFF; }
+
+    /* ── Stage Container ── */
+    .stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      padding: 14px;
+      overflow: hidden;
+    }
+    .stage.mobile-mode {
+      background: radial-gradient(circle at top, rgba(230, 81, 0, 0.08), transparent 60%), var(--bg);
+      padding: 16px;
+      align-items: center;
+    }
+
+    .app-frame {
+      width: 100%;
+      max-width: 1420px;
+      height: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      transition: width 0.25s var(--ease), max-width 0.25s var(--ease);
+    }
+    .stage.mobile-mode .app-frame {
+      width: 400px;
+      max-width: 100%;
+      height: min(810px, 100%);
+      border-radius: 34px;
+      border: 8px solid #1C1917;
+    }
+
+    /* ── App Top Header ── */
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand-cluster { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #FF8F00, #E65100);
+      color: #FFF; display: grid; place-items: center; font-weight: 800; font-size: 16px;
+      box-shadow: 0 3px 10px rgba(230, 81, 0, 0.28); flex-shrink: 0;
+    }
+    .brand-meta h1 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+    .brand-meta p { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+
+    .screen-tabs {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .screen-tab {
+      border: none; background: transparent; color: var(--ink-muted);
+      font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 9px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+      transition: all 0.15s var(--ease);
+    }
+    .screen-tab:hover { color: var(--ink); }
+    .screen-tab.active {
+      background: var(--surface); color: var(--brand);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .mobile-mode .app-header { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+    .mobile-mode .screen-tabs { width: 100%; }
+    .mobile-mode .screen-tab { flex: 1; justify-content: center; padding: 6px 8px; font-size: 11.5px; }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-soft); color: var(--ink);
+      white-space: nowrap;
+    }
+    .status-pill.buffet-on { background: var(--success-bg); border-color: rgba(22, 163, 74, 0.28); color: var(--success); }
+    .status-pill.buffet-off { background: var(--danger-bg); border-color: rgba(220, 38, 38, 0.25); color: var(--danger); }
+    .mobile-mode .header-right { display: none; }
+
+    /* ── Views ── */
+    .view-pane {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      display: none;
+    }
+    .view-pane.active { display: flex; }
+
+    /* ════════════════════════════════════════════════════════
+       VIEW 1: COMPANY SETTINGS + BUFFET MASTER
+    ════════════════════════════════════════════════════════ */
+    .master-layout {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 24px 36px;
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .mobile-mode .master-layout {
+      grid-template-columns: 1fr;
+      padding: 14px;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-l);
+      box-shadow: var(--shadow-sm);
+      padding: 18px;
+    }
+    .card-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; }
+    .card-sub { font-size: 12.5px; color: var(--ink-muted); margin-top: 3px; line-height: 1.45; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.off { background: var(--surface-soft); color: var(--ink-muted); }
+
+    .switch-tile {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 12px; border-radius: 12px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .switch-tile + .switch-tile { margin-top: 8px; }
+    .switch-tile.highlighted {
+      background: var(--surface-tint);
+      border-color: rgba(230, 81, 0, 0.35);
+    }
+    .switch-tile .st-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .switch-tile .st-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+
+    .sw {
+      width: 42px; height: 24px; border-radius: 999px; background: var(--border-strong);
+      border: none; position: relative; cursor: pointer; flex-shrink: 0; transition: background 0.15s ease;
+    }
+    .sw::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+      border-radius: 50%; background: #FFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transition: transform 0.16s var(--ease);
+    }
+    .sw[aria-checked="true"] { background: var(--success); }
+    .sw[aria-checked="true"]::after { transform: translateX(18px); }
+
+    .info-callout {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-tint);
+      border: 1px dashed rgba(230, 81, 0, 0.35);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+    }
+    .info-callout strong { color: var(--ink); }
+
+    /* Buffet Master List */
+    .buffet-master-card.disabled-state .session-grid {
+      opacity: 0.52;
+      pointer-events: none;
+    }
+    .disabled-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 12px 14px; border-radius: 12px; margin-bottom: 14px;
+      background: var(--danger-bg); border: 1px solid rgba(220, 38, 38, 0.25);
+      color: var(--danger); font-size: 12.5px; font-weight: 600;
+    }
+
+    .session-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+    .mobile-mode .session-grid { grid-template-columns: 1fr; }
+
+    .session-card {
+      background: var(--surface-card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      transition: transform 0.14s var(--ease), border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .session-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+    .session-card.live-now {
+      border-color: var(--brand);
+      background: var(--surface-tint);
+      box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+    .session-card.inactive { opacity: 0.55; }
+
+    .sc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .sc-name-row { display: flex; align-items: center; gap: 8px; }
+    .sc-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .sc-name { font-size: 14.5px; font-weight: 800; }
+    .sc-time { font-size: 12px; color: var(--ink-muted); margin-top: 3px; font-weight: 600; }
+
+    .sc-rate-box {
+      display: flex; align-items: baseline; justify-content: space-between;
+      padding: 10px 12px; border-radius: 11px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .sc-rate-label { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .sc-rate-val { font-size: 20px; font-weight: 800; color: var(--brand); }
+    .sc-rate-val small { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+
+    .days-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .day-pill {
+      width: 24px; height: 24px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
+      display: grid; place-items: center;
+      background: var(--surface-soft); color: var(--ink-subtle); border: 1px solid var(--border);
+    }
+    .day-pill.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+    .sc-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px dashed var(--border); }
+
+    .btn {
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      border-radius: 11px; padding: 8px 13px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.14s var(--ease); white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+    .btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 9px; }
+    .btn.danger { color: var(--danger); border-color: rgba(220, 38, 38, 0.3); }
+    .btn.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; transform: none; box-shadow: none; }
+
+    /* Inline Form Panel */
+    .editor-panel {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border-strong);
+    }
+    .editor-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr 1fr 1fr 0.8fr;
+      gap: 10px;
+      align-items: end;
+    }
+    .mobile-mode .editor-grid { grid-template-columns: 1fr 1fr; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .input {
+      width: 100%; height: 38px; padding: 0 11px; border-radius: 10px;
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      font-size: 13px; font-weight: 600;
+    }
+    .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+
+    .day-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--border-strong);
+      background: var(--surface); color: var(--ink-muted); font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .day-btn.on { background: var(--brand); border-color: var(--brand); color: #FFF; }
+
+    /* ════════════════════════════════════════════════════════
+       VIEW 2: ITEM ADD / ORDER COMPOSER SCREEN
+    ════════════════════════════════════════════════════════ */
+    .pos-layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 410px;
+      overflow: hidden;
+    }
+    .mobile-mode .pos-layout {
+      grid-template-columns: 1fr;
+      position: relative;
+    }
+
+    .pos-left {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .mobile-mode .pos-left { border-right: none; }
+
+    .pos-subbar {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .search-box {
+      flex: 1;
+      min-width: 180px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box input {
+      width: 100%; height: 36px; padding: 0 12px 0 34px;
+      border-radius: 10px; border: 1.5px solid var(--border);
+      background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 500;
+    }
+    .search-box input:focus { outline: none; border-color: var(--brand); background: var(--surface); }
+    .search-ico { position: absolute; left: 11px; font-size: 13px; opacity: 0.6; pointer-events: none; }
+
+    .cat-strip {
+      padding: 10px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .cat-strip::-webkit-scrollbar { display: none; }
+
+    .cat-chip {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s var(--ease);
+    }
+    .cat-chip:hover { border-color: var(--border-strong); }
+    .cat-chip.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+    .cat-chip.buffet-chip {
+      border-color: rgba(230, 81, 0, 0.45);
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+    }
+    .cat-chip.buffet-chip.active {
+      background: linear-gradient(135deg, #FF8F00, #E65100);
+      border-color: var(--brand);
+      color: #FFF;
+      box-shadow: 0 4px 12px rgba(230, 81, 0, 0.25);
+    }
+
+    .menu-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 16px 90px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Prominent Buffet Banner in Item Add Screen */
+    .buffet-hero-card {
+      background: linear-gradient(135deg, rgba(255, 143, 0, 0.13), rgba(230, 81, 0, 0.08));
+      border: 1.5px solid rgba(230, 81, 0, 0.38);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      cursor: pointer;
+      transition: transform 0.14s var(--ease), box-shadow 0.14s ease;
+    }
+    .buffet-hero-card:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--brand);
+    }
+    .bh-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .bh-icon {
+      width: 46px; height: 46px; border-radius: 13px;
+      background: linear-gradient(135deg, #FF8F00, #E65100);
+      color: #FFF; display: grid; place-items: center; font-size: 22px; flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(230, 81, 0, 0.26);
+    }
+    .bh-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bh-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
+    .bh-right { display: flex; align-items: center; gap: 10px; }
+    .bh-price { text-align: right; }
+    .bh-price strong { display: block; font-size: 18px; font-weight: 800; color: var(--brand); }
+    .bh-price span { font-size: 11px; color: var(--ink-muted); font-weight: 600; }
+
+    /* Buffet Guest Selector Drawer/Panel (Inline when user clicks Buffet) */
+    .buffet-picker-panel {
+      background: var(--surface);
+      border: 2px solid var(--brand);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: popIn 0.18s var(--ease);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-6px) scale(0.99); }
+      to { opacity: 1; transform: none; }
+    }
+    .bp-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .bp-head h3 { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+    .bp-sessions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+    }
+    .bp-sess-btn {
+      text-align: left; padding: 10px 12px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink);
+      cursor: pointer; transition: all 0.14s var(--ease); display: flex; flex-direction: column; gap: 4px;
+    }
+    .bp-sess-btn:hover { border-color: var(--brand); }
+    .bp-sess-btn.selected {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px rgba(230, 81, 0, 0.14);
+    }
+    .bp-sess-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; }
+    .bp-sess-time { font-size: 11px; color: var(--ink-muted); }
+    .bp-sess-rate { font-size: 14px; font-weight: 800; color: var(--brand); margin-top: 2px; }
+
+    .guest-calc-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+    .mobile-mode .guest-calc-box { grid-template-columns: 1fr; }
+
+    .guest-controls { display: flex; flex-direction: column; gap: 8px; }
+    .guest-stepper-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .big-stepper {
+      display: inline-flex; align-items: center;
+      background: var(--surface); border: 1.5px solid var(--border-strong);
+      border-radius: 12px; padding: 3px; gap: 4px;
+    }
+    .big-stepper button {
+      width: 36px; height: 36px; border: none; border-radius: 9px;
+      background: var(--surface-soft); color: var(--ink); font-size: 18px; font-weight: 800;
+      cursor: pointer; display: grid; place-items: center;
+    }
+    .big-stepper button:hover { background: var(--brand); color: #FFF; }
+    .big-stepper input {
+      width: 54px; text-align: center; border: none; background: transparent;
+      color: var(--ink); font-size: 18px; font-weight: 800; outline: none;
+    }
+    .quick-pax { display: flex; gap: 5px; flex-wrap: wrap; }
+    .pax-pill {
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pax-pill:hover { border-color: var(--brand); }
+    .pax-pill.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+    .calc-preview-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 215px;
+      text-align: right;
+    }
+    .mobile-mode .calc-preview-box { text-align: left; }
+    .cp-formula { font-size: 11.5px; color: var(--ink-muted); font-weight: 600; }
+    .cp-total { font-size: 22px; font-weight: 800; color: var(--brand); margin-top: 2px; }
+    .cp-tax { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+    /* Regular Menu Grid */
+    .section-label {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--ink-muted); display: flex; align-items: center; justify-content: space-between;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 10px;
+    }
+    .mobile-mode .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .item-tile {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.12s var(--ease), border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .item-tile:hover { transform: translateY(-2px); border-color: var(--brand); box-shadow: var(--shadow-sm); }
+    .item-tile.in-cart { border-color: var(--brand); background: var(--surface-tint); }
+    .it-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .diet-mark {
+      width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--veg);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .diet-mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--veg); }
+    .diet-mark.nonveg { border-color: var(--nonveg); }
+    .diet-mark.nonveg::after { background: var(--nonveg); }
+    .it-qty-badge {
+      min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+      background: var(--brand); color: #FFF; font-size: 11px; font-weight: 800;
+      display: grid; place-items: center;
+    }
+    .it-name { font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+    .it-cat { font-size: 11px; color: var(--ink-muted); }
+    .it-price { margin-top: auto; font-size: 14px; font-weight: 800; color: var(--brand); padding-top: 4px; }
+
+    /* ── Right Cart / Calculation Drawer ── */
+    .pos-cart {
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .mobile-mode .pos-cart {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      transform: translateY(100%);
+      transition: transform 0.25s var(--ease);
+    }
+    .mobile-mode .pos-cart.open { transform: translateY(0); }
+
+    .cart-head {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .ch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ch-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .order-type-seg {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: var(--surface-soft); padding: 3px; border-radius: 10px;
+    }
+    .order-type-seg button {
+      border: none; background: transparent; color: var(--ink-muted);
+      padding: 6px; border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .order-type-seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); }
+
+    .cart-items {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cart-empty {
+      margin: auto; text-align: center; padding: 28px 18px; color: var(--ink-muted); font-size: 13px;
+    }
+
+    .cart-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: var(--shadow-xs);
+    }
+    .cart-row.is-buffet {
+      background: var(--surface-tint);
+      border: 1.5px solid rgba(230, 81, 0, 0.38);
+    }
+    .cr-main { display: flex; align-items: center; gap: 8px; }
+    .cr-info { flex: 1; min-width: 0; }
+    .cr-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .cr-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+
+    .qty-box {
+      display: inline-flex; align-items: center; background: var(--surface-soft);
+      border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0;
+    }
+    .qty-box button {
+      width: 24px; height: 24px; border: none; background: transparent; color: var(--ink);
+      font-size: 14px; font-weight: 800; border-radius: 6px; cursor: pointer;
+    }
+    .qty-box button:hover { background: var(--brand-soft); color: var(--brand); }
+    .qty-box span { min-width: 24px; text-align: center; font-size: 12px; font-weight: 800; }
+
+    .cr-amt { font-size: 13.5px; font-weight: 800; min-width: 64px; text-align: right; }
+    .cr-del {
+      width: 22px; height: 22px; border: none; background: transparent; color: var(--ink-subtle);
+      border-radius: 6px; cursor: pointer; font-size: 12px; display: grid; place-items: center;
+    }
+    .cr-del:hover { background: var(--danger-bg); color: var(--danger); }
+
+    .buffet-guest-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-top: 6px; border-top: 1px dashed rgba(230, 81, 0, 0.25);
+      font-size: 11.5px; color: var(--brand-ink); font-weight: 700;
+    }
+
+    /* Cart Footer Calculation */
+    .cart-foot {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 12px 15px 16px;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .tax-toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      font-size: 11.5px;
+    }
+    .mini-chip {
+      border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--ink);
+      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .mini-chip.active { background: var(--brand); border-color: var(--brand); color: #FFF; }
+
+    .totals-box { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .t-line { display: flex; justify-content: space-between; align-items: center; color: var(--ink-muted); }
+    .t-line.buffet-hi { color: var(--brand-ink); font-weight: 700; }
+    .t-line.disc { color: var(--success); font-weight: 700; }
+    .t-line.grand {
+      margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--border-strong);
+      color: var(--ink); font-size: 15px; font-weight: 800;
+    }
+    .t-line.grand .val { color: var(--brand); font-size: 20px; }
+
+    .per-head-note {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; border-radius: 9px;
+      background: var(--success-bg); color: var(--success);
+      font-size: 11.5px; font-weight: 700;
+    }
+
+    .cta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.2fr;
+      gap: 7px;
+    }
+    .pay-btn {
+      height: 42px; border: none; border-radius: 11px; color: #FFF;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: filter 0.12s ease, transform 0.12s ease;
+    }
+    .pay-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .pay-btn.kot { background: var(--ink); color: var(--surface); }
+    .pay-btn.bill { background: var(--info); }
+    .pay-btn.cash { background: #16A34A; }
+
+    /* Mobile Bottom Cart Bar */
+    .mobile-cart-bar {
+      display: none;
+      position: absolute;
+      left: 12px; right: 12px; bottom: 12px;
+      background: var(--surface);
+      border: 1.5px solid var(--brand);
+      border-radius: 15px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-lg);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+    .mobile-mode .mobile-cart-bar { display: flex; }
+
+    /* Modal Thermal Bill Preview */
+    .modal-backdrop {
+      position: absolute; inset: 0; background: rgba(15, 15, 20, 0.55);
+      display: grid; place-items: center; padding: 18px; z-index: 60;
+    }
+    .modal-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      max-width: 390px; width: 100%; padding: 18px; box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column; gap: 14px; max-height: 90%; overflow: auto;
+    }
+    .paper {
+      background: #FFF; color: #111; border: 1px solid #E5E7EB; border-radius: 10px;
+      padding: 16px 14px; font: 500 12px/1.45 'JetBrains Mono', monospace;
+      box-shadow: var(--shadow-sm);
+    }
+    .paper .c { text-align: center; }
+    .paper .b { font-weight: 800; }
+    .paper .hr { border-top: 1px dashed #9CA3AF; margin: 8px 0; }
+    .paper .row { display: flex; justify-content: space-between; gap: 8px; }
+
+    .toast {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1C1917; color: #FFF; padding: 9px 15px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); z-index: 70;
+      animation: popIn 0.18s var(--ease);
+    }
+  </style>
+</head>
+<body>
+  <!-- ── Top Preview Controls ── -->
+  <div class="preview-bar">
+    <div class="pv-left">
+      <span class="pv-dot"></span>
+      <span>RasaBhojan UI Preview</span>
+      <span class="pv-tag">Buffet Master</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-group">
+        <span class="pv-label">Company Buffet Master</span>
+        <button id="pvBuffetOn" class="pv-btn on" type="button">Enabled (ON)</button>
+        <button id="pvBuffetOff" class="pv-btn" type="button">Disabled (OFF)</button>
+      </div>
+      <div class="pv-group">
+        <span class="pv-label">Sim Clock</span>
+        <button class="pv-btn" data-time="09:00" type="button">09:00 AM</button>
+        <button class="pv-btn active" data-time="13:15" type="button">01:15 PM</button>
+        <button class="pv-btn" data-time="17:00" type="button">05:00 PM</button>
+        <button class="pv-btn" data-time="20:30" type="button">08:30 PM</button>
+      </div>
+      <div class="pv-group">
+        <span class="pv-label">Viewport</span>
+        <button id="vpDesktop" class="pv-btn active" type="button">Desktop</button>
+        <button id="vpMobile" class="pv-btn" type="button">Mobile</button>
+      </div>
+      <div class="pv-group">
+        <button id="themeLight" class="pv-btn active" type="button">Light</button>
+        <button id="themeDark" class="pv-btn" type="button">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── App Stage ── -->
+  <div id="stage" class="stage">
+    <div class="app-frame">
+      <!-- App Header -->
+      <header class="app-header">
+        <div class="brand-cluster">
+          <div class="brand-logo heading-font">R</div>
+          <div class="brand-meta">
+            <h1 class="heading-font">RasaBhojan Cafe &amp; Kitchen</h1>
+            <p>
+              <span id="clockBadge" class="mono">01:15 PM</span>
+              <span>•</span>
+              <span id="liveSessionText">Afternoon Lunch Buffet Active</span>
+            </p>
+          </div>
+        </div>
+
+        <nav class="screen-tabs" aria-label="Preview Screens">
+          <button id="tabMaster" class="screen-tab" type="button">
+            <span>⚙️</span><span>1. Company &amp; Buffet Master</span>
+          </button>
+          <button id="tabOrder" class="screen-tab active" type="button">
+            <span>🍽️</span><span>2. Item Add &amp; Buffet Calculation</span>
+          </button>
+        </nav>
+
+        <div class="header-right">
+          <span id="headerCompanyStatus" class="status-pill buffet-on">● Buffet Master Enabled</span>
+        </div>
+      </header>
+
+      <!-- ════════════════════════════════════════════════════════
+           VIEW 1: COMPANY SETTINGS + BUFFET MASTER
+      ════════════════════════════════════════════════════════ -->
+      <section id="viewMaster" class="view-pane">
+        <div class="master-layout">
+          <!-- Left Column: Company Master Operational Switch -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title heading-font">Company Master</h2>
+                  <p class="card-sub">Operational settings for RasaBhojan Cafe &amp; Kitchen</p>
+                </div>
+                <span class="badge brand">Company Flag</span>
+              </div>
+
+              <div class="switch-tile">
+                <div>
+                  <div class="st-title">Table management</div>
+                  <div class="st-sub">Floor plan &amp; table sessions</div>
+                </div>
+                <button class="sw" type="button" aria-checked="true" disabled title="Existing setting"></button>
+              </div>
+
+              <div class="switch-tile">
+                <div>
+                  <div class="st-title">Item variants</div>
+                  <div class="st-sub">Sizes or portions per item</div>
+                </div>
+                <button class="sw" type="button" aria-checked="true" disabled title="Existing setting"></button>
+              </div>
+
+              <div class="switch-tile highlighted" id="companyBuffetTile">
+                <div>
+                  <div class="st-title">
+                    <span>Enable Buffet Master</span>
+                    <span id="companyBuffetBadge" class="badge ok">ON</span>
+                  </div>
+                  <div class="st-sub">Collect session-wise per-person amount in Item Add screen</div>
+                </div>
+                <button id="companyBuffetSwitch" class="sw" type="button" role="switch" aria-checked="true"></button>
+              </div>
+
+              <div class="info-callout">
+                <strong>How this works:</strong><br />
+                • When <strong>Enable Buffet Master</strong> is <strong>ON</strong>, the Item Add / Order screen displays the <strong>Buffet</strong> option so staff can select a session and add guests.<br />
+                • When <strong>OFF</strong>, the Buffet option is completely hidden and the POS works as standard à la carte only.
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Buffet Master (Session-wise per-person amount) -->
+          <div id="buffetMasterCard" class="card buffet-master-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title heading-font">Buffet Master — Session-Wise Per Person Rate</h2>
+                <p class="card-sub">Configure session time windows and flat per-person amount collected per guest.</p>
+              </div>
+              <button id="btnAddSession" class="btn primary" type="button">+ Add Session</button>
+            </div>
+
+            <div id="masterDisabledBanner" class="disabled-banner" hidden>
+              <span>⚠️ Buffet Master is currently disabled in Company Master. Enable it to activate Buffet in the Item Add screen.</span>
+              <button id="btnQuickEnable" class="btn sm primary" type="button">Enable Now</button>
+            </div>
+
+            <div id="sessionGrid" class="session-grid"></div>
+
+            <!-- Add / Edit Buffet Session Form -->
+            <div id="sessionEditor" class="editor-panel" hidden>
+              <div class="card-head" style="margin-bottom: 10px;">
+                <div>
+                  <h3 id="editorTitle" class="card-title" style="font-size: 14px;">Edit Buffet Session</h3>
+                  <p class="card-sub" style="margin-top: 2px;">Set session timing and amount collected per guest</p>
+                </div>
+                <button id="btnCloseEditor" class="btn sm" type="button">✕ Close</button>
+              </div>
+
+              <div class="editor-grid">
+                <div class="field">
+                  <label>Session Name</label>
+                  <input id="edName" class="input" type="text" placeholder="e.g. Afternoon Lunch Buffet" />
+                </div>
+                <div class="field">
+                  <label>Amount / Person (₹)</label>
+                  <input id="edRate" class="input mono" type="number" min="1" step="1" placeholder="449" />
+                </div>
+                <div class="field">
+                  <label>Start Time</label>
+                  <input id="edStart" class="input mono" type="time" />
+                </div>
+                <div class="field">
+                  <label>End Time</label>
+                  <input id="edEnd" class="input mono" type="time" />
+                </div>
+                <div class="field">
+                  <label>GST %</label>
+                  <input id="edGst" class="input mono" type="number" min="0" max="28" step="0.5" />
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:12px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-right:4px;">ACTIVE DAYS:</span>
+                  <div id="edDays" style="display:flex; gap:4px;"></div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer;">
+                    <input id="edActive" type="checkbox" checked /> Active Session
+                  </label>
+                  <button id="btnSaveSession" class="btn primary" type="button">Save Session</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════════════════════════════════════════════════════
+           VIEW 2: ITEM ADD SCREEN + BUFFET OPTION + GUEST CALCULATION
+      ════════════════════════════════════════════════════════ -->
+      <section id="viewOrder" class="view-pane active">
+        <div class="pos-layout">
+          <!-- Left: Item Add Area -->
+          <div class="pos-left">
+            <div class="pos-subbar">
+              <div class="search-box">
+                <span class="search-ico">🔍</span>
+                <input id="itemSearch" type="text" placeholder="Search items or buffet sessions..." />
+              </div>
+              <span class="badge brand" id="tableContextBadge">Table T-04 · Dine-In</span>
+              <button id="btnGoMaster" class="btn sm" type="button">⚙️ Edit Buffet Master</button>
+            </div>
+
+            <!-- Category Strip (Buffet chip only appears if Company Buffet Master is ON) -->
+            <div id="catStrip" class="cat-strip"></div>
+
+            <!-- Scrollable Menu + Buffet Option -->
+            <div class="menu-scroll">
+              <!-- Conditional Buffet Hero Option -->
+              <div id="buffetHero" class="buffet-hero-card" role="button" tabindex="0">
+                <div class="bh-left">
+                  <div class="bh-icon">🍽️</div>
+                  <div>
+                    <div class="bh-title">
+                      <span>Buffet — Session Per Person</span>
+                      <span id="heroLiveBadge" class="badge ok">LIVE NOW</span>
+                    </div>
+                    <div id="heroSessionSub" class="bh-sub">Afternoon Lunch Buffet · 12:00 pm – 03:30 pm · Tap to add guests</div>
+                  </div>
+                </div>
+                <div class="bh-right">
+                  <div class="bh-price">
+                    <strong id="heroRateText" class="mono">₹449.00</strong>
+                    <span>per person</span>
+                  </div>
+                  <button id="btnHeroClick" class="btn primary" type="button">+ Add Buffet Guest</button>
+                </div>
+              </div>
+
+              <!-- Interactive Buffet Guest Picker (opens when user clicks Buffet option) -->
+              <div id="buffetPicker" class="buffet-picker-panel" hidden>
+                <div class="bp-head">
+                  <h3>🍽️ Select Buffet Session &amp; Add Guests</h3>
+                  <button id="btnClosePicker" class="btn sm" type="button">Done</button>
+                </div>
+
+                <div>
+                  <div class="section-label" style="margin-bottom: 7px;">
+                    <span>1. Choose Session (Per Person Rate)</span>
+                    <span id="pickerClockHint" class="mono">Clock: 01:15 PM</span>
+                  </div>
+                  <div id="pickerSessions" class="bp-sessions"></div>
+                </div>
+
+                <div class="guest-calc-box">
+                  <div class="guest-controls">
+                    <div class="section-label">2. Add Guests (Number of Persons)</div>
+                    <div class="guest-stepper-row">
+                      <div class="big-stepper">
+                        <button id="btnGuestMinus" type="button" aria-label="Decrease guests">−</button>
+                        <input id="guestCountInput" class="mono" type="number" min="1" max="99" value="2" />
+                        <button id="btnGuestPlus" type="button" aria-label="Increase guests">+</button>
+                      </div>
+                      <button id="btnAddOneGuest" class="btn primary sm" type="button">+1 Add Guest</button>
+                    </div>
+                    <div class="quick-pax">
+                      <button class="pax-pill" data-pax="1" type="button">1 Guest</button>
+                      <button class="pax-pill active" data-pax="2" type="button">2 Guests</button>
+                      <button class="pax-pill" data-pax="3" type="button">3 Guests</button>
+                      <button class="pax-pill" data-pax="4" type="button">4 Guests</button>
+                      <button class="pax-pill" data-pax="6" type="button">6 Guests</button>
+                      <button class="pax-pill" data-pax="8" type="button">8 Guests</button>
+                    </div>
+                  </div>
+
+                  <div class="calc-preview-box">
+                    <div class="cp-formula mono" id="pickerFormula">2 Guests × ₹449.00</div>
+                    <div class="cp-total mono" id="pickerSubtotal">₹898.00</div>
+                    <div class="cp-tax mono" id="pickerTaxHint">+ 5% GST (₹44.90) = ₹942.90</div>
+                    <button id="btnApplyBuffet" class="btn primary" style="width:100%; margin-top:10px;" type="button">
+                      Add Buffet to Order
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Regular Menu Items -->
+              <div class="section-label">
+                <span id="menuSectionLabel">Regular Menu Items (Add-ons / À la Carte)</span>
+                <span id="menuCountLabel" class="mono">8 items</span>
+              </div>
+              <div id="menuGrid" class="menu-grid"></div>
+            </div>
+
+            <!-- Mobile Sticky Cart Bar -->
+            <div id="mobileCartBar" class="mobile-cart-bar">
+              <div>
+                <div style="font-size:12px; font-weight:800;" id="mobCartSummary">0 items · ₹0.00</div>
+                <div style="font-size:11px; color:var(--ink-muted);" id="mobBuffetHint">Tap to view calculation</div>
+              </div>
+              <button id="btnOpenMobileCart" class="btn primary sm" type="button">View Bill →</button>
+            </div>
+          </div>
+
+          <!-- Right: Order Cart & Buffet Calculation Panel -->
+          <aside id="posCart" class="pos-cart">
+            <div class="cart-head">
+              <div class="ch-row">
+                <div class="ch-title">
+                  <span>🧾 Order &amp; Calculation</span>
+                  <span id="cartItemCount" class="badge brand mono">0</span>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button id="btnCloseMobileCart" class="btn sm" type="button" hidden>← Menu</button>
+                  <button id="btnClearCart" class="btn sm danger" type="button">Clear</button>
+                </div>
+              </div>
+
+              <div class="order-type-seg">
+                <button class="ot-btn active" data-ot="Dine-In · T-04" type="button">Dine-In</button>
+                <button class="ot-btn" data-ot="Counter · #18" type="button">Counter</button>
+                <button class="ot-btn" data-ot="Takeaway" type="button">Takeaway</button>
+              </div>
+            </div>
+
+            <div id="cartItems" class="cart-items"></div>
+
+            <div class="cart-foot">
+              <div class="tax-toggle-row">
+                <span style="font-weight:700; color:var(--ink-muted);">GST Mode:</span>
+                <div style="display:flex; gap:4px;">
+                  <button id="taxExclBtn" class="mini-chip active" type="button">Excl. GST</button>
+                  <button id="taxInclBtn" class="mini-chip" type="button">Incl. GST</button>
+                </div>
+                <div style="display:flex; gap:4px; margin-left:auto;">
+                  <button class="mini-chip disc-chip active" data-disc="0" type="button">No Disc</button>
+                  <button class="mini-chip disc-chip" data-disc="5" type="button">5%</button>
+                  <button class="mini-chip disc-chip" data-disc="10" type="button">10%</button>
+                </div>
+              </div>
+
+              <div id="totalsBox" class="totals-box"></div>
+
+              <div id="perHeadNote" class="per-head-note" hidden>
+                <span id="perHeadLeft">Buffet Guests: 0</span>
+                <span id="perHeadRight" class="mono">₹0.00 / guest</span>
+              </div>
+
+              <div class="cta-row">
+                <button id="btnSendKot" class="pay-btn kot" type="button">🍳 Send KOT</button>
+                <button id="btnPreviewBill" class="pay-btn bill" type="button">🧾 Bill</button>
+                <button id="btnPayNow" class="pay-btn cash" type="button">✓ Pay</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Thermal Receipt Modal -->
+      <div id="billModal" class="modal-backdrop" hidden>
+        <div class="modal-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 class="heading-font" style="font-size:16px;">Bill Preview (80mm Thermal)</h3>
+            <button id="btnCloseModal" class="btn sm" type="button">✕ Close</button>
+          </div>
+          <div id="receiptPaper" class="paper"></div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button id="btnPrintConfirm" class="btn primary" type="button">🖨️ Print &amp; Settle</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" hidden></div>
+    </div>
+  </div>
+
+  <script>
+    // ── Seed State ───────────────────────────────────────────────────────────
+    const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+    const state = {
+      companyBuffetEnabled: true,
+      activeTab: 'order', // 'master' | 'order'
+      simTime: '13:15',
+      viewport: 'desktop',
+      theme: 'light',
+      orderType: 'Dine-In · T-04',
+      selectedCategory: 'All',
+      searchQuery: '',
+      pickerOpen: false,
+      pickerSessionId: null,
+      pickerGuests: 2,
+      pricesIncludeGst: false,
+      discountPct: 0,
+      editingSessionId: null,
+
+      sessions: [
+        {
+          id: 'buf-morning',
+          name: 'Morning Breakfast Buffet',
+          start: '07:30',
+          end: '11:00',
+          rate: 249,
+          gst: 5,
+          days: [true, true, true, true, true, true, true],
+          color: '#D97706',
+          active: true,
+        },
+        {
+          id: 'buf-afternoon',
+          name: 'Afternoon Lunch Buffet',
+          start: '12:00',
+          end: '15:30',
+          rate: 449,
+          gst: 5,
+          days: [true, true, true, true, true, true, true],
+          color: '#0D9488',
+          active: true,
+        },
+        {
+          id: 'buf-evening',
+          name: 'Evening High Tea Buffet',
+          start: '16:00',
+          end: '18:30',
+          rate: 199,
+          gst: 5,
+          days: [true, true, true, true, true, true, true],
+          color: '#DB2777',
+          active: true,
+        },
+        {
+          id: 'buf-night',
+          name: 'Night Dinner Buffet',
+          start: '19:00',
+          end: '23:00',
+          rate: 599,
+          gst: 5,
+          days: [true, true, true, true, true, true, true],
+          color: '#4338CA',
+          active: true,
+        },
+      ],
+
+      menuItems: [
+        { id: 'm1', name: 'Filter Coffee', cat: 'Beverages', price: 45, gst: 5, veg: true },
+        { id: 'm2', name: 'Masala Chai', cat: 'Beverages', price: 40, gst: 5, veg: true },
+        { id: 'm3', name: 'Fresh Lime Soda', cat: 'Beverages', price: 70, gst: 5, veg: true },
+        { id: 'm4', name: 'Mineral Water 1L', cat: 'Beverages', price: 30, gst: 5, veg: true },
+        { id: 'm5', name: 'Masala Dosa', cat: 'South Indian', price: 110, gst: 5, veg: true },
+        { id: 'm6', name: 'Paneer Tikka', cat: 'Starters', price: 240, gst: 5, veg: true },
+        { id: 'm7', name: 'Chicken Lollipop', cat: 'Starters', price: 260, gst: 5, veg: false },
+        { id: 'm8', name: 'Warm Brownie', cat: 'Desserts', price: 120, gst: 5, veg: true },
+      ],
+
+      // Cart entries:
+      // { kind: 'buffet', sessionId, guests } OR { kind: 'item', itemId, qty }
+      cart: [
+        { kind: 'buffet', sessionId: 'buf-afternoon', guests: 3 },
+        { kind: 'item', itemId: 'm3', qty: 2 },
+      ],
+    };
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    const fmtRs = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function toMinutes(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function fmt12h(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      const suffix = h < 12 ? 'am' : 'pm';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+    }
+
+    function isSessionLive(sess) {
+      if (!sess.active) return false;
+      const now = toMinutes(state.simTime);
+      const s = toMinutes(sess.start);
+      const e = toMinutes(sess.end);
+      if (e >= s) return now >= s && now < e;
+      return now >= s || now < e;
+    }
+
+    function getLiveSession() {
+      return state.sessions.find((s) => isSessionLive(s)) || state.sessions.find((s) => s.active) || state.sessions[0];
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+    }
+
+    // ── Calculation Engine ───────────────────────────────────────────────────
+    function computeBill() {
+      let buffetSubtotal = 0;
+      let buffetGuests = 0;
+      let itemsSubtotal = 0;
+      const lines = [];
+
+      for (const entry of state.cart) {
+        if (entry.kind === 'buffet') {
+          if (!state.companyBuffetEnabled) continue;
+          const sess = state.sessions.find((s) => s.id === entry.sessionId);
+          if (!sess) continue;
+          const total = entry.guests * sess.rate;
+          buffetSubtotal += total;
+          buffetGuests += entry.guests;
+          lines.push({
+            kind: 'buffet',
+            session: sess,
+            guests: entry.guests,
+            rate: sess.rate,
+            gstRate: sess.gst,
+            total,
+          });
+        } else {
+          const item = state.menuItems.find((m) => m.id === entry.itemId);
+          if (!item) continue;
+          const total = entry.qty * item.price;
+          itemsSubtotal += total;
+          lines.push({
+            kind: 'item',
+            item,
+            qty: entry.qty,
+            rate: item.price,
+            gstRate: item.gst,
+            total,
+          });
+        }
+      }
+
+      const rawSubtotal = buffetSubtotal + itemsSubtotal;
+      const discountAmt = rawSubtotal * (state.discountPct / 100);
+      const netAfterDisc = Math.max(0, rawSubtotal - discountAmt);
+
+      let taxTotal = 0;
+      let taxableBase = netAfterDisc;
+
+      if (rawSubtotal > 0) {
+        const discountFactor = netAfterDisc / rawSubtotal;
+        for (const line of lines) {
+          const discountedLine = line.total * discountFactor;
+          if (state.pricesIncludeGst) {
+            const base = discountedLine / (1 + line.gstRate / 100);
+            taxTotal += discountedLine - base;
+          } else {
+            taxTotal += discountedLine * (line.gstRate / 100);
+          }
+        }
+      }
+
+      if (state.pricesIncludeGst) {
+        taxableBase = netAfterDisc - taxTotal;
+      }
+
+      const preRoundTotal = state.pricesIncludeGst ? netAfterDisc : netAfterDisc + taxTotal;
+      const grandTotal = Math.round(preRoundTotal);
+      const roundOff = grandTotal - preRoundTotal;
+
+      return {
+        lines,
+        buffetSubtotal,
+        buffetGuests,
+        itemsSubtotal,
+        rawSubtotal,
+        discountAmt,
+        taxableBase,
+        cgst: taxTotal / 2,
+        sgst: taxTotal / 2,
+        taxTotal,
+        roundOff,
+        grandTotal,
+      };
+    }
+
+    // ── Render: Top Bar & Header ─────────────────────────────────────────────
+    function renderChrome() {
+      const stage = document.getElementById('stage');
+      stage.classList.toggle('mobile-mode', state.viewport === 'mobile');
+      document.body.classList.toggle('dark', state.theme === 'dark');
+
+      document.getElementById('vpDesktop').classList.toggle('active', state.viewport === 'desktop');
+      document.getElementById('vpMobile').classList.toggle('active', state.viewport === 'mobile');
+      document.getElementById('themeLight').classList.toggle('active', state.theme === 'light');
+      document.getElementById('themeDark').classList.toggle('active', state.theme === 'dark');
+
+      document.getElementById('pvBuffetOn').className = 'pv-btn ' + (state.companyBuffetEnabled ? 'on' : '');
+      document.getElementById('pvBuffetOff').className = 'pv-btn ' + (!state.companyBuffetEnabled ? 'off' : '');
+
+      document.querySelectorAll('[data-time]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.time === state.simTime);
+      });
+
+      document.getElementById('tabMaster').classList.toggle('active', state.activeTab === 'master');
+      document.getElementById('tabOrder').classList.toggle('active', state.activeTab === 'order');
+      document.getElementById('viewMaster').classList.toggle('active', state.activeTab === 'master');
+      document.getElementById('viewOrder').classList.toggle('active', state.activeTab === 'order');
+
+      document.getElementById('clockBadge').textContent = fmt12h(state.simTime).toUpperCase();
+      const live = getLiveSession();
+      const liveTextEl = document.getElementById('liveSessionText');
+      if (!state.companyBuffetEnabled) {
+        liveTextEl.textContent = 'Buffet Disabled · À la Carte Mode';
+      } else if (live && isSessionLive(live)) {
+        liveTextEl.textContent = `${live.name} Active (${fmtRs(live.rate)}/person)`;
+      } else {
+        liveTextEl.textContent = 'No live buffet window now';
+      }
+
+      const headerPill = document.getElementById('headerCompanyStatus');
+      headerPill.className = 'status-pill ' + (state.companyBuffetEnabled ? 'buffet-on' : 'buffet-off');
+      headerPill.textContent = state.companyBuffetEnabled
+        ? '● Buffet Master Enabled'
+        : '○ Buffet Master Disabled';
+    }
+
+    // ── Render: View 1 (Company Settings + Buffet Master) ────────────────────
+    function renderMaster() {
+      const sw = document.getElementById('companyBuffetSwitch');
+      sw.setAttribute('aria-checked', String(state.companyBuffetEnabled));
+
+      const badge = document.getElementById('companyBuffetBadge');
+      badge.textContent = state.companyBuffetEnabled ? 'ON' : 'OFF';
+      badge.className = 'badge ' + (state.companyBuffetEnabled ? 'ok' : 'off');
+
+      const enabled = state.companyBuffetEnabled;
+      const masterCard = document.getElementById('buffetMasterCard');
+      masterCard.classList.toggle('disabled-state', !enabled);
+      document.getElementById('masterDisabledBanner').hidden = enabled;
+      document.getElementById('btnAddSession').disabled = !enabled;
+      if (!enabled) {
+        document.getElementById('sessionEditor').hidden = true;
+        state.editingSessionId = null;
+      }
+
+      const grid = document.getElementById('sessionGrid');
+      grid.innerHTML = '';
+
+      state.sessions.forEach((sess) => {
+        const live = isSessionLive(sess);
+        const card = document.createElement('div');
+        card.className = 'session-card' + (live && enabled ? ' live-now' : '') + (!sess.active ? ' inactive' : '');
+        card.innerHTML = `
+          <div class="sc-top">
+            <div>
+              <div class="sc-name-row">
+                <span class="sc-dot" style="background:${sess.color}"></span>
+                <span class="sc-name">${sess.name}</span>
+              </div>
+              <div class="sc-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)}</div>
+            </div>
+            ${live && enabled
+              ? '<span class="badge ok">LIVE NOW</span>'
+              : (!sess.active ? '<span class="badge off">INACTIVE</span>' : '<span class="badge brand">ACTIVE</span>')}
+          </div>
+
+          <div class="sc-rate-box">
+            <div>
+              <div class="sc-rate-label">Collect Per Person</div>
+              <div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">GST ${sess.gst}%</div>
+            </div>
+            <div class="sc-rate-val mono">${fmtRs(sess.rate)} <small>/ guest</small></div>
+          </div>
+
+          <div class="days-row">
+            ${DAYS.map((d, idx) => `<span class="day-pill ${sess.days[idx] ? 'on' : ''}">${d}</span>`).join('')}
+          </div>
+
+          <div class="sc-actions">
+            <button class="btn sm" data-edit="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>✏️ Edit Rate / Time</button>
+            <button class="btn sm ${sess.active ? 'danger' : ''}" data-toggle="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>
+              ${sess.active ? 'Disable' : 'Enable'}
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      grid.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!state.companyBuffetEnabled) return;
+          openEditor(btn.dataset.edit);
+        };
+      });
+      grid.querySelectorAll('[data-toggle]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!state.companyBuffetEnabled) return;
+          const s = state.sessions.find((x) => x.id === btn.dataset.toggle);
+          if (s) {
+            s.active = !s.active;
+            renderAll();
+            showToast(`${s.name} ${s.active ? 'enabled' : 'disabled'}`);
+          }
+        };
+      });
+    }
+
+    function openEditor(sessionId) {
+      if (!state.companyBuffetEnabled) return;
+      const editor = document.getElementById('sessionEditor');
+      editor.hidden = false;
+      state.editingSessionId = sessionId;
+
+      const existing = sessionId ? state.sessions.find((s) => s.id === sessionId) : null;
+      document.getElementById('editorTitle').textContent = existing ? `Edit: ${existing.name}` : 'New Buffet Session';
+      document.getElementById('edName').value = existing ? existing.name : '';
+      document.getElementById('edRate').value = existing ? existing.rate : 399;
+      document.getElementById('edStart').value = existing ? existing.start : '12:00';
+      document.getElementById('edEnd').value = existing ? existing.end : '15:00';
+      document.getElementById('edGst').value = existing ? existing.gst : 5;
+      document.getElementById('edActive').checked = existing ? existing.active : true;
+
+      const daysArr = existing ? [...existing.days] : [true, true, true, true, true, true, true];
+      const daysContainer = document.getElementById('edDays');
+      daysContainer.innerHTML = '';
+      DAYS.forEach((d, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'day-btn' + (daysArr[idx] ? ' on' : '');
+        b.textContent = d;
+        b.onclick = () => {
+          daysArr[idx] = !daysArr[idx];
+          b.classList.toggle('on', daysArr[idx]);
+        };
+        daysContainer.appendChild(b);
+      });
+      editor.dataset.days = JSON.stringify(daysArr);
+      daysContainer.onclick = () => {
+        const updated = [...daysContainer.querySelectorAll('.day-btn')].map((el) => el.classList.contains('on'));
+        editor.dataset.days = JSON.stringify(updated);
+      };
+      editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // ── Render: View 2 (Item Add & Buffet Calculation) ───────────────────────
+    function renderOrderScreen() {
+      const live = getLiveSession();
+      if (!state.pickerSessionId && live) state.pickerSessionId = live.id;
+
+      // Categories strip
+      const cats = ['All'];
+      if (state.companyBuffetEnabled) cats.push('Buffet');
+      for (const m of state.menuItems) {
+        if (!cats.includes(m.cat)) cats.push(m.cat);
+      }
+      if (!state.companyBuffetEnabled && state.selectedCategory === 'Buffet') {
+        state.selectedCategory = 'All';
+      }
+
+      const catStrip = document.getElementById('catStrip');
+      catStrip.innerHTML = '';
+      cats.forEach((c) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cat-chip' + (c === 'Buffet' ? ' buffet-chip' : '') + (state.selectedCategory === c ? ' active' : '');
+        btn.textContent = c === 'Buffet' ? '🍽️ Buffet' : c;
+        btn.onclick = () => {
+          state.selectedCategory = c;
+          if (c === 'Buffet') state.pickerOpen = true;
+          renderOrderScreen();
+        };
+        catStrip.appendChild(btn);
+      });
+
+      // Buffet Hero Banner (ONLY visible when Company Buffet Master is ON)
+      const hero = document.getElementById('buffetHero');
+      hero.hidden = !state.companyBuffetEnabled;
+      if (state.companyBuffetEnabled && live) {
+        const liveNow = isSessionLive(live);
+        document.getElementById('heroLiveBadge').textContent = liveNow ? 'LIVE NOW' : 'SESSION';
+        document.getElementById('heroLiveBadge').className = 'badge ' + (liveNow ? 'ok' : 'brand');
+        document.getElementById('heroSessionSub').textContent = `${live.name} · ${fmt12h(live.start)} – ${fmt12h(live.end)} · Tap to add guests`;
+        document.getElementById('heroRateText').textContent = fmtRs(live.rate);
+      }
+
+      // Buffet Guest Picker
+      const picker = document.getElementById('buffetPicker');
+      picker.hidden = !(state.companyBuffetEnabled && state.pickerOpen);
+      if (!picker.hidden) {
+        renderBuffetPicker();
+      }
+
+      // Menu Grid
+      const grid = document.getElementById('menuGrid');
+      const q = state.searchQuery.trim().toLowerCase();
+      let itemsToShow = state.menuItems.filter((item) => {
+        if (state.selectedCategory === 'Buffet') return false;
+        if (state.selectedCategory !== 'All' && item.cat !== state.selectedCategory) return false;
+        if (q && !item.name.toLowerCase().includes(q) && !item.cat.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const showRegularSection = state.selectedCategory !== 'Buffet';
+      document.getElementById('menuSectionLabel').parentElement.hidden = !showRegularSection;
+      grid.hidden = !showRegularSection;
+      document.getElementById('menuCountLabel').textContent = `${itemsToShow.length} items`;
+
+      grid.innerHTML = '';
+      itemsToShow.forEach((item) => {
+        const inCart = state.cart.find((c) => c.kind === 'item' && c.itemId === item.id);
+        const qty = inCart ? inCart.qty : 0;
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'item-tile' + (qty > 0 ? ' in-cart' : '');
+        tile.innerHTML = `
+          <div class="it-top">
+            <span class="diet-mark ${item.veg ? '' : 'nonveg'}"></span>
+            ${qty > 0 ? `<span class="it-qty-badge mono">${qty}</span>` : ''}
+          </div>
+          <div class="it-name">${item.name}</div>
+          <div class="it-cat">${item.cat}</div>
+          <div class="it-price mono">${fmtRs(item.price)}</div>
+        `;
+        tile.onclick = () => {
+          if (inCart) inCart.qty += 1;
+          else state.cart.push({ kind: 'item', itemId: item.id, qty: 1 });
+          renderOrderScreen();
+        };
+        grid.appendChild(tile);
+      });
+
+      renderCart();
+    }
+
+    function renderBuffetPicker() {
+      document.getElementById('pickerClockHint').textContent = `Clock: ${fmt12h(state.simTime).toUpperCase()}`;
+      const activeSessions = state.sessions.filter((s) => s.active);
+      if (!activeSessions.some((s) => s.id === state.pickerSessionId) && activeSessions.length) {
+        state.pickerSessionId = activeSessions[0].id;
+      }
+
+      const wrap = document.getElementById('pickerSessions');
+      wrap.innerHTML = '';
+      activeSessions.forEach((sess) => {
+        const selected = sess.id === state.pickerSessionId;
+        const live = isSessionLive(sess);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bp-sess-btn' + (selected ? ' selected' : '');
+        b.innerHTML = `
+          <div class="bp-sess-top">
+            <span>${sess.name}</span>
+            ${live ? '<span class="badge ok">LIVE</span>' : ''}
+          </div>
+          <div class="bp-sess-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)}</div>
+          <div class="bp-sess-rate mono">${fmtRs(sess.rate)} <small style="font-size:11px; color:var(--ink-muted); font-weight:600;">/ person</small></div>
+        `;
+        b.onclick = () => {
+          state.pickerSessionId = sess.id;
+          renderBuffetPicker();
+        };
+        wrap.appendChild(b);
+      });
+
+      const chosen = activeSessions.find((s) => s.id === state.pickerSessionId) || activeSessions[0];
+      const guests = Math.max(1, state.pickerGuests);
+      document.getElementById('guestCountInput').value = guests;
+      document.querySelectorAll('.pax-pill').forEach((p) => {
+        p.classList.toggle('active', Number(p.dataset.pax) === guests);
+      });
+
+      if (chosen) {
+        const sub = guests * chosen.rate;
+        const gst = state.pricesIncludeGst
+          ? sub - sub / (1 + chosen.gst / 100)
+          : sub * (chosen.gst / 100);
+        const totalWithTax = state.pricesIncludeGst ? sub : sub + gst;
+
+        document.getElementById('pickerFormula').textContent = `${guests} ${guests === 1 ? 'Guest' : 'Guests'} × ${fmtRs(chosen.rate)}`;
+        document.getElementById('pickerSubtotal').textContent = fmtRs(sub);
+        document.getElementById('pickerTaxHint').textContent = state.pricesIncludeGst
+          ? `Incl. ${chosen.gst}% GST (${fmtRs(gst)})`
+          : `+ ${chosen.gst}% GST (${fmtRs(gst)}) = ${fmtRs(totalWithTax)}`;
+
+        const existingInCart = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === chosen.id);
+        document.getElementById('btnApplyBuffet').textContent = existingInCart
+          ? `Update Buffet (${guests} Guests)`
+          : `Add Buffet (${guests} Guests · ${fmtRs(sub)})`;
+      }
+    }
+
+    function renderCart() {
+      const bill = computeBill();
+      const cartEl = document.getElementById('cartItems');
+      cartEl.innerHTML = '';
+
+      const totalCount = bill.lines.reduce((acc, l) => acc + (l.kind === 'buffet' ? l.guests : l.qty), 0);
+      document.getElementById('cartItemCount').textContent = totalCount;
+
+      if (bill.lines.length === 0) {
+        cartEl.innerHTML = `
+          <div class="cart-empty">
+            <div style="font-size:28px; margin-bottom:6px; opacity:0.5;">🍽️</div>
+            <strong>Order is empty</strong>
+            <p style="margin-top:4px;">${state.companyBuffetEnabled ? 'Click Buffet above to add guests, or tap menu items.' : 'Tap menu items to add them to the order.'}</p>
+          </div>
+        `;
+      } else {
+        bill.lines.forEach((line) => {
+          const row = document.createElement('div');
+          if (line.kind === 'buffet') {
+            row.className = 'cart-row is-buffet';
+            row.innerHTML = `
+              <div class="cr-main">
+                <div class="cr-info">
+                  <div class="cr-title">
+                    <span>${line.session.name}</span>
+                    <span class="badge brand">BUFFET</span>
+                  </div>
+                  <div class="cr-sub mono">${fmtRs(line.rate)} / person · GST ${line.gstRate}%</div>
+                </div>
+                <div class="qty-box" title="Guest count">
+                  <button data-bminus="${line.session.id}" type="button">−</button>
+                  <span class="mono">${line.guests}</span>
+                  <button data-bplus="${line.session.id}" type="button">+</button>
+                </div>
+                <div class="cr-amt mono">${fmtRs(line.total)}</div>
+                <button class="cr-del" data-bdel="${line.session.id}" type="button" title="Remove">✕</button>
+              </div>
+              <div class="buffet-guest-strip">
+                <span>👥 ${line.guests} ${line.guests === 1 ? 'Guest' : 'Guests'} × ${fmtRs(line.rate)}</span>
+                <button class="btn sm" data-bedit="${line.session.id}" type="button" style="padding:2px 8px; font-size:11px;">Change / Add Guest</button>
+              </div>
+            `;
+          } else {
+            row.className = 'cart-row';
+            row.innerHTML = `
+              <div class="cr-main">
+                <div class="cr-info">
+                  <div class="cr-title">${line.item.name}</div>
+                  <div class="cr-sub mono">${fmtRs(line.rate)} each</div>
+                </div>
+                <div class="qty-box">
+                  <button data-iminus="${line.item.id}" type="button">−</button>
+                  <span class="mono">${line.qty}</span>
+                  <button data-iplus="${line.item.id}" type="button">+</button>
+                </div>
+                <div class="cr-amt mono">${fmtRs(line.total)}</div>
+                <button class="cr-del" data-idel="${line.item.id}" type="button" title="Remove">✕</button>
+              </div>
+            `;
+          }
+          cartEl.appendChild(row);
+        });
+      }
+
+      // Wire cart buttons
+      cartEl.querySelectorAll('[data-bplus]').forEach((b) => {
+        b.onclick = () => {
+          const entry = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === b.dataset.bplus);
+          if (entry) { entry.guests += 1; renderOrderScreen(); }
+        };
+      });
+      cartEl.querySelectorAll('[data-bminus]').forEach((b) => {
+        b.onclick = () => {
+          const idx = state.cart.findIndex((c) => c.kind === 'buffet' && c.sessionId === b.dataset.bminus);
+          if (idx >= 0) {
+            if (state.cart[idx].guests > 1) state.cart[idx].guests -= 1;
+            else state.cart.splice(idx, 1);
+            renderOrderScreen();
+          }
+        };
+      });
+      cartEl.querySelectorAll('[data-bdel]').forEach((b) => {
+        b.onclick = () => {
+          state.cart = state.cart.filter((c) => !(c.kind === 'buffet' && c.sessionId === b.dataset.bdel));
+          renderOrderScreen();
+        };
+      });
+      cartEl.querySelectorAll('[data-bedit]').forEach((b) => {
+        b.onclick = () => {
+          const entry = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === b.dataset.bedit);
+          state.pickerSessionId = b.dataset.bedit;
+          state.pickerGuests = entry ? entry.guests : 2;
+          state.pickerOpen = true;
+          document.getElementById('posCart').classList.remove('open');
+          renderOrderScreen();
+        };
+      });
+
+      cartEl.querySelectorAll('[data-iplus]').forEach((b) => {
+        b.onclick = () => {
+          const entry = state.cart.find((c) => c.kind === 'item' && c.itemId === b.dataset.iplus);
+          if (entry) { entry.qty += 1; renderOrderScreen(); }
+        };
+      });
+      cartEl.querySelectorAll('[data-iminus]').forEach((b) => {
+        b.onclick = () => {
+          const idx = state.cart.findIndex((c) => c.kind === 'item' && c.itemId === b.dataset.iminus);
+          if (idx >= 0) {
+            if (state.cart[idx].qty > 1) state.cart[idx].qty -= 1;
+            else state.cart.splice(idx, 1);
+            renderOrderScreen();
+          }
+        };
+      });
+      cartEl.querySelectorAll('[data-idel]').forEach((b) => {
+        b.onclick = () => {
+          state.cart = state.cart.filter((c) => !(c.kind === 'item' && c.itemId === b.dataset.idel));
+          renderOrderScreen();
+        };
+      });
+
+      // Totals breakdown
+      const totalsBox = document.getElementById('totalsBox');
+      totalsBox.innerHTML = `
+        ${bill.buffetGuests > 0 ? `
+          <div class="t-line buffet-hi">
+            <span>Buffet (${bill.buffetGuests} ${bill.buffetGuests === 1 ? 'Guest' : 'Guests'})</span>
+            <span class="mono">${fmtRs(bill.buffetSubtotal)}</span>
+          </div>` : ''}
+        ${bill.itemsSubtotal > 0 ? `
+          <div class="t-line">
+            <span>À la Carte Add-ons</span>
+            <span class="mono">${fmtRs(bill.itemsSubtotal)}</span>
+          </div>` : ''}
+        <div class="t-line">
+          <span>Subtotal</span>
+          <span class="mono">${fmtRs(bill.rawSubtotal)}</span>
+        </div>
+        ${bill.discountAmt > 0 ? `
+          <div class="t-line disc">
+            <span>Discount (${state.discountPct}%)</span>
+            <span class="mono">−${fmtRs(bill.discountAmt)}</span>
+          </div>` : ''}
+        <div class="t-line">
+          <span>CGST (2.5%) + SGST (2.5%) ${state.pricesIncludeGst ? '(Incl.)' : ''}</span>
+          <span class="mono">${fmtRs(bill.taxTotal)}</span>
+        </div>
+        ${Math.abs(bill.roundOff) >= 0.01 ? `
+          <div class="t-line">
+            <span>Round Off</span>
+            <span class="mono">${bill.roundOff >= 0 ? '+' : ''}${bill.roundOff.toFixed(2)}</span>
+          </div>` : ''}
+        <div class="t-line grand">
+          <span>Payable Total</span>
+          <span class="val mono">${fmtRs(bill.grandTotal)}</span>
+        </div>
+      `;
+
+      const perHead = document.getElementById('perHeadNote');
+      if (bill.buffetGuests > 0) {
+        perHead.hidden = false;
+        document.getElementById('perHeadLeft').textContent = `Buffet Guests: ${bill.buffetGuests}`;
+        document.getElementById('perHeadRight').textContent = `${fmtRs(bill.grandTotal / bill.buffetGuests)} / guest total`;
+      } else {
+        perHead.hidden = true;
+      }
+
+      // Mobile bar summary
+      document.getElementById('mobCartSummary').textContent = `${bill.buffetGuests > 0 ? bill.buffetGuests + ' Guests · ' : ''}${fmtRs(bill.grandTotal)}`;
+      document.getElementById('mobBuffetHint').textContent = bill.lines.length ? `${bill.lines.length} line(s) · Tap to review bill` : 'Cart is empty';
+      document.getElementById('btnCloseMobileCart').hidden = state.viewport !== 'mobile';
+
+      document.getElementById('taxExclBtn').classList.toggle('active', !state.pricesIncludeGst);
+      document.getElementById('taxInclBtn').classList.toggle('active', state.pricesIncludeGst);
+      document.querySelectorAll('.disc-chip').forEach((d) => {
+        d.classList.toggle('active', Number(d.dataset.disc) === state.discountPct);
+      });
+    }
+
+    function openBillModal() {
+      const bill = computeBill();
+      if (bill.lines.length === 0) {
+        showToast('Add Buffet guests or items first');
+        return;
+      }
+      const paper = document.getElementById('receiptPaper');
+      paper.innerHTML = `
+        <div class="c b" style="font-size:14px;">RASABHOJAN CAFE &amp; KITCHEN</div>
+        <div class="c">MG Road, Bengaluru · GSTIN 29AABCR1234F1Z5</div>
+        <div class="hr"></div>
+        <div class="row"><span>Order: ${state.orderType}</span><span>${fmt12h(state.simTime).toUpperCase()}</span></div>
+        <div class="row"><span>Bill: RB/26-27/001042</span><span>Guests: ${bill.buffetGuests || '-'}</span></div>
+        <div class="hr"></div>
+        ${bill.lines.map((l) => {
+          if (l.kind === 'buffet') {
+            return `
+              <div class="b">${l.session.name.toUpperCase()}</div>
+              <div class="row"><span>${l.guests} Guest(s) x ${l.rate.toFixed(2)}</span><span>${l.total.toFixed(2)}</span></div>
+            `;
+          }
+          return `<div class="row"><span>${l.qty}x ${l.item.name}</span><span>${l.total.toFixed(2)}</span></div>`;
+        }).join('')}
+        <div class="hr"></div>
+        <div class="row"><span>Subtotal</span><span>${bill.rawSubtotal.toFixed(2)}</span></div>
+        ${bill.discountAmt > 0 ? `<div class="row"><span>Discount (${state.discountPct}%)</span><span>-${bill.discountAmt.toFixed(2)}</span></div>` : ''}
+        <div class="row"><span>CGST 2.5%</span><span>${bill.cgst.toFixed(2)}</span></div>
+        <div class="row"><span>SGST 2.5%</span><span>${bill.sgst.toFixed(2)}</span></div>
+        <div class="row"><span>Round Off</span><span>${bill.roundOff.toFixed(2)}</span></div>
+        <div class="hr"></div>
+        <div class="row b" style="font-size:14px;"><span>GRAND TOTAL</span><span>${fmtRs(bill.grandTotal)}</span></div>
+        <div class="hr"></div>
+        <div class="c">Thank you for dining with us!</div>
+      `;
+      document.getElementById('billModal').hidden = false;
+    }
+
+    // ── Event Wiring ─────────────────────────────────────────────────────────
+    function renderAll() {
+      renderChrome();
+      renderMaster();
+      renderOrderScreen();
+    }
+
+    document.getElementById('pvBuffetOn').onclick = () => { state.companyBuffetEnabled = true; renderAll(); showToast('Company Buffet Master Enabled'); };
+    document.getElementById('pvBuffetOff').onclick = () => { state.companyBuffetEnabled = false; state.pickerOpen = false; renderAll(); showToast('Company Buffet Master Disabled — Buffet hidden in Item Add'); };
+    document.getElementById('companyBuffetSwitch').onclick = () => {
+      state.companyBuffetEnabled = !state.companyBuffetEnabled;
+      if (!state.companyBuffetEnabled) state.pickerOpen = false;
+      renderAll();
+    };
+    document.getElementById('btnQuickEnable').onclick = () => {
+      state.companyBuffetEnabled = true;
+      renderAll();
+      showToast('Buffet Master enabled');
+    };
+
+    document.querySelectorAll('[data-time]').forEach((btn) => {
+      btn.onclick = () => {
+        state.simTime = btn.dataset.time;
+        const live = getLiveSession();
+        if (live) state.pickerSessionId = live.id;
+        renderAll();
+      };
+    });
+
+    document.getElementById('vpDesktop').onclick = () => { state.viewport = 'desktop'; document.getElementById('posCart').classList.remove('open'); renderAll(); };
+    document.getElementById('vpMobile').onclick = () => { state.viewport = 'mobile'; renderAll(); };
+    document.getElementById('themeLight').onclick = () => { state.theme = 'light'; renderAll(); };
+    document.getElementById('themeDark').onclick = () => { state.theme = 'dark'; renderAll(); };
+
+    document.getElementById('tabMaster').onclick = () => { state.activeTab = 'master'; renderAll(); };
+    document.getElementById('tabOrder').onclick = () => { state.activeTab = 'order'; renderAll(); };
+    document.getElementById('btnGoMaster').onclick = () => { state.activeTab = 'master'; renderAll(); };
+
+    document.getElementById('btnAddSession').onclick = () => openEditor(null);
+    document.getElementById('btnCloseEditor').onclick = () => { document.getElementById('sessionEditor').hidden = true; };
+
+    document.getElementById('btnSaveSession').onclick = () => {
+      if (!state.companyBuffetEnabled) return;
+      const name = document.getElementById('edName').value.trim();
+      const rate = Number(document.getElementById('edRate').value);
+      const start = document.getElementById('edStart').value || '12:00';
+      const end = document.getElementById('edEnd').value || '15:00';
+      const gst = Number(document.getElementById('edGst').value || 0);
+      const active = document.getElementById('edActive').checked;
+      const days = JSON.parse(document.getElementById('sessionEditor').dataset.days || '[true,true,true,true,true,true,true]');
+
+      if (!name || rate <= 0) {
+        showToast('Enter session name and valid per-person amount');
+        return;
+      }
+      if (state.editingSessionId) {
+        const s = state.sessions.find((x) => x.id === state.editingSessionId);
+        if (s) Object.assign(s, { name, rate, start, end, gst, active, days });
+      } else {
+        const colors = ['#D97706', '#0D9488', '#DB2777', '#4338CA', '#15803D', '#2563EB'];
+        state.sessions.push({
+          id: 'buf-' + Date.now(),
+          name, start, end, rate, gst, days,
+          color: colors[state.sessions.length % colors.length],
+          active,
+        });
+      }
+      document.getElementById('sessionEditor').hidden = true;
+      renderAll();
+      showToast(`Saved "${name}" (${fmtRs(rate)}/person)`);
+    };
+
+    document.getElementById('itemSearch').oninput = (e) => {
+      state.searchQuery = e.target.value;
+      renderOrderScreen();
+    };
+
+    document.getElementById('buffetHero').onclick = () => {
+      const live = getLiveSession();
+      if (live) state.pickerSessionId = live.id;
+      const existing = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === state.pickerSessionId);
+      state.pickerGuests = existing ? existing.guests : 2;
+      state.pickerOpen = !state.pickerOpen;
+      renderOrderScreen();
+    };
+
+    document.getElementById('btnClosePicker').onclick = () => {
+      state.pickerOpen = false;
+      if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
+      renderOrderScreen();
+    };
+
+    document.getElementById('btnGuestMinus').onclick = () => {
+      state.pickerGuests = Math.max(1, state.pickerGuests - 1);
+      renderBuffetPicker();
+    };
+    document.getElementById('btnGuestPlus').onclick = () => {
+      state.pickerGuests = Math.min(99, state.pickerGuests + 1);
+      renderBuffetPicker();
+    };
+    document.getElementById('btnAddOneGuest').onclick = () => {
+      state.pickerGuests = Math.min(99, state.pickerGuests + 1);
+      renderBuffetPicker();
+    };
+    document.getElementById('guestCountInput').oninput = (e) => {
+      state.pickerGuests = Math.max(1, Math.min(99, Number(e.target.value) || 1));
+      renderBuffetPicker();
+    };
+    document.querySelectorAll('.pax-pill').forEach((p) => {
+      p.onclick = () => {
+        state.pickerGuests = Number(p.dataset.pax);
+        renderBuffetPicker();
+      };
+    });
+
+    document.getElementById('btnApplyBuffet').onclick = () => {
+      if (!state.pickerSessionId) return;
+      const existing = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === state.pickerSessionId);
+      if (existing) {
+        existing.guests = state.pickerGuests;
+      } else {
+        state.cart.unshift({ kind: 'buffet', sessionId: state.pickerSessionId, guests: state.pickerGuests });
+      }
+      const sess = state.sessions.find((s) => s.id === state.pickerSessionId);
+      state.pickerOpen = false;
+      if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
+      renderOrderScreen();
+      showToast(`Added ${state.pickerGuests} guest(s) · ${sess ? sess.name : 'Buffet'}`);
+    };
+
+    document.querySelectorAll('.ot-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.orderType = btn.dataset.ot;
+        document.querySelectorAll('.ot-btn').forEach((x) => x.classList.toggle('active', x === btn));
+        document.getElementById('tableContextBadge').textContent = state.orderType;
+      };
+    });
+
+    document.getElementById('taxExclBtn').onclick = () => { state.pricesIncludeGst = false; renderOrderScreen(); };
+    document.getElementById('taxInclBtn').onclick = () => { state.pricesIncludeGst = true; renderOrderScreen(); };
+    document.querySelectorAll('.disc-chip').forEach((d) => {
+      d.onclick = () => { state.discountPct = Number(d.dataset.disc); renderOrderScreen(); };
+    });
+
+    document.getElementById('btnClearCart').onclick = () => { state.cart = []; renderOrderScreen(); };
+    document.getElementById('btnOpenMobileCart').onclick = () => { document.getElementById('posCart').classList.add('open'); };
+    document.getElementById('btnCloseMobileCart').onclick = () => { document.getElementById('posCart').classList.remove('open'); };
+
+    document.getElementById('btnSendKot').onclick = () => {
+      const bill = computeBill();
+      if (!bill.lines.length) return showToast('Nothing to send to kitchen');
+      showToast(`KOT sent for ${bill.buffetGuests ? bill.buffetGuests + ' Buffet Guests + ' : ''}${bill.lines.length} line(s)`);
+    };
+    document.getElementById('btnPreviewBill').onclick = openBillModal;
+    document.getElementById('btnPayNow').onclick = openBillModal;
+    document.getElementById('btnCloseModal').onclick = () => { document.getElementById('billModal').hidden = true; };
+    document.getElementById('btnPrintConfirm').onclick = () => {
+      document.getElementById('billModal').hidden = true;
+      const bill = computeBill();
+      state.cart = [];
+      renderOrderScreen();
+      showToast(`Bill settled (${fmtRs(bill.grandTotal)})`);
+    };
+
+    // Init
+    renderAll();
+  </script>
+</body>
+</html>

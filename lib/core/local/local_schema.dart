@@ -104,5 +104,14 @@ class LocalSchema {
         'ALTER TABLE kot_master ADD KEY ix_kot_company_number (company_id, kot_number)',
       );
     }
+    final buffetCol = await db.one(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'company_master' AND COLUMN_NAME = 'has_buffet_master'",
+    );
+    if (buffetCol == null) {
+      await db.exec(
+        'ALTER TABLE company_master ADD COLUMN has_buffet_master TINYINT(1) NOT NULL DEFAULT 0 AFTER show_item_images',
+      );
+    }
   }
 }

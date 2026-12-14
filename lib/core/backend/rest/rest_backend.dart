@@ -500,6 +500,21 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) async {
+    return _list(await _api.get('/buffet-sessions'));
+  }
+
+  @override
+  Future<void> saveBuffetSession(Map<String, dynamic> data) async {
+    await _api.put('/buffet-sessions/${data['id']}', body: data);
+  }
+
+  @override
+  Future<void> deleteBuffetSession(String sessionId) async {
+    await _api.delete('/buffet-sessions/$sessionId');
+  }
+
+  @override
   Future<bool> isTableOccupied(String tableId) async {
     final res = await _api.get('/tables/$tableId/occupied');
     return (res as Map)['occupied'] == true;

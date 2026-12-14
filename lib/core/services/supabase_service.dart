@@ -361,7 +361,11 @@ class SupabaseService {
     String companyId,
     Map<String, dynamic> data,
   ) async {
-    await client.from('company_master').update(data).eq('id', companyId);
+    await _retryWithoutColumns(
+      data,
+      const ['has_buffet_master'],
+      (clean) => client.from('company_master').update(clean).eq('id', companyId),
+    );
   }
 
   // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
@@ -1104,6 +1108,35 @@ class SupabaseService {
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
     _menuTimingCache.remove(data['company_id']);
+  }
+
+  // ─── BUFFET MASTER ─────────────────────────────────────
+  static Future<List<Map<String, dynamic>>> getBuffetSessions(
+    String companyId,
+  ) async {
+    try {
+      final res = await client
+          .from('buffet_session')
+          .select()
+          .eq('company_id', companyId)
+          .order('sort_order')
+          .order('name');
+      return List<Map<String, dynamic>>.from(res);
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
+  }
+
+  static Future<void> saveBuffetSession(Map<String, dynamic> data) async {
+    await client.from('buffet_session').upsert({
+      ...data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  static Future<void> deleteBuffetSession(String sessionId) async {
+    await client.from('buffet_session').delete().eq('id', sessionId);
   }
 
   static Future<List<Map<String, dynamic>>> getItemMenuSessions(
@@ -2309,9 +2342,10 @@ class SupabaseService {
         totalSgst += sgst;
       }
       subtotal += qty * rate;
+      final isBuffet = cartItem.isBuffet == true;
       return {
-        'item_id': cartItem.item.id as String,
-        'variant_id': cartItem.variant?.id as String?,
+        'item_id': isBuffet ? null : cartItem.item.id as String,
+        'variant_id': isBuffet ? null : cartItem.variant?.id as String?,
         'item_name_snapshot': cartItem.itemName as String,
         'rate_snapshot': rate,
         'qty': qty,
@@ -2444,7 +2478,10 @@ class SupabaseService {
     await _stampMenuTimings(companyId, billItemsData);
     final kotNumber = await kotNumberFuture;
     final step45 = await Future.wait<dynamic>([
-      _insertBillItems(billItemsData, select: 'id, item_id, variant_id'),
+      _insertBillItems(
+        billItemsData,
+        select: 'id, item_id, variant_id, item_name_snapshot',
+      ),
       _insertKotMasterRow({
         'company_id': companyId,
         'bill_id': billId,
@@ -2466,6 +2503,9 @@ class SupabaseService {
     final kotItems = insertedItems.map((bi) {
       final idx = cartList.indexWhere((ci) {
         final c = ci as dynamic;
+        if (bi['item_id'] == null) {
+          return c.isBuffet == true && c.itemName == bi['item_name_snapshot'];
+        }
         return c.item.id == bi['item_id'] && c.variant?.id == bi['variant_id'];
       });
       final cartItem = idx >= 0 ? cartList[idx] as dynamic : null;

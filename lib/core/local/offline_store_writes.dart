@@ -88,8 +88,8 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       subtotal += qty * rate;
       lines.add({
         'id': newId(),
-        'item_id': ci.item.id,
-        'variant_id': ci.variant?.id,
+        'item_id': ci.isBuffet ? null : ci.item.id,
+        'variant_id': ci.isBuffet ? null : ci.variant?.id,
         'item_name_snapshot': ci.itemName,
         'rate_snapshot': rate,
         'qty': qty,

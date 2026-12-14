@@ -30,6 +30,7 @@ class CounterMenu extends StatelessWidget {
     required this.onAdd,
     required this.tileWrapper,
     this.timingChip,
+    this.buffetBanner,
     this.categoryColors = const {},
   });
 
@@ -48,6 +49,7 @@ class CounterMenu extends StatelessWidget {
   /// Lets the screen mark items outside their menu timing.
   final Widget Function(Item item, Widget tile) tileWrapper;
   final Widget? timingChip;
+  final Widget? buffetBanner;
   final Map<String, Color> categoryColors;
 
   @override
@@ -161,6 +163,11 @@ class CounterMenu extends StatelessWidget {
               ],
             ),
           ),
+          if (buffetBanner != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: buffetBanner!,
+            ),
           Expanded(
             child: items.isEmpty
                 ? Center(
@@ -589,14 +596,30 @@ class CounterTicket extends StatelessWidget {
 
   Widget _cartLine(CounterStyle s, CartItem ci) => _line(s, [
     Expanded(
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(ci.itemName, style: s.body(14, weight: FontWeight.w600)),
-          if (outOfTimeItemIds.contains(ci.item.id))
-            const OutOfTimeBadge(compact: true),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(ci.itemName, style: s.body(14, weight: FontWeight.w600)),
+              if (ci.isBuffet)
+                CounterBadge(
+                  'BUFFET',
+                  background: s.brandSoft,
+                  color: CounterStyle.brand,
+                ),
+              if (outOfTimeItemIds.contains(ci.item.id))
+                const OutOfTimeBadge(compact: true),
+            ],
+          ),
+          if (ci.isBuffet)
+            Text(
+              '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}',
+              style: s.body(11.5, color: s.muted),
+            ),
         ],
       ),
     ),

@@ -644,6 +644,21 @@ class SyncedLocalBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
+      _masterRead(
+        () => remote.getBuffetSessions(companyId),
+        () => store.getBuffetSessions(companyId),
+      );
+
+  @override
+  Future<void> saveBuffetSession(Map<String, dynamic> data) =>
+      _requireOnlineMaster(() => remote.saveBuffetSession(data));
+
+  @override
+  Future<void> deleteBuffetSession(String sessionId) =>
+      _requireOnlineMaster(() => remote.deleteBuffetSession(sessionId));
+
+  @override
   Future<List<Map<String, dynamic>>> getItemCategories(String companyId) =>
       _masterRead(
         () => remote.getItemCategories(companyId),

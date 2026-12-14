@@ -6,11 +6,21 @@ import 'access_editor.dart';
 import 'admin_ui.dart';
 
 enum MatrixGranularity {
-  screens('16 Screens (Zero Scroll)'),
-  actions('All 65 Actions (Audit)');
+  screens,
+  actions;
 
-  const MatrixGranularity(this.label);
-  final String label;
+  String get label {
+    switch (this) {
+      case MatrixGranularity.screens:
+        return '${kAccessScreens.length} Screens (Zero Scroll)';
+      case MatrixGranularity.actions:
+        final actionCount = kAccessScreens.fold<int>(
+          0,
+          (sum, screen) => sum + screen.actions.length,
+        );
+        return 'All $actionCount Actions (Audit)';
+    }
+  }
 }
 
 /// Executive side-by-side role capability matrix.

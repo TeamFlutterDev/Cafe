@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/access.dart';
+import '../models/buffet_session.dart';
 import '../models/models.dart';
 import '../models/company_settings.dart';
 import '../models/master_lists.dart';
@@ -406,6 +407,20 @@ final menuClockProvider = StreamProvider<DateTime>((ref) async* {
   yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
 });
 
+// ─── BUFFET MASTER SESSIONS ──────────────────────────────
+final buffetSessionsProvider =
+    FutureProvider.family<List<BuffetSession>, String>((ref, companyId) async {
+      try {
+        final rows = await Backend.getBuffetSessions(
+          companyId,
+        ).timeout(const Duration(seconds: 20));
+        return rows.map(BuffetSession.fromJson).toList();
+      } on Exception catch (e) {
+        if (isMissingTableError(e)) return const [];
+        rethrow;
+      }
+    });
+
 // ─── SELECTED POS ITEM GROUP (session memory) ────────────
 // Remembers which Item Group is selected in the POS for the session so the
 // grid does not reset when the widget rebuilds.
@@ -488,17 +503,30 @@ class CartNotifier extends Notifier<List<CartItem>> {
       state = [
         for (int i = 0; i < state.length; i++)
           if (i == existingIndex)
-            CartItem(
-              item: state[i].item,
-              variant: state[i].variant,
-              qty: state[i].qty + 1,
-              notes: state[i].notes,
-            )
+            state[i].copyWith(qty: state[i].qty + 1)
           else
             state[i],
       ];
     } else {
       state = [...state, CartItem(item: item, variant: variant)];
+    }
+  }
+
+  /// Adds or updates a buffet session line with [guests] guests.
+  void setBuffetSession(BuffetSession session, int guests) {
+    final safeGuests = guests < 1 ? 1 : guests;
+    final entry = session.toCartItem(guests: safeGuests);
+    final idx = state.indexWhere((ci) => ci.buffetSessionId == session.id);
+    if (idx >= 0) {
+      state = [
+        for (int i = 0; i < state.length; i++)
+          if (i == idx)
+            entry.copyWith(notes: state[i].notes)
+          else
+            state[i],
+      ];
+    } else {
+      state = [entry, ...state];
     }
   }
 
@@ -516,12 +544,7 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          CartItem(
-            item: ci.item,
-            variant: ci.variant,
-            qty: qty,
-            notes: ci.notes,
-          )
+          ci.copyWith(qty: qty)
         else
           ci,
     ];
@@ -531,12 +554,7 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          CartItem(
-            item: ci.item,
-            variant: ci.variant,
-            qty: ci.qty + 1,
-            notes: ci.notes,
-          )
+          ci.copyWith(qty: ci.qty + 1)
         else
           ci,
     ];
@@ -562,11 +580,9 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          CartItem(
-            item: ci.item,
-            variant: ci.variant,
-            qty: ci.qty,
+          ci.copyWith(
             notes: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+            clearNotes: trimmed == null || trimmed.isEmpty,
           )
         else
           ci,
@@ -574,15 +590,7 @@ class CartNotifier extends Notifier<List<CartItem>> {
   }
 
   void replaceAll(List<CartItem> items) {
-    state = [
-      for (final ci in items)
-        CartItem(
-          item: ci.item,
-          variant: ci.variant,
-          qty: ci.qty,
-          notes: ci.notes,
-        ),
-    ];
+    state = [for (final ci in items) ci.copyWith()];
   }
 
   double get subtotal => state.fold(0, (sum, ci) => sum + ci.total);

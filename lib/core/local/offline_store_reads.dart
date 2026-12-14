@@ -134,6 +134,11 @@ mixin OfflineStoreReads on OfflineStoreBase {
     {'c': cid},
   );
 
+  Future<List<Map<String, dynamic>>> getBuffetSessions(String cid) => db.rows(
+    'SELECT * FROM buffet_session WHERE company_id = :c ORDER BY sort_order, name',
+    {'c': cid},
+  );
+
   Future<List<Map<String, dynamic>>> getItemMenuSessions(String cid) => db.rows(
     'SELECT item_id, menu_session_id FROM item_menu_session WHERE company_id = :c',
     {'c': cid},

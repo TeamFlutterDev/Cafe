@@ -1038,6 +1038,19 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.cart.any((ci) => ci.isBuffet)) ...[
+            () {
+              final buffetLines = widget.cart.where((ci) => ci.isBuffet);
+              final guests = buffetLines.fold<int>(0, (s, c) => s + c.qty);
+              final amount = buffetLines.fold<double>(0, (s, c) => s + c.total);
+              return _totalLine(
+                'Buffet ($guests ${guests == 1 ? 'Guest' : 'Guests'})',
+                '₹${amount.toStringAsFixed(2)}',
+                isDark,
+                color: accent,
+              );
+            }(),
+          ],
           _totalLine(
             'Subtotal (${t.itemCount} items)',
             '₹${t.subtotal.toStringAsFixed(2)}',
