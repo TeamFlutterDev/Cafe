@@ -228,7 +228,7 @@ class AppBootstrap {
 
   /// Asks [AppRoot] to show [SetupFlow] again. Nothing is erased here: the
   /// current server stays saved until another setup is finished, so the
-  /// change can be cancelled. Caller should verify [SetupPin] first.
+  /// change can be cancelled.
   static void requestServerChange() => setupRequested.value++;
 
   /// A sign-in belongs to one server.

@@ -14,6 +14,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
 
+// ─── ROLES (RBAC) ────────────────────────────────────────
+/// All roles for a company from `role_master`. Drives the role dropdown in
+/// User Master and supplies defaults for the permission sync.
+final rolesProvider = FutureProvider.family<List<AppRole>, String>((
+  ref,
+  companyId,
+) async {
+  final res = await Backend.getRoles(companyId);
+  return res.map((e) => AppRole.fromJson(e)).toList();
+});
+
 // ─── AUTH STATE ──────────────────────────────────────────
 final authStateProvider =
     NotifierProvider<AuthNotifier, AsyncValue<UserProfile?>>(AuthNotifier.new);
@@ -436,6 +447,44 @@ class SelectedPosGroupNotifier extends Notifier<String?> {
   void select(String? groupId) => state = groupId;
 }
 
+// ─── POS GRID DENSITY (device preference) ────────────────
+// Remembers the user's Photo / Dense / Text choice across module switches
+// and app restarts so switching away from the POS terminal never resets it.
+final posGridDensityProvider =
+    NotifierProvider<PosGridDensityNotifier, PosGridDensity>(
+      PosGridDensityNotifier.new,
+    );
+
+class PosGridDensityNotifier extends Notifier<PosGridDensity> {
+  static const _key = 'pos_grid_density';
+  bool _changedLocally = false;
+
+  @override
+  PosGridDensity build() {
+    _load();
+    return PosGridDensity.photo;
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (!ref.mounted || _changedLocally || raw == null) return;
+    final parsed = PosGridDensity.values
+        .where((e) => e.name == raw)
+        .firstOrNull;
+    if (parsed != null && parsed != state) {
+      state = parsed;
+    }
+  }
+
+  Future<void> setDensity(PosGridDensity density) async {
+    _changedLocally = true;
+    state = density;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, density.name);
+  }
+}
+
 // ─── VARIANTS BY GROUP (lazy, POS-sellable only) ─────────
 // Lazy-loads the active+available selling items for a single group. Groups
 // already embed their variants via [itemGroupsProvider]; this is the
@@ -696,8 +745,11 @@ final billsProvider = FutureProvider.family<List<Bill>, String>((
   ref,
   companyId,
 ) async {
+  // Bounded window: an unfiltered call returns up to 5,000 bills with items.
   final res = await Backend.getBills(
     companyId,
+    startDate: DateTime.now().subtract(const Duration(days: 30)),
+    endDate: DateTime.now(),
   ).timeout(const Duration(seconds: 25));
   return res.map((e) => Bill.fromJson(e)).toList();
 });

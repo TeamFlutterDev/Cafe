@@ -762,8 +762,7 @@ class SettingsOtherTab extends StatelessWidget {
           SettingsRow(
             title: 'Cloud / Local server',
             subtitle:
-                'Only needed when switching to another MySQL server or Cloud '
-                '(requires setup PIN).',
+                'Only needed when switching to another MySQL server or Cloud.',
             showDivider: false,
             control: AdminButton(
               label: 'Change server',

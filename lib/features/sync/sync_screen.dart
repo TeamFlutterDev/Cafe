@@ -17,10 +17,51 @@ import 'sync_widgets.dart';
 
 enum _QueueFilter { all, waiting, failed }
 
+/// Opens the Sync & Offline modal dialog over the current screen
+/// so cashiers do not leave their active POS / Tables screen.
+Future<void> showSyncQueueDialog(
+  BuildContext context, {
+  SyncEngine? engine,
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    builder: (dialogContext) {
+      final size = MediaQuery.sizeOf(dialogContext);
+      final isCompact = size.width < 600;
+      final t = AdminTokens.of(dialogContext);
+
+      return Dialog(
+        backgroundColor: t.bg,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 12 : 28,
+          vertical: isCompact ? 16 : 28,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 1080,
+            maxHeight: (size.height * 0.88).clamp(440.0, 760.0),
+          ),
+          child: SyncScreen(
+            engine: engine,
+            onClose: () => Navigator.of(dialogContext).pop(),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class SyncScreen extends StatefulWidget {
-  const SyncScreen({super.key, this.engine});
+  const SyncScreen({super.key, this.engine, this.onClose});
 
   final SyncEngine? engine;
+  final VoidCallback? onClose;
 
   @override
   State<SyncScreen> createState() => _SyncScreenState();
@@ -135,11 +176,19 @@ class _SyncScreenState extends State<SyncScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AdminPageHeader(
+                AdminPageHeader(
                   eyebrow: 'STORE & ADMIN • LOCAL SYNC',
                   title: 'Sync & Offline',
                   subtitle:
                       'Outbox queue, failed item recovery, connected terminals & offline safety rules.',
+                  actions: [
+                    if (widget.onClose != null)
+                      AdminButton(
+                        label: 'Close',
+                        icon: Icons.close_rounded,
+                        onPressed: widget.onClose,
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 24),
                 AdminCard(
@@ -210,6 +259,12 @@ class _SyncScreenState extends State<SyncScreen> {
                               loading: busy,
                               onPressed: busy ? null : _syncNow,
                             ),
+                            if (widget.onClose != null)
+                              AdminButton(
+                                label: 'Close',
+                                icon: Icons.close_rounded,
+                                onPressed: widget.onClose,
+                              ),
                           ],
                         ),
                         if (snap.isOffline) ...[

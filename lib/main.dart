@@ -8,6 +8,7 @@ import 'core/local/app_bootstrap.dart';
 import 'core/routing/app_router.dart';
 import 'core/services/push_service.dart';
 import 'core/widgets/idle_timeout_guard.dart';
+import 'core/widgets/web_layout.dart';
 // Temporarily commented out while focusing on Local-first login setup:
 // import 'features/setup/setup_flow.dart';
 import 'providers/providers.dart';
@@ -85,8 +86,13 @@ class CafePosApp extends ConsumerWidget {
       child: MaterialApp.router(
         title: 'RasaBhojan',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
+        theme: WebLayout.enabled
+            ? AppTheme.adaptForWeb(AppTheme.lightTheme)
+            : AppTheme.lightTheme,
+        darkTheme: WebLayout.enabled
+            ? AppTheme.adaptForWeb(AppTheme.darkTheme)
+            : AppTheme.darkTheme,
+        scrollBehavior: WebLayout.enabled ? const WebScrollBehavior() : null,
         themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
         routerConfig: router,
         builder: (context, child) =>

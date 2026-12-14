@@ -512,6 +512,11 @@ class OfflineDb implements OfflineSqlRunner {
         'ALTER TABLE company_master ADD COLUMN has_buffet_master INTEGER NOT NULL DEFAULT 0',
       );
     }
+    final outboxCols = await db.rawQuery('PRAGMA table_info("sync_outbox")');
+    final outboxNames = {for (final r in outboxCols) r['name'] as String};
+    if (!outboxNames.contains('synced_at')) {
+      await db.execute('ALTER TABLE sync_outbox ADD COLUMN synced_at TEXT');
+    }
   }
 }
 
@@ -1162,7 +1167,8 @@ const List<String> _mirrorStatements = [
     status TEXT NOT NULL DEFAULT 'pending',
     attempts INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    synced_at TEXT
   )
   ''',
   '''

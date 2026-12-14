@@ -42,6 +42,12 @@ abstract interface class PosBackend {
     required String newPassword,
   });
 
+  // ─── ROLES ─────────────────────────────────────────────
+  Future<List<Map<String, dynamic>>> getRoles(String companyId);
+  Future<Map<String, dynamic>?> getRoleByName(String companyId, String roleName);
+  Future<void> upsertRole(Map<String, dynamic> data);
+  Future<void> deleteRole(String roleId);
+
   // ─── USERS ─────────────────────────────────────────────
   Future<List<Map<String, dynamic>>> getUsersForCompany(String companyId);
 
@@ -99,6 +105,9 @@ abstract interface class PosBackend {
   Future<void> updateCompany(String companyId, Map<String, dynamic> data);
 
   Future<List<Map<String, dynamic>>> getCompanyHsns(String companyId);
+
+  /// Adds or updates one HSN / GST code (matched on `id`).
+  Future<void> saveCompanyHsn(Map<String, dynamic> data);
 
   // ─── COMPANY SETTINGS & NUMBERING ──────────────────────
   /// Restaurant-wide settings (`company_settings`), or null if none saved yet.

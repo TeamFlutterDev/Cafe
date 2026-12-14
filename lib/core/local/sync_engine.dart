@@ -482,8 +482,10 @@ class SyncEngine {
   Future<void> refreshSnapshot({bool syncing = false}) async {
     if (_disposed) return;
     try {
+      await store.purgeOldSyncedOutbox();
       final pending = await store.pendingOutbox();
       final failed = await store.failedOutbox();
+      final recentSynced = await store.recentSyncedOutbox();
       final devices = await store.getDevices();
       final lastPush = await store.getMetaTime('last_push_at');
       final lastPull = await store.getMetaTime('last_pull_at');
@@ -499,6 +501,7 @@ class SyncEngine {
         lastPullAt: lastPull,
         pendingItems: pending,
         failedItems: failed,
+        recentSyncedItems: recentSynced,
         devices: devices,
         syncing: syncing,
         schemaMismatch: _schemaMismatch,
@@ -871,10 +874,7 @@ class SyncEngine {
             for (final item in batch) ...item.operations,
           ]);
           for (final item in batch) {
-            await store.db.exec(
-              'DELETE FROM sync_outbox WHERE id = :id',
-              {'id': item.id},
-            );
+            await store.markOutboxSynced(item.id);
           }
           await store.setMetaTime('last_push_at', DateTime.now().toUtc());
           continue;
@@ -896,10 +896,7 @@ class SyncEngine {
         if (_isBlocked(item, blockedIds)) continue;
         try {
           await remote.applyOutboxBatch(item.operations);
-          await store.db.exec(
-            'DELETE FROM sync_outbox WHERE id = :id',
-            {'id': item.id},
-          );
+          await store.markOutboxSynced(item.id);
           await store.setMetaTime('last_push_at', DateTime.now().toUtc());
         } on Object catch (e) {
           if (isOfflineError(e)) {
@@ -911,10 +908,7 @@ class SyncEngine {
               final resolved = await _tryResolveDuplicateKey(item, e);
               if (resolved != null) {
                 await remote.applyOutboxBatch(resolved);
-                await store.db.exec(
-                  'DELETE FROM sync_outbox WHERE id = :id',
-                  {'id': item.id},
-                );
+                await store.markOutboxSynced(item.id);
                 await store.setMetaTime('last_push_at', DateTime.now().toUtc());
                 // Rewriting SQLite outbox payloads invalidates in-memory
                 // items loaded earlier in `pending` / `batch`; reload them.

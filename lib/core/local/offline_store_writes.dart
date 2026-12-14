@@ -70,6 +70,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       }
     }
 
+    final gst = GstRule.of(await loadSettings(tx, cid));
     var subtotal = 0.0, totalCgst = 0.0, totalSgst = 0.0;
     final lines = <Map<String, dynamic>>[];
     for (final raw in cart) {
@@ -77,14 +78,10 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       final qty = ci.qty.toDouble();
       final rate = ci.rate;
       final gstRate = ci.variant?.gstRate ?? ci.item.gstRate;
-      var cgst = 0.0, sgst = 0.0;
-      if (ci.item.isTaxable && gstRate > 0) {
-        final tax = qty * rate * (gstRate / 100);
-        cgst = tax / 2;
-        sgst = tax / 2;
-        totalCgst += cgst;
-        totalSgst += sgst;
-      }
+      final tax = gst.taxOn(qty * rate, gstRate, taxable: ci.item.isTaxable);
+      final cgst = tax / 2, sgst = tax / 2;
+      totalCgst += cgst;
+      totalSgst += sgst;
       subtotal += qty * rate;
       lines.add({
         'id': newId(),
@@ -100,7 +97,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'igst_amount': 0.0,
-        'net_amount': qty * rate + cgst + sgst,
+        'net_amount': gst.payable(qty * rate, tax),
         'notes': ci.notes,
         '_cart_qty': qty,
       });
@@ -127,7 +124,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       final updatedBill = {
         ...existingBill,
         'subtotal': sub,
-        'taxable_amount': sub,
+        'taxable_amount': gst.taxableValue(sub, cgst + sgst),
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'discount_amount': 0.0,
@@ -135,7 +132,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'discount_value': null,
         'net_sales': null,
         'round_off': 0.0,
-        'total_amount': sub + cgst + sgst,
+        'total_amount': gst.payable(sub, cgst + sgst),
         'is_printed': false,
       };
       await db.save('bill_master', updatedBill, via: tx, upsert: true);
@@ -155,12 +152,12 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'bill_type': 'dine_in',
         'subtotal': subtotal,
         'discount_amount': 0.0,
-        'taxable_amount': subtotal,
+        'taxable_amount': gst.taxableValue(subtotal, totalCgst + totalSgst),
         'cgst_amount': totalCgst,
         'sgst_amount': totalSgst,
         'igst_amount': 0.0,
         'round_off': 0.0,
-        'total_amount': subtotal + totalCgst + totalSgst,
+        'total_amount': gst.payable(subtotal, totalCgst + totalSgst),
         'payment_mode': 'cash',
         'status': 'open',
         'is_printed': false,
@@ -268,6 +265,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       onlineCommon: onlineCommon,
     );
     final now = DateTime.now().toUtc().toIso8601String();
+    final gst = GstRule.of(await loadSettings(tx, cid));
     var cgstTotal = 0.0, sgstTotal = 0.0;
     final lines = <Map<String, dynamic>>[];
     for (final bi in billItems) {
@@ -275,14 +273,10 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       final rate = (bi['rate'] as num).toDouble();
       final gstRate = (bi['gst_rate'] as num?)?.toDouble() ?? 0;
       final taxable = bi['is_taxable'] as bool? ?? true;
-      var cgst = 0.0, sgst = 0.0;
-      if (taxable && gstRate > 0) {
-        final tax = qty * rate * (gstRate / 100);
-        cgst = tax / 2;
-        sgst = tax / 2;
-        cgstTotal += cgst;
-        sgstTotal += sgst;
-      }
+      final tax = gst.taxOn(qty * rate, gstRate, taxable: taxable);
+      final cgst = tax / 2, sgst = tax / 2;
+      cgstTotal += cgst;
+      sgstTotal += sgst;
       lines.add({
         'id': newId(),
         'item_id': bi['item_id'],
@@ -297,10 +291,15 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         'cgst_amount': cgst,
         'sgst_amount': sgst,
         'igst_amount': 0.0,
-        'net_amount': qty * rate + cgst + sgst,
+        'net_amount': gst.payable(qty * rate, tax),
         'notes': bi['notes'],
       });
     }
+    // A bill discount lowers the taxed value, so the tax shrinks with it.
+    final netSales = subtotal - discountAmount;
+    final paidShare = subtotal > 0 ? (netSales / subtotal).clamp(0, 1) : 0;
+    cgstTotal = _r2(cgstTotal * paidShare);
+    sgstTotal = _r2(sgstTotal * paidShare);
     final billId = newId();
     final billRow = {
       'id': billId,
@@ -312,7 +311,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       'subtotal': subtotal,
       'discount_amount': discountAmount,
       'discount_type': discountType,
-      'taxable_amount': subtotal,
+      'taxable_amount': _r2(gst.taxableValue(netSales, cgstTotal + sgstTotal)),
       'cgst_amount': cgstTotal,
       'sgst_amount': sgstTotal,
       'igst_amount': 0.0,
@@ -379,18 +378,22 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     String? waiterName,
     OnlineSeriesAllocator? onlineCommon,
   }) async {
-    final groups = computeBillGroups(
-      selectedCovers: covers,
-      splitMode: splitMode,
-      discountKind: discountKind,
-      discountValue: discountValue,
-      gstType: gstType,
-      roundOffMode: roundOffMode,
-      serviceChargePercent: serviceChargePercent,
-    );
-    if (groups.isEmpty) throw Exception('Select at least one cover with items.');
+    if (covers.isEmpty) {
+      throw Exception('Select at least one cover with items.');
+    }
 
     return db.transaction((tx) async {
+      final settings = await loadSettings(tx, cid);
+      final groups = computeBillGroups(
+        selectedCovers: covers,
+        splitMode: splitMode,
+        discountKind: discountKind,
+        discountValue: discountValue,
+        gstType: gstType,
+        roundOffMode: roundOffMode,
+        serviceChargePercent: serviceChargePercent,
+        pricesIncludeGst: settings.pricesIncludeGst,
+      );
       final mutations = <SyncMutation>[];
       final coverIds = covers.map((c) => c.cover.id).toList();
       final open = await rowsIn(
@@ -401,7 +404,6 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       final billByCover = {for (final r in open) r['cover_id'] as String: r};
 
       final now = DateTime.now().toUtc().toIso8601String();
-      final settings = await loadSettings(tx, cid);
       final bizDate = businessDateFor(
         DateTime.now(),
         cutoffTime: settings.businessDayCutoff,
@@ -474,7 +476,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
             'discount_amount': share.discountAmount,
             'discount_value': discountValue,
             'net_sales': share.netSales,
-            'taxable_amount': share.netSales,
+            'taxable_amount': share.taxableAmount,
             'cgst_amount': share.cgst,
             'sgst_amount': share.sgst,
             'round_off': share.roundOff,
@@ -565,13 +567,15 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     String? waiterId,
     OnlineSeriesAllocator? onlineCommon,
   }) async {
-    final plan = planSentItemEdits(
-      originalRawLines: originalRawLines,
-      targetQtyByMergeKey: targetQtyByMergeKey,
-    );
-    if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
-
     return db.transaction((tx) async {
+      final rule = GstRule.of(await loadSettings(tx, cid));
+      final plan = planSentItemEdits(
+        originalRawLines: originalRawLines,
+        targetQtyByMergeKey: targetQtyByMergeKey,
+        gst: rule,
+      );
+      if (plan.isEmpty) return (cancelKotNumber: null, addKotNumber: null);
+
       final mutations = <SyncMutation>[];
       final now = DateTime.now().toUtc().toIso8601String();
       String? billId;
@@ -636,16 +640,18 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         );
         if (existing == null) continue;
         final gross = _r2(u.qty * u.sample.rate);
-        final tax = (u.sample.isTaxable && u.sample.gstRate > 0)
-            ? u.qty * u.sample.rate * (u.sample.gstRate / 100)
-            : 0.0;
+        final tax = rule.taxOn(
+          u.qty * u.sample.rate,
+          u.sample.gstRate,
+          taxable: u.sample.isTaxable,
+        );
         final updatedItem = {
           ...existing,
           'qty': u.qty,
           'gross_amount': gross,
           'cgst_amount': _r2(tax / 2),
           'sgst_amount': _r2(tax / 2),
-          'net_amount': _r2(gross + tax),
+          'net_amount': _r2(rule.payable(gross, tax)),
         };
         await db.save('bill_item', updatedItem, via: tx, upsert: true);
         mutations.add(SyncMutation.upsert(table: 'bill_item', data: updatedItem));
@@ -747,7 +753,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       final updatedBill = {
         ...bill,
         'subtotal': plan.subtotal,
-        'taxable_amount': plan.subtotal,
+        'taxable_amount': plan.taxableAmount,
         'cgst_amount': plan.cgst,
         'sgst_amount': plan.sgst,
         'discount_amount': 0.0,
@@ -853,13 +859,16 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       await tx.exec('DELETE FROM bill_item WHERE id = :id', {'id': id});
       mutations.add(SyncMutation.deleteById(table: 'bill_item', id: id));
     }
+    final rule = GstRule.of(
+      await loadSettings(tx, bill['company_id'] as String? ?? companyId),
+    );
     var subtotal = 0.0, cgst = 0.0, sgst = 0.0;
     for (final it in items) {
       final qty = (it['qty'] as num).toDouble();
       final rate = (it['rate'] as num).toDouble();
       final gst = (it['gst_rate'] as num?)?.toDouble() ?? 0;
       final line = qty * rate;
-      final tax = line * (gst / 100);
+      final tax = rule.taxOn(line, gst);
       subtotal += line;
       cgst += tax / 2;
       sgst += tax / 2;
@@ -871,17 +880,21 @@ mixin OfflineStoreWrites on OfflineStoreBase {
           'gross_amount': line,
           'cgst_amount': tax / 2,
           'sgst_amount': tax / 2,
-          'net_amount': line + tax,
+          'net_amount': rule.payable(line, tax),
         };
         await db.save('bill_item', updated, via: tx, upsert: true);
         mutations.add(SyncMutation.upsert(table: 'bill_item', data: updated));
       }
     }
-    final total = subtotal + cgst + sgst - discountAmount;
+    final netSales = subtotal - discountAmount;
+    final paidShare = subtotal > 0 ? (netSales / subtotal).clamp(0, 1) : 0;
+    cgst = _r2(cgst * paidShare);
+    sgst = _r2(sgst * paidShare);
+    final total = rule.payable(netSales, cgst + sgst);
     final updatedBill = {
       ...bill,
       'subtotal': subtotal,
-      'taxable_amount': subtotal,
+      'taxable_amount': _r2(rule.taxableValue(netSales, cgst + sgst)),
       'cgst_amount': cgst,
       'sgst_amount': sgst,
       'discount_amount': discountAmount,

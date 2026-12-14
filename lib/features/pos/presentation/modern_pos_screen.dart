@@ -57,7 +57,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   String? _selectedGroupId; // null = All Items
   bool _groupView = true;
   PosDietFilter _dietFilter = PosDietFilter.all;
-  PosGridDensity _gridDensity = PosGridDensity.photo;
 
   // Desktop drawer state (auto-opens on first added item unless collapsed)
   bool _cartPanelCollapsed = false;
@@ -447,8 +446,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     final access = ref.watch(currentAccessProvider);
     final canDiscount = _canDiscountFor(access, settings);
     final companyImages = company?.showItemImages ?? true;
+    final gridDensity = ref.watch(posGridDensityProvider);
     final effectiveDensity = companyImages
-        ? _gridDensity
+        ? gridDensity
         : PosGridDensity.textOnly;
     final heldOrders = ref.watch(heldOrdersProvider);
     final tokenNumber = ref.watch(quickOrderTokenProvider);
@@ -884,11 +884,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               child: PosQuickControlsPopover(
                 isDark: isDark,
                 voiceAiEnabled: _isVoiceAIEnabled,
-                gridDensity: _gridDensity,
+                gridDensity: effectiveDensity,
                 pinDrawer: _pinDrawer,
                 companyAllowsImages: companyImages,
                 onToggleVoiceAi: (v) => setState(() => _isVoiceAIEnabled = v),
-                onSelectDensity: (d) => setState(() => _gridDensity = d),
+                onSelectDensity: (d) =>
+                    ref.read(posGridDensityProvider.notifier).setDensity(d),
                 onTogglePinDrawer: (v) {
                   setState(() {
                     _pinDrawer = v;
@@ -1768,7 +1769,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             table: table,
             tokenNumber: tokenNumber,
             billNumber: billNumber,
-            cashTendered: cashTendered,
           );
         }
       }
@@ -1829,7 +1829,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required CafeTable? table,
     required int tokenNumber,
     String? billNumber,
-    double? cashTendered,
   }) {
     String money(double v) => '₹${v.toStringAsFixed(2)}';
     final slipTable = [
@@ -1851,29 +1850,24 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   ? 'Takeaway #Q-$tokenNumber'
                   : 'Quick #Q-$tokenNumber'),
       ),
-      if (billNumber != null) ('Bill #', billNumber),
       if (_customerName.trim().isNotEmpty) ('Guest', _customerName.trim()),
       ('Payment', paymentMode),
-      if (paymentMode == 'CASH' && cashTendered != null) ...[
-        ('Cash Tendered', money(cashTendered)),
-        (
-          'Change Return',
-          money((cashTendered - totals.total).clamp(0, double.infinity)),
-        ),
-      ],
     ];
     return showSavedDialog(
       context,
       message: message,
       slipTitle: title,
+      headerDetails: [
+        if (billNumber != null) ('Bill #', billNumber),
+      ],
       table: slipTable,
       summary: [
         ('Subtotal', money(totals.subtotal)),
         if (totals.discountAmount > 0)
           ('Discount', '- ${money(totals.discountAmount)}'),
         if (settings.gstType == GstType.regular && totals.taxTotal > 0) ...[
-          ('CGST', money(totals.cgst)),
-          ('SGST', money(totals.sgst)),
+          (settings.pricesIncludeGst ? 'CGST (incl.)' : 'CGST', money(totals.cgst)),
+          (settings.pricesIncludeGst ? 'SGST (incl.)' : 'SGST', money(totals.sgst)),
         ],
         if (totals.packingCharge > 0)
           ('Packing Charge', money(totals.packingCharge)),
@@ -2199,7 +2193,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: InkWell(
                               onTap: () {
-                                setState(() => _gridDensity = entry.$1);
+                                ref
+                                    .read(posGridDensityProvider.notifier)
+                                    .setDensity(entry.$1);
                                 setSheetState(() {});
                               },
                               borderRadius: BorderRadius.circular(9),
@@ -2207,7 +2203,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: _gridDensity == entry.$1
+                                  color: ref.read(posGridDensityProvider) == entry.$1
                                       ? accent
                                       : (isDark
                                             ? AppColors.darkElevated
@@ -2219,7 +2215,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: _gridDensity == entry.$1
+                                    color: ref.read(posGridDensityProvider) == entry.$1
                                         ? Colors.white
                                         : null,
                                   ),

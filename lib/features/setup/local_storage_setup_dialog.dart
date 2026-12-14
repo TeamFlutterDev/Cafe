@@ -11,36 +11,40 @@ import '../../core/local/local_setup.dart';
 import '../../core/local/onboarding_store.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/first_letter_caps_formatter.dart';
-import 'setup_pin_dialog.dart';
 
-typedef DiscoverServerFn = Future<ServerDiscoveryReport> Function(LocalDbConfig cfg);
-typedef CreateDbAndInstallFn = Future<LocalDbConfig> Function(
-  LocalDbConfig serverConfig, {
-  required String databaseName,
-});
+typedef DiscoverServerFn =
+    Future<ServerDiscoveryReport> Function(LocalDbConfig cfg);
+typedef CreateDbAndInstallFn =
+    Future<LocalDbConfig> Function(
+      LocalDbConfig serverConfig, {
+      required String databaseName,
+    });
 typedef InstallTablesFn = Future<void> Function(LocalDbConfig cfg);
-typedef CreateMinimalCompanyFn = Future<String> Function(
-  LocalDbConfig cfg, {
-  required String companyName,
-  required String companyCode,
-  required bool hasGst,
-  required String adminName,
-  required String adminUsername,
-  required String adminPassword,
-});
-typedef AutoAssignDeviceFn = Future<RegisteredDevice> Function(
-  LocalDbConfig cfg, {
-  required String companyId,
-  required bool desktop,
-  required String platform,
-  String? savedCompanyId,
-  String? savedDeviceId,
-});
-typedef FinishLocalConfigFn = Future<void> Function({
-  required LocalDbConfig config,
-  required String companyId,
-  required RegisteredDevice device,
-});
+typedef CreateMinimalCompanyFn =
+    Future<String> Function(
+      LocalDbConfig cfg, {
+      required String companyName,
+      required String companyCode,
+      required bool hasGst,
+      required String adminName,
+      required String adminUsername,
+      required String adminPassword,
+    });
+typedef AutoAssignDeviceFn =
+    Future<RegisteredDevice> Function(
+      LocalDbConfig cfg, {
+      required String companyId,
+      required bool desktop,
+      required String platform,
+      String? savedCompanyId,
+      String? savedDeviceId,
+    });
+typedef FinishLocalConfigFn =
+    Future<void> Function({
+      required LocalDbConfig config,
+      required String companyId,
+      required RegisteredDevice device,
+    });
 
 /// Returned when Local Storage setup finishes and Login is ready to unlock.
 class LocalSetupCompletionResult {
@@ -65,18 +69,16 @@ class LocalSetupCompletionResult {
       '$companyName · ${device.name} (${device.code})';
 }
 
-/// Three-step Local Storage Setup dialog launched from the top of the Login
+/// Two-step Local Storage Setup dialog launched from the top of the Login
 /// screen:
-/// 1. Team Setup PIN (`1234` in debug, `--dart-define=SETUP_PIN_HASH` in release)
-/// 2. Local MySQL connection & `information_schema` auto-discovery (handles
+/// 1. Local MySQL connection & `information_schema` auto-discovery (handles
 ///    Error 1049 DB creation, 0-table schemas, single-restaurant auto-detect,
 ///    and multi-restaurant picker)
-/// 3. Minimal Company & First Admin creation (only for brand-new/empty DBs),
+/// 2. Minimal Company & First Admin creation (only for brand-new/empty DBs),
 ///    followed by silent background device code assignment (`D1`/`P1`).
 class LocalStorageSetupDialog extends StatefulWidget {
   const LocalStorageSetupDialog({
     super.key,
-    this.initialPinVerified = false,
     this.onDiscoverServer,
     this.onCreateDatabaseAndInstall,
     this.onInstallTables,
@@ -88,7 +90,6 @@ class LocalStorageSetupDialog extends StatefulWidget {
     this.isDesktopOverride,
   });
 
-  final bool initialPinVerified;
   final DiscoverServerFn? onDiscoverServer;
   final CreateDbAndInstallFn? onCreateDatabaseAndInstall;
   final InstallTablesFn? onInstallTables;
@@ -101,9 +102,8 @@ class LocalStorageSetupDialog extends StatefulWidget {
   final bool? isDesktopOverride;
 
   static Future<LocalSetupCompletionResult?> show(
-    BuildContext context, {
-    bool initialPinVerified = false,
-  }) => showDialog<LocalSetupCompletionResult>(
+    BuildContext context,
+  ) => showDialog<LocalSetupCompletionResult>(
     context: context,
     barrierDismissible: false,
     builder: (_) => Dialog(
@@ -112,7 +112,7 @@ class LocalStorageSetupDialog extends StatefulWidget {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620, maxHeight: 740),
-        child: LocalStorageSetupDialog(initialPinVerified: initialPinVerified),
+        child: const LocalStorageSetupDialog(),
       ),
     ),
   );
@@ -122,13 +122,12 @@ class LocalStorageSetupDialog extends StatefulWidget {
       _LocalStorageSetupDialogState();
 }
 
-enum _SetupWizardStep { pin, server, company }
+enum _SetupWizardStep { server, company }
 
 class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
-  late _SetupWizardStep _step =
-      widget.initialPinVerified ? _SetupWizardStep.server : _SetupWizardStep.pin;
+  _SetupWizardStep _step = _SetupWizardStep.server;
 
-  // Step 2: MySQL Server controls (NO DB name required upfront)
+  // Step 1: MySQL Server controls (NO DB name required upfront)
   final _hostCtrl = TextEditingController(text: '127.0.0.1');
   final _portCtrl = TextEditingController(text: '3306');
   final _userCtrl = TextEditingController(text: 'root');
@@ -137,7 +136,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
   final _newDbNameCtrl = TextEditingController();
   bool _showManualDb = false;
 
-  // Step 3: Minimal Company & Admin
+  // Step 2: Minimal Company & Admin
   final _coNameCtrl = TextEditingController();
   final _coCodeCtrl = TextEditingController();
   final _admNameCtrl = TextEditingController();
@@ -152,6 +151,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
   String? _activeDbName;
   bool _createNewInMulti = false;
   bool _joiningExisting = false;
+  String? _selectedCompanyId;
 
   @override
   void initState() {
@@ -248,7 +248,8 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
             'Enter Server Address (IP) and MySQL User to connect.',
           );
         }
-        final dbInput = explicitDb ?? (_showManualDb ? _manualDbCtrl.text.trim() : '');
+        final dbInput =
+            explicitDb ?? (_showManualDb ? _manualDbCtrl.text.trim() : '');
         final fn = widget.onDiscoverServer ?? LocalSetup.discoverServer;
         final report = await fn(
           _serverConfig(database: dbInput),
@@ -325,9 +326,52 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
         });
       });
 
+  /// The restaurant the user picked in [db]. With one restaurant it is that
+  /// restaurant; with several it is the picked one, or null until one is picked.
+  CompanyOption? _pickedCompany(DiscoveredDatabase db) {
+    if (db.companies.length < 2) {
+      return db.companies.isEmpty ? null : db.companies.first;
+    }
+    for (final c in db.companies) {
+      if (c.id == _selectedCompanyId) return c;
+    }
+    return null;
+  }
+
+  /// Whether the "use this restaurant" button may be pressed for [db].
+  bool _canUseDb(DiscoveredDatabase db) =>
+      db.companies.length < 2 || _pickedCompany(db) != null;
+
+  /// Restaurant cards shown when [db] holds two or more restaurants.
+  List<Widget> _companyChooser(DiscoveredDatabase db) {
+    if (db.companies.length < 2) return const [];
+    return [
+      const SizedBox(height: 12),
+      Text(
+        'Which restaurant does this device use?',
+        style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 8),
+      for (final c in db.companies) ...[
+        _DbPickCard(
+          title:
+              '${c.name ?? c.id}${(c.code ?? '').isNotEmpty ? ' (${c.code})' : ''}',
+          subtitle: 'Restaurant in database "${db.name}"',
+          selected: _pickedCompany(db)?.id == c.id,
+          onTap: _busy ? null : () => setState(() => _selectedCompanyId = c.id),
+        ),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+
   Future<void> _useExistingRestaurant(DiscoveredDatabase target) =>
       _runBusy('use_existing', () async {
-        var companyId = target.companyId ?? '';
+        final picked = _pickedCompany(target);
+        if (target.companies.length > 1 && picked == null) {
+          throw const LocalDbException('Select a restaurant first.');
+        }
+        var companyId = picked?.id ?? target.companyId ?? '';
         final cfg = _serverConfig(database: target.name);
         if (companyId.isEmpty) {
           final db = LocalDb(cfg, poolSize: 1);
@@ -347,7 +391,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
         await _completeDeviceAndSave(
           cfg: cfg,
           companyId: companyId,
-          companyName: target.companyName ?? target.name,
+          companyName: picked?.name ?? target.companyName ?? target.name,
           isFreshCompany: false,
         );
       });
@@ -355,8 +399,9 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
   Future<void> _createMinimalCompany() => _runBusy('create_company', () async {
     final coName = _coNameCtrl.text.trim();
     final coCode = _coCodeCtrl.text.trim();
-    final admName =
-        _admNameCtrl.text.trim().isEmpty ? 'Admin' : _admNameCtrl.text.trim();
+    final admName = _admNameCtrl.text.trim().isEmpty
+        ? 'Admin'
+        : _admNameCtrl.text.trim();
     final admUser = _admUserCtrl.text.trim();
     final admPass = _admPassCtrl.text;
 
@@ -367,10 +412,14 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
       throw const LocalDbException('Enter Short Code (letters & numbers).');
     }
     if (admUser.length < 3) {
-      throw const LocalDbException('Admin username needs at least 3 characters.');
+      throw const LocalDbException(
+        'Admin username needs at least 3 characters.',
+      );
     }
     if (admPass.length < 6) {
-      throw const LocalDbException('Admin password needs at least 6 characters.');
+      throw const LocalDbException(
+        'Admin password needs at least 6 characters.',
+      );
     }
 
     final dbName = _activeDbName ?? '';
@@ -381,15 +430,17 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
 
     final String companyId;
     if (widget.onCreateCompany != null) {
-      companyId = await widget.onCreateCompany!(
-        cfg,
-        companyName: coName,
-        companyCode: coCode,
-        hasGst: _hasGst,
-        adminName: admName,
-        adminUsername: admUser,
-        adminPassword: admPass,
-      ).timeout(const Duration(seconds: 20));
+      companyId = await widget
+          .onCreateCompany!(
+            cfg,
+            companyName: coName,
+            companyCode: coCode,
+            hasGst: _hasGst,
+            adminName: admName,
+            adminUsername: admUser,
+            adminPassword: admPass,
+          )
+          .timeout(const Duration(seconds: 20));
     } else {
       final db = LocalDb(cfg, poolSize: 1);
       try {
@@ -438,14 +489,16 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
 
     final RegisteredDevice device;
     if (widget.onAutoAssignDevice != null) {
-      device = await widget.onAutoAssignDevice!(
-        cfg,
-        companyId: companyId,
-        desktop: desktop,
-        platform: platform,
-        savedCompanyId: savedCo,
-        savedDeviceId: savedDev,
-      ).timeout(const Duration(seconds: 20));
+      device = await widget
+          .onAutoAssignDevice!(
+            cfg,
+            companyId: companyId,
+            desktop: desktop,
+            platform: platform,
+            savedCompanyId: savedCo,
+            savedDeviceId: savedDev,
+          )
+          .timeout(const Duration(seconds: 20));
     } else {
       final db = LocalDb(cfg, poolSize: 1);
       try {
@@ -506,7 +559,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final showStep3Dot =
+    final showCompanyBadge =
         _step == _SetupWizardStep.company ||
         (!_joiningExisting &&
             _discovery?.outcome != DatabaseDiscoveryOutcome.singleRestaurant &&
@@ -532,18 +585,13 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
                     runSpacing: 6,
                     children: [
                       _StepBadge(
-                        label: '1. PIN',
-                        active: _step == _SetupWizardStep.pin,
-                        done: _step != _SetupWizardStep.pin,
-                      ),
-                      _StepBadge(
-                        label: '2. MySQL & DB',
+                        label: '1. MySQL & DB',
                         active: _step == _SetupWizardStep.server,
                         done: _step == _SetupWizardStep.company,
                       ),
-                      if (showStep3Dot)
+                      if (showCompanyBadge)
                         _StepBadge(
-                          label: '3. Company & Admin',
+                          label: '2. Company & Admin',
                           active: _step == _SetupWizardStep.company,
                           done: false,
                         ),
@@ -563,15 +611,6 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: switch (_step) {
-                _SetupWizardStep.pin => SetupPinPad(
-                  title: 'Team Setup PIN',
-                  subtitle:
-                      'Enter the team setup PIN to configure local MySQL storage.',
-                  cancelLabel: 'Cancel',
-                  onCancel: () => Navigator.of(context).pop(),
-                  onVerified: () =>
-                      setState(() => _step = _SetupWizardStep.server),
-                ),
                 _SetupWizardStep.server => _buildServerStep(context),
                 _SetupWizardStep.company => _buildCompanyStep(context),
               },
@@ -731,9 +770,8 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
             isOk: true,
             text:
                 'Connected to MySQL ${report.serverVersion} in ${report.latencyMs} ms$ignoredText.\n'
-                'Auto-detected restaurant: ${r.companyName ?? r.name}'
-                '${(r.companyCode ?? '').isNotEmpty ? ' (${r.companyCode})' : ''} '
-                '[DB: ${r.name}] — no DB name entry needed!',
+                '${r.companies.length > 1 ? 'Found ${r.companies.length} restaurants in this database.' : 'Auto-detected restaurant: ${r.companyName ?? r.name}${(r.companyCode ?? '').isNotEmpty ? ' (${r.companyCode})' : ''}'} '
+                '[DB: ${r.name}]${r.companies.length > 1 ? '' : ' — no DB name entry needed!'}',
           ),
           if (r.schemaOutdated) ...[
             const SizedBox(height: 10),
@@ -743,9 +781,12 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
               label: Text('Update Tables in "${r.name}"'),
             ),
           ],
+          ..._companyChooser(r),
           const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: _busy ? null : () => _useExistingRestaurant(r),
+            onPressed: _busy || !_canUseDb(r)
+                ? null
+                : () => _useExistingRestaurant(r),
             icon: _busyAction == 'use_existing'
                 ? const SizedBox(
                     width: 16,
@@ -788,14 +829,20 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
           ],
           _DbPickCard(
             title: '+ Create a New Database',
-            subtitle: 'Set up another brand-new restaurant on this MySQL server',
+            subtitle:
+                'Set up another brand-new restaurant on this MySQL server',
             selected: false,
             accentBadge: 'New DB',
-            onTap: _busy ? null : () => setState(() => _createNewInMulti = true),
+            onTap: _busy
+                ? null
+                : () => setState(() => _createNewInMulti = true),
           ),
+          ..._companyChooser(chosen),
           const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: _busy ? null : () => _useExistingRestaurant(chosen),
+            onPressed: _busy || !_canUseDb(chosen)
+                ? null
+                : () => _useExistingRestaurant(chosen),
             icon: _busyAction == 'use_existing'
                 ? const SizedBox(
                     width: 16,
@@ -807,7 +854,7 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
                   )
                 : const Icon(Icons.arrow_forward_rounded),
             label: Text(
-              'Use "${chosen.companyName ?? chosen.name}" & Unlock Login',
+              'Use "${_pickedCompany(chosen)?.name ?? chosen.companyName ?? chosen.name}" & Unlock Login',
             ),
           ),
         ];
@@ -847,11 +894,15 @@ class _LocalStorageSetupDialogState extends State<LocalStorageSetupDialog> {
                     ),
                   )
                 : const Icon(Icons.download_done_rounded),
-            label: Text('Install Database Tables in "${active.name}" (1-Click)'),
+            label: Text(
+              'Install Database Tables in "${active.name}" (1-Click)',
+            ),
           ),
           const SizedBox(height: 6),
           TextButton(
-            onPressed: _busy ? null : () => setState(() => _createNewInMulti = true),
+            onPressed: _busy
+                ? null
+                : () => setState(() => _createNewInMulti = true),
             child: const Text('+ Create a brand-new database instead'),
           ),
         ];
@@ -1118,7 +1169,9 @@ class _StatusBanner extends StatelessWidget {
         : (isOk ? AppColors.success : AppColors.warning);
     final icon = isError
         ? Icons.error_outline_rounded
-        : (isOk ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded);
+        : (isOk
+              ? Icons.check_circle_outline_rounded
+              : Icons.warning_amber_rounded);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

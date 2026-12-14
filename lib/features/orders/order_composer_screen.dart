@@ -29,6 +29,7 @@ import '../../core/access/access_guard.dart';
 import '../../core/widgets/window_class.dart';
 import 'widgets/counter_order_view.dart';
 import 'widgets/counter_style.dart';
+import '../../models/gst_rule.dart';
 
 /// What the order page saved before it closed.
 typedef OrderResult = ({
@@ -70,10 +71,14 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
     this.canEditSent = true,
     this.askPax = false,
     this.cancelReasons = kDefaultCancelReasons,
+    this.gst = const GstRule(),
   });
 
   final String companyId;
   final CafeTable table;
+
+  /// How the shop's GST settings price the lines.
+  final GstRule gst;
   final int coverNumber;
   final String coverLabel;
 
@@ -662,8 +667,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         );
         final total =
             liveSentTotal +
-            cart.fold<double>(0, (a, ci) => a + ci.total) +
-            CartPane.taxOf(cart);
+            widget.gst.payable(
+              cart.fold<double>(0, (a, ci) => a + ci.total),
+              CartPane.taxOf(cart, widget.gst),
+            );
         final count = cart.fold<int>(0, (a, ci) => a + ci.qty);
         return Stack(
           children: [
@@ -845,6 +852,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
               SizedBox(
                 width: width < 1100 ? 340 : 400,
                 child: CounterTicket(
+                  gst: widget.gst,
                   title: '${widget.table.tableName} · ${widget.coverLabel}',
                   isNewCover: widget.coverId == null,
                   waiterName: waiter?.fullName,
@@ -939,6 +947,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         : kNoWaiterColor;
     final sentDiff = _sentDiff;
     return CartPane(
+      gst: widget.gst,
       title:
           'Table ${widget.table.tableName} · ${widget.coverLabel}'
           '${widget.coverId == null ? ' (new)' : ''}',
