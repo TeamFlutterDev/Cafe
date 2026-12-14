@@ -34,6 +34,7 @@ import 'features/pos/presentation/modern_pos_screen.dart';
 import 'features/pos/presentation/quick_bill_screen.dart';
 import 'features/pos/presentation/classic_pos_screen.dart';
 import 'features/orders/tables_screen.dart';
+import 'features/cash_counter/cash_counter_screen.dart';
 import 'features/reports/bills_screen.dart';
 import 'features/reports/sales_reports_screen.dart';
 import 'features/register/cash_register_screen.dart';
@@ -591,6 +592,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               icon: Icons.table_restaurant_rounded,
               label: 'Tables & KOT',
               screen: TablesScreen(companyId: user.companyId),
+            ),
+          if (access.can('cc.view'))
+            _NavItem(
+              id: 'cash-counter',
+              icon: Icons.countertops_rounded,
+              label: 'Cash Counter',
+              screen: CashCounterScreen(companyId: user.companyId),
             ),
           if (access.can('kit.view'))
             _NavItem(
