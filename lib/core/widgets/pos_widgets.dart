@@ -288,6 +288,27 @@ class CartItemRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              if (cartItem.isBuffet) ...[
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    'BUFFET',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
                               if (isOutOfTime) ...[
                                 const SizedBox(width: 5),
                                 const OutOfTimeBadge(compact: true),
@@ -296,16 +317,21 @@ class CartItemRow extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                '₹${cartItem.rate.toStringAsFixed(0)}',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: isDark
-                                      ? AppColors.textWhiteMuted
-                                      : AppColors.textDarkMuted,
+                              Flexible(
+                                child: Text(
+                                  cartItem.isBuffet
+                                      ? '₹${cartItem.rate.toStringAsFixed(0)}/guest'
+                                      : '₹${cartItem.rate.toStringAsFixed(0)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: isDark
+                                        ? AppColors.textWhiteMuted
+                                        : AppColors.textDarkMuted,
+                                  ),
                                 ),
                               ),
                               if (onEditNote != null) ...[
@@ -450,6 +476,15 @@ class CartItemRow extends StatelessWidget {
   }
 
   Widget _buildCartItemImage(bool isDark, CartItem ci) {
+    if (ci.isBuffet) {
+      return Center(
+        child: Icon(
+          Icons.brunch_dining_rounded,
+          size: 19,
+          color: isDark ? AppColors.primaryAmber : AppColors.primaryOrange,
+        ),
+      );
+    }
     // Prefer variant image, fallback to item image
     final url = ci.variant?.imageUrl ?? ci.item.imageUrl;
     const fallback = Center(

@@ -131,6 +131,10 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('mt.view', 'View'),
     AccessAction('mt.edit', 'Add / edit timings'),
   ]),
+  AccessScreen('ADMIN', 'Buffet Master', [
+    AccessAction('buf.view', 'View'),
+    AccessAction('buf.edit', 'Add / edit buffet sessions'),
+  ]),
   AccessScreen('ADMIN', 'Item Group & Item Variant', [
     AccessAction('itm.view', 'View'),
     AccessAction('itm.edit', 'Add / edit items'),
@@ -253,7 +257,7 @@ final List<AccessRole> kBuiltInRoles = [
     note: 'Runs the floor and the menu',
     baseRole: 'manager',
     levels: _levels(
-      _area(['dash', 'pos', 'tab', 'cc', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'itm', 'stk']),
+      _area(['dash', 'pos', 'tab', 'cc', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'buf', 'itm', 'stk']),
     ),
   ),
   AccessRole(

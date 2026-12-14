@@ -315,6 +315,16 @@ class Backend {
     sessionIds: sessionIds,
   );
 
+  static Future<List<Map<String, dynamic>>> getBuffetSessions(
+    String companyId,
+  ) => _i.getBuffetSessions(companyId);
+
+  static Future<void> saveBuffetSession(Map<String, dynamic> data) =>
+      _i.saveBuffetSession(data);
+
+  static Future<void> deleteBuffetSession(String sessionId) =>
+      _i.deleteBuffetSession(sessionId);
+
   static Future<bool> isTableOccupied(String tableId) => _i.isTableOccupied(tableId);
 
   static Future<List<Map<String, dynamic>>> getItemCategories(

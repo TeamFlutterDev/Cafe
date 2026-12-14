@@ -22,6 +22,7 @@ CREATE TABLE "COMPANY_MASTER" (
     pan_number TEXT,
     has_table_management BOOLEAN DEFAULT true,
     has_item_variants BOOLEAN DEFAULT false,
+    has_buffet_master BOOLEAN DEFAULT false,
     currency_code TEXT DEFAULT 'INR',
     timezone TEXT DEFAULT 'Asia/Kolkata',
     logo_url TEXT,

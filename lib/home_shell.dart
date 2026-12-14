@@ -51,6 +51,7 @@ import 'features/admin/presentation/item_master_screen.dart';
 import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
 import 'features/admin/presentation/category_section_master_screen.dart';
+import 'features/admin/presentation/buffet_master_screen.dart';
 import 'features/printing/ui/printing_screen.dart';
 import 'features/printing/ui/print_queue_banner.dart';
 import 'features/kitchen/kitchen_screen.dart';
@@ -725,6 +726,14 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               icon: Icons.label_rounded,
               label: 'Categories & Sections',
               screen: CategorySectionMasterScreen(),
+              isMaster: true,
+            ),
+          if (access.can('buf.view'))
+            const _NavItem(
+              id: 'buffet-master',
+              icon: Icons.brunch_dining_rounded,
+              label: 'Buffet Master',
+              screen: BuffetMasterScreen(),
               isMaster: true,
             ),
           if (gstRegistered && access.can('itm.view'))

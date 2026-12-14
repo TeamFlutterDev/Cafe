@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS company_master (
   is_active             TINYINT(1)    NOT NULL DEFAULT 1,
   is_verified           TINYINT(1)    NOT NULL DEFAULT 1,
   show_item_images      TINYINT(1)    NOT NULL DEFAULT 1,
+  has_buffet_master     TINYINT(1)    NOT NULL DEFAULT 0,
   created_at            DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at            DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
@@ -296,6 +297,28 @@ CREATE TABLE IF NOT EXISTS menu_session (
   CONSTRAINT chk_menu_session_times CHECK (start_time <> end_time),
   CONSTRAINT chk_menu_session_days CHECK (days_mask BETWEEN 1 AND 127),
   CONSTRAINT fk_menu_session_company FOREIGN KEY (company_id) REFERENCES company_master (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS buffet_session (
+  id               CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  company_id       CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  name             VARCHAR(100)  NOT NULL,
+  start_time       TIME          NOT NULL,
+  end_time         TIME          NOT NULL,
+  rate_per_person  DECIMAL(10,2) NOT NULL DEFAULT 0,
+  gst_rate         DECIMAL(5,2)  NOT NULL DEFAULT 5,
+  days_mask        INT           NOT NULL DEFAULT 127,
+  color            VARCHAR(20)   NULL,
+  sort_order       INT           NOT NULL DEFAULT 0,
+  is_active        TINYINT(1)    NOT NULL DEFAULT 1,
+  created_at       DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at       DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_buffet_session_name (company_id, name),
+  KEY ix_buffet_session_list (company_id, is_active, sort_order),
+  CONSTRAINT chk_buffet_session_times CHECK (start_time <> end_time),
+  CONSTRAINT chk_buffet_session_days CHECK (days_mask BETWEEN 1 AND 127),
+  CONSTRAINT fk_buffet_session_company FOREIGN KEY (company_id) REFERENCES company_master (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS table_master (

@@ -410,22 +410,9 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
           discountType: 'percent',
           totalAmount: total,
           paymentMode: mode,
-          billItems: cart
-              .map(
-                (ci) => {
-                  'item_id': ci.item.id,
-                  'variant_id': ci.variant?.id,
-                  'qty': ci.qty,
-                  'rate': ci.rate,
-                  'item_name': ci.itemName,
-                  'hsn_code': ci.variant?.hsnCode ?? ci.item.hsnCode,
-                  'gst_rate': ci.variant?.gstRate ?? ci.item.gstRate,
-                  'is_taxable': ci.item.isTaxable,
-                  'discount_item': 0,
-                  'notes': ci.notes,
-                },
-              )
-              .toList(),
+          billItems: [
+            for (final ci in cart) ci.toBillItemJson(),
+          ],
         ),
         timeout: const Duration(seconds: 20),
       );
