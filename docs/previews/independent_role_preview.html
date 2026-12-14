@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New roles stand alone (preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#F8F6F3; --surface:#fff; --border:#EAE2D8; --input:#E0D5C8; --ink:#1C1917; --muted:#6B635B; --brand:#C44500; --tint:#FFF3E0; --accent:#8A3000;
+  --ok:#2E7D32; --okbg:#E8F5E9; --ask:#8A5300; --askbg:#FFF4DC; --no:#B3261E; --nobg:#FCEBEA;
+  --admin:#4527A0; --manager:#283593; --cashier:#0D47A1; --waiter:#00695C; --kitchen:#8A3000; --custom:#6D28D9; }
+body.dark { --bg:#171412; --surface:#1F1B18; --border:#39322C; --input:#4A4139; --ink:#F5F0EA; --muted:#B5ABA1; --tint:#3A2410; --accent:#FFB74D;
+  --ok:#81C784; --okbg:#1D3320; --ask:#FFCC80; --askbg:#3A2C12; --no:#F2A09A; --nobg:#3D1F1D;
+  --admin:#B39DDB; --manager:#9FA8DA; --cashier:#90CAF9; --waiter:#80CBC4; --kitchen:#FFCC80; --custom:#C4B5FD; }
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+body { margin:0; padding:20px 24px 70px; background:var(--bg); color:var(--ink); font:500 13px Inter,sans-serif; }
+h1,h2,h3 { font-family:"Space Grotesk",sans-serif; margin:0; letter-spacing:-.2px; }
+h1 { font-size:22px; } h2 { font-size:17px; } h3 { font-size:15px; }
+p { margin:4px 0 0; line-height:1.45; } .muted { color:var(--muted); } .mono { font:700 11px "JetBrains Mono",monospace; color:var(--muted); white-space:nowrap; }
+button,input,select { font:inherit; color:inherit; } button { cursor:pointer; }
+:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+.top { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+.tabs { display:flex; flex-wrap:wrap; gap:4px 22px; border-bottom:1px solid var(--border); margin:16px 0; }
+.tabs button { background:none; border:0; border-bottom:3px solid transparent; padding:10px 0; font-weight:700; color:var(--muted); }
+.tabs button[aria-selected=true] { color:var(--ink); border-color:var(--brand); }
+.btn { border:1px solid var(--input); background:var(--surface); border-radius:10px; padding:9px 14px; font-weight:700; }
+.btn.sm { white-space:nowrap; padding:5px 9px; font-size:11px; border-radius:8px; }
+.btn.main { background:var(--brand); border-color:var(--brand); color:#fff; } .btn:hover { filter:brightness(.96); } .btn:disabled { opacity:.5; cursor:default; }
+.link { border:0; background:none; color:var(--accent); font-weight:700; padding:4px; }
+.pane { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+.head { padding:10px 12px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:700; }
+.foot { padding:10px 12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.body { padding:8px; overflow:auto; flex:1; }
+.cockpit { display:grid; grid-template-columns:222px 240px minmax(0,1fr); gap:10px; height:600px; }
+.item { width:100%; display:flex; align-items:center; gap:9px; text-align:left; padding:8px; border:1px solid transparent; border-radius:11px; background:none; margin-bottom:3px; }
+.item:hover { background:var(--bg); } .item.on { background:var(--tint); border-color:var(--brand); }
+.item .g { flex:1; min-width:0; } .item b,.item small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .item small { color:var(--muted); font-size:11px; }
+.av { width:32px; height:32px; border-radius:9px; display:grid; place-items:center; font-weight:800; flex:none; color:var(--c); background:color-mix(in srgb,var(--c) 13%,transparent); }
+.pill { display:inline-block; border-radius:99px; padding:4px 10px; font-weight:600; font-size:12px; color:var(--c); background:color-mix(in srgb,var(--c) 13%,transparent); }
+.bar { display:flex; height:4px; border-radius:9px; background:var(--border); overflow:hidden; margin-top:5px; } .bar i { display:block; } 
+.grp { font-size:11px; font-weight:700; color:var(--muted); padding:8px 8px 4px; }
+.act { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 8px; border-bottom:1px solid var(--border); }
+.seg { display:inline-flex; border:1px solid var(--input); border-radius:9px; overflow:hidden; flex:none; }
+.seg button { border:0; background:none; padding:7px 11px; font-weight:600; font-size:12px; color:var(--muted); } .seg button+button { border-left:1px solid var(--input); }
+.seg .allow[aria-pressed=true] { background:var(--okbg); color:var(--ok); } .seg .ask[aria-pressed=true] { background:var(--askbg); color:var(--ask); } .seg .deny[aria-pressed=true] { background:var(--nobg); color:var(--no); }
+.note { background:var(--tint); color:var(--accent); border-radius:10px; padding:10px 12px; margin:0 0 8px; font-weight:600; line-height:1.45; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) 430px; gap:14px; align-items:start; }
+.lab { display:block; font-size:12px; font-weight:700; color:var(--muted); margin:14px 0 6px; }
+.roles { display:flex; flex-wrap:wrap; gap:6px; }
+.role { border:1px solid var(--input); background:var(--surface); border-radius:10px; padding:9px 12px; font-weight:600; } .role[aria-pressed=true] { border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); color:var(--c); background:color-mix(in srgb,var(--c) 11%,transparent); }
+.sw { display:flex; justify-content:space-between; align-items:center; gap:14px; border:1px solid var(--border); border-radius:12px; padding:11px 12px; margin-top:14px; }
+.toggle { width:44px; height:26px; border-radius:99px; border:0; background:#A79C90; position:relative; flex:none; } .toggle::after { content:""; position:absolute; width:20px; height:20px; border-radius:50%; background:#fff; left:3px; top:3px; transition:transform .15s; }
+.toggle[aria-checked=true] { background:var(--brand); } .toggle[aria-checked=true]::after { transform:translateX(18px); } .toggle:disabled { opacity:.55; cursor:default; }
+.field { width:100%; border:1px solid var(--input); border-radius:10px; padding:10px 11px; background:var(--surface); }
+dialog { border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--ink); width:min(440px,calc(100vw - 28px)); padding:20px; } dialog::backdrop { background:rgba(20,14,10,.45); }
+.opt { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--input); border-radius:11px; margin-bottom:6px; cursor:pointer; } .opt:has(input:checked) { border-color:var(--brand); background:var(--tint); } .opt input { accent-color:var(--brand); margin:2px 0 0; } .opt b { display:block; }
+.end { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+.seen { display:grid; grid-template-columns:280px minmax(0,1fr); gap:20px; align-items:start; } .menu { min-height:340px; }
+.menu .m { padding:9px 10px; font-weight:600; }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#292524; color:#fff; padding:12px 18px; border-radius:9px; opacity:0; transition:opacity .15s; pointer-events:none; } #toast.on { opacity:1; }
+@media (max-width:900px) { body { padding:16px 14px 70px; } .cockpit { grid-template-columns:minmax(0,1fr); height:auto; } .cockpit .body { max-height:300px; } .two,.seen { grid-template-columns:minmax(0,1fr); } .act { flex-wrap:wrap; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>New roles stand alone</h1><p class="muted">Working preview. Create a role, give it to a user, then see what that user gets.</p></div>
+  <button class="btn" data-do="dark">Light / dark</button>
+</div>
+<div class="tabs" role="tablist" id="tabs"></div>
+<main id="main"></main>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status"></div>
+<script>
+const SCREENS = [
+  {"g":"BILLING","n":"Dashboard","a":[{"k":"dash.view","n":"Open screen"},{"k":"dash.money","n":"See sales, till & payment amounts"}]},
+  {"g":"BILLING","n":"POS Terminal","a":[{"k":"pos.view","n":"Open screen"},{"k":"pos.bill","n":"Create & print bill"},{"k":"pos.discount","n":"Give discount","q":1}]},
+  {"g":"BILLING","n":"Tables & KOT","a":[{"k":"tab.view","n":"Open screen"},{"k":"tab.kot","n":"Take order / send KOT"},{"k":"tab.cover","n":"Add or remove a cover"},{"k":"tab.cancelItem","n":"Reduce / cancel sent items","q":1},{"k":"tab.cancelPrinted","n":"Cancel items after bill is printed","q":1},{"k":"tab.waiter","n":"Change table waiter"},{"k":"tab.prebill","n":"Print bill only"},{"k":"tab.settle","n":"Settle (take payment)"},{"k":"tab.discount","n":"Give discount"},{"k":"tab.discountMax","n":"Discount above the limit","q":1},{"k":"tab.reprint","n":"Reprint bill","q":1}]},
+  {"g":"BILLING","n":"Cash Counter","a":[{"k":"cc.view","n":"Open Cash Counter screen"},{"k":"cc.settle","n":"Settle table & running bills"},{"k":"cc.merge","n":"Merge tables / covers","q":1},{"k":"cc.takeaway","n":"Create takeaway (collect first & KOT)"},{"k":"cc.packHandover","n":"Mark takeaway packed & hand over"},{"k":"cc.pullRunning","n":"Print pre-bill / pull running table"},{"k":"cc.discount","n":"Give discount at counter","q":1},{"k":"cc.hold","n":"Move bill to Hold / Credit","q":1},{"k":"cc.compVoid","n":"Mark Complimentary or Void bill","q":1},{"k":"cc.reprint","n":"Reprint bill / takeaway slip","q":1},{"k":"cc.cashMovement","n":"Cash In/Out & Shift summary","q":1}]},
+  {"g":"BILLING","n":"Kitchen Monitor","a":[{"k":"kit.view","n":"Open screen"},{"k":"kit.status","n":"Change item / ticket status"}]},
+  {"g":"BILLING","n":"Bills & History","a":[{"k":"bill.view","n":"Open screen"},{"k":"bill.edit","n":"Edit a bill","q":1},{"k":"bill.cancel","n":"Cancel a bill","q":1},{"k":"bill.print","n":"Print / download a bill"}]},
+  {"g":"BILLING","n":"Reports","a":[{"k":"rep.view","n":"View reports"},{"k":"rep.export","n":"Print / Excel export"}]},
+  {"g":"ADMIN","n":"Company Master","a":[{"k":"com.view","n":"View"},{"k":"com.edit","n":"Edit company details"}]},
+  {"g":"ADMIN","n":"Settings","a":[{"k":"set.view","n":"View"},{"k":"set.numbers","n":"Change bill & KOT numbers"},{"k":"set.tax","n":"Change tax & other settings"},{"k":"set.server","n":"Change server"}]},
+  {"g":"ADMIN","n":"Printing","a":[{"k":"prn.view","n":"View"},{"k":"prn.printer","n":"Add / remove printers"},{"k":"prn.layout","n":"Change KOT routing & layout"}]},
+  {"g":"ADMIN","n":"User Master","a":[{"k":"usr.view","n":"View users"},{"k":"usr.edit","n":"Add / edit users"},{"k":"usr.access","n":"Change roles & access"},{"k":"usr.logout","n":"Force logout"}]},
+  {"g":"ADMIN","n":"Table Master","a":[{"k":"tm.view","n":"View"},{"k":"tm.edit","n":"Add / edit tables"},{"k":"tm.alloc","n":"Allocate waiters"}]},
+  {"g":"ADMIN","n":"Categories & Sections","a":[{"k":"cat.view","n":"View"},{"k":"cat.edit","n":"Add / rename / hide / reorder"}]},
+  {"g":"ADMIN","n":"Menu Timings","a":[{"k":"mt.view","n":"View"},{"k":"mt.edit","n":"Add / edit timings"}]},
+  {"g":"ADMIN","n":"Item Group & Item Variant","a":[{"k":"itm.view","n":"View"},{"k":"itm.edit","n":"Add / edit items"},{"k":"itm.price","n":"Change price"},{"k":"itm.delete","n":"Delete items"}]},
+  {"g":"ADMIN","n":"Stock & Inventory","a":[{"k":"stk.view","n":"View stock"},{"k":"stk.material","n":"Add / edit / delete materials"},{"k":"stk.grn","n":"Stock in (GRN)"},{"k":"stk.waste","n":"Log waste"},{"k":"stk.count","n":"Day-end count & shift handover"},{"k":"stk.recipe","n":"Edit recipes"}]}
+];
+const KEYS = SCREENS.flatMap(s => s.a.map(a => a.k));
+const area = (...x) => KEYS.filter(k => x.includes(k.split('.')[0]));
+const lv = (allow, ask=[]) => Object.fromEntries([...allow.map(k=>[k,'allow']), ...ask.map(k=>[k,'ask'])]);
+const roles = [
+  {k:'admin',n:'Admin',d:'Everything. Cannot be changed.',l:lv(KEYS)},
+  {k:'manager',n:'Manager',d:'Runs the floor and the menu',l:lv(area('dash','pos','tab','cc','kit','bill','rep','tm','cat','mt','itm','stk'))},
+  {k:'cashier',n:'Cashier',d:'Billing counter',l:lv([...area('pos'),'tab.view','tab.kot','tab.cover','tab.waiter','tab.prebill','tab.settle','tab.discount','tab.reprint','cc.view','cc.settle','cc.merge','cc.takeaway','cc.packHandover','cc.pullRunning','cc.discount','cc.reprint','cc.cashMovement','kit.view','bill.view','bill.print','rep.view'],['tab.cancelItem','tab.discountMax','bill.cancel','cc.hold','cc.compVoid'])},
+  {k:'waiter',n:'Waiter',d:'Takes orders',l:lv(['tab.view','tab.kot','tab.cover','tab.prebill'])},
+  {k:'kitchen',n:'Kitchen',d:'Kitchen display only',l:lv(area('kit'))},
+  {k:'floor_captain',n:'Floor Captain',d:'Orders and bill prints',custom:true,l:lv(['tab.view','tab.kot','tab.cover','tab.waiter','bill.view'],['tab.reprint'])},
+];
+const users = [
+  {id:1,n:'Meena R',r:'floor_captain',w:false},{id:2,n:'Arun K',r:'waiter',w:true},
+  {id:3,n:'Priya S',r:'cashier',w:false},{id:4,n:'Joseph M',r:'kitchen',w:false},
+];
+let tab='roles', sel='floor_captain', scr=2, uid=1, draft={...users[0]}, missing=false, dirty=false;
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const role = k => roles.find(r => r.k===k), user = () => users.find(u => u.id===uid);
+const col = r => `--c:var(--${r.custom?'custom':r.k})`;
+const pill = r => `<span class="pill" style="${col(r)}">${esc(r.n)}</span>`;
+const cnt = (r,v) => KEYS.filter(k => r.l[k]===v).length;
+const level = (r,k) => r.l[k] || 'deny';
+let timer; function toast(m){ $('toast').textContent=m; $('toast').classList.add('on'); clearTimeout(timer); timer=setTimeout(()=>$('toast').classList.remove('on'),2400); }
+
+function rolesView(){
+  const r=role(sel), s=SCREENS[scr], locked=r.k==='admin', on=cnt(r,'allow')+cnt(r,'ask');
+  const opts=a=>[['allow','Allow'],...(a.q?[['ask','Ask manager']]:[]),['deny','No']];
+  return `<div class="cockpit">
+  <section class="pane"><div class="head">Roles <button class="link" data-do="new">+ New role</button></div><div class="body">${roles.map(x=>{
+    const a=cnt(x,'allow'),q=cnt(x,'ask');
+    return `<button class="item ${x.k===sel?'on':''}" data-do="role" data-v="${x.k}"><span class="av" style="${col(x)}">${esc(x.n[0].toUpperCase())}</span><span class="g"><b>${esc(x.n)}</b><small>${esc(x.d)}</small><span class="bar"><i style="width:${a/KEYS.length*100}%;background:var(--ok)"></i><i style="width:${q/KEYS.length*100}%;background:var(--ask)"></i></span></span><span class="mono">${a+q}/${KEYS.length}</span></button>`}).join('')}</div>
+    <div class="foot"><span></span><button class="btn sm" data-do="copy">Copy selected</button></div></section>
+  <section class="pane"><div class="head">Screens <span class="mono">${SCREENS.filter(x=>level(r,x.a[0].k)!=='deny').length}/${SCREENS.length} visible</span></div><div class="body">${['BILLING','ADMIN'].map(g=>`<div class="grp">${g==='BILLING'?'Billing':'Admin'}</div>`+SCREENS.map((x,i)=>x.g!==g?'':`<button class="item ${i===scr?'on':''}" data-do="scr" data-v="${i}"><span class="g"><b>${esc(x.n)}</b></span><span class="mono">${x.a.filter(a=>level(r,a.k)!=='deny').length}/${x.a.length}</span></button>`).join('')).join('')}</div></section>
+  <section class="pane"><div class="head"><span><h3>${esc(r.n)}: ${esc(s.n)}</h3></span>${locked?'':`<span><button class="btn sm" data-do="all" data-v="allow">Allow all</button> <button class="btn sm" data-do="all" data-v="deny">No to all</button></span>`}</div>
+    <div class="body">${locked?'<p class="note">Admin always has full access.</p>':on===0?`<p class="note">${esc(r.n)} has no access yet. Turn on what this role needs, then save.</p>`:''}
+    ${s.a.map(a=>`<div class="act"><span>${esc(a.n)}</span><span class="seg">${opts(a).map(([v,t])=>`<button class="${v}" ${locked?'disabled':''} aria-pressed="${level(r,a.k)===v}" data-do="lvl" data-k="${a.k}" data-v="${v}">${t}</button>`).join('')}</span></div>`).join('')}</div>
+    ${locked?'':`<div class="foot"><span class="muted">${r.custom?'Changing other roles never changes this one.':'Built-in role'}</span><button class="btn main" data-do="saveRole" ${dirty?'':'disabled'}>Save</button></div>`}</section></div>`;
+}
+function usersView(){
+  const r=role(draft.r), isW=draft.r==='waiter'||draft.w;
+  const btn=x=>`<button class="role" style="${col(x)}" aria-pressed="${draft.r===x.k}" data-do="pick" data-v="${x.k}">${esc(x.n)}</button>`;
+  return `<div class="two"><section class="pane"><div class="head">Users</div><div class="body">${users.map(u=>{const x=role(u.r);return `<button class="item ${u.id===uid?'on':''}" data-do="user" data-v="${u.id}"><span class="av" style="${col(x)}">${esc(u.n[0])}</span><span class="g"><b>${esc(u.n)}</b><small>${u.w||u.r==='waiter'?'In waiter lists':'Not in waiter lists'}</small></span>${pill(x)}</button>`}).join('')}</div></section>
+  <section class="pane"><div class="head"><h3>Edit ${esc(draft.n)}</h3></div><div class="body" style="padding:2px 16px 16px">
+    <span class="lab">Built-in roles</span><div class="roles">${roles.filter(x=>!x.custom).map(btn).join('')}</div>
+    <span class="lab">Your roles</span><div class="roles">${roles.filter(x=>x.custom).map(btn).join('')}</div>
+    <p class="muted" style="margin-top:10px">What a role can do is set in Roles &amp; Access.</p>
+    <div class="sw"><span><b>Is waiter</b><p class="muted">${draft.r==='waiter'?'Always on for the Waiter role':'Shows in waiter lists, table allocation and waiter reports'}</p></span><button class="toggle" role="switch" aria-label="Is waiter" aria-checked="${isW}" ${draft.r==='waiter'?'disabled':''} data-do="wait"></button></div>
+  </div><div class="foot"><span></span><button class="btn main" data-do="saveUser">Save user</button></div></section></div>`;
+}
+function seenView(){
+  const u=user(), r=role(u.r), list=missing?[]:SCREENS.filter(s=>level(r,s.a[0].k)!=='deny');
+  return `<div class="seen"><section class="pane menu"><div class="head"><span class="item" style="padding:0;margin:0"><span class="av" style="${col(r)}">${esc(u.n[0])}</span><span class="g"><b>${esc(u.n)}</b><small>${missing?'Role not available':esc(r.n)}</small></span></span></div><div class="body">
+    ${list.length?list.map(s=>`<div class="m">${esc(s.n)}</div>`).join(''):`<div style="padding:26px 12px;text-align:center"><h3>No screens to open</h3><p class="muted">${missing?'Your role could not be loaded. Check the connection or ask an admin.':'Your role has no access yet. Ask an admin to set it up.'}</p></div>`}</div></section>
+  <section><h2>What this user gets</h2><label class="lab" for="who">User</label><select class="field" id="who" style="max-width:280px">${users.map(x=>`<option value="${x.id}" ${x.id===uid?'selected':''}>${esc(x.n)} (${esc(role(x.r).n)})</option>`).join('')}</select>
+    <div class="sw" style="max-width:460px"><span><b>Role can't be found</b><p class="muted">Try this to see the safe result: no access, never another role's access.</p></span><button class="toggle" role="switch" aria-label="Role can't be found" aria-checked="${missing}" data-do="miss"></button></div>
+    <p style="margin-top:16px">Name shown on the user's profile and menu: ${missing?'<b>Role not available</b>':pill(r)}</p><p style="margin-top:10px">Waiter lists: <b>${u.w||u.r==='waiter'?'shown':'not shown'}</b></p></section></div>`;
+}
+function draw(){
+  const tops=[...document.querySelectorAll('.body')].map(b=>b.scrollTop);
+  $('tabs').innerHTML=[['roles','1. Roles & Access'],['users','2. User Master'],['seen','3. What the user sees']].map(([k,t])=>`<button role="tab" aria-selected="${tab===k}" data-do="tab" data-v="${k}">${t}</button>`).join('');
+  $('main').innerHTML={roles:rolesView,users:usersView,seen:seenView}[tab]();
+  document.querySelectorAll('.body').forEach((b,i)=>b.scrollTop=tops[i]||0);
+}
+function openNew(copy){
+  $('dlg').innerHTML=`<form id="f"><h2 id="dt">Create new role</h2>
+  <label class="lab" for="rn">Role name</label><input class="field" id="rn" maxlength="40" required placeholder="e.g. Shift Supervisor" autocomplete="off">
+  <label class="lab" for="rd">Short description (optional)</label><input class="field" id="rd" maxlength="60" autocomplete="off">
+  <span class="lab">Start with</span>
+  <label class="opt"><input type="radio" name="s" value="blank" ${copy?'':'checked'}><span><b>No access</b><span class="muted">Everything is No. You turn on what is needed.</span></span></label>
+  <label class="opt"><input type="radio" name="s" value="copy" ${copy?'checked':''}><span><b>Copy switches from a role</b><span class="muted">Copied once. The two roles are not linked.</span></span></label>
+  <select class="field" id="src" aria-label="Role to copy" ${copy?'':'hidden'}>${roles.map(r=>`<option value="${r.k}" ${r.k===sel?'selected':''}>${esc(r.n)}</option>`).join('')}</select>
+  <div class="end"><button type="button" class="btn" data-do="close">Cancel</button><button class="btn main">Create role</button></div></form>`;
+  $('dlg').showModal(); $('rn').focus();
+  $('f').onchange=()=>{ $('src').hidden=$('f').s.value!=='copy'; };
+  $('f').onsubmit=e=>{ e.preventDefault(); const n=$('rn').value.trim(); if(!n) return;
+    const copying=$('f').s.value==='copy';
+    const r={k:'c'+Date.now(),n:n[0].toUpperCase()+n.slice(1),d:$('rd').value.trim(),custom:true,l:copying?{...role($('src').value).l}:{}};
+    roles.push(r); sel=r.k; dirty=false; $('dlg').close(); draw(); toast(`Role ${r.n} created.`); };
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-do]'); if(!b||b.disabled) return; const v=b.dataset.v, r=role(sel);
+  switch(b.dataset.do){
+    case 'dark': document.body.classList.toggle('dark'); return;
+    case 'new': return openNew(false); case 'copy': return openNew(true); case 'close': return $('dlg').close();
+    case 'tab': tab=v; break; case 'role': sel=v; break; case 'scr': scr=+v; break;
+    case 'lvl': r.l={...r.l,[b.dataset.k]:v}; dirty=true; break;
+    case 'all': r.l={...r.l,...Object.fromEntries(SCREENS[scr].a.map(a=>[a.k,v]))}; dirty=true; break;
+    case 'saveRole': dirty=false; toast('Role saved.'); break;
+    case 'user': uid=+v; draft={...user()}; break;
+    case 'pick': draft={...draft,r:v,w:v==='waiter'?true:draft.w}; break;
+    case 'wait': draft={...draft,w:!draft.w}; break;
+    case 'saveUser': Object.assign(user(),draft); toast('User updated successfully.'); break;
+    case 'miss': missing=!missing; break;
+  } draw();
+});
+document.addEventListener('change',e=>{ if(e.target.id==='who'){ uid=+e.target.value; draft={...user()}; draw(); } });
+draw();
+</script>
+</body>
+</html>

@@ -26,6 +26,7 @@ import 'core/widgets/window_class.dart';
 import 'core/widgets/schema_warning_banner.dart';
 import 'features/sync/sync_screen.dart';
 import 'features/sync/sync_widgets.dart';
+import 'core/access/no_access_view.dart';
 import 'models/access.dart';
 import 'models/models.dart';
 import 'providers/cash_register_provider.dart';
@@ -616,7 +617,15 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     if (groups.isNotEmpty) {
       return (item: groups.first.items.first, groupId: groups.first.id);
     }
-    return (item: profileItem, groupId: null);
+    return (
+      item: const _NavItem(
+        id: 'no-access',
+        icon: Icons.lock_outline_rounded,
+        label: 'No access',
+        screen: NoAccessView(),
+      ),
+      groupId: null,
+    );
   }
 
   /// Four domain-grouped navigation modules filtered by user permissions.
@@ -1503,6 +1512,10 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   }) {
     final user = widget.user;
     final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final roleLabel = ref
+        .watch(currentAccessProvider)
+        .roleLabel(user.role)
+        .toUpperCase();
     final isProfileActive = selectedId == 'profile';
     final dividerColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
@@ -1582,8 +1595,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                             const SizedBox(height: 1),
                             Text(
                               user.lastLogin != null
-                                  ? '${user.role.toUpperCase()} • ${_formatDateTime(user.lastLogin!)}'
-                                  : user.role.toUpperCase(),
+                                  ? '$roleLabel • ${_formatDateTime(user.lastLogin!)}'
+                                  : roleLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(

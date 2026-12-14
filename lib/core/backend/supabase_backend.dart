@@ -97,6 +97,10 @@ class SupabaseBackend implements PosBackend {
       _timed(SupabaseService.getUserAccess(userId));
 
   @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds) =>
+      _timed(SupabaseService.getUserAccessRows(userIds));
+
+  @override
   Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

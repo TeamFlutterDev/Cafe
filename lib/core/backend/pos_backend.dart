@@ -63,6 +63,9 @@ abstract interface class PosBackend {
   /// The user's `user_access` row: custom role and own Allow/No settings.
   Future<Map<String, dynamic>?> getUserAccess(String userId);
 
+  /// The `user_access` rows of several users at once.
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds);
+
   Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

@@ -123,6 +123,10 @@ class StrictRemoteLocalBackend implements PosBackend {
       _online(() => remote.getUserAccess(userId));
 
   @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds) =>
+      _online(() => remote.getUserAccessRows(userIds));
+
+  @override
   Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

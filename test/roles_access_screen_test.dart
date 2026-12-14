@@ -29,6 +29,9 @@ class _Store implements AccessStore {
   ) async => (roleKey: null, overrides: <String, AccessLevel>{});
 
   @override
+  Future<Map<String, String>> roleKeys(List<String> userIds) async => const {};
+
+  @override
   Future<void> saveRole(String companyId, AccessRole role) async {
     savedRoles.removeWhere((r) => r.key == role.key);
     savedRoles.add(role);
@@ -97,18 +100,42 @@ void main() {
     expect(store.savedRole!.levels['rep.view'], AccessLevel.deny);
   });
 
-  testWidgets('a new role copies the selected one', (tester) async {
+  testWidgets('a new role starts with no access', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('role-waiter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('+ New role'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('role-name')), 'Captain');
-    await tester.tap(find.text('Create'));
+    await tester.tap(find.text('Create role'));
     await tester.pumpAndSettle();
     expect(store.savedRole!.key, 'captain');
-    expect(store.savedRole!.baseRole, 'waiter');
+    expect(store.savedRole!.baseRole, kCustomRolePlaceholder);
+    expect(store.savedRole!.levels, isEmpty);
+    expect(find.textContaining('Captain has no access yet'), findsOneWidget);
+  });
+
+  testWidgets('a role can start as a copy that is not linked', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('role-waiter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy selected'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('role-name')), 'Captain');
+    await tester.tap(find.text('Create role'));
+    await tester.pumpAndSettle();
     expect(store.savedRole!.levels['tab.kot'], AccessLevel.allow);
+
+    await tester.tap(find.byKey(const ValueKey('role-waiter')));
+    await tester.pumpAndSettle();
+    await openScreen(tester, 'Tables & KOT');
+    await tester.tap(choice('tab.kot', 'No'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = {for (final r in store.savedRoles) r.key: r};
+    expect(saved['waiter']!.levels['tab.kot'], AccessLevel.deny);
+    expect(saved['captain']!.levels['tab.kot'], AccessLevel.allow);
   });
 
   testWidgets('a user can be given their own setting', (tester) async {

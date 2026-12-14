@@ -70,6 +70,9 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
   final FocusNode _searchFocus = FocusNode();
   String _searchQuery = '';
   String? _loadError;
+
+  /// Assigned roles by user id, for the staff list.
+  Map<String, String> _userRoleKeys = const {};
   bool _saving = false;
 
   AccessStore get _store => ref.read(accessStoreProvider);
@@ -79,6 +82,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
     super.initState();
     _selectedRoleKey = _savedRoles.first.key;
     _loadRoles();
+    _loadUserRoleKeys();
   }
 
   @override
@@ -138,6 +142,34 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
       if (mounted) setState(() => _loadError = friendlyApiError(e));
     }
   }
+
+  Future<void> _loadUserRoleKeys() async {
+    try {
+      final users = await ref.read(
+        companyUsersProvider(widget.companyId).future,
+      );
+      final keys = await _store.roleKeys([for (final u in users) u.id]);
+      if (mounted) setState(() => _userRoleKeys = keys);
+    } catch (e) {
+      if (mounted) setState(() => _loadError = friendlyApiError(e));
+    }
+  }
+
+  String? _roleKeyOf(UserProfile u) =>
+      u.id == _user?.id ? _userRoleKey : _userRoleKeys[u.id];
+
+  String _roleNameOf(UserProfile u) => roleNameFor(
+    userRole: u.role,
+    roleKey: _roleKeyOf(u),
+    roles: _roles,
+  );
+
+  /// Badge colours of the role the user is really on.
+  (Color, Color) _userBadge(UserProfile u, AdminTokens t) =>
+      AccessPalette.roleBadge(
+        effectiveRoleKey(u.role, _roleKeyOf(u)),
+        t.isDark,
+      );
 
   Future<void> _selectUser(UserProfile user) async {
     try {
@@ -200,6 +232,11 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
         setState(() {
           _loadedUserRoleKey = _userRoleKey;
           _loadedOverrides = {..._overrides};
+          _userRoleKeys = {
+            for (final e in _userRoleKeys.entries)
+              if (e.key != user.id) e.key: e.value,
+            user.id: ?_userRoleKey,
+          };
         });
       }
       return;
@@ -231,26 +268,26 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
     _say('Unsaved changes discarded.');
   }
 
-  Future<void> _newRole() async {
+  /// A new role starts with no access, or with a one-time copy of the selected
+  /// role's switches when [copySelected].
+  Future<void> _newRole({bool copySelected = false}) async {
     final source = _roleByKey(_selectedRoleKey);
     final result = await showDialog<NewRoleResult>(
       context: context,
       builder: (_) => NewRoleDialog(
         roles: _roles,
         initialSourceKey: source.key,
+        startWithCopy: copySelected,
       ),
     );
     if (result == null || result.name.isEmpty || !mounted) return;
-    final copiedFrom = _roleByKey(result.sourceKey);
+    final sourceKey = result.sourceKey;
     final role = AccessRole(
       key: newRoleKey(result.name, {for (final r in _roles) r.key}),
       name: result.name,
-      note: result.note.isNotEmpty
-          ? result.note
-          : 'Copied from ${copiedFrom.name}',
-      // A copy of Admin is a manager-level user with every switch on.
-      baseRole: copiedFrom.isAdmin ? 'manager' : copiedFrom.baseRole,
-      levels: {...copiedFrom.levels},
+      note: result.note,
+      baseRole: kCustomRolePlaceholder,
+      levels: sourceKey == null ? const {} : {..._roleByKey(sourceKey).levels},
     );
     if (await _runSave(
       () => _store.saveRole(widget.companyId, role),
@@ -692,7 +729,9 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
                   ),
                 ),
                 OutlinedButton(
-                  onPressed: _saving ? null : _newRole,
+                  onPressed: _saving
+                      ? null
+                      : () => _newRole(copySelected: true),
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(
@@ -737,7 +776,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
   Widget _roleRailTile(AccessRole r, int totalActions, AdminTokens t) {
     final p = AccessPalette.of(context);
     final selected = r.key == _selectedRoleKey;
-    final (fg, bg) = AccessPalette.roleBadge(r.baseRole, t.isDark);
+    final (fg, bg) = AccessPalette.roleBadge(r.key, t.isDark);
     var allow = 0;
     var ask = 0;
     for (final s in kAccessScreens) {
@@ -1159,7 +1198,9 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
                   )
                 else if (role.isAdmin)
                   OutlinedButton(
-                    onPressed: _saving ? null : _newRole,
+                    onPressed: _saving
+                        ? null
+                        : () => _newRole(copySelected: true),
                     style: _compactOutBtn(t),
                     child: const Text('Copy Admin to New Role'),
                   )
@@ -1213,6 +1254,11 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
                     'restaurant out.',
                 tone: AccessBannerTone.lock,
               ),
+            )
+          else if (_hasNoAccess(role))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: _noAccessBanner(role),
             )
           else if (!isSearching && !st.viewOpen && st.active > 0)
             Padding(
@@ -1268,6 +1314,16 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
       ),
     );
   }
+
+  bool _hasNoAccess(AccessRole role) =>
+      !role.isAdmin && role.levels.values.every((l) => l == AccessLevel.deny);
+
+  Widget _noAccessBanner(AccessRole role) => AccessBanner(
+    text:
+        '${role.name} has no access yet. Turn on what this role needs, then '
+        'save.',
+    tone: AccessBannerTone.warning,
+  );
 
   // ─── Mode 2: User Access + Live "What They See" ──────────────────────────
 
@@ -1360,10 +1416,11 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
     bool matchesQuery(UserProfile u) =>
         u.fullName.toLowerCase().contains(q) ||
         u.employeeCode.toLowerCase().contains(q) ||
-        u.role.toLowerCase().contains(q);
+        _roleNameOf(u).toLowerCase().contains(q);
     final hasStaffMatch = q.isNotEmpty && users.any(matchesQuery);
     return users.where((u) {
-      if (_staffFilter != 'all' && u.role.toLowerCase() != _staffFilter) {
+      if (_staffFilter != 'all' &&
+          effectiveRoleKey(u.role, _roleKeyOf(u)) != _staffFilter) {
         return false;
       }
       if (hasStaffMatch && !matchesQuery(u)) return false;
@@ -1449,10 +1506,8 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
 
   Widget _staffTile(UserProfile u, AdminTokens t) {
     final selected = u.id == _user?.id;
-    final displayRole = selected && _userRoleKey != null
-        ? _roleByKey(_userRoleKey).name
-        : _roleByKey(u.role.toLowerCase()).name;
-    final (fg, bg) = AccessPalette.roleBadge(u.role, t.isDark);
+    final displayRole = _roleNameOf(u);
+    final (fg, bg) = _userBadge(u, t);
     final initials = u.fullName
         .trim()
         .split(RegExp(r'\s+'))
@@ -1588,12 +1643,12 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
         me?.id == user.id && !ref.read(currentAccessProvider).isAdmin;
     final locked = user.isAdmin || ownAccess;
     final access = _accessFor(user);
-    final currentRoleKey = _roles.any((r) => r.key == _userRoleKey)
-        ? _userRoleKey!
-        : _roles.any((r) => r.key == user.role.toLowerCase())
-        ? user.role.toLowerCase()
-        : _roles.firstWhere((r) => !r.isAdmin, orElse: () => _roles.first).key;
-    final roleName = _roleByKey(currentRoleKey).name;
+    final roleKey = effectiveRoleKey(user.role, _userRoleKey);
+    // Null when the role no longer exists, so none is shown as chosen.
+    final currentRoleKey = _roles.any((r) => !r.isAdmin && r.key == roleKey)
+        ? roleKey
+        : null;
+    final roleName = _roleNameOf(user);
 
     final q = _searchQuery.toLowerCase();
     final actionSearchActive =
@@ -1641,7 +1696,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
               ),
           ];
 
-    final (fg, bg) = AccessPalette.roleBadge(user.role, t.isDark);
+    final (fg, bg) = _userBadge(user, t);
     final initials = user.fullName
         .trim()
         .split(RegExp(r'\s+'))
@@ -1728,6 +1783,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
                       DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
                           value: currentRoleKey,
+                          hint: Text(roleName),
                           isDense: true,
                           borderRadius: BorderRadius.circular(10),
                           style: GoogleFonts.inter(
@@ -2119,6 +2175,9 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
             tone: AccessBannerTone.lock,
           ),
           const SizedBox(height: 8),
+        ] else if (_hasNoAccess(role)) ...[
+          _noAccessBanner(role),
+          const SizedBox(height: 8),
         ],
         AccessActionTable(
           compactCards: true,
@@ -2146,7 +2205,7 @@ class _RolesAccessScreenState extends ConsumerState<RolesAccessScreen> {
       for (final u in users)
         ChoiceChip(
           key: ValueKey('user-${u.id}'),
-          label: Text('${u.fullName} (${u.role})'),
+          label: Text('${u.fullName} (${_roleNameOf(u)})'),
           selected: u.id == _user?.id,
           onSelected: (_) => _selectUser(u),
         ),

@@ -152,6 +152,17 @@ class SupabaseService {
   static Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       client.from('user_access').select().eq('user_id', userId).maybeSingle();
 
+  static Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) async {
+    if (userIds.isEmpty) return const [];
+    final res = await client
+        .from('user_access')
+        .select()
+        .inFilter('user_id', userIds);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
   static Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

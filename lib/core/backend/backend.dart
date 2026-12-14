@@ -79,6 +79,10 @@ class Backend {
   static Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       _i.getUserAccess(userId);
 
+  static Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) => _i.getUserAccessRows(userIds);
+
   static Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

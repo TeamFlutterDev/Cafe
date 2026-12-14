@@ -267,6 +267,13 @@ class SyncedLocalBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds) =>
+      _masterRead(
+        () => remote.getUserAccessRows(userIds),
+        () => store.getUserAccessRows(userIds),
+      );
+
+  @override
   Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

@@ -82,6 +82,17 @@ mixin OfflineStoreReads on OfflineStoreBase {
   Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       db.one('SELECT * FROM user_access WHERE user_id = :u', {'u': userId});
 
+  Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) async {
+    if (userIds.isEmpty) return const [];
+    final names = [for (var i = 0; i < userIds.length; i++) ':u$i'];
+    return db.rows(
+      'SELECT * FROM user_access WHERE user_id IN (${names.join(', ')})',
+      {for (var i = 0; i < userIds.length; i++) 'u$i': userIds[i]},
+    );
+  }
+
   Future<Map<String, dynamic>?> verifyPassword({
     required String cid,
     required String username,

@@ -159,6 +159,18 @@ class RestBackend implements PosBackend {
     return _map(await _api.get('/users/$userId/access'));
   }
 
+  // The server has no list endpoint for this.
+  @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) async {
+    final rows = await Future.wait(userIds.map(getUserAccess));
+    return [
+      for (var i = 0; i < userIds.length; i++)
+        if (rows[i] case final row?) {...row, 'user_id': userIds[i]},
+    ];
+  }
+
   @override
   Future<void> saveUserAccess({
     required String userId,
