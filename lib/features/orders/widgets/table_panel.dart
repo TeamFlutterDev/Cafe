@@ -26,6 +26,7 @@ class TablePanel extends StatefulWidget {
     this.onReprintCover,
     this.canEditSent = true,
     this.canReprint = true,
+    this.canBill = true,
     this.showWaiterControls = false,
     this.waiterName,
     this.waiterColor = kNoWaiterColor,
@@ -49,6 +50,9 @@ class TablePanel extends StatefulWidget {
   final ValueChanged<CoverSummary>? onReprintCover;
   final bool canEditSent;
   final bool canReprint;
+
+  /// False hides every Bill button.
+  final bool canBill;
   final bool showWaiterControls;
   final String? waiterName;
   final Color waiterColor;
@@ -190,7 +194,10 @@ class _TablePanelState extends State<TablePanel> {
                     ],
                   ),
           ),
-          if (!widget.loading && widget.total > 0)
+          // A single cover is billed from its own card.
+          if (widget.canBill &&
+              !widget.loading &&
+              covers.where((c) => c.isBillable).length > 1)
             SafeArea(
               top: false,
               child: Container(
@@ -355,16 +362,17 @@ class _TablePanelState extends State<TablePanel> {
                     foreground: s.ink,
                     border: s.line,
                   ),
-                TablesButton(
-                  label: 'Bill',
-                  height: 36,
-                  onPressed: widget.busy || c.total <= 0
-                      ? null
-                      : () => widget.onBillCover(c),
-                  background: s.panel,
-                  foreground: color,
-                  border: color.withValues(alpha: 0.35),
-                ),
+                if (widget.canBill)
+                  TablesButton(
+                    label: 'Bill',
+                    height: 36,
+                    onPressed: widget.busy || c.total <= 0
+                        ? null
+                        : () => widget.onBillCover(c),
+                    background: s.panel,
+                    foreground: color,
+                    border: color.withValues(alpha: 0.35),
+                  ),
               ],
             ),
           ],

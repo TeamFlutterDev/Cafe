@@ -329,6 +329,11 @@ class Access {
   /// The action needs nobody's approval.
   bool allows(String key) => level(key) == AccessLevel.allow;
 
+  /// Whether Bill can lead anywhere on a table. The main system can print a
+  /// bill or settle it; an own device only settles.
+  bool canBillTable({required bool mainSystem}) =>
+      can('tab.settle') || (mainSystem && can('tab.prebill'));
+
   factory Access.fromJson(Map<String, dynamic> json) => Access(
     levelsFrom(json['levels']),
     isAdmin: json['admin'] == true,

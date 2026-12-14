@@ -9,6 +9,7 @@ import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import '../../pos/widgets/menu_timing_chip.dart';
 import 'counter_style.dart';
+import 'menu_highlight.dart';
 import 'menu_tile.dart';
 import 'table_panel.dart' show TableSeatBanner;
 import 'tables_style.dart';
@@ -32,6 +33,8 @@ class CounterMenu extends StatelessWidget {
     required this.tileWrapper,
     this.timingChip,
     this.categoryColors = const {},
+    this.highlight,
+    this.onSearchKey,
   });
 
   final TextEditingController searchController;
@@ -51,10 +54,17 @@ class CounterMenu extends StatelessWidget {
   final Widget? timingChip;
   final Map<String, Color> categoryColors;
 
+  /// Marks the dish Enter will add.
+  final MenuHighlight? highlight;
+
+  /// Sees the keys of the search box first (arrows choose a dish).
+  final FocusOnKeyEventCallback? onSearchKey;
+
   @override
   Widget build(BuildContext context) {
     final s = CounterStyle(context);
     final searching = searchController.text.trim().isNotEmpty;
+    final highlighted = highlight?.indexIn(items) ?? -1;
     final line = Border(bottom: BorderSide(color: s.border));
     OutlineInputBorder field(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -99,26 +109,32 @@ class CounterMenu extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    focusNode: searchFocus,
-                    textCapitalization: TextCapitalization.sentences,
-                    inputFormatters: const [FirstLetterCapsFormatter()],
-                    onChanged: (_) => onSearchChanged(),
-                    // Keeps the cursor in the box after Enter.
-                    onEditingComplete: () {},
-                    onSubmitted: (_) => onSearchSubmitted(),
-                    style: s.body(14),
-                    decoration: InputDecoration(
-                      hintText: 'Search item…  ( / )   Enter = add first match',
-                      hintStyle: s.body(14, color: s.subtle),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: onSearchKey,
+                    child: TextField(
+                      controller: searchController,
+                      focusNode: searchFocus,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [FirstLetterCapsFormatter()],
+                      onChanged: (_) => onSearchChanged(),
+                      // Keeps the cursor in the box after Enter.
+                      onEditingComplete: () {},
+                      onSubmitted: (_) => onSearchSubmitted(),
+                      style: s.body(14),
+                      decoration: InputDecoration(
+                        hintText:
+                            'Search item…  ( / )   Arrows = choose, Enter = add',
+                        hintStyle: s.body(14, color: s.subtle),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        enabledBorder: field(s.borderStrong),
+                        focusedBorder: field(CounterStyle.brand),
                       ),
-                      enabledBorder: field(s.borderStrong),
-                      focusedBorder: field(CounterStyle.brand),
                     ),
                   ),
                 ),
@@ -171,29 +187,39 @@ class CounterMenu extends StatelessWidget {
                     ),
                   )
                 : LayoutBuilder(
-                    builder: (context, box) => GridView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: (box.maxWidth / 200).floor().clamp(
-                          2,
-                          6,
+                    builder: (context, box) {
+                      final columns = (box.maxWidth / 200).floor().clamp(2, 6);
+                      highlight?.setGrid(
+                        columns: columns,
+                        tileHeight: 86,
+                        spacing: 10,
+                        topPadding: 14,
+                      );
+                      return GridView.builder(
+                        controller: highlight?.scroll,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
                         ),
-                        mainAxisExtent: 86,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) {
-                        final (item, variant) = items[i];
-                        return KeyedSubtree(
-                          key: ValueKey('${item.id}_${variant?.id ?? ''}'),
-                          child: tileWrapper(item, _tile(s, item, variant)),
-                        );
-                      },
-                    ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          mainAxisExtent: 86,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
+                        itemCount: items.length,
+                        itemBuilder: (context, i) {
+                          final (item, variant) = items[i];
+                          return KeyedSubtree(
+                            key: ValueKey('${item.id}_${variant?.id ?? ''}'),
+                            child: tileWrapper(
+                              item,
+                              _tile(s, item, variant, i == highlighted),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
           ),
         ],
@@ -201,7 +227,12 @@ class CounterMenu extends StatelessWidget {
     );
   }
 
-  Widget _tile(CounterStyle s, Item item, ItemVariant? variant) {
+  Widget _tile(
+    CounterStyle s,
+    Item item,
+    ItemVariant? variant,
+    bool highlighted,
+  ) {
     final quantity = quantityOf(item, variant);
     final type = variant?.foodType ?? item.foodType;
     final mark = switch (type) {
@@ -210,10 +241,12 @@ class CounterMenu extends StatelessWidget {
       _ => s.success,
     };
     return Material(
-      color: s.surface,
+      color: highlighted ? s.brandSoft : s.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: s.border, width: 1.5),
+        side: highlighted
+            ? const BorderSide(color: CounterStyle.brand, width: 3)
+            : BorderSide(color: s.border, width: 1.5),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -245,9 +278,19 @@ class CounterMenu extends StatelessWidget {
                     style: s.body(14, weight: FontWeight.w700),
                   ),
                   const Spacer(),
-                  Text(
-                    rupees(item.effectiveRateFor(variant)),
-                    style: s.mono(13, color: s.muted),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          rupees(item.effectiveRateFor(variant)),
+                          style: s.mono(
+                            13,
+                            color: highlighted ? s.brandInk : s.muted,
+                          ),
+                        ),
+                      ),
+                      if (highlighted) const KeyCap('Enter'),
+                    ],
                   ),
                 ],
               ),
@@ -338,7 +381,9 @@ class CounterTicket extends StatelessWidget {
   final VoidCallback? onEditSent;
   final void Function(CoverLine line, int qty) onChangeSentQty;
   final VoidCallback onSend;
-  final VoidCallback onBill;
+
+  /// Null hides the Bill button.
+  final VoidCallback? onBill;
   final int? seatingCapacity;
   final int otherSeatedGuests;
   final bool hasPaxChange;
@@ -371,7 +416,8 @@ class CounterTicket extends StatelessWidget {
     final hasEdits = diff.hasChanges;
     final hasNew = cart.isNotEmpty;
     final canSave = hasEdits || hasNew || hasPaxChange;
-    final showBill = !isNewCover && sent.isNotEmpty && !canSave;
+    final showBill =
+        onBill != null && !isNewCover && sent.isNotEmpty && !canSave;
     final sendLabel = hasEdits && hasNew
         ? 'Save & send KOT'
         : (hasEdits || hasPaxChange)

@@ -5,6 +5,7 @@ import 'package:cafe/core/utils/first_letter_caps_formatter.dart';
 import 'package:cafe/core/widgets/network_error_view.dart';
 import 'package:cafe/features/orders/widgets/cancel_reason_dialog.dart';
 import 'package:cafe/features/orders/widgets/cart_pane.dart';
+import 'package:cafe/features/orders/widgets/menu_highlight.dart';
 import 'package:cafe/features/orders/widgets/menu_tile.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
@@ -67,6 +68,7 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
     this.rawSent = const [],
     this.startInEditSent = false,
     this.canEditSent = true,
+    this.canBill = true,
     this.askPax = false,
     this.cancelReasons = kDefaultCancelReasons,
     this.gst = const GstRule(),
@@ -99,6 +101,9 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
   final List<CoverLine> rawSent;
   final bool startInEditSent;
   final bool canEditSent;
+
+  /// False hides the Bill button.
+  final bool canBill;
   final bool askPax;
   final List<String> cancelReasons;
 
@@ -110,6 +115,7 @@ class OrderComposerScreen extends ConsumerStatefulWidget {
 class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  late final _highlight = MenuHighlight(_search);
   bool _searchReady = false;
   final _speech = SpeechToText();
   final _parser = LocalParserService();
@@ -149,6 +155,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   @override
   void dispose() {
+    _highlight.dispose();
     _search.dispose();
     _searchFocus.dispose();
     _speech.cancel();
@@ -780,8 +787,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                 child: CounterMenu(
                   searchController: _search,
                   searchFocus: _searchFocus,
-                  onSearchChanged: () => setState(() {}),
-                  onSearchSubmitted: () => _addFirstMatch(visible),
+                  onSearchChanged: () => setState(_highlight.reset),
+                  onSearchSubmitted: () => _addHighlighted(visible),
+                  highlight: _highlight,
+                  onSearchKey: (_, event) => _onSearchKey(event, visible),
                   onBack: _leave,
                   categories: categories,
                   category: _category,
@@ -842,7 +851,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     _editedSentQty[line.mergeKey] = qty.clamp(0, 999);
                   }),
                   onSend: () => _send(bill: false),
-                  onBill: () => _send(bill: true),
+                  onBill: widget.canBill ? () => _send(bill: true) : null,
                 ),
               ),
             ],
@@ -917,7 +926,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           notifier.updateQty(ci.item.id, qty, ci.variant?.id),
       onClear: notifier.clear,
       onSend: () => _send(bill: false),
-      onSendAndBill: () => _send(bill: true),
+      onSendAndBill: widget.canBill ? () => _send(bill: true) : null,
       onClose: onClose,
       showWaiterControls: widget.isMainSystem,
       waiterName: waiter?.fullName,
@@ -1006,14 +1015,26 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     });
   }
 
-  /// Enter in the search box adds the first match and selects the text, so the
-  /// next item can be typed over it (Enter again adds one more).
-  void _addFirstMatch(List<(Item, ItemVariant?)> visible) {
+  /// Arrow keys in the search box choose which match Enter adds.
+  KeyEventResult _onSearchKey(
+    KeyEvent event,
+    List<(Item, ItemVariant?)> visible,
+  ) {
+    if (!_highlight.handleKey(event, visible)) return KeyEventResult.ignored;
+    setState(() {});
+    return KeyEventResult.handled;
+  }
+
+  /// Enter in the search box adds the highlighted match (the first one until
+  /// the arrow keys move it) and selects the text, so the next item can be
+  /// typed over it (Enter again adds one more).
+  void _addHighlighted(List<(Item, ItemVariant?)> visible) {
     final keys = HardwareKeyboard.instance;
     // Ctrl/Cmd+Enter sends the KOT instead.
     if (keys.isControlPressed || keys.isMetaPressed) return;
-    if (_saving || _search.text.trim().isEmpty || visible.isEmpty) return;
-    final (item, variant) = visible.first;
+    final index = _highlight.indexIn(visible);
+    if (_saving || index < 0) return;
+    final (item, variant) = visible[index];
     ref.read(cartProvider(_tableId).notifier).addItem(item, variant);
     _search.selection = TextSelection(
       baseOffset: 0,
@@ -1045,35 +1066,41 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: TextField(
-                  controller: _search,
-                  focusNode: _searchFocus,
-                  textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: const [FirstLetterCapsFormatter()],
-                  onChanged: (_) => setState(() {}),
-                  // Keeps the cursor in the box after Enter.
-                  onEditingComplete: () {},
-                  onSubmitted: (_) => _addFirstMatch(visible),
-                  style: s.text(15),
-                  decoration: InputDecoration(
-                    hintText: 'Search menu  ( / )   Enter = add first match',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18),
-                            onPressed: () => setState(_search.clear),
-                          ),
-                    filled: true,
-                    fillColor: s.panel,
-                    isDense: true,
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: s.line),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: TablesStyle.brand),
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, event) => _onSearchKey(event, visible),
+                  child: TextField(
+                    controller: _search,
+                    focusNode: _searchFocus,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: const [FirstLetterCapsFormatter()],
+                    onChanged: (_) => setState(_highlight.reset),
+                    // Keeps the cursor in the box after Enter.
+                    onEditingComplete: () {},
+                    onSubmitted: (_) => _addHighlighted(visible),
+                    style: s.text(15),
+                    decoration: InputDecoration(
+                      hintText:
+                          'Search menu  ( / )   Arrows = choose, Enter = add',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () => setState(_search.clear),
+                            ),
+                      filled: true,
+                      fillColor: s.panel,
+                      isDense: true,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: s.line),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: TablesStyle.brand),
+                      ),
                     ),
                   ),
                 ),
@@ -1113,34 +1140,52 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     final k = '${ci.item.id}_${ci.variant?.id ?? ''}';
                     cartQtyByKey[k] = (cartQtyByKey[k] ?? 0) + ci.qty;
                   }
-                  return GridView.builder(
-                    scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 180,
-                      mainAxisExtent: showImages ? 160 : 82,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemCount: visible.length,
-                    itemBuilder: (context, i) {
-                      final (item, variant) = visible[i];
-                      final key = '${item.id}_${variant?.id ?? ''}';
-                      return OutOfTimeMark(
-                        key: ValueKey(key),
-                        outOfTime: timing.isOutOfTime(item.id),
-                        child: MenuTile(
-                          item: item,
-                          variant: variant,
-                          showImage: showImages,
-                          quantity: cartQtyByKey[key] ?? 0,
-                          onTap: () {
-                            if (_saving) return;
-                            ref
-                                .read(cartProvider(_tableId).notifier)
-                                .addItem(item, variant);
-                          },
+                  final highlighted = _highlight.indexIn(visible);
+                  final tileHeight = showImages ? 160.0 : 82.0;
+                  return LayoutBuilder(
+                    builder: (context, box) {
+                      // Tiles at most 180 wide, as many as that needs.
+                      final columns = ((box.maxWidth - 24) / (180 + 12))
+                          .ceil()
+                          .clamp(1, 100);
+                      _highlight.setGrid(
+                        columns: columns,
+                        tileHeight: tileHeight,
+                        spacing: 12,
+                        topPadding: 0,
+                      );
+                      return GridView.builder(
+                        controller: _highlight.scroll,
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          mainAxisExtent: tileHeight,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
                         ),
+                        itemCount: visible.length,
+                        itemBuilder: (context, i) {
+                          final (item, variant) = visible[i];
+                          final key = '${item.id}_${variant?.id ?? ''}';
+                          return OutOfTimeMark(
+                            key: ValueKey(key),
+                            outOfTime: timing.isOutOfTime(item.id),
+                            child: MenuTile(
+                              item: item,
+                              variant: variant,
+                              showImage: showImages,
+                              quantity: cartQtyByKey[key] ?? 0,
+                              highlighted: i == highlighted,
+                              onTap: () {
+                                if (_saving) return;
+                                ref
+                                    .read(cartProvider(_tableId).notifier)
+                                    .addItem(item, variant);
+                              },
+                            ),
+                          );
+                        },
                       );
                     },
                   );

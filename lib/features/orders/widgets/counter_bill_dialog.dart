@@ -394,6 +394,10 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
 
   double get _grandTotal => _groups.fold<double>(0, (s, g) => s + g.total);
 
+  bool get _canPrint => widget.access.can('tab.prebill');
+
+  bool get _canSettle => widget.access.can('tab.settle');
+
   bool get _canDiscount =>
       widget.access.can('tab.discount') &&
       (widget.settings.allowCustomDiscount ||
@@ -476,6 +480,8 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
       }
       return KeyEventResult.ignored;
     }
+    // The remaining keys choose a payment or settle.
+    if (!_canSettle) return KeyEventResult.ignored;
 
     if ((event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
@@ -631,7 +637,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                               table: widget.table,
                               groups: groups,
                               settings: widget.settings,
-                              paymentMode: _paymentMode,
+                              paymentMode: _canSettle ? _paymentMode : 'unpaid',
                               cashReceived: _paymentMode == 'cash'
                                   ? _cashEntered
                                   : null,
@@ -744,7 +750,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
               table: widget.table,
               groups: groups,
               settings: widget.settings,
-              paymentMode: _paymentMode,
+              paymentMode: _canSettle ? _paymentMode : 'unpaid',
               cashReceived: _paymentMode == 'cash' ? _cashEntered : null,
               waiterName: widget.waiterName,
             ),
@@ -912,156 +918,157 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
           const SizedBox(height: 18),
         ],
 
-        // 3) Payment Mode
-        _sectionLabel(s, 'PAYMENT'),
-        const SizedBox(height: 8),
-        if (_enabledPaymentModes.length <= 3)
-          Row(
-            children: [
-              for (var i = 0; i < _enabledPaymentModes.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _paymentCard(s, _enabledPaymentModes[i]),
-                ),
-              ],
-            ],
-          )
-        else
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final mode in _enabledPaymentModes)
-                SizedBox(width: 120, child: _paymentCard(s, mode)),
-            ],
-          ),
-
-        // 4) Mode specifics: Cash change OR UPI handle
-        if (_paymentMode == 'cash') ...[
-          const SizedBox(height: 18),
-          _sectionLabel(s, 'CASH RECEIVED'),
+        if (_canSettle) ...[
+          // 3) Payment Mode
+          _sectionLabel(s, 'PAYMENT'),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              CounterChip(
-                label: 'Exact',
-                selected: _cashEntered == null,
-                onTap: () => setState(() {
-                  _cashCtrl.clear();
-                  _errorText = null;
-                }),
-              ),
-              for (final amt in quickCashSuggestions(_grandTotal))
+          if (_enabledPaymentModes.length <= 3)
+            Row(
+              children: [
+                for (var i = 0; i < _enabledPaymentModes.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: _paymentCard(s, _enabledPaymentModes[i]),
+                  ),
+                ],
+              ],
+            )
+          else
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final mode in _enabledPaymentModes)
+                  SizedBox(width: 120, child: _paymentCard(s, mode)),
+              ],
+            ),
+
+          // 4) Mode specifics: Cash change OR UPI handle
+          if (_paymentMode == 'cash') ...[
+            const SizedBox(height: 18),
+            _sectionLabel(s, 'CASH RECEIVED'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 CounterChip(
-                  label: '₹$amt',
-                  selected: _cashEntered == amt.toDouble(),
+                  label: 'Exact',
+                  selected: _cashEntered == null,
                   onTap: () => setState(() {
-                    _cashCtrl.text = '$amt';
+                    _cashCtrl.clear();
                     _errorText = null;
                   }),
                 ),
-              SizedBox(
-                width: 130,
-                child: TextField(
-                  controller: _cashCtrl,
-                  focusNode: _cashFocus,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                for (final amt in quickCashSuggestions(_grandTotal))
+                  CounterChip(
+                    label: '₹$amt',
+                    selected: _cashEntered == amt.toDouble(),
+                    onTap: () => setState(() {
+                      _cashCtrl.text = '$amt';
+                      _errorText = null;
+                    }),
                   ),
-                  style: s.mono(14, weight: FontWeight.w700),
-                  decoration: InputDecoration(
-                    prefixText: '₹ ',
-                    hintText: _grandTotal.toStringAsFixed(0),
-                    hintStyle: s.mono(13, color: s.subtle),
-                    isDense: true,
-                    filled: true,
-                    fillColor: s.surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _cashCtrl,
+                    focusNode: _cashFocus,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                        color: s.borderStrong,
-                        width: 1.5,
+                    style: s.mono(14, weight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      prefixText: '₹ ',
+                      hintText: _grandTotal.toStringAsFixed(0),
+                      hintStyle: s.mono(13, color: s.subtle),
+                      isDense: true,
+                      filled: true,
+                      fillColor: s.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: s.borderStrong,
+                          width: 1.5,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: CounterStyle.brand,
+                          width: 1.5,
+                        ),
                       ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: CounterStyle.brand,
-                        width: 1.5,
+                    onChanged: (_) => setState(() => _errorText = null),
+                  ),
+                ),
+              ],
+            ),
+            if (_cashEntered != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: _cashChange >= 0
+                      ? s.successBg
+                      : s.danger.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _cashChange >= 0 ? 'CHANGE RETURN' : 'SHORT BY',
+                      style: s.body(
+                        12.5,
+                        color: _cashChange >= 0 ? s.success : s.danger,
+                        weight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                  onChanged: (_) => setState(() => _errorText = null),
+                    Text(
+                      '₹${_cashChange.abs().toStringAsFixed(0)}',
+                      style: s.mono(
+                        16,
+                        color: _cashChange >= 0 ? s.success : s.danger,
+                        weight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-          ),
-          if (_cashEntered != null) ...[
-            const SizedBox(height: 10),
+          ] else if (_paymentMode == 'upi' &&
+              widget.settings.upiId != null &&
+              widget.settings.upiId!.isNotEmpty) ...[
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: _cashChange >= 0
-                    ? s.successBg
-                    : s.danger.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
+                color: s.soft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: s.border),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _cashChange >= 0 ? 'CHANGE RETURN' : 'SHORT BY',
-                    style: s.body(
-                      12.5,
-                      color: _cashChange >= 0 ? s.success : s.danger,
-                      weight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    '₹${_cashChange.abs().toStringAsFixed(0)}',
-                    style: s.mono(
-                      16,
-                      color: _cashChange >= 0 ? s.success : s.danger,
-                      weight: FontWeight.w700,
+                  Icon(Icons.qr_code_2_rounded, size: 18, color: s.ink),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'UPI ID: ${widget.settings.upiId}',
+                      style: s.body(13, weight: FontWeight.w600),
                     ),
                   ),
                 ],
               ),
             ),
           ],
-        ] else if (_paymentMode == 'upi' &&
-            widget.settings.upiId != null &&
-            widget.settings.upiId!.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: s.soft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: s.border),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.qr_code_2_rounded, size: 18, color: s.ink),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'UPI ID: ${widget.settings.upiId}',
-                    style: s.body(13, weight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
-
       ],
     ),
   );
@@ -1325,17 +1332,17 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    settleBtn,
-                    const SizedBox(height: 8),
-                    prebillBtn,
+                    if (_canSettle) settleBtn,
+                    if (_canSettle && _canPrint) const SizedBox(height: 8),
+                    if (_canPrint) prebillBtn,
                   ],
                 );
               }
               return Row(
                 children: [
-                  Expanded(flex: 10, child: prebillBtn),
-                  const SizedBox(width: 10),
-                  Expanded(flex: 16, child: settleBtn),
+                  if (_canPrint) Expanded(flex: 10, child: prebillBtn),
+                  if (_canSettle && _canPrint) const SizedBox(width: 10),
+                  if (_canSettle) Expanded(flex: 16, child: settleBtn),
                 ],
               );
             },

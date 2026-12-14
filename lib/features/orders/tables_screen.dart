@@ -493,6 +493,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             otherSeatedGuests: otherSeatedGuests,
             startInEditSent: editSent,
             canEditSent: canEditSent,
+            canBill: access.canBillTable(mainSystem: isMainSystem),
             askPax: settings?.askPax ?? true,
             cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
             gst: settings == null ? const GstRule() : GstRule.of(settings),
@@ -951,6 +952,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final canEditSent =
         access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
     final canReprint = access.can('tab.reprint');
+    final canBill = access.canBillTable(mainSystem: isMainSystem);
 
     final selected = _table;
     // Prefer the freshly fetched row so seated time and status stay current.
@@ -1112,6 +1114,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                       canChangeWaiter: canChangeWaiter,
                       canEditSent: canEditSent,
                       canReprint: canReprint,
+                      canBill: canBill,
                     ),
                 ],
               ),
@@ -1131,9 +1134,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     required bool canChangeWaiter,
     required bool canEditSent,
     required bool canReprint,
+    required bool canBill,
   }) {
     final covers = _summaries;
-    final open = covers.where((c) => !c.paid && c.total > 0).toList();
+    final open = covers.where((c) => c.isBillable).toList();
     final total = open.fold<double>(0, (a, c) => a + c.total);
     final resolved = resolveTableWaiter(table, waiters);
     void changeWaiter() => _pickAndAssignWaiter(
@@ -1157,6 +1161,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             onReprintCover: _reprintPaidCover,
             canEditSent: canEditSent,
             canReprint: canReprint,
+            canBill: canBill,
             onBillCover: _billCover,
             onNewCover: _openOrder,
             onBillTable: () => _billTable(open, total),
@@ -1179,6 +1184,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             onReprintCover: _reprintPaidCover,
             canEditSent: canEditSent,
             canReprint: canReprint,
+            canBill: canBill,
             onBillCover: _billCover,
             onNewCover: _openOrder,
             onBillTable: () => _billTable(open, total),

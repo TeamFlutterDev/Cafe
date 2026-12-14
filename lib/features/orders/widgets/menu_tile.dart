@@ -1,4 +1,6 @@
 import 'package:cafe/core/widgets/app_image.dart';
+import 'package:cafe/core/widgets/window_class.dart';
+import 'package:cafe/features/orders/widgets/counter_style.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ class MenuTile extends StatelessWidget {
     required this.showImage,
     required this.quantity,
     required this.onTap,
+    this.highlighted = false,
   });
 
   final Item item;
@@ -19,6 +22,9 @@ class MenuTile extends StatelessWidget {
   final bool showImage;
   final int quantity;
   final VoidCallback onTap;
+
+  /// Enter in the search box adds this one.
+  final bool highlighted;
 
   static String nameOf(Item item, ItemVariant? variant) =>
       variant == null || variant.variantName.toLowerCase() == 'default'
@@ -47,13 +53,17 @@ class MenuTile extends StatelessWidget {
     );
 
     return Material(
-      color: s.panel,
+      color: highlighted ? s.brandSoft : s.panel,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: quantity > 0 ? TablesStyle.brand : s.line,
-          width: quantity > 0 ? 2 : 1,
+          color: highlighted || quantity > 0 ? TablesStyle.brand : s.line,
+          width: highlighted
+              ? 3
+              : quantity > 0
+              ? 2
+              : 1,
         ),
       ),
       child: InkWell(
@@ -86,15 +96,24 @@ class MenuTile extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              rupees(item.effectiveRateFor(variant)),
-                              style: s.text(
-                                13,
-                                weight: FontWeight.w700,
-                                color: TablesStyle.brand,
+                            // One line, also beside the key label.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                rupees(item.effectiveRateFor(variant)),
+                                style: s.text(
+                                  13,
+                                  weight: FontWeight.w700,
+                                  color: TablesStyle.brand,
+                                ),
                               ),
                             ),
                           ),
+                          if (highlighted && context.isWideWindow) ...[
+                            const KeyCap('Enter'),
+                            const SizedBox(width: 4),
+                          ],
                           Icon(
                             Icons.stop_circle_outlined,
                             size: 15,
