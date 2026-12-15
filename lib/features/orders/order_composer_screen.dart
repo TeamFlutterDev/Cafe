@@ -807,12 +807,22 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
   }
 
-  void _showClosedToast(Item item, SessionClosureIndex closures) {
-    final c = closures.closureForItem(item.id);
-    final sess = closures.closedSessionNameFor(item.id);
+  void _showClosedToast(
+    Item item,
+    SessionClosureIndex closures, {
+    ItemVariant? variant,
+  }) {
+    final c = closures.closureForItem(item.id, variantId: variant?.id);
+    final sess = closures.closedSessionNameFor(
+      item.id,
+      variantId: variant?.id,
+    );
     final reason = c?.reason;
+    final name = (variant != null && !variant.isDefaultName)
+        ? variant.variantName
+        : item.itemName;
     final msg = [
-      '${item.itemName} is closed',
+      '$name is closed',
       if (sess != null && sess.isNotEmpty) 'for $sess session',
       if (reason != null && reason.isNotEmpty) '($reason)',
     ].join(' ');
@@ -833,14 +843,17 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final waiter = _waiter;
     final timing = watchMenuTiming(ref, widget.companyId);
     final closures = watchSessionClosures(ref, widget.companyId);
-    _highlight.isClosed = (item) => closures.isItemClosed(item.id);
+    _highlight.isClosed = (item, [variant]) =>
+        closures.isItemClosed(item.id, variantId: variant?.id);
     final outOfTimeIds = {
       for (final ci in cart)
         if (timing.isOutOfTime(ci.item.id)) ci.item.id,
     };
     final closedItemIds = {
       for (final ci in cart)
-        if (!ci.isBuffet && closures.isItemClosed(ci.item.id)) ci.item.id,
+        if (!ci.isBuffet &&
+            closures.isItemClosed(ci.item.id, variantId: ci.variant?.id))
+          '${ci.item.id}|${ci.variant?.id ?? ''}',
     };
     final cartQtyByKey = <String, int>{};
     for (final ci in cart) {
@@ -880,16 +893,24 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                       cartQtyByKey['${item.id}_${variant?.id ?? ''}'] ?? 0,
                   onAdd: (item, variant) {
                     if (_saving) return;
-                    if (closures.isItemClosed(item.id)) {
-                      _showClosedToast(item, closures);
+                    if (closures.isItemClosed(
+                      item.id,
+                      variantId: variant?.id,
+                    )) {
+                      _showClosedToast(item, closures, variant: variant);
                       return;
                     }
                     notifier.addItem(item, variant);
                   },
-                  isItemClosed: (item) => closures.isItemClosed(item.id),
-                  closedLabelOf: (item) =>
-                      closures.closedSessionNameFor(item.id),
-                  onClosedTap: (item, _) => _showClosedToast(item, closures),
+                  isEntryClosed: (item, variant) =>
+                      closures.isItemClosed(item.id, variantId: variant?.id),
+                  closedEntryLabelOf: (item, variant) =>
+                      closures.closedSessionNameFor(
+                        item.id,
+                        variantId: variant?.id,
+                      ),
+                  onClosedTap: (item, variant) =>
+                      _showClosedToast(item, closures, variant: variant),
                   tileWrapper: (item, tile) => OutOfTimeMark(
                     outOfTime: timing.isOutOfTime(item.id),
                     child: tile,
@@ -996,7 +1017,9 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     };
     final closedItemIds = {
       for (final ci in cart)
-        if (!ci.isBuffet && closures.isItemClosed(ci.item.id)) ci.item.id,
+        if (!ci.isBuffet &&
+            closures.isItemClosed(ci.item.id, variantId: ci.variant?.id))
+          '${ci.item.id}|${ci.variant?.id ?? ''}',
     };
     final waiter = _waiter;
     final waiterColor = waiter != null
@@ -1131,8 +1154,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final index = _highlight.indexIn(visible);
     if (_saving || index < 0) return;
     final (item, variant) = visible[index];
-    if (closures.isItemClosed(item.id)) {
-      _showClosedToast(item, closures);
+    if (closures.isItemClosed(item.id, variantId: variant?.id)) {
+      _showClosedToast(item, closures, variant: variant);
     } else {
       ref.read(cartProvider(_tableId).notifier).addItem(item, variant);
     }
@@ -1149,7 +1172,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     MenuTimingView timing,
   ) {
     final closures = watchSessionClosures(ref, widget.companyId);
-    _highlight.isClosed = (item) => closures.isItemClosed(item.id);
+    _highlight.isClosed = (item, [variant]) =>
+        closures.isItemClosed(item.id, variantId: variant?.id);
     final showImages =
         ref.watch(companyProvider(widget.companyId)).value?.showItemImages ??
         true;
@@ -1275,9 +1299,15 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                         itemBuilder: (context, i) {
                           final (item, variant) = visible[i];
                           final key = '${item.id}_${variant?.id ?? ''}';
-                          final closed = closures.isItemClosed(item.id);
+                          final closed = closures.isItemClosed(
+                            item.id,
+                            variantId: variant?.id,
+                          );
                           final closedLabel = closed
-                              ? closures.closedSessionNameFor(item.id)
+                              ? closures.closedSessionNameFor(
+                                  item.id,
+                                  variantId: variant?.id,
+                                )
                               : null;
                           return OutOfTimeMark(
                             key: ValueKey(key),
@@ -1290,12 +1320,19 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                               highlighted: i == highlighted,
                               isClosed: closed,
                               closedLabel: closedLabel,
-                              onClosedTap: () =>
-                                  _showClosedToast(item, closures),
+                              onClosedTap: () => _showClosedToast(
+                                item,
+                                closures,
+                                variant: variant,
+                              ),
                               onTap: () {
                                 if (_saving) return;
                                 if (closed) {
-                                  _showClosedToast(item, closures);
+                                  _showClosedToast(
+                                    item,
+                                    closures,
+                                    variant: variant,
+                                  );
                                   return;
                                 }
                                 ref

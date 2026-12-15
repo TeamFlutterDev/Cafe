@@ -186,6 +186,7 @@ class LocalSchema {
         id                CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         company_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         item_id           CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        variant_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
         menu_session_id   CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
         business_date     VARCHAR(10)  NOT NULL,
         is_closed         TINYINT(1)   NOT NULL DEFAULT 1,
@@ -197,14 +198,37 @@ class LocalSchema {
         reopened_by_name  VARCHAR(100) NULL,
         updated_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
         PRIMARY KEY (id),
-        UNIQUE KEY uq_isc_day (company_id, item_id, menu_session_id, business_date),
+        KEY ix_isc_day (company_id, item_id, variant_id, menu_session_id, business_date),
         KEY ix_isc_company_date (company_id, business_date, is_closed),
         CONSTRAINT fk_isc_company FOREIGN KEY (company_id)      REFERENCES company_master (id) ON DELETE CASCADE,
         CONSTRAINT fk_isc_item    FOREIGN KEY (item_id)         REFERENCES item_master (id) ON DELETE CASCADE,
+        CONSTRAINT fk_isc_variant FOREIGN KEY (variant_id)      REFERENCES item_variant (id) ON DELETE CASCADE,
         CONSTRAINT fk_isc_session FOREIGN KEY (menu_session_id) REFERENCES menu_session (id) ON DELETE CASCADE,
         CONSTRAINT fk_isc_user    FOREIGN KEY (closed_by)       REFERENCES user_profiles (id) ON DELETE SET NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
     ''');
+    final iscVariantCol = await db.one(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_session_closure' AND COLUMN_NAME = 'variant_id'",
+    );
+    if (iscVariantCol == null) {
+      await db.exec(
+        'ALTER TABLE item_session_closure '
+        'ADD COLUMN variant_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER item_id',
+      );
+      final oldUq = await db.one(
+        "SELECT INDEX_NAME FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'item_session_closure' "
+        "AND INDEX_NAME = 'uq_isc_day' LIMIT 1",
+      );
+      if (oldUq != null) {
+        await db.exec('ALTER TABLE item_session_closure DROP INDEX uq_isc_day');
+      }
+      await db.exec(
+        'ALTER TABLE item_session_closure '
+        'ADD KEY ix_isc_day (company_id, item_id, variant_id, menu_session_id, business_date)',
+      );
+    }
     final mergeCol = await db.one(
       "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
       "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'table_session' AND COLUMN_NAME = 'merged_table_ids'",

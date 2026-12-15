@@ -365,7 +365,10 @@ class CartPane extends StatelessWidget {
   }
 
   Widget _cartLine(TablesStyle s, CartItem ci) {
-    final isClosed = !ci.isBuffet && closedItemIds.contains(ci.item.id);
+    final isClosed =
+        !ci.isBuffet &&
+        (closedItemIds.contains(ci.item.id) ||
+            closedItemIds.contains('${ci.item.id}|${ci.variant?.id ?? ''}'));
     Widget step(IconData icon, String tip, int qty, {bool disabled = false}) =>
         IconButton(
           onPressed: saving || disabled ? null : () => onChangeQty(ci, qty),

@@ -10,6 +10,7 @@ import '../../../core/widgets/network_error_view.dart';
 
 import '../../../models/company_settings.dart';
 import '../../../models/models.dart';
+import '../../../models/session_item_closure.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
 import '../../printing/bill_printing.dart';
@@ -217,10 +218,17 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                         itemBuilder: (context, index) {
                           final item = filteredItems[index];
                           final cartQty = cartQtyByItem[item.id] ?? 0;
-                          final closure = closures.closureForItem(item.id);
-                          final isClosed = closure != null;
+                          final isClosed =
+                              closures.isGroupClosedForCurrentSession(item);
                           final closedSess = isClosed
-                              ? closures.closedSessionNameFor(item.id)
+                              ? (closures.closedSessionNameFor(item.id) ??
+                                    closures.closedSessionNameFor(
+                                      item.id,
+                                      variantId: item.variants
+                                          .where((v) => v.isActive)
+                                          .firstOrNull
+                                          ?.id,
+                                    ))
                               : null;
 
                           return _QuickItemTile(
@@ -483,7 +491,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
     final hasCompanyVariants = company?.hasItemVariants ?? false;
 
     if (hasCompanyVariants && item.hasVariants && item.variants.isNotEmpty) {
-      _showVariantPicker(context, item, cartNotifier);
+      _showVariantPicker(context, ref, item, cartNotifier);
     } else {
       cartNotifier.addItem(item);
     }
@@ -491,10 +499,15 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
 
   void _showVariantPicker(
     BuildContext context,
+    WidgetRef ref,
     Item item,
     CartNotifier cartNotifier,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final user = ref.read(authStateProvider).value;
+    final closures = user != null
+        ? watchSessionClosures(ref, user.companyId)
+        : SessionClosureIndex.empty;
 
     showModalBottomSheet(
       context: context,
@@ -536,28 +549,84 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            ...item.variants.map(
-              (v) => ListTile(
+            ...item.variants.map((v) {
+              final isClosed = closures.isItemClosed(
+                item.id,
+                variantId: v.id,
+              );
+              final closedSess = isClosed
+                  ? closures.closedSessionNameFor(item.id, variantId: v.id)
+                  : null;
+              return ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(
-                  v.variantName,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        v.variantName,
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          decoration: isClosed
+                              ? TextDecoration.lineThrough
+                              : null,
+                          color: isClosed
+                              ? (isDark
+                                    ? AppColors.textWhiteMuted
+                                    : AppColors.textDarkMuted)
+                              : null,
+                        ),
+                      ),
+                    ),
+                    if (isClosed)
+                      Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          closedSess == null
+                              ? 'CLOSED'
+                              : 'CLOSED · ${closedSess.toUpperCase()}',
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 trailing: Text(
-                  '₹${v.rate.toStringAsFixed(0)}',
+                  '₹${item.effectiveRateFor(v).toStringAsFixed(0)}',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w700,
-                    color: isDark
-                        ? AppColors.primaryAmber
-                        : AppColors.primaryOrange,
+                    color: isClosed
+                        ? (isDark
+                              ? AppColors.textWhiteMuted
+                              : AppColors.textDarkMuted)
+                        : (isDark
+                              ? AppColors.primaryAmber
+                              : AppColors.primaryOrange),
                   ),
                 ),
                 onTap: () {
+                  if (isClosed) {
+                    AppFeedback.toastError(
+                      context,
+                      '${v.variantName} is closed${closedSess != null ? ' for $closedSess session' : ''}',
+                    );
+                    return;
+                  }
                   cartNotifier.addItem(item, v);
                   Navigator.pop(context);
                 },
-              ),
-            ),
+              );
+            }),
             const SizedBox(height: 16),
           ],
         ),

@@ -1,15 +1,22 @@
 import 'menu_timing.dart';
+import 'models.dart';
 
-/// A per-session, per-day closure of a menu item (e.g., Biryani sold out for
-/// today's Afternoon session only).
+/// A per-session, per-day closure of a menu item or variant (e.g., Chicken
+/// Biryani or Ghee Roast Dosa sold out for today's Afternoon session only).
 ///
-/// Closures never mutate `item_master.is_active`; once the session ends or the
-/// next business day starts, the item is automatically open again.
+/// When [variantId] is `null`, the closure applies to the entire Item Group
+/// (all variants under [itemId]). When [variantId] is set, only that specific
+/// selling variant is closed.
+///
+/// Closures never mutate `item_master.is_active` or `item_variant.is_active`;
+/// once the session ends or the next business day starts, the item is
+/// automatically open again.
 class SessionItemClosure {
   const SessionItemClosure({
     required this.id,
     required this.companyId,
     required this.itemId,
+    this.variantId,
     required this.menuSessionId,
     required this.businessDate,
     this.isClosed = true,
@@ -25,6 +32,7 @@ class SessionItemClosure {
   final String id;
   final String companyId;
   final String itemId;
+  final String? variantId;
   final String menuSessionId;
 
   /// Local calendar date `YYYY-MM-DD` (or the start date for overnight sessions).
@@ -37,6 +45,8 @@ class SessionItemClosure {
   final DateTime? reopenedAt;
   final String? reopenedByName;
   final DateTime? updatedAt;
+
+  bool get isGroupClosure => variantId == null || variantId!.isEmpty;
 
   static bool _asBool(Object? v, {bool fallback = false}) {
     if (v is bool) return v;
@@ -64,11 +74,17 @@ class SessionItemClosure {
     return null;
   }
 
+  static String? _cleanOptId(Object? v) {
+    final s = v?.toString().trim();
+    return (s == null || s.isEmpty) ? null : s;
+  }
+
   factory SessionItemClosure.fromJson(Map<String, dynamic> json) =>
       SessionItemClosure(
         id: json['id'] as String,
         companyId: json['company_id'] as String,
         itemId: json['item_id'] as String,
+        variantId: _cleanOptId(json['variant_id']),
         menuSessionId: json['menu_session_id'] as String,
         businessDate: (json['business_date'] ?? '').toString().substring(
           0,
@@ -90,6 +106,7 @@ class SessionItemClosure {
     'id': id,
     'company_id': companyId,
     'item_id': itemId,
+    'variant_id': variantId,
     'menu_session_id': menuSessionId,
     'business_date': businessDate,
     'is_closed': isClosed,
@@ -117,6 +134,7 @@ class SessionItemClosure {
     id: id,
     companyId: companyId,
     itemId: itemId,
+    variantId: variantId,
     menuSessionId: menuSessionId,
     businessDate: businessDate,
     isClosed: isClosed ?? this.isClosed,
@@ -165,7 +183,8 @@ class SessionClosureIndex {
   }) : _activeByKey = {
          for (final c in closures)
            if (c.isClosed)
-             '${c.itemId}|${c.menuSessionId}|${c.businessDate}': c,
+             '${c.itemId}|${c.variantId ?? ''}|${c.menuSessionId}|${c.businessDate}':
+                 c,
        };
 
   static final SessionClosureIndex empty = SessionClosureIndex(
@@ -179,6 +198,11 @@ class SessionClosureIndex {
   final DateTime now;
   final String? pickedSessionId;
   final Map<String, SessionItemClosure> _activeByKey;
+
+  static String? _normVariant(String? variantId) {
+    final s = variantId?.trim();
+    return (s == null || s.isEmpty) ? null : s;
+  }
 
   /// Sessions checked for closure on POS / Order grids right now.
   ///
@@ -199,28 +223,52 @@ class SessionClosureIndex {
     return timing.activeAt(now);
   }
 
-  /// Active closure for [itemId] in the current/picked session, or null if open.
+  /// Active closure for [itemId] (and optional [variantId]) in the
+  /// current/picked session, or null if open.
+  ///
+  /// When [variantId] is provided, checks for a variant-specific closure first
+  /// and falls back to a group-level (`variantId == null`) closure.
   SessionItemClosure? closureForItem(
     String itemId, {
+    String? variantId,
     bool ignorePickedSession = false,
   }) {
+    final v = _normVariant(variantId);
     for (final s in targetSessions(ignorePickedSession: ignorePickedSession)) {
       final date = sessionBusinessDate(s, now);
-      final hit = _activeByKey['$itemId|${s.id}|$date'];
-      if (hit != null) return hit;
+      if (v != null) {
+        final vHit = _activeByKey['$itemId|$v|${s.id}|$date'];
+        if (vHit != null) return vHit;
+      }
+      final gHit = _activeByKey['$itemId||${s.id}|$date'];
+      if (gHit != null) return gHit;
     }
     return null;
   }
 
-  bool isItemClosed(String itemId, {bool ignorePickedSession = false}) =>
-      closureForItem(itemId, ignorePickedSession: ignorePickedSession) != null;
+  bool isItemClosed(
+    String itemId, {
+    String? variantId,
+    bool ignorePickedSession = false,
+  }) =>
+      closureForItem(
+        itemId,
+        variantId: variantId,
+        ignorePickedSession: ignorePickedSession,
+      ) !=
+      null;
 
-  /// Human-readable session name for the active closure of [itemId].
+  /// Human-readable session name for the active closure of [itemId]/[variantId].
   String? closedSessionNameFor(
     String itemId, {
+    String? variantId,
     bool ignorePickedSession = false,
   }) {
-    final c = closureForItem(itemId, ignorePickedSession: ignorePickedSession);
+    final c = closureForItem(
+      itemId,
+      variantId: variantId,
+      ignorePickedSession: ignorePickedSession,
+    );
     if (c == null) return null;
     return timing.sessions
         .where((s) => s.id == c.menuSessionId)
@@ -228,13 +276,92 @@ class SessionClosureIndex {
         ?.name;
   }
 
-  /// Active closure for [itemId] in a specific [session] on its business date.
+  /// True if the whole [group] is closed (via a group-level closure or because
+  /// every active variant of the group is closed) in the current/picked session.
+  bool isGroupClosedForCurrentSession(
+    Item group, {
+    bool ignorePickedSession = false,
+  }) {
+    if (closureForItem(group.id, ignorePickedSession: ignorePickedSession) !=
+        null) {
+      return true;
+    }
+    final active = [for (final v in group.variants) if (v.isActive) v];
+    if (active.isEmpty) return false;
+    return active.every(
+      (v) => isItemClosed(
+        group.id,
+        variantId: v.id,
+        ignorePickedSession: ignorePickedSession,
+      ),
+    );
+  }
+
+  /// Active closure for [itemId] (and optional [variantId]) in a specific
+  /// [session] on its business date. Falls back to group-level closure.
   SessionItemClosure? closureForItemInSession(
+    String itemId,
+    MenuSession session, {
+    String? variantId,
+  }) {
+    final date = sessionBusinessDate(session, now);
+    final v = _normVariant(variantId);
+    if (v != null) {
+      final vHit = _activeByKey['$itemId|$v|${session.id}|$date'];
+      if (vHit != null) return vHit;
+    }
+    return _activeByKey['$itemId||${session.id}|$date'];
+  }
+
+  /// Exact active closure in [session] matching [itemId] and [variantId]
+  /// without falling back to group-level closure.
+  SessionItemClosure? exactClosureInSession(
+    String itemId,
+    MenuSession session, {
+    String? variantId,
+  }) {
+    final date = sessionBusinessDate(session, now);
+    final v = _normVariant(variantId) ?? '';
+    return _activeByKey['$itemId|$v|${session.id}|$date'];
+  }
+
+  /// All active closures (group + variants) for [itemId] in [session].
+  List<SessionItemClosure> activeClosuresForGroupInSession(
     String itemId,
     MenuSession session,
   ) {
     final date = sessionBusinessDate(session, now);
-    return _activeByKey['$itemId|${session.id}|$date'];
+    return [
+      for (final c in closures)
+        if (c.isClosed &&
+            c.itemId == itemId &&
+            c.menuSessionId == session.id &&
+            c.businessDate == date)
+          c,
+    ];
+  }
+
+  /// Count of closed active variants in [group] for [session].
+  int closedVariantCountForGroup(Item group, MenuSession session) {
+    final active = [for (final v in group.variants) if (v.isActive) v];
+    if (exactClosureInSession(group.id, session) != null) {
+      return active.isNotEmpty ? active.length : 1;
+    }
+    if (active.isEmpty) return 0;
+    return active
+        .where((v) => exactClosureInSession(group.id, session, variantId: v.id) != null)
+        .length;
+  }
+
+  /// True when the entire [group] is closed in [session] (group-level or all
+  /// active variants closed).
+  bool isGroupFullyClosedInSession(Item group, MenuSession session) {
+    if (exactClosureInSession(group.id, session) != null) return true;
+    final active = [for (final v in group.variants) if (v.isActive) v];
+    if (active.isEmpty) return false;
+    return active.every(
+      (v) => exactClosureInSession(group.id, session, variantId: v.id) != null,
+    );
   }
 
   /// Active closures in [session] on its business date.
@@ -249,17 +376,17 @@ class SessionClosureIndex {
     ];
   }
 
-  /// Total distinct closed items across currently active clock sessions.
+  /// Total distinct closed items/variants across currently active clock sessions.
   int get liveClosedCount {
-    final ids = <String>{};
+    final keys = <String>{};
     for (final s in timing.activeAt(now)) {
       final date = sessionBusinessDate(s, now);
       for (final c in closures) {
         if (c.isClosed && c.menuSessionId == s.id && c.businessDate == date) {
-          ids.add(c.itemId);
+          keys.add('${c.itemId}|${c.variantId ?? ''}');
         }
       }
     }
-    return ids.length;
+    return keys.length;
   }
 }

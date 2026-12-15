@@ -200,7 +200,10 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                               isOutOfTime: widget.timing.isOutOfTime(ci.item.id),
                               isSessionClosed:
                                   !ci.isBuffet &&
-                                  widget.closedItemIds.contains(ci.item.id),
+                                  (widget.closedItemIds.contains(ci.item.id) ||
+                                      widget.closedItemIds.contains(
+                                        '${ci.item.id}|${ci.variant?.id ?? ''}',
+                                      )),
                               onIncrement: () => widget.onIncrementItem(ci),
                               onDecrement: () => widget.onDecrementItem(ci),
                               onRemove: () => widget.onRemoveItem(ci),
