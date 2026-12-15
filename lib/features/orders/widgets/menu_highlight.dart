@@ -19,7 +19,10 @@ class MenuHighlight {
   /// Scrolls the menu grid.
   final scroll = ScrollController();
 
-  /// Chosen dish; null means the first match. Kept by key, so a menu refresh
+  /// Dishes closed for the session; the highlight does not start on them.
+  bool Function(Item item) isClosed = (_) => false;
+
+  /// Chosen dish; null means the first open match. Kept by key, so a menu refresh
   /// does not move it to another dish.
   String? _key;
 
@@ -47,14 +50,15 @@ class MenuHighlight {
   /// Position of the highlighted dish, or -1 when nothing is searched.
   int indexIn(List<MenuEntry> visible) {
     if (_search.text.trim().isEmpty || visible.isEmpty) return -1;
-    if (_key == null) return 0;
-    return math.max(
-      0,
-      visible.indexWhere((e) => menuEntryKey(e.$1, e.$2) == _key),
-    );
+    final chosen = _key == null
+        ? -1
+        : visible.indexWhere((e) => menuEntryKey(e.$1, e.$2) == _key);
+    if (chosen >= 0) return chosen;
+    // All closed: the first one.
+    return math.max(0, visible.indexWhere((e) => !isClosed(e.$1)));
   }
 
-  /// Back to the first match, for a new search text.
+  /// Back to the first open match, for a new search text.
   void reset() {
     _key = null;
     if (scroll.hasClients) scroll.jumpTo(0);
