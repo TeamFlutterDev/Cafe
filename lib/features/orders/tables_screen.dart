@@ -11,6 +11,7 @@ import 'package:cafe/core/widgets/window_class.dart';
 import 'package:cafe/features/orders/order_composer_screen.dart';
 import 'package:cafe/features/orders/widgets/counter_bill_dialog.dart';
 import 'package:cafe/features/orders/widgets/payment_dialog.dart';
+import 'package:cafe/features/orders/widgets/table_merge_widgets.dart';
 import 'package:cafe/features/orders/widgets/table_panel.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
@@ -51,6 +52,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   bool _busy = false;
   bool _openingOrder = false;
   bool _payingDialogOpen = false;
+  bool _mergeMode = false;
+  final Set<String> _mergeSelectedIds = {};
+  int _mergePax = 2;
   List<TableCover> _covers = [];
   Map<String, double> _totals = {};
   List<Map<String, dynamic>> _items = [];
@@ -122,6 +126,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   }
 
   void _select(CafeTable table) {
+    if (_mergeMode) {
+      _toggleMergePick(table);
+      return;
+    }
     final settings = ref.read(companySettingsProvider(widget.companyId)).value;
     final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
     if (isMainSystem && table.isFree) {
@@ -130,9 +138,18 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       return;
     }
 
+    final allTables =
+        ref.read(tablesProvider(widget.companyId)).value ?? const <CafeTable>[];
+    final target = table.isMerged
+        ? (allTables
+                  .where((t) => t.id == table.sessionHostTableId)
+                  .firstOrNull ??
+              table)
+        : table;
+
     setState(() {
-      _table = table;
-      _sessionId = table.isOccupied ? table.activeSessionId : null;
+      _table = target;
+      _sessionId = target.isOccupied ? target.activeSessionId : null;
       _covers = [];
       _totals = {};
       _items = [];
@@ -142,6 +159,219 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     });
     final sid = _sessionId;
     if (sid != null) _load(sid);
+  }
+
+  void _toggleMergeMode() async {
+    if (_busy) return;
+    if (!_mergeMode && !await ensureAccess(context, 'tab.merge')) return;
+    if (!mounted) return;
+    setState(() {
+      _mergeMode = !_mergeMode;
+      _mergeSelectedIds.clear();
+      _mergePax = 2;
+      if (_mergeMode) {
+        _table = null;
+        _sessionId = null;
+      }
+    });
+  }
+
+  void _toggleMergePick(CafeTable table) {
+    final key = table.sessionHostTableId;
+    final allTables =
+        ref.read(tablesProvider(widget.companyId)).value ?? const <CafeTable>[];
+    setState(() {
+      if (_mergeSelectedIds.contains(key)) {
+        _mergeSelectedIds.remove(key);
+      } else {
+        _mergeSelectedIds.add(key);
+      }
+      final pickedSeats = allTables
+          .where((t) => _mergeSelectedIds.contains(t.id))
+          .fold<int>(0, (sum, t) => sum + t.effectiveSeatingCapacity);
+      if (pickedSeats > 0) _mergePax = pickedSeats;
+    });
+  }
+
+  Future<void> _confirmFloorMerge({required bool openOrder}) async {
+    if (_busy || _mergeSelectedIds.length < 2) return;
+    if (!await ensureAccess(context, 'tab.merge') || !mounted) return;
+    final allTables =
+        ref.read(tablesProvider(widget.companyId)).value ?? const <CafeTable>[];
+    final selectedTables = [
+      for (final t in allTables)
+        if (_mergeSelectedIds.contains(t.id)) t,
+    ];
+    final rawIds = <String>[
+      for (final t in selectedTables)
+        if (t.isMerged) ...t.mergedTableIds else t.id,
+    ];
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+    final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+    final waiters =
+        ref.read(companyWaitersProvider(widget.companyId)).value ??
+        const <UserProfile>[];
+    final first = selectedTables.firstOrNull;
+    final resolved = first == null ? null : resolveTableWaiter(first, waiters);
+
+    setState(() => _busy = true);
+    try {
+      final sid = await safeApiCall(
+        () => Backend.mergeTables(
+          companyId: widget.companyId,
+          tableIds: rawIds,
+          openedBy: user.id,
+          waiterId: isMainSystem ? resolved?.id : user.id,
+          waiterName: isMainSystem ? resolved?.name : user.fullName,
+          pax: _mergePax,
+        ),
+        timeout: const Duration(seconds: 20),
+      );
+      final refreshed = await ref.refresh(
+        tablesProvider(widget.companyId).future,
+      );
+      if (!mounted) return;
+      final mergedPrimary =
+          refreshed.where((t) => t.activeSessionId == sid && t.isPrimaryInMerge).firstOrNull ??
+          refreshed.where((t) => t.activeSessionId == sid).firstOrNull;
+      setState(() {
+        _mergeMode = false;
+        _mergeSelectedIds.clear();
+        _table = mergedPrimary;
+        _sessionId = sid;
+        _busy = false;
+      });
+      await _load(sid);
+      if (!mounted) return;
+      if (mergedPrimary != null) {
+        AppFeedback.success(
+          context,
+          'Merged ${mergedPrimary.displayTableName} (${mergedPrimary.effectiveSeatingCapacity} seats) into 1 order & 1 bill',
+        );
+      }
+      if (openOrder && _summaries.isNotEmpty) {
+        await _openOrder(existing: _summaries.first);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        AppFeedback.error(context, e);
+      }
+    }
+  }
+
+  Future<void> _mergeFromPanel(
+    CafeTable hostTable,
+    List<CafeTable> allTables,
+  ) async {
+    if (_busy) return;
+    if (!await ensureAccess(context, 'tab.merge') || !mounted) return;
+    final pickedIds = await showTableMergePickerDialog(
+      context,
+      hostTable: hostTable,
+      allTables: allTables,
+    );
+    if (pickedIds == null || pickedIds.isEmpty || !mounted) return;
+    final user = ref.read(authStateProvider).value;
+    if (user == null) return;
+    final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+    final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
+    final waiters =
+        ref.read(companyWaitersProvider(widget.companyId)).value ??
+        const <UserProfile>[];
+    final resolved = resolveTableWaiter(hostTable, waiters);
+    final rawIds = <String>[
+      if (hostTable.isMerged) ...hostTable.mergedTableIds else hostTable.id,
+      for (final pid in pickedIds)
+        for (final t in allTables)
+          if (t.id == pid) ...(t.isMerged ? t.mergedTableIds : [t.id]),
+    ];
+
+    setState(() => _busy = true);
+    try {
+      final sid = await safeApiCall(
+        () => Backend.mergeTables(
+          companyId: widget.companyId,
+          tableIds: rawIds,
+          openedBy: user.id,
+          waiterId: isMainSystem ? resolved.id : user.id,
+          waiterName: isMainSystem ? resolved.name : user.fullName,
+          pax: hostTable.effectiveSeatingCapacity,
+        ),
+        timeout: const Duration(seconds: 20),
+      );
+      final refreshed = await ref.refresh(
+        tablesProvider(widget.companyId).future,
+      );
+      if (!mounted) return;
+      final mergedPrimary =
+          refreshed.where((t) => t.activeSessionId == sid && t.isPrimaryInMerge).firstOrNull ??
+          refreshed.where((t) => t.activeSessionId == sid).firstOrNull;
+      setState(() {
+        _table = mergedPrimary ?? _table;
+        _sessionId = sid;
+        _busy = false;
+      });
+      await _load(sid);
+      if (mounted && mergedPrimary != null) {
+        AppFeedback.success(
+          context,
+          'Merged ${mergedPrimary.displayTableName} (${mergedPrimary.effectiveSeatingCapacity} seats)',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        AppFeedback.error(context, e);
+      }
+    }
+  }
+
+  Future<void> _unmerge(String sessionId, {String? removeTableId}) async {
+    if (_busy) return;
+    if (!await ensureAccess(context, 'tab.merge') || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await safeApiCall(
+        () => Backend.unmergeTables(
+          sessionId: sessionId,
+          removeTableId: removeTableId,
+        ),
+        timeout: const Duration(seconds: 15),
+      );
+      final refreshed = await ref.refresh(
+        tablesProvider(widget.companyId).future,
+      );
+      if (!mounted) return;
+      final stillOpen =
+          refreshed.where((t) => t.activeSessionId == sessionId).firstOrNull;
+      if (stillOpen == null) {
+        setState(() => _busy = false);
+        _close();
+        AppFeedback.success(context, 'Tables split back to Available');
+        return;
+      }
+      setState(() {
+        _table = stillOpen;
+        _busy = false;
+      });
+      await _load(sessionId, quiet: true);
+      if (mounted) {
+        AppFeedback.success(
+          context,
+          removeTableId == null
+              ? 'Split merged tables'
+              : 'Removed table from merge (${stillOpen.displayTableName})',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        AppFeedback.error(context, e);
+      }
+    }
   }
 
   void _jumpToTable(String rawQuery, List<CafeTable> tables) {
@@ -356,7 +586,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (_busy) return (proceed: false, waiter: null);
     final res = await WaiterPickerDialog.show(
       context,
-      tableName: table.tableName,
+      tableName: table.displayTableName,
       waiters: waiters,
       currentWaiterId: currentWaiterId,
       skipLabel: skipLabel,
@@ -400,8 +630,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       AppFeedback.success(
         context,
         picked == null
-            ? 'Table ${table.tableName} set to No waiter'
-            : 'Table ${table.tableName} assigned to ${picked.fullName}',
+            ? 'Table ${table.displayTableName} set to No waiter'
+            : 'Table ${table.displayTableName} assigned to ${picked.fullName}',
       );
       return (proceed: true, waiter: picked);
     } catch (e) {
@@ -471,7 +701,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                 ? resolvedTable.effectiveActivePax
                 : 0);
 
-      ref.read(cartProvider(table.id).notifier).clear();
+      ref.read(cartProvider(table.sessionHostTableId).notifier).clear();
       result = await Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<OrderResult>(
           builder: (_) => OrderComposerScreen(
@@ -554,8 +784,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         } else {
           final count = orderResult.sent.fold<int>(0, (a, l) => a + l.$2);
           final msg = count > 0
-              ? 'KOT sent ($count item${count == 1 ? '' : 's'}) · Table ${table.tableName} · $coverName'
-              : 'Order updated · Table ${table.tableName}';
+              ? 'KOT sent ($count item${count == 1 ? '' : 's'}) · Table ${table.displayTableName} · $coverName'
+              : 'Order updated · Table ${table.displayTableName}';
           AppFeedback.success(context, msg);
         }
         return;
@@ -569,7 +799,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           for (final (name, qty) in orderResult.sent) [name, '$qty'],
         ],
         total: ('Items', '${orderResult.sent.fold(0, (a, l) => a + l.$2)}'),
-        details: [('Table', table.tableName), ('Cover', coverName)],
+        details: [('Table', table.displayTableName), ('Cover', coverName)],
       );
       return;
     }
@@ -585,7 +815,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       _pay([c], c.cover.displayName, c.total);
 
   Future<void> _billTable(List<CoverSummary> open, double total) =>
-      _pay(open, 'Table ${_table?.tableName ?? ''}', total);
+      _pay(open, 'Table ${_table?.displayTableName ?? ''}', total);
 
   Future<void> _pay(
     List<CoverSummary> covers,
@@ -690,7 +920,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         settings: effectiveSettings,
         printOnly: false,
         paymentMode: mode,
-        tableName: table.tableName,
+        tableName: table.displayTableName,
         discountKind: DiscountKind.flat,
         discountValue: 0,
         waiterName: table.activeSessionWaiterName,
@@ -810,8 +1040,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           () => Backend.settleOrPreBillCovers(
             companyId: widget.companyId,
             sessionId: sessionId,
-            tableId: table.id,
-            tableName: table.tableNumber,
+            tableId: table.sessionHostTableId,
+            tableName: table.displayTableName,
             billedBy: user?.id ?? '',
             covers: sub.selectedCovers,
             splitMode: sub.splitMode,
@@ -853,7 +1083,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       });
       AppFeedback.success(
         context,
-        'Bill printed for Table ${table.tableNumber}',
+        'Bill printed for Table ${table.displayTableName}',
       );
     } else {
       if (settledAll) {
@@ -910,7 +1140,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       await printCounterBillsPdf(
         context,
         companyName: companyName,
-        tableName: table.tableNumber,
+        tableName: table.displayTableName,
         groups: group,
         billNumber: cover.settlementNo ?? cover.billNumber ?? '',
         settings: settings,
@@ -954,6 +1184,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
     final canReprint = access.can('tab.reprint');
     final canBill = access.canBillTable(mainSystem: isMainSystem);
+    final canMerge = access.can('tab.merge');
 
     final selected = _table;
     // Prefer the freshly fetched row so seated time and status stay current.
@@ -969,7 +1200,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.slash):
             _jumpFocus.requestFocus,
-        if (table != null)
+        if (_mergeMode)
+          const SingleActivator(LogicalKeyboardKey.escape): _toggleMergeMode
+        else if (table != null)
           const SingleActivator(LogicalKeyboardKey.escape): _close,
       },
       child: Focus(
@@ -1077,6 +1310,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                             onFilter: (f) => setState(() => _filter = f),
                             cardMinWidth: _device.tableCardWidth.toDouble(),
                             onCardMinWidthChanged: _updateTableCardWidth,
+                            canMerge: canMerge,
+                            mergeMode: _mergeMode,
+                            mergeSelectedIds: _mergeSelectedIds,
+                            onToggleMergeMode: _toggleMergeMode,
                           );
                         }
                         return TablesFloor(
@@ -1096,6 +1333,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                           onJumpToTable: (q) => _jumpToTable(q, sorted),
                           jumpController: _jumpCtrl,
                           jumpFocusNode: _jumpFocus,
+                          canMerge: canMerge,
+                          mergeMode: _mergeMode,
+                          mergeSelectedIds: _mergeSelectedIds,
+                          onToggleMergeMode: _toggleMergeMode,
                         );
                       },
                       loading: () =>
@@ -1107,15 +1348,41 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                       ),
                     ),
                   ),
+                  if (_mergeMode)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 16,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          child: MergeFloorActionBar(
+                            selectedTables: [
+                              for (final t in tablesAsync.value ?? const <CafeTable>[])
+                                if (_mergeSelectedIds.contains(t.id)) t,
+                            ],
+                            pax: _mergePax,
+                            busy: _busy,
+                            onPaxChanged: (v) => setState(() => _mergePax = v),
+                            onMergeOnly: () => _confirmFloorMerge(openOrder: false),
+                            onMergeAndOrder: () =>
+                                _confirmFloorMerge(openOrder: true),
+                            onCancel: _toggleMergeMode,
+                          ),
+                        ),
+                      ),
+                    ),
                   if (table != null)
                     ..._panel(
                       table,
+                      allTables: tablesAsync.value ?? const <CafeTable>[],
                       isMainSystem: isMainSystem,
                       waiters: waiters,
                       canChangeWaiter: canChangeWaiter,
                       canEditSent: canEditSent,
                       canReprint: canReprint,
                       canBill: canBill,
+                      canMerge: canMerge,
                       billPrintsOnly: !access.can('tab.settle'),
                     ),
                 ],
@@ -1131,18 +1398,27 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   List<Widget> _panel(
     CafeTable table, {
+    required List<CafeTable> allTables,
     required bool isMainSystem,
     required List<UserProfile> waiters,
     required bool canChangeWaiter,
     required bool canEditSent,
     required bool canReprint,
     required bool canBill,
+    required bool canMerge,
     required bool billPrintsOnly,
   }) {
     final covers = _summaries;
     final open = covers.where((c) => c.isBillable).toList();
     final total = open.fold<double>(0, (a, c) => a + c.total);
     final resolved = resolveTableWaiter(table, waiters);
+    final mergedMembers = table.isMerged
+        ? [
+            for (final id in table.mergedTableIds)
+              ?allTables.where((t) => t.id == id).firstOrNull,
+          ]
+        : const <CafeTable>[];
+    final sid = _sessionId;
     void changeWaiter() => _pickAndAssignWaiter(
       table,
       waiters: waiters,
@@ -1174,6 +1450,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             canChangeWaiter: canChangeWaiter,
             onChangeWaiter: changeWaiter,
             focusTrigger: _panelFocusTrigger,
+            canMerge: canMerge,
+            mergedTables: mergedMembers,
+            onMergeWithOther: () => _mergeFromPanel(table, allTables),
+            onUnmergeTable: sid == null
+                ? null
+                : (tid) => _unmerge(sid, removeTableId: tid),
+            onSplitAll: sid == null ? null : () => _unmerge(sid),
           )
         : TablePanel(
             key: ValueKey(table.id),
@@ -1202,6 +1485,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
               waiters: waiters,
               currentWaiterId: resolved.id,
             ),
+            canMerge: canMerge,
+            mergedTables: mergedMembers,
+            onMergeWithOther: () => _mergeFromPanel(table, allTables),
+            onUnmergeTable: sid == null
+                ? null
+                : (tid) => _unmerge(sid, removeTableId: tid),
+            onSplitAll: sid == null ? null : () => _unmerge(sid),
           );
 
     return [

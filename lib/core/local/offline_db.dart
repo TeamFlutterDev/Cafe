@@ -518,6 +518,11 @@ class OfflineDb implements OfflineSqlRunner {
     if (!outboxNames.contains('synced_at')) {
       await db.execute('ALTER TABLE sync_outbox ADD COLUMN synced_at TEXT');
     }
+    final sessCols = await db.rawQuery('PRAGMA table_info("table_session")');
+    final sessNames = {for (final r in sessCols) r['name'] as String};
+    if (!sessNames.contains('merged_table_ids')) {
+      await db.execute('ALTER TABLE table_session ADD COLUMN merged_table_ids TEXT');
+    }
     final buffetCols = await db.rawQuery('PRAGMA table_info("buffet_session")');
     final buffetNames = {for (final r in buffetCols) r['name'] as String};
     const buffetAdd = [
@@ -878,6 +883,7 @@ const List<String> _mirrorStatements = [
     closed_at TEXT,
     status TEXT NOT NULL DEFAULT 'open',
     total_pax INTEGER NOT NULL DEFAULT 1,
+    merged_table_ids TEXT,
     updated_at TEXT
   )
   ''',

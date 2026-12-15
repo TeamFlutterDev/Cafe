@@ -1,5 +1,164 @@
+import 'dart:convert';
+
 import 'buffet_session.dart';
 import 'split_payment.dart';
+
+/// Parses `table_session.merged_table_ids` from a JSON string, List, or null.
+List<String> parseMergedTableIds(dynamic raw) {
+  if (raw == null) return const [];
+  if (raw is List) {
+    return [
+      for (final e in raw)
+        if (e != null && e.toString().trim().isNotEmpty) e.toString().trim(),
+    ];
+  }
+  if (raw is String) {
+    final s = raw.trim();
+    if (s.isEmpty) return const [];
+    if (s.startsWith('[')) {
+      try {
+        final decoded = jsonDecode(s);
+        if (decoded is List) {
+          return [
+            for (final e in decoded)
+              if (e != null && e.toString().trim().isNotEmpty)
+                e.toString().trim(),
+          ];
+        }
+      } catch (_) {}
+    }
+    return [
+      for (final part in s.split(','))
+        if (part.trim().isNotEmpty) part.trim(),
+    ];
+  }
+  return const [];
+}
+
+/// Encodes a merged table ID list for `table_session.merged_table_ids`
+/// (`null` when 0 or 1 table so unmerged sessions store no extra payload).
+String? encodeMergedTableIds(Iterable<String> ids) {
+  final unique = <String>[];
+  for (final id in ids) {
+    final trimmed = id.trim();
+    if (trimmed.isNotEmpty && !unique.contains(trimmed)) unique.add(trimmed);
+  }
+  return unique.length > 1 ? jsonEncode(unique) : null;
+}
+
+/// Enriches raw `table_master` rows with occupancy, merge-group metadata,
+/// open bill totals, active covers/pax, and waiter info from [openSessions].
+List<Map<String, dynamic>> buildEnrichedTableRows({
+  required List<Map<String, dynamic>> tables,
+  required List<Map<String, dynamic>> openSessions,
+  required Map<String, double> totals,
+  required Map<String, int> openBills,
+  required Map<String, int> printed,
+  required Map<String, int> covers,
+  required Map<String, int> paxTotals,
+  String? Function(Map<String, dynamic> session)? resolveOpenedSince,
+}) {
+  final tableById = {
+    for (final t in tables)
+      if (t['id'] is String) t['id'] as String: t,
+  };
+  final byTable = <String, ({
+    Map<String, dynamic> session,
+    List<String> groupIds,
+    List<String> groupNames,
+    int groupCap,
+  })>{};
+  for (final s in openSessions) {
+    final hostId = s['table_id'] as String?;
+    if (hostId == null || hostId.isEmpty) continue;
+    final raw = parseMergedTableIds(s['merged_table_ids']);
+    final groupIds = raw.length > 1
+        ? [if (!raw.contains(hostId)) hostId, ...raw]
+        : [hostId];
+    final groupNames = [
+      for (final id in groupIds)
+        if (tableById[id]?['table_number'] case final String n) n,
+    ];
+    final groupCap = groupIds.fold<int>(
+      0,
+      (sum, id) =>
+          sum + ((tableById[id]?['seating_capacity'] as num?)?.toInt() ?? 0),
+    );
+    final info = (
+      session: s,
+      groupIds: groupIds,
+      groupNames: groupNames,
+      groupCap: groupCap,
+    );
+    for (final id in groupIds) {
+      byTable.putIfAbsent(id, () => info);
+    }
+  }
+
+  return [
+    for (final t in tables)
+      () {
+        final info = byTable[t['id']];
+        final s = info?.session;
+        final sid = s?['id'] as String?;
+        final open = sid == null ? 0 : (openBills[sid] ?? 0);
+        final isMerged = info != null && info.groupIds.length > 1;
+        return {
+          ...t,
+          'is_occupied': sid != null,
+          'active_session_id': sid,
+          'occupied_since': s == null
+              ? null
+              : (resolveOpenedSince != null
+                    ? resolveOpenedSince(s)
+                    : s['opened_at']),
+          'active_order_total': sid == null ? 0.0 : (totals[sid] ?? 0.0),
+          'active_cover_count': sid == null ? 0 : (covers[sid] ?? 0),
+          'active_pax': sid == null ? 0 : (paxTotals[sid] ?? 0),
+          'active_session_waiter_id': s?['waiter_id'],
+          'active_session_waiter_name': s?['waiter_name'],
+          'has_printed_bill': open > 0 && (printed[sid] ?? 0) == open,
+          'primary_table_id': s?['table_id'],
+          'merged_table_ids': isMerged ? info.groupIds : const <String>[],
+          'merged_table_names': isMerged ? info.groupNames : const <String>[],
+          'merged_seating_capacity': isMerged ? info.groupCap : 0,
+        };
+      }(),
+  ];
+}
+
+/// Resolves `sessionId -> display table name` (e.g. `"T4 + T5"` when merged).
+Map<String, String> resolveSessionTableLabels({
+  required List<Map<String, dynamic>> sessionRows,
+  required Map<String, String> tableNumberById,
+}) {
+  final out = <String, String>{};
+  for (final r in sessionRows) {
+    final sid = r['id'] as String?;
+    if (sid == null) continue;
+    final hostId = r['table_id'] as String?;
+    final baseName = r['table_number'] as String?;
+    final raw = parseMergedTableIds(r['merged_table_ids']);
+    if (raw.length > 1) {
+      final ids = [
+        if (hostId != null && !raw.contains(hostId)) hostId,
+        ...raw,
+      ];
+      final names = [
+        for (final id in ids)
+          if (tableNumberById[id] case final String n when n.isNotEmpty) n,
+      ];
+      if (names.isNotEmpty) {
+        out[sid] = names.join(' + ');
+        continue;
+      }
+    }
+    if (baseName != null && baseName.isNotEmpty) {
+      out[sid] = baseName;
+    }
+  }
+  return out;
+}
 
 /// Data model for a Company/Café
 // 1. COMPANY_MASTER
@@ -1010,6 +1169,10 @@ class CafeTable {
   final String? activeSessionWaiterId;
   final String? activeSessionWaiterName;
   final bool hasPrintedBill;
+  final String? primaryTableId;
+  final List<String> mergedTableIds;
+  final List<String> mergedTableNames;
+  final int mergedSeatingCapacity;
 
   /// When the active session was opened (used to sort/show how long the table
   /// has been occupied). Null when the table is free.
@@ -1033,10 +1196,26 @@ class CafeTable {
     this.activeSessionWaiterId,
     this.activeSessionWaiterName,
     this.hasPrintedBill = false,
+    this.primaryTableId,
+    this.mergedTableIds = const [],
+    this.mergedTableNames = const [],
+    this.mergedSeatingCapacity = 0,
     this.occupiedSince,
   });
 
   String get tableName => tableNumber;
+  bool get isMerged => mergedTableIds.length > 1;
+  bool get isPrimaryInMerge =>
+      !isMerged || primaryTableId == null || primaryTableId == id;
+  String get displayTableName => isMerged && mergedTableNames.isNotEmpty
+      ? mergedTableNames.join(' + ')
+      : tableNumber;
+  int get effectiveSeatingCapacity =>
+      isMerged && mergedSeatingCapacity > 0
+      ? mergedSeatingCapacity
+      : seatingCapacity;
+  String get sessionHostTableId =>
+      isMerged && primaryTableId != null ? primaryTableId! : id;
   String get status => isOccupied ? 'OCCUPIED' : 'FREE';
   bool get isFree => !isOccupied;
 
@@ -1046,16 +1225,19 @@ class CafeTable {
 
   /// Remaining unseated seats on this table (0 when full or over capacity).
   int get remainingSeats => isOccupied
-      ? (seatingCapacity - effectiveActivePax).clamp(0, seatingCapacity)
+      ? (effectiveSeatingCapacity - effectiveActivePax).clamp(
+          0,
+          effectiveSeatingCapacity,
+        )
       : seatingCapacity;
 
   /// Whether at least one seat is still free on this table.
   bool get hasFreeSeats => remainingSeats > 0;
 
-  /// Extra guests seated beyond [seatingCapacity], if any.
+  /// Extra guests seated beyond [effectiveSeatingCapacity], if any.
   int get overCapacityGuests =>
-      isOccupied && effectiveActivePax > seatingCapacity
-      ? effectiveActivePax - seatingCapacity
+      isOccupied && effectiveActivePax > effectiveSeatingCapacity
+      ? effectiveActivePax - effectiveSeatingCapacity
       : 0;
 
   factory CafeTable.fromJson(Map<String, dynamic> json) => CafeTable(
@@ -1076,6 +1258,11 @@ class CafeTable {
     activeSessionWaiterId: json['active_session_waiter_id'] as String?,
     activeSessionWaiterName: json['active_session_waiter_name'] as String?,
     hasPrintedBill: json['has_printed_bill'] as bool? ?? false,
+    primaryTableId: json['primary_table_id'] as String?,
+    mergedTableIds: parseMergedTableIds(json['merged_table_ids']),
+    mergedTableNames: parseMergedTableIds(json['merged_table_names']),
+    mergedSeatingCapacity:
+        (json['merged_seating_capacity'] as num?)?.toInt() ?? 0,
     occupiedSince: json['occupied_since'] != null
         ? DateTime.tryParse(json['occupied_since'] as String)
         : null,
@@ -1099,6 +1286,10 @@ class CafeTable {
     bool clearSessionWaiter = false,
     String? activeSessionWaiterName,
     bool? hasPrintedBill,
+    String? primaryTableId,
+    List<String>? mergedTableIds,
+    List<String>? mergedTableNames,
+    int? mergedSeatingCapacity,
     DateTime? occupiedSince,
   }) => CafeTable(
     id: id,
@@ -1124,6 +1315,10 @@ class CafeTable {
         ? null
         : (activeSessionWaiterName ?? this.activeSessionWaiterName),
     hasPrintedBill: hasPrintedBill ?? this.hasPrintedBill,
+    primaryTableId: primaryTableId ?? this.primaryTableId,
+    mergedTableIds: mergedTableIds ?? this.mergedTableIds,
+    mergedTableNames: mergedTableNames ?? this.mergedTableNames,
+    mergedSeatingCapacity: mergedSeatingCapacity ?? this.mergedSeatingCapacity,
     occupiedSince: occupiedSince ?? this.occupiedSince,
   );
 }

@@ -354,6 +354,36 @@ class SupabaseBackend implements PosBackend {
   );
 
   @override
+  Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) => _timed(
+    SupabaseService.mergeTables(
+      companyId: companyId,
+      tableIds: tableIds,
+      openedBy: openedBy,
+      waiterId: waiterId,
+      waiterName: waiterName,
+      pax: pax,
+    ),
+  );
+
+  @override
+  Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  }) => _timed(
+    SupabaseService.unmergeTables(
+      sessionId: sessionId,
+      removeTableId: removeTableId,
+    ),
+  );
+
+  @override
   Future<List<Map<String, dynamic>>> getItemCategories(String companyId) =>
       _timed(SupabaseService.getItemCategories(companyId));
 

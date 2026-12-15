@@ -1,3 +1,4 @@
+import 'package:cafe/features/orders/widgets/table_merge_widgets.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
@@ -225,6 +226,10 @@ class TablesFloor extends StatefulWidget {
     this.onJumpToTable,
     this.jumpController,
     this.jumpFocusNode,
+    this.canMerge = false,
+    this.mergeMode = false,
+    this.mergeSelectedIds = const {},
+    this.onToggleMergeMode,
   });
 
   /// Already sorted in display order.
@@ -243,6 +248,10 @@ class TablesFloor extends StatefulWidget {
   final ValueChanged<String>? onJumpToTable;
   final TextEditingController? jumpController;
   final FocusNode? jumpFocusNode;
+  final bool canMerge;
+  final bool mergeMode;
+  final Set<String> mergeSelectedIds;
+  final VoidCallback? onToggleMergeMode;
 
   @override
   State<TablesFloor> createState() => _TablesFloorState();
@@ -270,26 +279,19 @@ class _TablesFloorState extends State<TablesFloor> {
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final tables = widget.tables;
-    final occupied = tables.where((t) => t.isOccupied).toList();
-    final freeCount = tables.length - occupied.length;
-    final seatsFreeFilterCount = tables.where((t) => t.hasFreeSeats).length;
-    final totalSeatsFree = tables.fold<int>(
-      0,
-      (a, t) => a + t.remainingSeats,
-    );
-    final busySeatsFree = occupied.fold<int>(
-      0,
-      (a, t) => a + t.remainingSeats,
-    );
-    final running = occupied.fold<double>(0, (a, t) => a + t.activeOrderTotal);
-    final covers = occupied.fold<int>(0, (a, t) => a + t.activeCoverCount);
-    final longest = occupied
-        .map((t) => t.occupiedSince)
-        .whereType<DateTime>()
-        .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+    final displayTables = collapseMergedFloorTables(tables);
+    final fStats = computeFloorStats(tables);
+    final occupiedCount = fStats.occupiedCount;
+    final freeCount = fStats.freeCount;
+    final seatsFreeFilterCount = fStats.seatsFreeFilterCount;
+    final totalSeatsFree = fStats.totalSeatsFree;
+    final busySeatsFree = fStats.busySeatsFree;
+    final running = fStats.runningTotal;
+    final covers = fStats.coverCount;
+    final longest = fStats.longestSeated;
 
     final zones = <String, List<CafeTable>>{};
-    for (final t in tables.where(_matches)) {
+    for (final t in displayTables.where(_matches)) {
       final section = t.section?.trim() ?? '';
       zones.putIfAbsent(section.isEmpty ? 'Tables' : section, () => []).add(t);
     }
@@ -334,7 +336,8 @@ class _TablesFloorState extends State<TablesFloor> {
               context,
               s,
               stats: stats,
-              occupiedCount: occupied.length,
+              totalCount: displayTables.length,
+              occupiedCount: occupiedCount,
               freeCount: freeCount,
               seatsFreeFilterCount: seatsFreeFilterCount,
               zones: zones,
@@ -347,7 +350,7 @@ class _TablesFloorState extends State<TablesFloor> {
           }
 
           return ListView(
-            padding: EdgeInsets.all(pad),
+            padding: EdgeInsets.fromLTRB(pad, pad, pad, widget.mergeMode ? 96 : pad),
             children: [
               Wrap(
                 spacing: 10,
@@ -359,12 +362,12 @@ class _TablesFloorState extends State<TablesFloor> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _chip(s, TableFilter.all, 'All', tables.length, null),
+                      _chip(s, TableFilter.all, 'All', displayTables.length, null),
                       _chip(
                         s,
                         TableFilter.occupied,
                         'Occupied',
-                        occupied.length,
+                        occupiedCount,
                         s.occupied,
                       ),
                       _chip(
@@ -388,6 +391,11 @@ class _TablesFloorState extends State<TablesFloor> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      if (widget.canMerge && widget.onToggleMergeMode != null)
+                        MergeModeButton(
+                          active: widget.mergeMode,
+                          onTap: widget.onToggleMergeMode!,
+                        ),
                       if (widget.onCardMinWidthChanged != null)
                         TableCardSizeControl(
                           cardMinWidth: widget.cardMinWidth,
@@ -405,6 +413,10 @@ class _TablesFloorState extends State<TablesFloor> {
                   ),
                 ],
               ),
+              if (widget.mergeMode && widget.onToggleMergeMode != null) ...[
+                const SizedBox(height: 12),
+                MergeModeGuideBanner(onExit: widget.onToggleMergeMode!),
+              ],
               if (widget.showWaiterControls) ...[
                 const SizedBox(height: 10),
                 _waiterFilterBar(s),
@@ -500,10 +512,22 @@ class _TablesFloorState extends State<TablesFloor> {
                   itemBuilder: (context, i) {
                     final table = zone.value[i];
                     final resolved = resolveTableWaiter(table, widget.waiters);
+                    final isSel = !widget.mergeMode &&
+                        (table.id == widget.selectedId ||
+                            (table.isMerged &&
+                                table.mergedTableIds.contains(widget.selectedId)));
+                    final mergePicked = widget.mergeMode &&
+                        (widget.mergeSelectedIds.contains(table.id) ||
+                            (table.isMerged &&
+                                table.mergedTableIds.any(
+                                  widget.mergeSelectedIds.contains,
+                                )));
                     return _TableCard(
                       key: ValueKey(table.id),
                       table: table,
-                      selected: table.id == widget.selectedId,
+                      selected: isSel,
+                      mergeMode: widget.mergeMode,
+                      mergePicked: mergePicked,
                       showWaiter: widget.showWaiterControls,
                       waiterName: resolved.name,
                       waiterColor: resolved.color,
@@ -525,6 +549,7 @@ class _TablesFloorState extends State<TablesFloor> {
     BuildContext context,
     TablesStyle s, {
     required List<(String, String)> stats,
+    required int totalCount,
     required int occupiedCount,
     required int freeCount,
     required int seatsFreeFilterCount,
@@ -605,7 +630,7 @@ class _TablesFloorState extends State<TablesFloor> {
                           _mobilePill(
                             s,
                             label: 'All',
-                            count: widget.tables.length,
+                            count: totalCount,
                             selected: widget.filter == TableFilter.all,
                             onTap: () => widget.onFilter(TableFilter.all),
                           ),
@@ -639,6 +664,14 @@ class _TablesFloorState extends State<TablesFloor> {
                         ],
                       ),
                     ),
+                    if (widget.canMerge && widget.onToggleMergeMode != null) ...[
+                      const SizedBox(width: 5),
+                      MergeModeButton(
+                        active: widget.mergeMode,
+                        compact: true,
+                        onTap: widget.onToggleMergeMode!,
+                      ),
+                    ],
                     if (widget.showWaiterControls) ...[
                       const SizedBox(width: 6),
                       _mobileActionPill(
@@ -686,12 +719,21 @@ class _TablesFloorState extends State<TablesFloor> {
                   fullWidth: true,
                 ),
               ],
+              if (widget.mergeMode && widget.onToggleMergeMode != null) ...[
+                const SizedBox(height: 7),
+                MergeModeGuideBanner(onExit: widget.onToggleMergeMode!),
+              ],
             ],
           ),
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+            padding: EdgeInsets.fromLTRB(
+              12,
+              8,
+              12,
+              widget.mergeMode ? 96 : 20,
+            ),
             children: [
               if (zones.isEmpty)
                 Padding(
@@ -753,10 +795,22 @@ class _TablesFloorState extends State<TablesFloor> {
                   itemBuilder: (context, i) {
                     final table = zone.value[i];
                     final resolved = resolveTableWaiter(table, widget.waiters);
+                    final isSel = !widget.mergeMode &&
+                        (table.id == widget.selectedId ||
+                            (table.isMerged &&
+                                table.mergedTableIds.contains(widget.selectedId)));
+                    final mergePicked = widget.mergeMode &&
+                        (widget.mergeSelectedIds.contains(table.id) ||
+                            (table.isMerged &&
+                                table.mergedTableIds.any(
+                                  widget.mergeSelectedIds.contains,
+                                )));
                     return _TableCard(
                       key: ValueKey(table.id),
                       table: table,
-                      selected: table.id == widget.selectedId,
+                      selected: isSel,
+                      mergeMode: widget.mergeMode,
+                      mergePicked: mergePicked,
                       showWaiter: widget.showWaiterControls,
                       waiterName: resolved.name,
                       waiterColor: resolved.color,
@@ -1173,6 +1227,8 @@ class _TableCard extends StatelessWidget {
     required this.table,
     required this.selected,
     required this.onTap,
+    this.mergeMode = false,
+    this.mergePicked = false,
     this.showWaiter = false,
     this.waiterName,
     this.waiterColor = kNoWaiterColor,
@@ -1182,6 +1238,8 @@ class _TableCard extends StatelessWidget {
 
   final CafeTable table;
   final bool selected;
+  final bool mergeMode;
+  final bool mergePicked;
   final VoidCallback onTap;
   final bool showWaiter;
   final String? waiterName;
@@ -1193,25 +1251,34 @@ class _TableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = TablesStyle(context);
     final busy = table.isOccupied;
+    final merged = table.isMerged;
     final printed = busy && table.hasPrintedBill;
     final status = printed
         ? const Color(0xFFD97706)
-        : (busy ? s.occupied : s.free);
+        : (merged ? kMergeColor : (busy ? s.occupied : s.free));
     final since = table.occupiedSince;
     final late =
         since != null && DateTime.now().difference(since).inMinutes >= 90;
     final guests = busy ? table.effectiveActivePax : 0;
-    final seats = table.seatingCapacity;
+    final seats = table.effectiveSeatingCapacity;
     final freeSeats = table.remainingSeats;
     final over = table.overCapacityGuests;
     final hasWaiter = waiterName != null && waiterName!.trim().isNotEmpty;
 
-    final cardFill = printed
+    final cardFill = mergePicked
+        ? mergeBg(s.dark)
+        : printed
         ? (s.dark ? const Color(0xFF3A2D10) : const Color(0xFFFEF3C7))
+        : merged
+        ? mergeBg(s.dark).withValues(alpha: 0.45)
         : (busy ? s.panel : Colors.transparent);
-    final cardBorder = selected
+    final cardBorder = mergePicked
+        ? kMergeColor
+        : selected
         ? TablesStyle.brand
-        : (printed ? const Color(0xFFD97706) : s.line);
+        : (printed
+              ? const Color(0xFFD97706)
+              : (merged ? kMergeColor : s.line));
 
     final padV = xs ? 8.0 : (compact ? 10.0 : 12.0);
     final padR = xs ? 8.0 : (compact ? 10.0 : 14.0);
@@ -1243,7 +1310,7 @@ class _TableCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(xs ? 12 : (compact ? 14 : 18)),
         side: BorderSide(
           color: cardBorder,
-          width: (selected || printed) ? 2 : 1,
+          width: (selected || printed || merged || mergePicked) ? 2 : 1,
         ),
       ),
       child: InkWell(
@@ -1275,7 +1342,7 @@ class _TableCard extends StatelessWidget {
                         Flexible(
                           flex: 2,
                           child: Text(
-                            table.tableName,
+                            table.displayTableName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: s.text(
@@ -1285,6 +1352,15 @@ class _TableCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
+                        if (mergeMode)
+                          Icon(
+                            mergePicked
+                                ? Icons.check_box_rounded
+                                : Icons.check_box_outline_blank_rounded,
+                            size: xs ? 18 : 20,
+                            color: mergePicked ? kMergeColor : s.mute,
+                          )
+                        else
                         Flexible(
                           flex: 3,
                           child: FittedBox(
@@ -1302,6 +1378,10 @@ class _TableCard extends StatelessWidget {
                               child: Text(
                                 printed
                                     ? (compact ? 'Bill' : '🖨 Bill printed')
+                                    : merged
+                                    ? (compact
+                                          ? '🔗 Merged'
+                                          : '🔗 Merged (${table.mergedTableIds.length})')
                                     : (busy
                                           ? (compact ? 'Busy' : '● Occupied')
                                           : (compact ? 'Free' : '● Available')),
@@ -1447,7 +1527,9 @@ class _TableCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              '🪑 $seats seats · ${tableSizeLabel(table)}',
+                              merged
+                                  ? '🪑 $seats seats · ${table.mergedTableNames.join(' + ')}'
+                                  : '🪑 $seats seats · ${tableSizeLabel(table)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: s.text(11.5, color: s.mute),

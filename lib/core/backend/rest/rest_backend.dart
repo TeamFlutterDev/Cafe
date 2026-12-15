@@ -453,6 +453,37 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) async {
+    final res = await _api.post('/tables/merge', body: {
+      'company_id': companyId,
+      'table_ids': tableIds,
+      'opened_by': openedBy,
+      if (waiterId != null) 'waiter_id': waiterId,
+      if (waiterName != null) 'waiter_name': waiterName,
+      'pax': pax,
+    });
+    return (res as Map<String, dynamic>)['session_id'] as String;
+  }
+
+  @override
+  Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  }) async {
+    await _api.post('/tables/unmerge', body: {
+      'session_id': sessionId,
+      if (removeTableId != null) 'remove_table_id': removeTableId,
+    });
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getItemCategories(
     String companyId,
   ) async {

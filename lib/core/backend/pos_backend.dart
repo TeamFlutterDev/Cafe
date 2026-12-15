@@ -212,6 +212,25 @@ abstract interface class PosBackend {
     String? sessionId,
   });
 
+  /// Merges 2+ tables ([tableIds]) into one shared open [table_session].
+  /// Works for free+free, occupied+free, and occupied+occupied tables.
+  /// Returns the merged `sessionId`.
+  Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  });
+
+  /// Removes [removeTableId] from a merged [sessionId], or splits all
+  /// secondary tables back to Available when [removeTableId] is null.
+  Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  });
+
   // ─── PRINTING (printers, KOT routing, layout flags) ────
   Future<List<Map<String, dynamic>>> getPrinters(String companyId);
   Future<void> savePrinter(Map<String, dynamic> data);

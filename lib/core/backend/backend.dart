@@ -271,6 +271,30 @@ class Backend {
     sessionId: sessionId,
   );
 
+  static Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) => _i.mergeTables(
+    companyId: companyId,
+    tableIds: tableIds,
+    openedBy: openedBy,
+    waiterId: waiterId,
+    waiterName: waiterName,
+    pax: pax,
+  );
+
+  static Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  }) => _i.unmergeTables(
+    sessionId: sessionId,
+    removeTableId: removeTableId,
+  );
+
   static Future<List<Map<String, dynamic>>> getPrinters(String companyId) =>
       _i.getPrinters(companyId);
 

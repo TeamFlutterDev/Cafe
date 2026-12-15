@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tables & KOT — Waiter Table-Wise Merge (Preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F7F5F2; --panel:#FFFFFF; --soft:#F1EDE8; --line:#E8E2DA; --strong:#D6CCC0;
+  --ink:#1C1917; --mute:#6F6862; --brand:#EA580C; --brand-soft:#FFF1E8; --brand-ink:#9A3412;
+  --free:#15803D; --free-bg:#DCFCE7;
+  --busy:#DC2626; --busy-bg:#FEE2E2;
+  --merge:#7C3AED; --merge-bg:#F3E8FF; --merge-border:#C4B5FD; --merge-ink:#5B21B6;
+  --wait:#B45309; --wait-bg:#FEF3C7; --fire:#0369A1; --fire-bg:#E0F2FE; --done:#15803D; --done-bg:#DCFCE7;
+}
+body.dark {
+  --bg:#141210; --panel:#1D1A17; --soft:#26221E; --line:#332E29; --strong:#474039;
+  --ink:#F3EFE9; --mute:#A8A29E; --brand-soft:#3A2214; --brand-ink:#FDBA74;
+  --free:#4ADE80; --free-bg:#12351F;
+  --busy:#F87171; --busy-bg:#3B1717;
+  --merge:#A78BFA; --merge-bg:#2B1D47; --merge-border:#6D28D9; --merge-ink:#DDD6FE;
+  --wait:#F59E0B; --wait-bg:#3A2D10; --fire:#38BDF8; --fire-bg:#0E2A3A; --done:#4ADE80; --done-bg:#142E1E;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; padding:18px 24px 92px; background:var(--bg); color:var(--ink); font:500 13.5px/1.42 Inter,sans-serif; }
+h1,h2,h3,h4,p { margin:0; }
+h1,h2,.head-font { font-family:"Space Grotesk",sans-serif; letter-spacing:-.3px; }
+button { font:700 13px Inter,sans-serif; color:inherit; cursor:pointer; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+.mono { font-family:"JetBrains Mono",monospace; font-variant-numeric:tabular-nums; }
+.mute { color:var(--mute); }
+
+/* Header & Scenario strip */
+.topbar { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:14px; flex-wrap:wrap; }
+.topbar h1 { font-size:22px; display:flex; align-items:center; gap:8px; }
+.topbar p { margin-top:4px; max-width:74ch; font-size:13px; color:var(--mute); }
+.top-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+.btn { min-height:36px; padding:0 13px; border:1.5px solid var(--line); border-radius:11px; background:var(--panel); display:inline-flex; align-items:center; gap:6px; transition:filter .12s, background .12s, border-color .12s; white-space:nowrap; }
+.btn:hover:not(:disabled) { filter:brightness(.97); }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.btn.brand { background:var(--brand); border-color:var(--brand); color:#fff; }
+.btn.merge { background:var(--merge); border-color:var(--merge); color:#fff; }
+.btn.merge-soft { background:var(--merge-bg); border-color:var(--merge-border); color:var(--merge-ink); }
+.btn.free { background:var(--free); border-color:var(--free); color:#fff; }
+.btn.danger { color:var(--busy); border-color:color-mix(in srgb,var(--busy) 35%,transparent); }
+
+.controls-bar {
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:12px 14px; margin-bottom:16px; display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; justify-content:space-between;
+}
+.ctrl-group { display:flex; flex-direction:column; gap:5px; }
+.ctrl-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--mute); }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--soft); }
+.seg button { border:0; background:transparent; padding:7px 11px; font-size:12px; font-weight:700; color:var(--mute); }
+.seg button[aria-pressed="true"] { background:var(--panel); color:var(--ink); box-shadow:0 1px 3px #00000014; }
+.presets { display:flex; gap:6px; flex-wrap:wrap; }
+.preset-btn { min-height:32px; padding:0 11px; border-radius:9px; border:1px solid var(--line); background:var(--soft); font-size:12px; font-weight:700; }
+.preset-btn.active { background:var(--brand-soft); border-color:color-mix(in srgb,var(--brand) 45%,transparent); color:var(--brand-ink); }
+
+/* Main workspace layout */
+.workspace { display:grid; grid-template-columns:minmax(0,1fr) 410px; gap:18px; align-items:start; }
+.floor-shell, .side-shell { background:var(--panel); border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 6px 24px #0000000d; }
+
+/* App bar inside Tables & KOT */
+.appbar { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.appbar-title { font-family:"Space Grotesk",sans-serif; font-size:19px; font-weight:700; display:flex; align-items:center; gap:8px; }
+.appbar-badge { font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:var(--soft); color:var(--mute); }
+.appbar-right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+
+/* Floor toolbar */
+.floor-body { padding:14px 18px 18px; background:var(--bg); }
+.toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.chip { min-height:32px; padding:0 11px; border-radius:999px; border:1px solid var(--line); background:var(--panel); font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:5px; }
+.chip.on { background:var(--ink); color:var(--panel); border-color:var(--ink); }
+.chip .dot { width:7px; height:7px; border-radius:50%; }
+
+.search-box { position:relative; }
+.search-box input {
+  height:34px; width:175px; padding:0 10px 0 30px; border-radius:10px; border:1px solid var(--line);
+  background:var(--panel); color:var(--ink); font:600 12.5px Inter,sans-serif;
+}
+.search-box svg { position:absolute; left:9px; top:9px; color:var(--mute); pointer-events:none; }
+
+/* Merge Mode Banner */
+.merge-guide {
+  margin-bottom:12px; padding:10px 13px; border-radius:12px;
+  background:var(--merge-bg); border:1.5px solid var(--merge-border); color:var(--merge-ink);
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+}
+.merge-guide strong { font-size:13px; }
+.merge-guide small { display:block; opacity:.88; font-size:12px; }
+
+/* Floor KPI stats */
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+.kpi { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+.kpi b { display:block; font-size:19px; font-weight:800; line-height:1.15; }
+.kpi span { font-size:12px; color:var(--mute); }
+
+/* Zone header */
+.zone-head { display:flex; align-items:center; gap:8px; margin:14px 0 9px; }
+.zone-head h3 { font-size:13px; font-weight:700; color:var(--mute); text-transform:uppercase; letter-spacing:.4px; }
+.zone-pill { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--soft); color:var(--mute); }
+.zone-line { flex:1; height:1px; background:var(--line); }
+
+/* Floor grid */
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:11px; }
+.tcard {
+  position:relative; text-align:left; border-radius:16px; padding:12px;
+  border:1.5px solid var(--line); background:var(--panel);
+  display:flex; flex-direction:column; gap:7px; min-height:146px;
+  transition:transform .1s, border-color .15s, box-shadow .15s;
+}
+.tcard:hover { transform:translateY(-1px); box-shadow:0 4px 14px #00000012; }
+.tcard.free-card { background:color-mix(in srgb,var(--panel) 60%, var(--bg)); }
+.tcard.selected { border-color:var(--brand); box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 25%,transparent); }
+.tcard.merged-card {
+  grid-column:span 2;
+  background:linear-gradient(135deg, var(--merge-bg) 0%, var(--panel) 55%);
+  border:2px solid var(--merge);
+}
+.tcard.linked-card {
+  border:2px dashed var(--merge);
+  background:color-mix(in srgb,var(--merge-bg) 42%, var(--panel));
+}
+.tcard.pick-on {
+  border:2px solid var(--merge);
+  background:var(--merge-bg);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--merge) 20%,transparent);
+}
+.tcard.pick-disabled { opacity:.42; cursor:not-allowed; }
+
+.t-top { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+.t-name { font-size:18px; font-weight:800; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.status-pill { font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:999px; white-space:nowrap; }
+.st-free { background:var(--free-bg); color:var(--free); }
+.st-busy { background:var(--busy-bg); color:var(--busy); }
+.st-merge { background:var(--merge); color:#fff; }
+.st-link { background:var(--merge-bg); color:var(--merge-ink); border:1px solid var(--merge-border); }
+
+.waiter-row { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; }
+.w-dot { width:7px; height:7px; border-radius:50%; flex:none; }
+
+.seat-row { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.dots { display:flex; gap:3px; flex-wrap:wrap; align-items:center; }
+.sdot { width:9px; height:9px; border-radius:2.5px; border:1px solid var(--line); background:var(--soft); }
+.sdot.occ { background:var(--brand); border-color:var(--brand); }
+.sdot.avail-on-busy { background:color-mix(in srgb,var(--free) 20%,transparent); border-color:var(--free); }
+.seat-pill { font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px; background:var(--free-bg); color:var(--free); white-space:nowrap; }
+.seat-pill.full { background:var(--soft); color:var(--mute); }
+
+.t-foot { margin-top:auto; display:flex; justify-content:space-between; align-items:center; gap:6px; padding-top:4px; border-top:1px dashed var(--line); font-size:12px; }
+.t-amt { font-weight:800; font-size:13.5px; }
+.merge-chips { display:flex; gap:5px; flex-wrap:wrap; }
+.mchip { font-size:11px; font-weight:700; padding:2px 7px; border-radius:7px; background:var(--panel); border:1px solid var(--merge-border); color:var(--merge-ink); }
+
+.pick-check {
+  position:absolute; top:10px; right:10px; width:22px; height:22px; border-radius:7px;
+  border:2px solid var(--merge); background:var(--panel); display:grid; place-items:center;
+  font-size:13px; font-weight:800; color:#fff;
+}
+.tcard.pick-on .pick-check { background:var(--merge); }
+
+/* Ghost slot indicator inside Merged Card mode */
+.merged-origin { font-size:11px; color:var(--merge-ink); font-weight:600; }
+
+/* Sticky Merge Action Bar */
+.merge-bar {
+  position:fixed; left:50%; bottom:16px; transform:translateX(-50%);
+  width:min(820px, calc(100vw - 24px)); z-index:40;
+  background:var(--ink); color:var(--panel); border-radius:16px; padding:11px 14px;
+  box-shadow:0 16px 40px #00000045; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.merge-bar .mb-info { flex:1; min-width:210px; }
+.merge-bar .mb-info b { display:block; font-size:14px; }
+.merge-bar .mb-info small { opacity:.8; font-size:12px; }
+.pax-box { display:inline-flex; align-items:center; gap:6px; background:color-mix(in srgb,var(--panel) 14%,transparent); padding:4px 8px; border-radius:10px; }
+.pax-box button { width:26px; height:26px; border:0; border-radius:7px; background:color-mix(in srgb,var(--panel) 20%,transparent); color:inherit; font-size:15px; }
+.pax-box span { min-width:54px; text-align:center; font-size:12.5px; font-weight:700; }
+
+/* Right Panel: Table Panel + Downstream tabs */
+.side-tabs { display:flex; border-bottom:1px solid var(--line); background:var(--soft); }
+.side-tabs button {
+  flex:1; border:0; background:transparent; padding:11px 8px; font-size:12px; font-weight:700; color:var(--mute);
+  border-bottom:2.5px solid transparent; display:flex; align-items:center; justify-content:center; gap:5px;
+}
+.side-tabs button[aria-selected="true"] { background:var(--panel); color:var(--ink); border-bottom-color:var(--brand); }
+.badge-cnt { font-size:10.5px; padding:1px 6px; border-radius:999px; background:var(--brand-soft); color:var(--brand-ink); }
+
+.panel-head { padding:15px 18px 13px; border-bottom:1px solid var(--line); }
+.panel-title-row { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.panel-title-row h2 { font-size:21px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.panel-meta { font-size:12.5px; color:var(--mute); margin-top:3px; }
+.seat-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:11px; }
+.seat-summary div { background:var(--soft); border-radius:10px; padding:8px 10px; font-size:11.5px; color:var(--mute); }
+.seat-summary b { display:block; font-size:15px; color:var(--ink); font-family:"JetBrains Mono",monospace; }
+
+.merged-members-box {
+  margin-top:10px; padding:9px 11px; border-radius:11px;
+  background:var(--merge-bg); border:1px solid var(--merge-border);
+  display:flex; flex-direction:column; gap:7px;
+}
+.merged-members-top { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; font-weight:700; color:var(--merge-ink); }
+.member-tags { display:flex; gap:6px; flex-wrap:wrap; }
+.member-tag {
+  display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:8px;
+  background:var(--panel); border:1px solid var(--merge-border); font-size:11.5px; font-weight:700; color:var(--ink);
+}
+.member-tag button { border:0; background:var(--soft); color:var(--busy); border-radius:5px; padding:1px 5px; font-size:11px; }
+
+.panel-body { padding:14px 18px; max-height:520px; overflow:auto; background:var(--bg); }
+.cover-card {
+  --c:#2563EB; border:1.5px solid color-mix(in srgb,var(--c) 35%,transparent);
+  background:var(--panel); border-radius:14px; padding:12px; margin-bottom:10px;
+}
+.cover-head { display:flex; align-items:center; gap:10px; }
+.cover-num { width:34px; height:34px; border-radius:50%; background:var(--c); color:#fff; display:grid; place-items:center; font-weight:800; flex:none; }
+.cover-acts { display:flex; gap:6px; margin-top:9px; flex-wrap:wrap; }
+.cover-acts .btn { flex:1; justify-content:center; min-height:34px; font-size:12.5px; }
+.kot-list { margin-top:9px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel); }
+.kot-hd { padding:6px 10px; background:var(--soft); font-size:11.5px; display:flex; justify-content:space-between; }
+.kot-row { display:grid; grid-template-columns:28px minmax(0,1fr) auto 52px; gap:6px; align-items:center; padding:7px 10px; border-top:1px solid var(--line); font-size:12.5px; }
+.tag { font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; white-space:nowrap; }
+.tag.wait { background:var(--wait-bg); color:var(--wait); }
+.tag.fire { background:var(--fire-bg); color:var(--fire); }
+.tag.done { background:var(--done-bg); color:var(--done); }
+
+.panel-foot { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; background:var(--panel); }
+.panel-foot .btn { flex:1; justify-content:center; min-height:42px; }
+
+/* KDS & Cash Counter cards inside tabs */
+.kds-ticket { background:var(--panel); border:1px solid var(--line); border-radius:13px; overflow:hidden; margin-bottom:10px; }
+.kds-ticket header { padding:9px 12px; background:var(--soft); display:flex; justify-content:space-between; align-items:center; font-size:12px; }
+.kds-item { width:100%; border:0; border-top:1px solid var(--line); background:transparent; padding:9px 12px; display:flex; align-items:center; gap:9px; text-align:left; font-size:13px; }
+.kds-item:hover { background:var(--soft); }
+.kds-item .nm { flex:1; }
+
+.cc-bill { background:var(--panel); border:1.5px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }
+.cc-bill.is-merged { border-color:var(--merge); background:linear-gradient(180deg, color-mix(in srgb,var(--merge-bg) 45%,var(--panel)) 0%, var(--panel) 45%); }
+.cc-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.cc-lines { margin:9px 0; padding-top:8px; border-top:1px dashed var(--line); font-size:12.5px; }
+.cc-line { display:flex; justify-content:space-between; padding:3px 0; }
+.cc-total { display:flex; justify-content:space-between; font-weight:800; font-size:15px; padding-top:8px; border-top:1px solid var(--line); margin-top:6px; }
+
+/* Modal for Merge from Panel / Quick Order */
+.modal-backdrop {
+  position:fixed; inset:0; background:#00000066; z-index:60; display:grid; place-items:center; padding:16px;
+}
+.modal {
+  width:min(480px, 100%); background:var(--panel); border:1px solid var(--line); border-radius:18px;
+  box-shadow:0 20px 50px #00000040; overflow:hidden;
+}
+.modal-hd { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+.modal-bd { padding:14px 18px; max-height:60vh; overflow:auto; }
+.modal-ft { padding:12px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; }
+.pick-row {
+  width:100%; border:1.5px solid var(--line); background:var(--panel); border-radius:12px; padding:10px 12px;
+  display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; text-align:left;
+}
+.pick-row.on { border-color:var(--merge); background:var(--merge-bg); }
+
+.safety-list { display:flex; flex-direction:column; gap:9px; }
+.safety-item { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+.safety-item b { display:block; font-size:13px; margin-bottom:2px; }
+.safety-item small { color:var(--mute); font-size:12px; line-height:1.4; display:block; }
+
+.toast {
+  position:fixed; top:16px; right:16px; z-index:80; background:#1C1917; color:#fff;
+  padding:10px 15px; border-radius:11px; font-weight:600; font-size:13px;
+  box-shadow:0 10px 28px #00000033; opacity:0; transform:translateY(-8px); pointer-events:none; transition:.18s;
+}
+.toast.show { opacity:1; transform:translateY(0); }
+
+@media (max-width:1040px) {
+  .workspace { grid-template-columns:minmax(0,1fr); }
+  .kpis { grid-template-columns:repeat(2,1fr); }
+}
+@media (max-width:560px) {
+  body { padding:12px 12px 104px; }
+  .tcard.merged-card { grid-column:span 1; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>🔗 Tables &amp; KOT — Waiter Table-Wise Merge <span class="appbar-badge">Interactive UI Preview</span></h1>
+    <p>
+      Real scenario: <b>10 walk-in customers</b> arrive, your 10-seat table (<b>T10</b>) is already full, and you have two 5-seat tables free (<b>T4 + T5</b>).
+      Waiter merges T4 &amp; T5 directly in <b>Tables &amp; KOT</b> so the floor UI merges them, all KOTs go into one group, and Cash Counter gets <b>one single bill</b>.
+    </p>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="themeBtn">🌙 Dark mode</button>
+  </div>
+</div>
+
+<div class="controls-bar">
+  <div class="ctrl-group">
+    <span class="ctrl-label">Try Real Scenarios (1-click)</span>
+    <div class="presets" id="presets">
+      <button class="preset-btn active" data-preset="reset">1. Start: T10 Full, T4 &amp; T5 Free</button>
+      <button class="preset-btn" data-preset="mergedFree">2. Merged T4+T5 (10 Guests, 1 Bill)</button>
+      <button class="preset-btn" data-preset="expandOcc">3. Friends Joined: Occupied T1 + Free T2</button>
+      <button class="preset-btn" data-preset="mergeTwoOcc">4. Combine Two Occupied (T1 + T7)</button>
+    </div>
+  </div>
+  <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end;">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Merged Floor UI Style</span>
+      <div class="seg" id="uiStyleSeg">
+        <button data-style="combined" aria-pressed="true">Combined Card (T4 + T5)</button>
+        <button data-style="linked" aria-pressed="false">Linked Twin Cards</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Waiter Mode</span>
+      <div class="seg" id="modeSeg">
+        <button data-mode="own" aria-pressed="true">Own device (Waiter)</button>
+        <button data-mode="main" aria-pressed="false">Main system</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- LEFT: TABLES & KOT FLOOR -->
+  <section class="floor-shell">
+    <div class="appbar">
+      <div class="appbar-title">
+        <span>🍽️ Tables &amp; KOT</span>
+        <span class="appbar-badge" id="modeBadge">Waiter · Own device</span>
+      </div>
+      <div class="appbar-right">
+        <button class="btn merge-soft" id="toggleMergeModeBtn">🔗 Merge Tables</button>
+      </div>
+    </div>
+
+    <div class="floor-body">
+      <div class="merge-guide" id="mergeGuide" hidden>
+        <div>
+          <strong>🔗 Merge Mode Active — Tap 2 or more tables to combine into one group &amp; one bill</strong>
+          <small>Works for Free + Free (e.g. T4 + T5 for 10 guests), Occupied + Free (extra seats), or Occupied + Occupied.</small>
+        </div>
+        <button class="btn" id="cancelMergeModeBtn">✕ Exit Merge Mode</button>
+      </div>
+
+      <div class="toolbar">
+        <div class="chips" id="filterChips"></div>
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="jumpInput" type="text" placeholder="Jump table (e.g. T4, T5)…" />
+        </div>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+      <div id="floorZones"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: SELECTED TABLE PANEL + DOWNSTREAM FLOWS -->
+  <aside class="side-shell">
+    <div class="side-tabs" role="tablist">
+      <button role="tab" data-tab="panel" aria-selected="true">Table Panel</button>
+      <button role="tab" data-tab="kds" aria-selected="false">Kitchen (KDS) <span class="badge-cnt" id="kdsCnt">0</span></button>
+      <button role="tab" data-tab="counter" aria-selected="false">Cash Counter <span class="badge-cnt" id="ccCnt">0</span></button>
+      <button role="tab" data-tab="safety" aria-selected="false">Flow Safety</button>
+    </div>
+    <div id="sideContent"></div>
+  </aside>
+</div>
+
+<!-- Sticky Merge Selection Bar -->
+<div class="merge-bar" id="mergeBar" hidden>
+  <div class="mb-info">
+    <b id="mbTitle">Select tables to merge</b>
+    <small id="mbSub">Tap at least 2 tables on the floor</small>
+  </div>
+  <div class="pax-box" title="Total guests to seat">
+    <span>Guests:</span>
+    <button id="paxMinus">−</button>
+    <span class="mono" id="paxVal">10</span>
+    <button id="paxPlus">+</button>
+  </div>
+  <button class="btn" id="mergeOnlyBtn" disabled>🔗 Merge Only</button>
+  <button class="btn merge" id="mergeOrderBtn" disabled>🔗 Merge &amp; Take Order →</button>
+</div>
+
+<!-- Modal: Merge from inside an open Table Panel -->
+<div class="modal-backdrop" id="addMergeModal" hidden>
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="modalTitle">🔗 Merge another table</h3>
+      <button class="btn" id="closeModalBtn">✕</button>
+    </div>
+    <div class="modal-bd">
+      <p class="mute" style="margin-bottom:10px;font-size:12.5px">
+        Pick one or more tables to combine with <b id="modalHostName">T4</b>. All seats, KOTs, and billing will stay in one single group.
+      </p>
+      <div id="modalPickList"></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn" id="cancelModalBtn">Cancel</button>
+      <button class="btn merge" id="confirmModalMergeBtn" disabled>Merge Selected</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const COLORS = ['#2563EB','#EA580C','#CA8A04','#DB2777','#0D9488','#7C3AED'];
+const KDS_LABEL = { wait:'Waiting', fire:'Cooking', done:'Ready ✓' };
+const EXTRA_DISHES = [
+  [{ qty:2, name:'Paneer Butter Masala', rate:260 }, { qty:10, name:'Butter Naan', rate:45 }],
+  [{ qty:2, name:'Chicken Dum Biryani', rate:280 }, { qty:2, name:'Raita', rate:60 }],
+  [{ qty:4, name:'Masala Chai', rate:35 }, { qty:2, name:'Veg Sandwich', rate:110 }],
+];
+
+let state = {};
+let mergeMode = false;
+let mergeSelection = new Set();
+let mergePax = 10;
+let modalSelection = new Set();
+let nextKotNo = 126;
+let nextBillNo = 408;
+
+function makeInitialState() {
+  return {
+    filter: 'all', // all | occupied | free | seatsFree
+    jump: '',
+    uiStyle: 'combined', // combined | linked
+    waiterMode: 'own',   // own | main
+    activeTab: 'panel',  // panel | kds | counter | safety
+    selectedTableId: 'T4',
+    tables: [
+      { id:'T1', name:'T1', section:'Main Hall', seats:4, waiter:'Ravi', waiterColor:'#2563EB', sessionId:'S1' },
+      { id:'T2', name:'T2', section:'Main Hall', seats:4, waiter:'Ravi', waiterColor:'#2563EB', sessionId:null },
+      { id:'T3', name:'T3', section:'Main Hall', seats:2, waiter:'Meena', waiterColor:'#0D9488', sessionId:null },
+      { id:'T4', name:'T4', section:'Main Hall', seats:5, waiter:'Karthik', waiterColor:'#EA580C', sessionId:null },
+      { id:'T5', name:'T5', section:'Main Hall', seats:5, waiter:'Karthik', waiterColor:'#EA580C', sessionId:null },
+      { id:'T6', name:'T6', section:'Main Hall', seats:6, waiter:'Meena', waiterColor:'#0D9488', sessionId:'S6' },
+      { id:'T7', name:'T7', section:'Main Hall', seats:4, waiter:'Meena', waiterColor:'#0D9488', sessionId:'S7' },
+      { id:'T10', name:'T10', section:'Main Hall', seats:10, waiter:'Ravi', waiterColor:'#2563EB', sessionId:'S10' },
+      { id:'P1', name:'P1', section:'Patio', seats:4, waiter:'Karthik', waiterColor:'#EA580C', sessionId:null },
+      { id:'P2', name:'P2', section:'Patio', seats:4, waiter:'Karthik', waiterColor:'#EA580C', sessionId:null },
+    ],
+    sessions: {
+      S1: {
+        id:'S1', tableIds:['T1'], primaryTableId:'T1', waiter:'Ravi', sinceMin:22,
+        covers:[
+          { id:'C1', num:1, pax:3, kots:[
+            { no:118, at:'1:18 PM', items:[
+              { qty:2, name:'Masala Dosa', rate:90, st:'done' },
+              { qty:1, name:'Filter Coffee', rate:40, st:'fire' },
+            ]}
+          ]}
+        ]
+      },
+      S6: {
+        id:'S6', tableIds:['T6'], primaryTableId:'T6', waiter:'Meena', sinceMin:35,
+        covers:[
+          { id:'C6-1', num:1, pax:6, kots:[
+            { no:115, at:'1:05 PM', items:[
+              { qty:3, name:'Veg Meals', rate:160, st:'done' },
+              { qty:3, name:'Curd Rice', rate:90, st:'done' },
+            ]}
+          ]}
+        ]
+      },
+      S7: {
+        id:'S7', tableIds:['T7'], primaryTableId:'T7', waiter:'Meena', sinceMin:14,
+        covers:[
+          { id:'C7-1', num:1, pax:2, kots:[
+            { no:122, at:'1:28 PM', items:[
+              { qty:2, name:'Cold Coffee', rate:110, st:'fire' },
+              { qty:1, name:'Paneer Roll', rate:140, st:'wait' },
+            ]}
+          ]}
+        ]
+      },
+      S10: {
+        id:'S10', tableIds:['T10'], primaryTableId:'T10', waiter:'Ravi', sinceMin:41,
+        covers:[
+          { id:'C10-1', num:1, pax:10, kots:[
+            { no:112, at:'12:59 PM', items:[
+              { qty:5, name:'Chicken Biryani', rate:280, st:'done' },
+              { qty:5, name:'Butter Naan', rate:45, st:'done' },
+              { qty:3, name:'Paneer Tikka', rate:220, st:'fire' },
+              { qty:10, name:'Lime Soda', rate:50, st:'done' },
+            ]}
+          ]}
+        ]
+      }
+    }
+  };
+}
+
+// Helpers
+const $ = id => document.getElementById(id);
+const sessionOf = t => t.sessionId ? state.sessions[t.sessionId] : null;
+const tablesOfSession = s => s.tableIds.map(id => state.tables.find(t => t.id === id)).filter(Boolean);
+const sessionTitle = s => tablesOfSession(s).map(t => t.name).join(' + ');
+const sessionSeats = s => tablesOfSession(s).reduce((a, t) => a + t.seats, 0);
+const sessionPax = s => s.covers.reduce((a, c) => a + Math.max(1, c.pax), 0);
+const coverTotal = c => c.kots.flatMap(k => k.items).reduce((a, i) => a + i.qty * i.rate, 0);
+const sessionTotal = s => s.covers.reduce((a, c) => a + coverTotal(c), 0);
+const isMergedSession = s => s && s.tableIds.length > 1;
+
+let toastTimer;
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// Core merge engine (keeps existing single-table sessions clean & reversible)
+function mergeTables(tableIds, { pax = null, openOrder = false } = {}) {
+  const uniqueIds = [...new Set(tableIds)];
+  if (uniqueIds.length < 2) return;
+  const targets = uniqueIds.map(id => state.tables.find(t => t.id === id)).filter(Boolean);
+  const existingSessions = [...new Set(targets.map(t => t.sessionId).filter(Boolean))].map(id => state.sessions[id]).filter(Boolean);
+
+  let hostSession;
+  if (existingSessions.length === 0) {
+    // Free + Free (e.g. T4 + T5 for 10 walk-in guests)
+    const sid = 'S_' + Date.now() + '_' + Math.floor(Math.random()*999);
+    const totalSeats = targets.reduce((a, t) => a + t.seats, 0);
+    const guestCount = pax ?? totalSeats;
+    hostSession = {
+      id: sid,
+      tableIds: targets.map(t => t.id),
+      primaryTableId: targets[0].id,
+      waiter: targets[0].waiter || 'Karthik',
+      sinceMin: 1,
+      covers: [
+        {
+          id: 'C_' + sid + '_1',
+          num: 1,
+          pax: guestCount,
+          kots: openOrder ? [makeKot(0)] : []
+        }
+      ]
+    };
+    state.sessions[sid] = hostSession;
+  } else {
+    // At least one table already occupied: keep first occupied session as host (zero disruption to active KOTs)
+    hostSession = existingSessions[0];
+    for (const extra of existingSessions.slice(1)) {
+      let nextNum = hostSession.covers.length + 1;
+      for (const c of extra.covers) {
+        hostSession.covers.push({ ...c, num: nextNum++ });
+      }
+      delete state.sessions[extra.id];
+    }
+    for (const t of targets) {
+      if (!hostSession.tableIds.includes(t.id)) hostSession.tableIds.push(t.id);
+    }
+    if (openOrder) {
+      const targetCover = hostSession.covers[0];
+      targetCover.kots.push(makeKot(nextKotNo));
+    }
+  }
+
+  // Point every merged table to the single host session
+  for (const t of targets) {
+    t.sessionId = hostSession.id;
+  }
+
+  mergeMode = false;
+  mergeSelection.clear();
+  state.selectedTableId = hostSession.primaryTableId;
+  state.activeTab = 'panel';
+  showToast(`Merged ${sessionTitle(hostSession)} (${sessionSeats(hostSession)} seats) into 1 order & 1 bill`);
+  render();
+}
+
+function makeKot(idx) {
+  const no = nextKotNo++;
+  const d = EXTRA_DISHES[(idx + no) % EXTRA_DISHES.length];
+  const at = new Date().toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+  return { no, at, items: d.map(x => ({ ...x, st:'wait' })) };
+}
+
+function unmergeTable(sessionId, tableId) {
+  const s = state.sessions[sessionId];
+  if (!s || s.tableIds.length < 2) return;
+  s.tableIds = s.tableIds.filter(id => id !== tableId);
+  if (s.primaryTableId === tableId) s.primaryTableId = s.tableIds[0];
+  const tbl = state.tables.find(t => t.id === tableId);
+  if (tbl) tbl.sessionId = null;
+  if (state.selectedTableId === tableId) state.selectedTableId = s.primaryTableId;
+  showToast(`${tbl?.name || tableId} unmerged and returned to Available`);
+  render();
+}
+
+function unmergeAll(sessionId) {
+  const s = state.sessions[sessionId];
+  if (!s || s.tableIds.length < 2) return;
+  const keepId = s.primaryTableId;
+  const released = [];
+  for (const tid of [...s.tableIds]) {
+    if (tid !== keepId) {
+      const tbl = state.tables.find(t => t.id === tid);
+      if (tbl) { tbl.sessionId = null; released.push(tbl.name); }
+    }
+  }
+  s.tableIds = [keepId];
+  state.selectedTableId = keepId;
+  showToast(`Unmerged: ${released.join(', ')} returned to Available`);
+  render();
+}
+
+function settleSession(sessionId) {
+  const s = state.sessions[sessionId];
+  if (!s) return;
+  const title = sessionTitle(s);
+  const amt = sessionTotal(s);
+  for (const tid of s.tableIds) {
+    const tbl = state.tables.find(t => t.id === tid);
+    if (tbl) tbl.sessionId = null;
+  }
+  delete state.sessions[sessionId];
+  if (s.tableIds.includes(state.selectedTableId)) state.selectedTableId = s.primaryTableId;
+  showToast(`Bill #${nextBillNo++} settled for ${title} (₹${amt}) — All merged tables now Free!`);
+  render();
+}
+
+// Presets
+function applyPreset(name) {
+  state = makeInitialState();
+  mergeMode = false;
+  mergeSelection.clear();
+  document.querySelectorAll('#presets .preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === name));
+
+  if (name === 'mergedFree') {
+    mergeTables(['T4','T5'], { pax:10, openOrder:true });
+    state.sessions[state.tables.find(t => t.id === 'T4').sessionId].covers[0].kots.push({
+      no: nextKotNo++, at:'1:40 PM',
+      items:[{ qty:4, name:'Mango Lassi', rate:90, st:'fire' }, { qty:2, name:'Tandoori Platter', rate:420, st:'wait' }]
+    });
+    state.selectedTableId = 'T4';
+  } else if (name === 'expandOcc') {
+    mergeTables(['T1','T2'], { pax:7, openOrder:false });
+    state.selectedTableId = 'T1';
+  } else if (name === 'mergeTwoOcc') {
+    mergeTables(['T1','T7'], { openOrder:false });
+    state.selectedTableId = 'T1';
+  }
+  render();
+}
+
+// Render Floor
+function renderFloor() {
+  const q = state.jump.trim().toLowerCase();
+  const occupiedTables = state.tables.filter(t => !!t.sessionId);
+  const freeTables = state.tables.filter(t => !t.sessionId);
+
+  // Seats free calculation respects merged capacity!
+  const activeSessions = Object.values(state.sessions);
+  const totalFreeSeats = activeSessions.reduce((a, s) => a + Math.max(0, sessionSeats(s) - sessionPax(s)), 0)
+    + freeTables.reduce((a, t) => a + t.seats, 0);
+
+  const filterDefs = [
+    ['all', 'All', state.tables.length, ''],
+    ['occupied', 'Occupied', occupiedTables.length, 'var(--busy)'],
+    ['free', 'Available', freeTables.length, 'var(--free)'],
+    ['seatsFree', 'Seats free', state.tables.filter(t => {
+      const s = sessionOf(t);
+      return !s || sessionSeats(s) > sessionPax(s);
+    }).length, 'var(--free)'],
+  ];
+
+  $('filterChips').innerHTML = filterDefs.map(([k, lbl, cnt, dot]) =>
+    `<button class="chip ${state.filter === k ? 'on' : ''}" data-filter="${k}">
+      ${dot ? `<span class="dot" style="background:${dot}"></span>` : ''}${lbl} (${cnt})
+    </button>`
+  ).join('');
+
+  $('kpis').innerHTML = `
+    <div class="kpi"><b class="mono">${activeSessions.reduce((a,s)=>a+s.covers.length,0)}</b><span>Open covers</span></div>
+    <div class="kpi"><b class="mono">${freeTables.length}</b><span>Tables free</span></div>
+    <div class="kpi"><b class="mono">${totalFreeSeats}</b><span>Seats free</span></div>
+    <div class="kpi"><b class="mono">${activeSessions.filter(isMergedSession).length}</b><span>Merged groups</span></div>
+  `;
+
+  $('mergeGuide').hidden = !mergeMode;
+  $('toggleMergeModeBtn').textContent = mergeMode ? '✓ Merging Tables…' : '🔗 Merge Tables';
+  $('toggleMergeModeBtn').className = mergeMode ? 'btn merge' : 'btn merge-soft';
+
+  // Group into sections
+  const zones = {};
+  for (const t of state.tables) {
+    const s = sessionOf(t);
+    const hasFreeSeat = !s || sessionSeats(s) > sessionPax(s);
+    if (state.filter === 'occupied' && !s) continue;
+    if (state.filter === 'free' && s) continue;
+    if (state.filter === 'seatsFree' && !hasFreeSeat) continue;
+    if (q) {
+      const sName = s ? sessionTitle(s).toLowerCase() : '';
+      if (!t.name.toLowerCase().includes(q) && !sName.includes(q)) continue;
+    }
+    (zones[t.section] ??= []).push(t);
+  }
+
+  let html = '';
+  const renderedMergedSessions = new Set();
+
+  for (const [zoneName, list] of Object.entries(zones)) {
+    const zoneSeatsFree = list.reduce((acc, t) => {
+      const s = sessionOf(t);
+      if (!s) return acc + t.seats;
+      // Only add once per session
+      return acc;
+    }, 0);
+    html += `<div class="zone-head"><h3>${zoneName}</h3><span class="zone-pill">${list.length} tables</span><div class="zone-line"></div></div><div class="grid">`;
+
+    for (const t of list) {
+      const s = sessionOf(t);
+      const merged = isMergedSession(s);
+
+      // In "Combined Card" mode, multiple tables in one merged session collapse into ONE unified UI card!
+      if (merged && state.uiStyle === 'combined' && !mergeMode) {
+        if (renderedMergedSessions.has(s.id)) continue;
+        renderedMergedSessions.add(s.id);
+        html += renderMergedCombinedCard(s);
+        continue;
+      }
+
+      const isSelected = !mergeMode && (
+        state.selectedTableId === t.id ||
+        (merged && s.tableIds.includes(state.selectedTableId))
+      );
+      const picked = mergeMode && mergeSelection.has(t.id);
+      const busy = !!s;
+      const seats = t.seats;
+      const pax = s ? (merged ? `${sessionPax(s)}/${sessionSeats(s)}` : sessionPax(s)) : 0;
+      const amt = s ? sessionTotal(s) : 0;
+
+      // Single card (or Linked Twin Card when merged in 'linked' style)
+      const statusBadge = merged
+        ? `<span class="status-pill st-link">🔗 ${sessionTitle(s)}</span>`
+        : (busy ? `<span class="status-pill st-busy">● Occupied</span>` : `<span class="status-pill st-free">● Available</span>`);
+
+      const guestRatio = busy && !merged ? `${sessionPax(s)}/${seats}` : '';
+      const freeSeats = busy ? Math.max(0, seats - sessionPax(s)) : seats;
+
+      html += `
+        <button class="tcard ${!busy ? 'free-card' : ''} ${isSelected ? 'selected' : ''} ${merged ? 'linked-card' : ''} ${picked ? 'pick-on' : ''}" data-table="${t.id}">
+          ${mergeMode ? `<span class="pick-check">${picked ? '✓' : ''}</span>` : ''}
+          <div class="t-top">
+            <span class="t-name">${t.name}</span>
+            ${statusBadge}
+          </div>
+          <div class="waiter-row">
+            <span class="w-dot" style="background:${t.waiterColor}"></span>
+            <span>${t.waiter}</span>
+          </div>
+          <div class="seat-row">
+            <div class="dots">
+              ${Array.from({length: Math.min(seats, 10)}, (_, i) => {
+                const occ = busy && !merged && i < sessionPax(s);
+                return `<span class="sdot ${occ ? 'occ' : (busy && !merged ? 'avail-on-busy' : '')}"></span>`;
+              }).join('')}
+            </div>
+            <span class="seat-pill ${busy && freeSeats === 0 ? 'full' : ''}">
+              ${merged ? `${seats}s (part of ${sessionSeats(s)})` : (!busy ? `${seats} free` : (freeSeats > 0 ? `${freeSeats} free · ${guestRatio}` : `Full · ${guestRatio}`))}
+            </span>
+          </div>
+          <div class="t-foot">
+            <span class="mute">${busy ? (merged ? `Shared bill · ${s.covers.length} cvr` : `${s.covers.length} cvr · ${s.sinceMin}m`) : `🪑 ${seats} seats`}</span>
+            ${busy ? `<span class="t-amt mono">₹${amt}</span>` : `<span style="color:var(--free);font-weight:700">Tap to open</span>`}
+          </div>
+        </button>`;
+    }
+    html += `</div>`;
+  }
+
+  if (!html) html = `<p class="mute" style="padding:30px;text-align:center">No tables match this filter.</p>`;
+  $('floorZones').innerHTML = html;
+
+  // Update sticky merge bar
+  $('mergeBar').hidden = !mergeMode;
+  if (mergeMode) {
+    const pickedTables = [...mergeSelection].map(id => state.tables.find(t => t.id === id)).filter(Boolean);
+    const totalSeats = pickedTables.reduce((a, t) => a + t.seats, 0);
+    const canMerge = pickedTables.length >= 2;
+    $('mbTitle').textContent = pickedTables.length === 0
+      ? 'Select 2+ tables on the floor'
+      : `${pickedTables.map(t => t.name).join(' + ')} · ${totalSeats} seats total`;
+    const occCount = pickedTables.filter(t => t.sessionId).length;
+    $('mbSub').textContent = !canMerge
+      ? 'Pick at least 1 more table to merge'
+      : occCount === 0
+        ? `Ready to seat ${mergePax} guests into 1 combined table & 1 bill`
+        : `Combines existing orders + seats into 1 unified group`;
+    $('paxVal').textContent = mergePax;
+    $('mergeOnlyBtn').disabled = !canMerge;
+    $('mergeOrderBtn').disabled = !canMerge;
+  }
+}
+
+function renderMergedCombinedCard(s) {
+  const members = tablesOfSession(s);
+  const totalSeats = sessionSeats(s);
+  const pax = sessionPax(s);
+  const freeSeats = Math.max(0, totalSeats - pax);
+  const amt = sessionTotal(s);
+  const isSelected = s.tableIds.includes(state.selectedTableId);
+
+  return `
+    <button class="tcard merged-card ${isSelected ? 'selected' : ''}" data-table="${s.primaryTableId}">
+      <div class="t-top">
+        <span class="t-name">
+          <span>${members.map(m => m.name).join(' + ')}</span>
+        </span>
+        <span class="status-pill st-merge">🔗 Merged · ${members.length} tables</span>
+      </div>
+      <div class="merge-chips">
+        ${members.map(m => `<span class="mchip">${m.name} (${m.seats} seats)</span>`).join('')}
+        <span class="mchip" style="border-color:transparent;background:transparent;padding-left:2px">👤 ${s.waiter}</span>
+      </div>
+      <div class="seat-row">
+        <div class="dots">
+          ${Array.from({length: Math.min(totalSeats, 12)}, (_, i) =>
+            `<span class="sdot ${i < pax ? 'occ' : 'avail-on-busy'}"></span>`
+          ).join('')}
+          ${totalSeats > 12 ? `<span class="mute" style="font-size:11px">+${totalSeats-12}</span>` : ''}
+        </div>
+        <span class="seat-pill ${freeSeats === 0 ? 'full' : ''}">
+          ${freeSeats > 0 ? `${freeSeats} free · ${pax}/${totalSeats}` : `Full · ${pax}/${totalSeats} seats`}
+        </span>
+      </div>
+      <div class="t-foot">
+        <span class="merged-origin">One order · ${s.covers.length} cover${s.covers.length>1?'s':''} · ${s.sinceMin}m · 1 Bill</span>
+        <span class="t-amt mono">₹${amt}</span>
+      </div>
+    </button>`;
+}
+
+// Render Right Panel
+function renderSide() {
+  const allSessions = Object.values(state.sessions);
+  const allKots = allSessions.flatMap(s => s.covers.flatMap(c => c.kots.map(k => ({ s, c, k }))));
+  $('kdsCnt').textContent = allKots.length;
+  $('ccCnt').textContent = allSessions.length;
+
+  document.querySelectorAll('.side-tabs button').forEach(b =>
+    b.setAttribute('aria-selected', String(b.dataset.tab === state.activeTab))
+  );
+
+  if (state.activeTab === 'panel') renderTablePanel();
+  else if (state.activeTab === 'kds') renderKdsTab(allKots);
+  else if (state.activeTab === 'counter') renderCounterTab(allSessions);
+  else renderSafetyTab();
+}
+
+function renderTablePanel() {
+  const t = state.tables.find(x => x.id === state.selectedTableId) || state.tables[0];
+  const s = sessionOf(t);
+  const merged = isMergedSession(s);
+  const title = s ? `Table ${sessionTitle(s)}` : `Table ${t.name}`;
+  const seats = s ? sessionSeats(s) : t.seats;
+  const pax = s ? sessionPax(s) : 0;
+  const amt = s ? sessionTotal(s) : 0;
+  const members = s ? tablesOfSession(s) : [t];
+  const covers = s ? s.covers : [];
+
+  $('sideContent').innerHTML = `
+    <div class="panel-head">
+      <div class="panel-title-row">
+        <h2>
+          <span>${title}</span>
+          ${merged ? `<span class="status-pill st-merge">🔗 Merged</span>` : ''}
+        </h2>
+        <button class="btn merge-soft" id="openPanelMergeBtn" style="min-height:32px;font-size:12px">
+          ${merged ? '+ Merge More' : '🔗 Merge Table'}
+        </button>
+      </div>
+      <div class="panel-meta">
+        ${t.section} · 🪑 ${seats} seats · Waiter: <b>${s ? s.waiter : t.waiter}</b>${s ? ` · Seated ${s.sinceMin}m` : ' · Free'}
+      </div>
+
+      ${merged ? `
+        <div class="merged-members-box">
+          <div class="merged-members-top">
+            <span>Combined tables (${members.length} tables → 1 bill)</span>
+            <button class="btn" id="unmergeAllBtn" style="min-height:26px;padding:0 8px;font-size:11px">Split all</button>
+          </div>
+          <div class="member-tags">
+            ${members.map((m, idx) => `
+              <span class="member-tag">
+                ${m.name} · ${m.seats}s
+                ${idx > 0 ? `<button data-unmerge-one="${m.id}" title="Release ${m.name} back to Available">✕</button>` : `<span class="mute" style="font-size:10px">(Host)</span>`}
+              </span>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="seat-summary">
+        <div><b>₹${amt}</b>Running total</div>
+        <div><b>${pax}/${seats}</b>Guests seated</div>
+        <div><b>${Math.max(0, seats - pax)}</b>Seats free</div>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      ${!s ? `
+        <div style="text-align:center;padding:24px 10px">
+          <p class="mute" style="margin-bottom:12px">
+            <b>${t.name}</b> is currently <b>Available (${t.seats} seats)</b>.<br>
+            Need more seats for a big group (e.g. 10 guests)? Click <b>🔗 Merge Table</b> above or <b>🔗 Merge Tables</b> on the floor.
+          </p>
+          <button class="btn brand" id="startOrderBtn">+ Start Cover 1 on ${t.name}</button>
+        </div>
+      ` : covers.map(c => `
+        <div class="cover-card" style="--c:${COLORS[(c.num - 1) % COLORS.length]}">
+          <div class="cover-head">
+            <span class="cover-num">${c.num}</span>
+            <div style="flex:1">
+              <b>Cover ${c.num}</b>
+              <div class="mute" style="font-size:12px">${c.pax} guests · ₹${coverTotal(c)} · ${c.kots.length} KOT${c.kots.length===1?'':'s'}</div>
+            </div>
+          </div>
+          <div class="cover-acts">
+            <button class="btn brand" data-send-kot="${c.id}">+ Send KOT</button>
+            <button class="btn" data-add-pax="${c.id}">+1 Guest</button>
+          </div>
+          ${c.kots.length ? `
+            <div class="kot-list">
+              ${c.kots.map(k => `
+                <div class="kot-hd"><b class="mono">KOT ${k.no} · ${sessionTitle(s)}</b><span class="mute">${k.at}</span></div>
+                ${k.items.map(i => `
+                  <div class="kot-row">
+                    <span class="mono" style="font-weight:800">${i.qty}×</span>
+                    <span>${i.name}</span>
+                    <span class="tag ${i.st}">${KDS_LABEL[i.st]}</span>
+                    <span class="mono" style="text-align:right">₹${i.qty*i.rate}</span>
+                  </div>
+                `).join('')}
+              `).join('')}
+            </div>
+          ` : `<p class="mute" style="margin-top:8px;font-size:12px">No KOT sent yet — tap <b>+ Send KOT</b>.</p>`}
+        </div>
+      `).join('')}
+      ${s ? `<button class="btn" id="newCoverBtn" style="width:100%;justify-content:center">+ New cover for split guest on ${sessionTitle(s)}</button>` : ''}
+    </div>
+
+    ${s ? `
+      <div class="panel-foot">
+        <button class="btn" id="goCounterBtn">View in Cash Counter</button>
+        <button class="btn free" id="panelBillBtn">
+          ${state.waiterMode === 'main' ? `Bill ${sessionTitle(s)} · ₹${amt}` : `Settle 1 Bill · ₹${amt}`}
+        </button>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderKdsTab(allKots) {
+  $('sideContent').innerHTML = `
+    <div class="panel-head">
+      <div class="panel-title-row"><h2>🍳 Kitchen Monitor (KDS)</h2></div>
+      <p class="panel-meta">Merged tables print &amp; display as one unified table label (e.g. <b>T4 + T5</b>). Tap any item to change status.</p>
+    </div>
+    <div class="panel-body">
+      ${allKots.length === 0 ? `<p class="mute">No active KOTs.</p>` : allKots.map(({ s, c, k }) => `
+        <div class="kds-ticket">
+          <header>
+            <div>
+              <b>Table ${sessionTitle(s)} · Cover ${c.num}</b>
+              ${isMergedSession(s) ? `<span class="status-pill st-link" style="margin-left:4px">🔗 Merged</span>` : ''}
+            </div>
+            <span class="mono mute">KOT ${k.no} · ${k.at}</span>
+          </header>
+          ${k.items.map((i, idx) => `
+            <button class="kds-item" data-kds-s="${s.id}" data-kds-c="${c.id}" data-kds-k="${k.no}" data-kds-i="${idx}">
+              <span class="mono" style="font-weight:800">${i.qty}×</span>
+              <span class="nm">${i.name}</span>
+              <span class="tag ${i.st}">${KDS_LABEL[i.st]}</span>
+            </button>
+          `).join('')}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderCounterTab(allSessions) {
+  $('sideContent').innerHTML = `
+    <div class="panel-head">
+      <div class="panel-title-row"><h2>🧾 Cash Counter — Table Bills</h2></div>
+      <p class="panel-meta">Waiter-merged tables arrive here automatically as <b>one single bill</b>. Settling frees all linked tables.</p>
+    </div>
+    <div class="panel-body">
+      ${allSessions.map(s => {
+        const merged = isMergedSession(s);
+        const lines = s.covers.flatMap(c => c.kots.flatMap(k => k.items));
+        const sub = sessionTotal(s);
+        const gst = Math.round(sub * 0.05);
+        const grand = sub + gst;
+        return `
+          <div class="cc-bill ${merged ? 'is-merged' : ''}">
+            <div class="cc-head">
+              <div>
+                <b style="font-size:15px">${sessionTitle(s)}</b>
+                ${merged ? `<span class="status-pill st-merge" style="margin-left:6px">🔗 1 Combined Bill</span>` : ''}
+                <div class="mute" style="font-size:12px">Waiter: ${s.waiter} · ${sessionPax(s)}/${sessionSeats(s)} guests · ${s.covers.length} cover${s.covers.length>1?'s':''}</div>
+              </div>
+              <span class="mono" style="font-weight:800;font-size:16px">₹${grand}</span>
+            </div>
+            <div class="cc-lines">
+              ${lines.length === 0 ? `<span class="mute">No items ordered yet</span>` : lines.map(l => `
+                <div class="cc-line"><span>${l.qty}× ${l.name}</span><span class="mono">₹${l.qty*l.rate}</span></div>
+              `).join('')}
+              <div class="cc-line mute" style="margin-top:4px"><span>GST (5%)</span><span class="mono">₹${gst}</span></div>
+            </div>
+            <div class="cc-total"><span>Payable (1 Bill)</span><span class="mono">₹${grand}</span></div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn free" style="flex:1;justify-content:center" data-settle-s="${s.id}">
+                Settle ${sessionTitle(s)} · ₹${grand}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderSafetyTab() {
+  $('sideContent').innerHTML = `
+    <div class="panel-head">
+      <div class="panel-title-row"><h2>🛡️ Existing Flow Safety Check</h2></div>
+      <p class="panel-meta">How waiter table merge integrates cleanly without breaking any existing screen or rule.</p>
+    </div>
+    <div class="panel-body">
+      <div class="safety-list">
+        <div class="safety-item">
+          <b>1. Normal Single-Table Flow — Untouched</b>
+          <small>Tapping any table when Merge Mode is OFF works identically to today: opens TablePanel (or Menu on Main System). Zero extra clicks for normal tables.</small>
+        </div>
+        <div class="safety-item">
+          <b>2. Floor UI &amp; Filters — Accurate Capacity &amp; Status</b>
+          <small>Once T4 (5) + T5 (5) merge, neither appears under "Available", preventing double-seating. Combined seats = 10, so "Seats free" and guest dots stay accurate.</small>
+        </div>
+        <div class="safety-item">
+          <b>3. Covers &amp; KOT Routing — Fully Preserved</b>
+          <small>Cover 1..N, + Add, Edit Sent/Cancel KOT, and Kitchen Monitor work identically. KDS header shows "Table T4 + T5 · Cover 1" so runners know where to serve.</small>
+        </div>
+        <div class="safety-item">
+          <b>4. Cash Counter (cc.merge) — Fully Compatible</b>
+          <small>Waiter-merged tables share 1 active session, so Cash Counter naturally receives 1 unified bill. Cash Counter's own bill-time merge (cc.merge) still works if two separate tables weren't merged earlier.</small>
+        </div>
+        <div class="safety-item">
+          <b>5. Auto-Release &amp; Unmerge Safety</b>
+          <small>Waiter can unmerge a linked free table before billing. Settling the single bill automatically frees ALL tables in the merge group (T4 and T5 both return to Available).</small>
+        </div>
+        <div class="safety-item">
+          <b>6. RBAC Permission Control</b>
+          <small>Gate behind a dedicated Tables &amp; KOT permission (e.g. <code>tab.merge</code>), so owners can enable/disable waiter table merging per role.</small>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Modal: Merge from Table Panel
+function openPanelMergeModal() {
+  const host = state.tables.find(t => t.id === state.selectedTableId);
+  const hostSession = sessionOf(host);
+  const alreadyIn = new Set(hostSession ? hostSession.tableIds : [host.id]);
+  modalSelection.clear();
+
+  $('modalHostName').textContent = hostSession ? sessionTitle(hostSession) : host.name;
+  const candidates = state.tables.filter(t => !alreadyIn.has(t.id));
+
+  $('modalPickList').innerHTML = candidates.map(c => {
+    const cs = sessionOf(c);
+    return `
+      <button class="pick-row" data-pick-modal="${c.id}">
+        <div>
+          <b>${c.name}</b> <span class="mute">· ${c.section} · ${c.seats} seats</span>
+          <div class="mute" style="font-size:12px">${cs ? `Occupied (${sessionPax(cs)} guests · ₹${sessionTotal(cs)} will combine)` : 'Available (Free)'}</div>
+        </div>
+        <span class="status-pill ${cs ? 'st-busy' : 'st-free'}">${cs ? 'Occupied' : 'Free'}</span>
+      </button>
+    `;
+  }).join('');
+
+  $('confirmModalMergeBtn').disabled = true;
+  $('addMergeModal').hidden = false;
+}
+
+function render() {
+  $('modeBadge').textContent = state.waiterMode === 'own' ? 'Waiter · Own device' : 'Main system';
+  document.querySelectorAll('#uiStyleSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === state.uiStyle)));
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.waiterMode)));
+  renderFloor();
+  renderSide();
+}
+
+// Event Listeners
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+
+  if (d.preset) return applyPreset(d.preset);
+  if (d.style) { state.uiStyle = d.style; return render(); }
+  if (d.mode) { state.waiterMode = d.mode; return render(); }
+  if (d.filter) { state.filter = d.filter; return renderFloor(); }
+  if (d.tab) { state.activeTab = d.tab; return renderSide(); }
+
+  if (d.table) {
+    const id = d.table;
+    if (mergeMode) {
+      mergeSelection.has(id) ? mergeSelection.delete(id) : mergeSelection.add(id);
+      const pickedSeats = [...mergeSelection].reduce((a, tid) => a + (state.tables.find(t=>t.id===tid)?.seats || 0), 0);
+      if (pickedSeats > 0) mergePax = pickedSeats;
+      return renderFloor();
+    }
+    state.selectedTableId = id;
+    state.activeTab = 'panel';
+    return render();
+  }
+
+  if (d.sendKot) {
+    const t = state.tables.find(x => x.id === state.selectedTableId);
+    const s = sessionOf(t);
+    const c = s?.covers.find(x => x.id === d.sendKot);
+    if (c) {
+      c.kots.push(makeKot(c.kots.length));
+      showToast(`KOT sent for Table ${sessionTitle(s)} · Cover ${c.num}`);
+      return render();
+    }
+  }
+
+  if (d.addPax) {
+    const t = state.tables.find(x => x.id === state.selectedTableId);
+    const s = sessionOf(t);
+    const c = s?.covers.find(x => x.id === d.addPax);
+    if (c) { c.pax++; return render(); }
+  }
+
+  if (d.unmergeOne) {
+    const t = state.tables.find(x => x.id === state.selectedTableId);
+    const s = sessionOf(t);
+    if (s) return unmergeTable(s.id, d.unmergeOne);
+  }
+
+  if (d.kdsS) {
+    const s = state.sessions[d.kdsS];
+    const c = s?.covers.find(x => x.id === d.kdsC);
+    const k = c?.kots.find(x => x.no === +d.kdsK);
+    const item = k?.items[+d.kdsI];
+    if (item) {
+      item.st = { wait:'fire', fire:'done', done:'wait' }[item.st];
+      return render();
+    }
+  }
+
+  if (d.settleS) return settleSession(d.settleS);
+
+  if (d.pickModal) {
+    modalSelection.has(d.pickModal) ? modalSelection.delete(d.pickModal) : modalSelection.add(d.pickModal);
+    b.classList.toggle('on', modalSelection.has(d.pickModal));
+    $('confirmModalMergeBtn').disabled = modalSelection.size === 0;
+    return;
+  }
+
+  switch (b.id) {
+    case 'themeBtn':
+      b.textContent = document.body.classList.toggle('dark') ? '☀️ Light mode' : '🌙 Dark mode';
+      break;
+    case 'toggleMergeModeBtn':
+    case 'cancelMergeModeBtn':
+      mergeMode = !mergeMode;
+      mergeSelection.clear();
+      mergePax = 10;
+      renderFloor();
+      break;
+    case 'paxMinus':
+      mergePax = Math.max(1, mergePax - 1);
+      renderFloor();
+      break;
+    case 'paxPlus':
+      mergePax = Math.min(40, mergePax + 1);
+      renderFloor();
+      break;
+    case 'mergeOnlyBtn':
+      mergeTables([...mergeSelection], { pax: mergePax, openOrder: false });
+      break;
+    case 'mergeOrderBtn':
+      mergeTables([...mergeSelection], { pax: mergePax, openOrder: true });
+      break;
+    case 'openPanelMergeBtn':
+      openPanelMergeModal();
+      break;
+    case 'closeModalBtn':
+    case 'cancelModalBtn':
+      $('addMergeModal').hidden = true;
+      break;
+    case 'confirmModalMergeBtn': {
+      const host = state.tables.find(t => t.id === state.selectedTableId);
+      const s = sessionOf(host);
+      const base = s ? s.tableIds : [host.id];
+      $('addMergeModal').hidden = true;
+      mergeTables([...base, ...modalSelection]);
+      break;
+    }
+    case 'startOrderBtn': {
+      const t = state.tables.find(x => x.id === state.selectedTableId);
+      const sid = 'S_' + Date.now();
+      state.sessions[sid] = {
+        id:sid, tableIds:[t.id], primaryTableId:t.id, waiter:t.waiter, sinceMin:1,
+        covers:[{ id:'C1_'+sid, num:1, pax:t.seats, kots:[makeKot(0)] }]
+      };
+      t.sessionId = sid;
+      showToast(`Started Cover 1 & sent KOT on ${t.name}`);
+      render();
+      break;
+    }
+    case 'newCoverBtn': {
+      const t = state.tables.find(x => x.id === state.selectedTableId);
+      const s = sessionOf(t);
+      if (s) {
+        s.covers.push({ id:'C_'+Date.now(), num:s.covers.length+1, pax:1, kots:[] });
+        render();
+      }
+      break;
+    }
+    case 'unmergeAllBtn': {
+      const t = state.tables.find(x => x.id === state.selectedTableId);
+      const s = sessionOf(t);
+      if (s) unmergeAll(s.id);
+      break;
+    }
+    case 'goCounterBtn':
+      state.activeTab = 'counter';
+      renderSide();
+      break;
+    case 'panelBillBtn': {
+      const t = state.tables.find(x => x.id === state.selectedTableId);
+      const s = sessionOf(t);
+      if (s) settleSession(s.id);
+      break;
+    }
+  }
+});
+
+$('jumpInput').addEventListener('input', e => {
+  state.jump = e.target.value;
+  renderFloor();
+});
+
+applyPreset('reset');
+</script>
+</body>
+</html>

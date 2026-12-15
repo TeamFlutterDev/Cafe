@@ -232,10 +232,16 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
     final waiting = <CounterTableBill>[];
     final running = <CounterTableBill>[];
+    final seenSessions = <String>{};
+    final orderedTables = [
+      ...tables.where((t) => !t.isMerged || t.isPrimaryInMerge),
+      ...tables.where((t) => t.isMerged && !t.isPrimaryInMerge),
+    ];
 
-    for (final t in tables) {
+    for (final t in orderedTables) {
       final sid = t.activeSessionId;
       if (!t.isOccupied || sid == null) continue;
+      if (!seenSessions.add(sid)) continue;
       final sdata = _sessionCache[sid];
       if (sdata == null) continue;
 
@@ -350,7 +356,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             key: partial ? '$sid:waiting' : sid,
             table: t,
             sessionId: sid,
-            billNo: firstBillNo ?? 'PRE-${t.tableNumber}',
+            billNo: firstBillNo ?? 'PRE-${t.displayTableName}',
             waiterName: waiterName,
             waiterId: waiterId,
             waiterColor: waiterColor,
@@ -372,7 +378,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             key: '$sid:running',
             table: t,
             sessionId: sid,
-            billNo: 'RUN-${t.tableNumber}',
+            billNo: 'RUN-${t.displayTableName}',
             waiterName: waiterName,
             waiterId: waiterId,
             waiterColor: waiterColor,
@@ -509,14 +515,14 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
     setState(() => _busy = true);
     try {
-      String billNumber = 'PRE-${runningBill.table.tableNumber}';
+      String billNumber = 'PRE-${runningBill.table.displayTableName}';
       if (printPreBill) {
         final summaries = [for (final c in targetCovers) c.toCoverSummary()];
         final res = await Backend.settleOrPreBillCovers(
           companyId: widget.companyId,
           sessionId: runningBill.sessionId,
-          tableId: runningBill.table.id,
-          tableName: runningBill.table.tableNumber,
+          tableId: runningBill.table.sessionHostTableId,
+          tableName: runningBill.table.displayTableName,
           billedBy: user.id,
           covers: summaries,
           splitMode: BillSplitMode.combined,
@@ -549,8 +555,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             printOnly: true,
             paymentMode: 'cash',
             tableName: pullSingle
-                ? '${runningBill.table.tableNumber} (${targetCovers.first.shortLabel})'
-                : runningBill.table.tableNumber,
+                ? '${runningBill.table.displayTableName} (${targetCovers.first.shortLabel})'
+                : runningBill.table.displayTableName,
             discountKind: DiscountKind.percent,
             discountValue: 0,
             waiterName: runningBill.waiterName,
@@ -591,8 +597,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       await _refreshLive(silent: false);
       if (mounted) {
         final label = pullSingle
-            ? '${runningBill.table.tableNumber} · ${targetCovers.first.shortLabel}'
-            : runningBill.table.tableNumber;
+            ? '${runningBill.table.displayTableName} · ${targetCovers.first.shortLabel}'
+            : runningBill.table.displayTableName;
         _showSnack(
           printPreBill
               ? 'Printed $label ($billNumber) & moved to Waiting Bills'
@@ -690,8 +696,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         final res = await Backend.settleOrPreBillCovers(
           companyId: widget.companyId,
           sessionId: bill.sessionId,
-          tableId: bill.table.id,
-          tableName: bill.table.tableNumber,
+          tableId: bill.table.sessionHostTableId,
+          tableName: bill.table.displayTableName,
           billedBy: user.id,
           split: sessionSplit,
           covers: summaries,
@@ -731,7 +737,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
           tableName: mergeLabel ??
               (targets.length == 1
                   ? targets.first.displayTag
-                  : targets.first.bill.table.tableNumber),
+                  : targets.first.bill.table.displayTableName),
           discountKind: _discEnabled ? _discKind : DiscountKind.percent,
           discountValue: _discEnabled ? _discValue : 0,
           waiterName: targets.first.bill.waiterName,
@@ -807,8 +813,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     if (mounted) {
       _showSnack(
         nowHeld
-            ? '${bill.table.tableNumber} put on Hold'
-            : '${bill.table.tableNumber} resumed from Hold',
+            ? '${bill.table.displayTableName} put on Hold'
+            : '${bill.table.displayTableName} resumed from Hold',
       );
     }
   }
@@ -823,7 +829,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     if (user == null) return;
 
     final confirmed = await _confirmReason(
-      title: 'Mark ${bill.table.tableNumber} Complimentary (100% Off)?',
+      title: 'Mark ${bill.table.displayTableName} Complimentary (100% Off)?',
       actionLabel: 'Mark Complimentary',
       hint: 'e.g. Owner Guest / Service recovery',
     );
@@ -835,8 +841,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       final res = await Backend.settleOrPreBillCovers(
         companyId: widget.companyId,
         sessionId: bill.sessionId,
-        tableId: bill.table.id,
-        tableName: bill.table.tableNumber,
+        tableId: bill.table.sessionHostTableId,
+        tableName: bill.table.displayTableName,
         billedBy: user.id,
         covers: summaries,
         splitMode: BillSplitMode.combined,
@@ -867,7 +873,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         ),
       );
       await _refreshLive(silent: false);
-      if (mounted) _showSnack('${bill.table.tableNumber} settled as COMPLIMENTARY');
+      if (mounted) _showSnack('${bill.table.displayTableName} settled as COMPLIMENTARY');
     } catch (e) {
       if (mounted) _showSnack('Failed: $e', isError: true);
     } finally {
@@ -880,7 +886,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     if (!mounted) return;
 
     final reason = await _confirmReason(
-      title: 'Void / Cancel ${bill.table.tableNumber}?',
+      title: 'Void / Cancel ${bill.table.displayTableName}?',
       actionLabel: 'Void Bill',
       hint: 'Reason for voiding open bills',
       isDestructive: true,
@@ -911,7 +917,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         ),
       );
       await _refreshLive(silent: false);
-      if (mounted) _showSnack('${bill.table.tableNumber} voided');
+      if (mounted) _showSnack('${bill.table.displayTableName} voided');
     } catch (e) {
       if (mounted) _showSnack('Void failed: $e', isError: true);
     } finally {
@@ -1128,7 +1134,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
     final first = targets.first.bill;
     final label = targets.map((t) => t.displayTag).toSet().join(' + ');
-    final billNo = first.isRunning ? 'EST-${first.table.tableNumber}' : first.billNo;
+    final billNo = first.isRunning ? 'EST-${first.table.displayTableName}' : first.billNo;
 
     final printData = BillPrintData(
       companyName: identity.company.name,

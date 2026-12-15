@@ -1,5 +1,7 @@
+import '../../../models/models.dart';
 import '../../local/app_bootstrap.dart';
 import '../../local/local_media_store.dart';
+import '../../local/offline_sync_models.dart';
 import 'local_backend_base.dart';
 
 /// Items, selling items (variants) and tables.
@@ -156,11 +158,21 @@ mixin LocalCatalogApi on LocalBackendBase {
       'SELECT * FROM table_master WHERE company_id = :c ORDER BY table_number',
       {'c': companyId},
     );
-    final sessions = await db.rows(
-      'SELECT id, table_id, opened_at, waiter_id, waiter_name FROM table_session '
-      "WHERE company_id = :c AND status = 'open'",
-      {'c': companyId},
-    );
+    List<Map<String, dynamic>> sessions;
+    try {
+      sessions = await db.rows(
+        'SELECT id, table_id, opened_at, waiter_id, waiter_name, merged_table_ids FROM table_session '
+        "WHERE company_id = :c AND status = 'open'",
+        {'c': companyId},
+      );
+    } on Object catch (e) {
+      if (!isUnknownMysqlColumnError(e)) rethrow;
+      sessions = await db.rows(
+        'SELECT id, table_id, opened_at, waiter_id, waiter_name FROM table_session '
+        "WHERE company_id = :c AND status = 'open'",
+        {'c': companyId},
+      );
+    }
     final bySession = {for (final s in sessions) s['id'] as String: s};
     final ids = bySession.keys;
 
@@ -198,41 +210,26 @@ mixin LocalCatalogApi on LocalBackendBase {
       }
     }
 
-    final sessionOfTable = {
-      for (final s in sessions) s['table_id'] as String: s,
-    };
-    return [
-      for (final t in tables)
-        () {
-          final s = sessionOfTable[t['id']];
-          final sid = s?['id'] as String?;
-          String? since;
-          final opened = s?['opened_at'] as String?;
-          if (opened != null && now != null) {
-            // Re-anchor to this device's clock using the server's elapsed time.
-            final elapsed = now.difference(DateTime.parse(opened).toUtc());
-            since = DateTime.now()
-                .toUtc()
-                .subtract(elapsed.isNegative ? Duration.zero : elapsed)
-                .toIso8601String();
-          } else {
-            since = opened;
-          }
-          final open = sid == null ? 0 : (openBills[sid] ?? 0);
-          return {
-            ...t,
-            'is_occupied': sid != null,
-            'active_session_id': sid,
-            'occupied_since': since,
-            'active_order_total': sid == null ? 0.0 : (totals[sid] ?? 0.0),
-            'active_cover_count': sid == null ? 0 : (covers[sid] ?? 0),
-            'active_pax': sid == null ? 0 : (paxTotals[sid] ?? 0),
-            'active_session_waiter_id': s?['waiter_id'],
-            'active_session_waiter_name': s?['waiter_name'],
-            'has_printed_bill': open > 0 && (printed[sid] ?? 0) == open,
-          };
-        }(),
-    ];
+    return buildEnrichedTableRows(
+      tables: tables,
+      openSessions: sessions,
+      totals: totals,
+      openBills: openBills,
+      printed: printed,
+      covers: covers,
+      paxTotals: paxTotals,
+      resolveOpenedSince: (s) {
+        final opened = s['opened_at'] as String?;
+        if (opened != null && now != null) {
+          final elapsed = now.difference(DateTime.parse(opened).toUtc());
+          return DateTime.now()
+              .toUtc()
+              .subtract(elapsed.isNegative ? Duration.zero : elapsed)
+              .toIso8601String();
+        }
+        return opened;
+      },
+    );
   }
 
   Future<void> createTable({
@@ -321,6 +318,18 @@ mixin LocalCatalogApi on LocalBackendBase {
       "SELECT 1 AS x FROM table_session WHERE table_id = :t AND status = 'open' LIMIT 1",
       {'t': tableId},
     );
-    return row != null;
+    if (row != null) return true;
+    try {
+      for (final s in await db.rows(
+        "SELECT merged_table_ids FROM table_session WHERE status = 'open' AND merged_table_ids IS NOT NULL",
+      )) {
+        if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+          return true;
+        }
+      }
+    } on Object catch (e) {
+      if (!isUnknownMysqlColumnError(e)) rethrow;
+    }
+    return false;
   }
 }

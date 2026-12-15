@@ -141,8 +141,8 @@ class CounterTargetCover {
 
   String get displayTag =>
       (bill.covers.length > 1 || bill.isPartialCover)
-      ? '${bill.table.tableNumber}·${cover.shortLabel}'
-      : bill.table.tableNumber;
+      ? '${bill.table.displayTableName}·${cover.shortLabel}'
+      : bill.table.displayTableName;
 }
 
 class ComputedTargetTotals {

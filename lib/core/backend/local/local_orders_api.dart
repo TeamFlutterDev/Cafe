@@ -327,6 +327,278 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     );
   });
 
+  Future<Map<String, dynamic>?> findOpenSessionForTable(
+    SqlRunner runner,
+    String companyId,
+    String tableId, {
+    bool forUpdate = false,
+  }) async {
+    final lock = forUpdate ? ' FOR UPDATE' : '';
+    final direct = await runner.one(
+      "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1$lock",
+      {'c': companyId, 't': tableId},
+    );
+    if (direct != null) return direct;
+    try {
+      final merged = await runner.rows(
+        "SELECT * FROM table_session WHERE company_id = :c AND status = 'open' AND merged_table_ids IS NOT NULL$lock",
+        {'c': companyId},
+      );
+      for (final s in merged) {
+        if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+          return s;
+        }
+      }
+    } on Object catch (e) {
+      if (!isUnknownMysqlColumnError(e)) rethrow;
+    }
+    return null;
+  }
+
+  Future<Map<String, String>> resolveSessionLabelsById(
+    Iterable<String> sessionIds,
+  ) async {
+    final ids = sessionIds.toSet().toList();
+    if (ids.isEmpty) return const {};
+    List<Map<String, dynamic>> sessionRows;
+    try {
+      sessionRows = await rowsIn(
+        'SELECT s.id, s.table_id, s.merged_table_ids, t.table_number '
+        'FROM table_session s JOIN table_master t ON t.id = s.table_id '
+        'WHERE s.id IN ({in})',
+        ids,
+      );
+    } on Object catch (e) {
+      if (!isUnknownMysqlColumnError(e)) rethrow;
+      sessionRows = await rowsIn(
+        'SELECT s.id, s.table_id, t.table_number '
+        'FROM table_session s JOIN table_master t ON t.id = s.table_id '
+        'WHERE s.id IN ({in})',
+        ids,
+      );
+    }
+    final neededIds = <String>{
+      for (final r in sessionRows) ...parseMergedTableIds(r['merged_table_ids']),
+    };
+    final tableNumberById = <String, String>{};
+    if (neededIds.isNotEmpty) {
+      for (final t in await rowsIn(
+        'SELECT id, table_number FROM table_master WHERE id IN ({in})',
+        neededIds,
+      )) {
+        tableNumberById[t['id'] as String] = t['table_number'] as String;
+      }
+    }
+    return resolveSessionTableLabels(
+      sessionRows: sessionRows,
+      tableNumberById: tableNumberById,
+    );
+  }
+
+  Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) => db.transaction((tx) async {
+    final orderedIds = <String>[];
+    for (final id in tableIds) {
+      final t = id.trim();
+      if (t.isNotEmpty && !orderedIds.contains(t)) orderedIds.add(t);
+    }
+    if (orderedIds.length < 2) {
+      throw Exception('Select at least 2 tables to merge.');
+    }
+
+    final openSessions = await tx.rows(
+      "SELECT * FROM table_session WHERE company_id = :c AND status = 'open' FOR UPDATE",
+      {'c': companyId},
+    );
+    final involved = <Map<String, dynamic>>[];
+    final seenSessionIds = <String>{};
+    for (final tid in orderedIds) {
+      for (final s in openSessions) {
+        final sid = s['id'] as String;
+        if (seenSessionIds.contains(sid)) continue;
+        final sHost = s['table_id'] as String;
+        final sMerged = parseMergedTableIds(s['merged_table_ids']);
+        if (sHost == tid || sMerged.contains(tid)) {
+          seenSessionIds.add(sid);
+          involved.add(s);
+        }
+      }
+    }
+
+    final combinedIds = <String>[];
+    void addIds(Iterable<String> src) {
+      for (final id in src) {
+        if (!combinedIds.contains(id)) combinedIds.add(id);
+      }
+    }
+
+    if (involved.isEmpty) {
+      addIds(orderedIds);
+      final hostSessionId = newId();
+      final effectivePax = pax < 1 ? 1 : pax;
+      await db.save('table_session', {
+        'id': hostSessionId,
+        'company_id': companyId,
+        'table_id': combinedIds.first,
+        'opened_by': openedBy,
+        'waiter_id': waiterId,
+        'waiter_name': waiterName,
+        'status': 'open',
+        'total_pax': effectivePax,
+        'merged_table_ids': encodeMergedTableIds(combinedIds),
+      }, via: tx);
+      await db.save('table_cover', {
+        'id': newId(),
+        'table_session_id': hostSessionId,
+        'company_id': companyId,
+        'cover_number': 1,
+        'pax': effectivePax,
+        'status': 'active',
+      }, via: tx);
+      return hostSessionId;
+    }
+
+    final host = involved.first;
+    final hostSessionId = host['id'] as String;
+    addIds([
+      host['table_id'] as String,
+      ...parseMergedTableIds(host['merged_table_ids']),
+    ]);
+    for (final s in involved.skip(1)) {
+      addIds([
+        s['table_id'] as String,
+        ...parseMergedTableIds(s['merged_table_ids']),
+      ]);
+    }
+    addIds(orderedIds);
+
+    final hostCovers = await tx.rows(
+      'SELECT cover_number FROM table_cover WHERE table_session_id = :s FOR UPDATE',
+      {'s': hostSessionId},
+    );
+    var maxCoverNum = hostCovers.fold<int>(
+      0,
+      (m, r) =>
+          ((r['cover_number'] as num?)?.toInt() ?? 0) > m
+              ? (r['cover_number'] as num).toInt()
+              : m,
+    );
+
+    final now = DateTime.now().toUtc();
+    for (final sec in involved.skip(1)) {
+      final secId = sec['id'] as String;
+      await tx.exec(
+        "UPDATE table_session SET status = 'closed', closed_at = :n, merged_table_ids = NULL WHERE id = :id",
+        {'n': now, 'id': secId},
+      );
+      final secCovers = await tx.rows(
+        'SELECT id FROM table_cover WHERE table_session_id = :s ORDER BY cover_number FOR UPDATE',
+        {'s': secId},
+      );
+      for (final c in secCovers) {
+        maxCoverNum++;
+        await tx.exec(
+          'UPDATE table_cover SET table_session_id = :h, cover_number = :num WHERE id = :id',
+          {'h': hostSessionId, 'num': maxCoverNum, 'id': c['id']},
+        );
+      }
+      await tx.exec(
+        'UPDATE bill_master SET table_session_id = :h WHERE table_session_id = :s',
+        {'h': hostSessionId, 's': secId},
+      );
+      await tx.exec(
+        'UPDATE kot_master SET table_session_id = :h WHERE table_session_id = :s',
+        {'h': hostSessionId, 's': secId},
+      );
+    }
+
+    final totalPaxRow = await tx.one(
+      "SELECT COALESCE(SUM(CASE WHEN pax IS NULL OR pax < 1 THEN 1 ELSE pax END), 0) AS p "
+      "FROM table_cover WHERE table_session_id = :s AND status = 'active'",
+      {'s': hostSessionId},
+    );
+    final totalPax = (totalPaxRow?['p'] as num?)?.toInt() ?? 1;
+    await db.updateWhere(
+      'table_session',
+      {
+        'total_pax': totalPax > 0 ? totalPax : 1,
+        'merged_table_ids': encodeMergedTableIds(combinedIds),
+      },
+      'id = :id',
+      {'id': hostSessionId},
+      via: tx,
+    );
+    return hostSessionId;
+  });
+
+  Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  }) => db.transaction((tx) async {
+    final session = await tx.one(
+      "SELECT * FROM table_session WHERE id = :s AND status = 'open' LIMIT 1 FOR UPDATE",
+      {'s': sessionId},
+    );
+    if (session == null) return;
+    final hostId = session['table_id'] as String;
+    final current = parseMergedTableIds(session['merged_table_ids']);
+    final groupIds = current.length > 1
+        ? [if (!current.contains(hostId)) hostId, ...current]
+        : [hostId];
+    if (groupIds.length <= 1) return;
+
+    if (removeTableId == null) {
+      final hasItems = await tx.one(
+        'SELECT 1 AS x FROM bill_master b '
+        'JOIN bill_item bi ON bi.bill_id = b.id '
+        'WHERE b.table_session_id = :s LIMIT 1',
+        {'s': sessionId},
+      );
+      final hasKots = await tx.one(
+        'SELECT 1 AS x FROM kot_master WHERE table_session_id = :s LIMIT 1',
+        {'s': sessionId},
+      );
+      if (hasItems == null && hasKots == null) {
+        await tx.exec(
+          'DELETE FROM table_cover WHERE table_session_id = :s',
+          {'s': sessionId},
+        );
+        await tx.exec(
+          "UPDATE table_session SET status = 'closed', closed_at = :n, merged_table_ids = NULL WHERE id = :s",
+          {'n': DateTime.now().toUtc(), 's': sessionId},
+        );
+      } else {
+        await tx.exec(
+          'UPDATE table_session SET merged_table_ids = NULL WHERE id = :s',
+          {'s': sessionId},
+        );
+      }
+      return;
+    }
+
+    final remaining = [
+      for (final id in groupIds)
+        if (id != removeTableId) id,
+    ];
+    if (remaining.isEmpty) return;
+    await db.updateWhere(
+      'table_session',
+      {
+        'table_id': remaining.first,
+        'merged_table_ids': encodeMergedTableIds(remaining),
+      },
+      'id = :s',
+      {'s': sessionId},
+      via: tx,
+    );
+  });
+
   Future<Map<String, dynamic>> createOrder({
     required String companyId,
     String? tableId,
@@ -337,9 +609,11 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       throw Exception('A table and a user are needed to open an order.');
     }
     return db.transaction((tx) async {
-      final existing = await tx.one(
-        "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1 FOR UPDATE",
-        {'c': companyId, 't': tableId},
+      final existing = await findOpenSessionForTable(
+        tx,
+        companyId,
+        tableId,
+        forUpdate: true,
       );
       if (existing != null) return existing;
       final id = newId();
@@ -371,9 +645,11 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
     String? tableName,
   }) => db.transaction((tx) async {
     // 1. The open sitting of the table, or a new one.
-    var sessionId = (await tx.one(
-      "SELECT id FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1 FOR UPDATE",
-      {'c': companyId, 't': tableId},
+    var sessionId = (await findOpenSessionForTable(
+      tx,
+      companyId,
+      tableId,
+      forUpdate: true,
     ))?['id'] as String?;
     if (sessionId == null) {
       sessionId = newId();
@@ -589,14 +865,10 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         'bill_item': {'item_name_snapshot': name},
       });
     }
-    final tables = {
-      for (final r in await rowsIn(
-        'SELECT s.id, t.table_number FROM table_session s '
-        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
-        [for (final k in kots) if (k['table_session_id'] != null) k['table_session_id'] as String],
-      ))
-        r['id'] as String: r['table_number'],
-    };
+    final tables = await resolveSessionLabelsById([
+      for (final k in kots)
+        if (k['table_session_id'] != null) k['table_session_id'] as String,
+    ]);
     final covers = {
       for (final r in await rowsIn(
         'SELECT id, cover_number FROM table_cover WHERE id IN ({in})',

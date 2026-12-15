@@ -158,7 +158,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
 
   bool get _hasPaxChange => widget.coverId != null && _pax != widget.initialPax;
 
-  String get _tableId => widget.table.id;
+  String get _tableId => widget.table.sessionHostTableId;
 
   @override
   void dispose() {
@@ -248,7 +248,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         kotNumber: number,
         time: DateTime.now(),
         items: items,
-        tableLabel: widget.table.tableName,
+        tableLabel: widget.table.displayTableName,
         coverLabel: widget.coverLabel,
         waiterName: waiterName,
         isCancel: isCancel,
@@ -335,7 +335,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
             waiterName: widget.isMainSystem ? _waiter?.fullName : user.fullName,
             enteredBy: user.id,
             pax: _pax,
-            tableName: widget.table.tableName,
+            tableName: widget.table.displayTableName,
           ),
           timeout: const Duration(seconds: 25),
         );
@@ -892,7 +892,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                 width: width < 1100 ? 340 : 400,
                 child: CounterTicket(
                   gst: widget.gst,
-                  title: '${widget.table.tableName} · ${widget.coverLabel}',
+                  title: '${widget.table.displayTableName} · ${widget.coverLabel}',
                   isNewCover: widget.coverId == null,
                   waiterName: waiter?.fullName,
                   waiterColor: waiter != null
@@ -901,7 +901,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   canChangeWaiter: widget.canChangeWaiter && !_changingWaiter,
                   onChangeWaiter: _changeWaiter,
                   pax: _pax,
-                  seatingCapacity: widget.table.seatingCapacity,
+                  seatingCapacity: widget.table.effectiveSeatingCapacity,
                   otherSeatedGuests: widget.otherSeatedGuests,
                   hasPaxChange: _hasPaxChange,
                   onChangePax: widget.askPax
@@ -941,7 +941,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     if (!await ensureAccess(context, 'tab.waiter') || !mounted) return;
     final res = await WaiterPickerDialog.show(
       context,
-      tableName: widget.table.tableName,
+      tableName: widget.table.displayTableName,
       waiters: widget.waiters,
       currentWaiterId: _waiter?.id,
     );
@@ -952,7 +952,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       await safeApiCall(
         () => Backend.assignTableWaiter(
           companyId: widget.companyId,
-          tableId: widget.table.id,
+          tableId: widget.table.sessionHostTableId,
           waiterId: picked?.id,
           waiterName: picked?.fullName,
           sessionId: widget.sessionId,
@@ -965,8 +965,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       AppFeedback.success(
         context,
         picked == null
-            ? 'Table ${widget.table.tableName} set to No waiter'
-            : 'Table ${widget.table.tableName} assigned to ${picked.fullName}',
+            ? 'Table ${widget.table.displayTableName} set to No waiter'
+            : 'Table ${widget.table.displayTableName} assigned to ${picked.fullName}',
       );
     } catch (e) {
       if (mounted) AppFeedback.error(context, e);
@@ -995,7 +995,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     return CartPane(
       gst: widget.gst,
       title:
-          'Table ${widget.table.tableName} · ${widget.coverLabel}'
+          'Table ${widget.table.displayTableName} · ${widget.coverLabel}'
           '${widget.coverId == null ? ' (new)' : ''}',
       cart: cart,
       outOfTimeItemIds: outOfTimeIds,
@@ -1017,7 +1017,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       onChangeWaiter: _changeWaiter,
       showPaxControl: widget.isMainSystem && widget.askPax,
       pax: _pax,
-      seatingCapacity: widget.table.seatingCapacity,
+      seatingCapacity: widget.table.effectiveSeatingCapacity,
       otherSeatedGuests: widget.otherSeatedGuests,
       hasPaxChange: _hasPaxChange,
       onChangePax: (v) => setState(() => _pax = v),

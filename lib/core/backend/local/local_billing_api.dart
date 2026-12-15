@@ -2,6 +2,7 @@ import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../dashboard_queries.dart';
 import '../../../models/gst_rule.dart';
+import '../../../models/models.dart';
 import '../../../models/split_payment.dart';
 import 'local_backend_base.dart';
 import 'local_company_api.dart';
@@ -134,25 +135,19 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
     ];
     final fetched = await Future.wait([
       rowsIn('SELECT * FROM bill_item WHERE bill_id IN ({in})', billIds),
-      rowsIn(
-        'SELECT s.id, t.table_number FROM table_session s '
-        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
-        sessionIds,
-      ),
+      resolveSessionLabelsById(sessionIds),
       rowsIn(
         'SELECT id, cover_number, label FROM table_cover WHERE id IN ({in})',
         coverIds,
       ),
     ]);
     final items = <String, List<Map<String, dynamic>>>{};
-    for (final i in fetched[0]) {
+    for (final i in fetched[0] as List<Map<String, dynamic>>) {
       (items[i['bill_id'] as String] ??= []).add(i);
     }
-    final tables = {
-      for (final r in fetched[1]) r['id'] as String: r['table_number'],
-    };
+    final tables = fetched[1] as Map<String, String>;
     final covers = {
-      for (final r in fetched[2])
+      for (final r in fetched[2] as List<Map<String, dynamic>>)
         r['id'] as String: {'cover_number': r['cover_number'], 'label': r['label']},
     };
     return [
@@ -223,10 +218,22 @@ mixin LocalBillingApi on LocalBackendBase, LocalCompanyApi, LocalOrdersApi {
   // ─── Whole-table checkout (older flow) ─────────────────────────────────────
 
   Future<Map<String, dynamic>?> getOpenBillForTable(String tableId) async {
-    final session = await db.one(
+    var session = await db.one(
       "SELECT id FROM table_session WHERE table_id = :t AND status = 'open' LIMIT 1",
       {'t': tableId},
     );
+    if (session == null) {
+      try {
+        for (final s in await db.rows(
+          "SELECT id, merged_table_ids FROM table_session WHERE status = 'open' AND merged_table_ids IS NOT NULL",
+        )) {
+          if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+            session = s;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
     if (session == null) return null;
     final sessionId = session['id'] as String;
     final bill = await db.one(

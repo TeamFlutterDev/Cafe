@@ -1,3 +1,4 @@
+import 'package:cafe/features/orders/widgets/table_merge_widgets.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
@@ -33,6 +34,11 @@ class TablePanel extends StatefulWidget {
     this.waiterColor = kNoWaiterColor,
     this.canChangeWaiter = true,
     this.onChangeWaiter,
+    this.canMerge = false,
+    this.mergedTables = const [],
+    this.onMergeWithOther,
+    this.onUnmergeTable,
+    this.onSplitAll,
   });
 
   final CafeTable table;
@@ -62,6 +68,11 @@ class TablePanel extends StatefulWidget {
   final Color waiterColor;
   final bool canChangeWaiter;
   final VoidCallback? onChangeWaiter;
+  final bool canMerge;
+  final List<CafeTable> mergedTables;
+  final VoidCallback? onMergeWithOther;
+  final ValueChanged<String>? onUnmergeTable;
+  final VoidCallback? onSplitAll;
 
   @override
   State<TablePanel> createState() => _TablePanelState();
@@ -83,9 +94,10 @@ class _TablePanelState extends State<TablePanel> {
             (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
           )
         : (table.isOccupied ? table.effectiveActivePax : 0);
-    final freeSeats = (table.seatingCapacity - seatedGuests).clamp(
+    final totalSeats = table.effectiveSeatingCapacity;
+    final freeSeats = (totalSeats - seatedGuests).clamp(
       0,
-      table.seatingCapacity,
+      totalSeats,
     );
 
     return Material(
@@ -106,15 +118,15 @@ class _TablePanelState extends State<TablePanel> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Table ${table.tableName}',
+                            'Table ${table.displayTableName}',
                             style: s.text(22, weight: FontWeight.w800),
                           ),
                           Text(
                             [
                               if (table.section?.isNotEmpty ?? false)
                                 table.section!,
-                              tableSizeLabel(table),
-                              '🪑 ${table.seatingCapacity} seats',
+                              if (!table.isMerged) tableSizeLabel(table),
+                              '🪑 $totalSeats seats',
                               if (table.isOccupied && since != null)
                                 'Seated ${seatedFor(since)}',
                             ].join(' · '),
@@ -123,6 +135,36 @@ class _TablePanelState extends State<TablePanel> {
                         ],
                       ),
                     ),
+                    if (widget.canMerge && widget.onMergeWithOther != null) ...[
+                      TextButton.icon(
+                        onPressed: widget.busy ? null : widget.onMergeWithOther,
+                        icon: Icon(
+                          Icons.link_rounded,
+                          size: 16,
+                          color: mergeInk(s.dark),
+                        ),
+                        label: Text(
+                          table.isMerged ? 'Merge +' : 'Merge',
+                          style: s.text(
+                            12,
+                            weight: FontWeight.w700,
+                            color: mergeInk(s.dark),
+                          ),
+                        ),
+                        style: TextButton.styleFrom(
+                          backgroundColor: mergeBg(s.dark),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: BorderSide(color: mergeBorder(s.dark)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     IconButton(
                       onPressed: widget.onClose,
                       tooltip: 'Close',
@@ -131,6 +173,19 @@ class _TablePanelState extends State<TablePanel> {
                     ),
                   ],
                 ),
+                if (table.isMerged && widget.mergedTables.length > 1) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: MergedMembersBanner(
+                      memberTables: widget.mergedTables,
+                      primaryTableId: table.primaryTableId,
+                      busy: widget.busy,
+                      onUnmergeTable: widget.onUnmergeTable,
+                      onSplitAll: widget.onSplitAll,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 if (widget.showWaiterControls) ...[
                   WaiterBannerRow(
@@ -144,7 +199,7 @@ class _TablePanelState extends State<TablePanel> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: TableSeatSummary(
-                    seats: table.seatingCapacity,
+                    seats: totalSeats,
                     seatedGuests: seatedGuests,
                     total: widget.total,
                     coverCount: covers.length,
