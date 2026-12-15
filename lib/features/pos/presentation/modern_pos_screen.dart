@@ -1424,15 +1424,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             pax: _pax,
             packingEnabled: _packingEnabled,
             serviceEnabled: _serviceEnabled,
-            items: [
-              for (final ci in cart)
-                CartItem(
-                  item: ci.item,
-                  variant: ci.variant,
-                  qty: ci.qty,
-                  notes: ci.notes,
-                ),
-            ],
+            items: [for (final ci in cart) ci.copyWith()],
             heldAt: DateTime.now(),
           ),
         );
