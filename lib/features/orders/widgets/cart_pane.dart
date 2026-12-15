@@ -426,19 +426,19 @@ class CartPane extends StatelessWidget {
                 step(
                   Icons.remove_rounded,
                   'Less',
-                  (ci.buffetSelection?.adults ?? ci.qty) - 1,
+                  (ci.buffetSelection?.primaryStepAdults ?? ci.qty) - 1,
                 ),
                 Text(
                   ci.buffetSelection != null &&
                           !ci.buffetSelection!.breakdown.isSimpleAdultOnly
-                      ? '${ci.buffetSelection!.adults}A'
+                      ? ci.buffetSelection!.primaryStepLabel
                       : '${ci.qty}',
                   style: s.text(14, weight: FontWeight.w800),
                 ),
                 step(
                   Icons.add_rounded,
                   'More',
-                  (ci.buffetSelection?.adults ?? ci.qty) + 1,
+                  (ci.buffetSelection?.primaryStepAdults ?? ci.qty) + 1,
                 ),
               ],
             ),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RasaBhojan — Buffet Master (Adult, Child &amp; Group Free Offer) Preview</title>
+  <title>RasaBhojan — Buffet Master (Veg / Non-Veg, Adult, Child &amp; Group Free Offer) Preview</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -40,7 +40,9 @@
       --purple-bg: #EDE9FE;
 
       --veg: #1B873F;
+      --veg-bg: #DCFCE7;
       --nonveg: #C62828;
+      --nonveg-bg: #FEE2E2;
 
       --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.04);
       --shadow-sm: 0 4px 12px -2px rgba(28, 25, 23, 0.07);
@@ -85,7 +87,9 @@
       --purple-bg: rgba(167, 139, 250, 0.15);
 
       --veg: #4ADE80;
+      --veg-bg: rgba(74, 222, 128, 0.14);
       --nonveg: #F87171;
+      --nonveg-bg: rgba(248, 113, 113, 0.14);
 
       --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
       --shadow-sm: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
@@ -104,12 +108,7 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    body {
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
+    body { display: flex; flex-direction: column; overflow: hidden; }
     button, input, select { font-family: inherit; }
     .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
     .heading-font { font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif; }
@@ -121,25 +120,15 @@
 
     /* ── Top Preview Review Toolbar ── */
     .preview-bar {
-      min-height: 48px;
-      background: #121110;
-      color: #F5F5F4;
-      padding: 6px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      border-bottom: 1px solid #292524;
-      overflow-x: auto;
-      scrollbar-width: none;
-      flex-shrink: 0;
-      z-index: 50;
+      min-height: 48px; background: #121110; color: #F5F5F4; padding: 6px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid #292524; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; z-index: 50;
     }
     .preview-bar::-webkit-scrollbar { display: none; }
     .pv-left { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
     .pv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
     .pv-tag {
-      font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
       padding: 2px 7px; border-radius: 999px; background: rgba(255, 143, 0, 0.2); color: #FBBF24;
     }
     .pv-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -159,126 +148,86 @@
     .pv-btn.off { background: #DC2626; color: #FFF; }
 
     /* ── Stage Container ── */
-    .stage {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      justify-content: center;
-      align-items: stretch;
-      padding: 12px;
-      overflow: hidden;
-    }
-    .stage.mobile-mode {
-      background: radial-gradient(circle at top, rgba(230, 81, 0, 0.08), transparent 60%), var(--bg);
-      padding: 16px;
-      align-items: center;
-    }
+    .stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: stretch; padding: 12px; overflow: hidden; }
+    .stage.mobile-mode { background: radial-gradient(circle at top, rgba(230, 81, 0, 0.08), transparent 60%), var(--bg); padding: 16px; align-items: center; }
 
     .app-frame {
-      width: 100%;
-      max-width: 1460px;
-      height: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      box-shadow: var(--shadow-lg);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      position: relative;
+      width: 100%; max-width: 1480px; height: 100%;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column; overflow: hidden; position: relative;
       transition: width 0.25s var(--ease), max-width 0.25s var(--ease);
     }
-    .stage.mobile-mode .app-frame {
-      width: 405px;
-      max-width: 100%;
-      height: min(820px, 100%);
-      border-radius: 34px;
-      border: 8px solid #1C1917;
-    }
+    .stage.mobile-mode .app-frame { width: 410px; max-width: 100%; height: min(830px, 100%); border-radius: 34px; border: 8px solid #1C1917; }
 
     /* ── App Top Header ── */
     .app-header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-shrink: 0;
+      background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
     }
     .brand-cluster { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-logo {
-      width: 34px; height: 34px; border-radius: 10px;
-      background: linear-gradient(135deg, #FF8F00, #E65100);
+      width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #FF8F00, #E65100);
       color: #FFF; display: grid; place-items: center; font-weight: 800; font-size: 16px;
       box-shadow: 0 3px 10px rgba(230, 81, 0, 0.28); flex-shrink: 0;
     }
     .brand-meta h1 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
     .brand-meta p { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
 
-    .screen-tabs {
-      display: inline-flex;
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 3px;
-      gap: 3px;
-    }
+    .screen-tabs { display: inline-flex; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px; padding: 3px; gap: 3px; }
     .screen-tab {
-      border: none; background: transparent; color: var(--ink-muted);
-      font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 9px;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+      border: none; background: transparent; color: var(--ink-muted); font-size: 12.5px; font-weight: 700;
+      padding: 7px 14px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
       transition: all 0.15s var(--ease);
     }
     .screen-tab:hover { color: var(--ink); }
-    .screen-tab.active {
-      background: var(--surface); color: var(--brand);
-      box-shadow: var(--shadow-xs);
-    }
-
+    .screen-tab.active { background: var(--surface); color: var(--brand); box-shadow: var(--shadow-xs); }
     .mobile-mode .app-header { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
     .mobile-mode .screen-tabs { width: 100%; }
     .mobile-mode .screen-tab { flex: 1; justify-content: center; padding: 6px 8px; font-size: 11.5px; }
 
     .status-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      border: 1px solid var(--border); background: var(--surface-soft); color: var(--ink);
-      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 700; border: 1px solid var(--border); background: var(--surface-soft); color: var(--ink); white-space: nowrap;
     }
     .status-pill.buffet-on { background: var(--success-bg); border-color: rgba(22, 163, 74, 0.28); color: var(--success); }
     .status-pill.buffet-off { background: var(--danger-bg); border-color: rgba(220, 38, 38, 0.25); color: var(--danger); }
     .mobile-mode .header-right { display: none; }
+
+    /* Dietary Icons (FSSAI Indian Square Marks) */
+    .diet-mark {
+      width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--veg);
+      display: inline-grid; place-items: center; flex-shrink: 0; background: var(--surface);
+    }
+    .diet-mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--veg); }
+    .diet-mark.nonveg { border-color: var(--nonveg); }
+    .diet-mark.nonveg::after {
+      width: 0; height: 0; border-radius: 0; background: transparent;
+      border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-bottom: 6px solid var(--nonveg);
+    }
 
     /* ── Views ── */
     .view-pane { flex: 1; min-height: 0; overflow: hidden; display: none; }
     .view-pane.active { display: flex; }
 
     /* ════════════════════════════════════════════════════════
-       VIEW 1: COMPANY SETTINGS + BUFFET MASTER
+       VIEW 1: COMPANY SETTINGS + BUFFET MASTER (VEG & NON-VEG)
     ════════════════════════════════════════════════════════ */
     .master-layout {
-      flex: 1; min-height: 0; overflow-y: auto;
-      padding: 20px 24px 36px;
-      display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 20px; align-items: start;
+      flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 36px;
+      display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start;
     }
     .mobile-mode .master-layout { grid-template-columns: 1fr; padding: 14px; gap: 14px; }
 
     .stack { display: flex; flex-direction: column; gap: 16px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--r-l); box-shadow: var(--shadow-sm); padding: 18px;
-    }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); box-shadow: var(--shadow-sm); padding: 18px; }
     .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
     .card-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; }
     .card-sub { font-size: 12.5px; color: var(--ink-muted); margin-top: 3px; line-height: 1.45; }
 
-    .badge {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap;
-    }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
     .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.veg { background: var(--veg-bg); color: var(--veg); }
+    .badge.nonveg { background: var(--nonveg-bg); color: var(--nonveg); }
     .badge.warn { background: var(--warning-bg); color: var(--warning); }
     .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
     .badge.info { background: var(--info-bg); color: var(--info); }
@@ -287,9 +236,7 @@
 
     .switch-tile {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 11px 12px; border-radius: 12px;
-      background: var(--surface-soft); border: 1px solid var(--border);
-      cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
+      padding: 11px 12px; border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--border);
     }
     .switch-tile + .switch-tile { margin-top: 8px; }
     .switch-tile.highlighted { background: var(--surface-tint); border-color: rgba(230, 81, 0, 0.35); }
@@ -302,8 +249,7 @@
     }
     .sw::after {
       content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
-      border-radius: 50%; background: #FFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-      transition: transform 0.16s var(--ease);
+      border-radius: 50%; background: #FFF; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.16s var(--ease);
     }
     .sw[aria-checked="true"] { background: var(--success); }
     .sw[aria-checked="true"]::after { transform: translateX(18px); }
@@ -316,259 +262,215 @@
     }
     .info-callout strong { color: var(--ink); }
 
-    /* Buffet Master Cards */
     .buffet-master-card.disabled-state .session-grid,
-    .buffet-master-card.disabled-state .policy-box {
-      opacity: 0.52;
-      pointer-events: none;
-    }
+    .buffet-master-card.disabled-state .policy-box { opacity: 0.52; pointer-events: none; }
     .disabled-banner {
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
       padding: 12px 14px; border-radius: 12px; margin-bottom: 14px;
-      background: var(--danger-bg); border: 1px solid rgba(220, 38, 38, 0.25);
-      color: var(--danger); font-size: 12.5px; font-weight: 600;
+      background: var(--danger-bg); border: 1px solid rgba(220, 38, 38, 0.25); color: var(--danger); font-size: 12.5px; font-weight: 600;
     }
 
     .policy-box {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px;
-      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px;
-      background: var(--surface-soft); border: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px;
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px; background: var(--surface-soft); border: 1px solid var(--border);
     }
     .pol-item { display: flex; flex-direction: column; gap: 3px; }
     .pol-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
-    .pol-val { font-size: 13px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+    .pol-val { font-size: 12.5px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 6px; }
 
-    .session-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
-      gap: 12px;
-    }
+    .session-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 12px; }
     .mobile-mode .session-grid { grid-template-columns: 1fr; }
 
     .session-card {
-      background: var(--surface-card); border: 1.5px solid var(--border);
-      border-radius: 15px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
-      transition: transform 0.14s var(--ease), border-color 0.14s ease, box-shadow 0.14s ease;
+      background: var(--surface-card); border: 1.5px solid var(--border); border-radius: 15px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px; transition: transform 0.14s var(--ease), border-color 0.14s ease, box-shadow 0.14s ease;
     }
     .session-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
     .session-card.live-now { border-color: var(--brand); background: var(--surface-tint); box-shadow: 0 0 0 3px var(--brand-soft); }
     .session-card.inactive { opacity: 0.56; }
 
     .sc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .sc-name-row { display: flex; align-items: center; gap: 8px; }
+    .sc-name-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .sc-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .sc-name { font-size: 14.5px; font-weight: 800; }
     .sc-time { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; font-weight: 600; }
 
-    /* Tiered Rate Matrix inside Session Card */
-    .tier-rates {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    /* Veg & Non-Veg Rate Matrix inside Session Card */
+    .diet-rate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .diet-rate-grid.single { grid-template-columns: 1fr; }
+    .diet-box {
+      padding: 9px 11px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--border);
+      display: flex; flex-direction: column; gap: 4px;
     }
-    .tier-box {
-      padding: 9px 11px; border-radius: 11px; background: var(--surface); border: 1px solid var(--border);
-    }
-    .tier-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
-    .tier-val { font-size: 17px; font-weight: 800; color: var(--brand); margin-top: 2px; }
-    .tier-val.child { color: var(--info); }
-    .tier-sub { font-size: 10.5px; color: var(--ink-muted); margin-top: 1px; }
+    .diet-box.veg-box { border-color: rgba(27, 135, 63, 0.35); background: linear-gradient(135deg, var(--surface), rgba(22, 163, 74, 0.05)); }
+    .diet-box.nv-box { border-color: rgba(198, 40, 40, 0.35); background: linear-gradient(135deg, var(--surface), rgba(220, 38, 38, 0.05)); }
+    .db-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+    .db-head.v { color: var(--veg); }
+    .db-head.nv { color: var(--nonveg); }
+    .db-price { font-size: 17px; font-weight: 800; color: var(--ink); }
+    .db-child { font-size: 11px; color: var(--ink-muted); font-weight: 600; }
 
     .offer-strip {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      padding: 7px 10px; border-radius: 10px;
-      background: var(--success-bg); color: var(--success);
-      font-size: 11.5px; font-weight: 700;
+      padding: 7px 10px; border-radius: 10px; background: var(--success-bg); color: var(--success); font-size: 11.5px; font-weight: 700;
     }
-    .offer-strip.none {
-      background: var(--surface-soft); color: var(--ink-muted);
-    }
+    .offer-strip.none { background: var(--surface-soft); color: var(--ink-muted); }
 
     .days-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
     .day-pill {
       width: 23px; height: 23px; border-radius: 6px; font-size: 10.5px; font-weight: 800;
-      display: grid; place-items: center;
-      background: var(--surface-soft); color: var(--ink-subtle); border: 1px solid var(--border);
+      display: grid; place-items: center; background: var(--surface-soft); color: var(--ink-subtle); border: 1px solid var(--border);
     }
     .day-pill.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-
     .sc-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
 
     .btn {
       border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
-      border-radius: 11px; padding: 8px 13px; font-size: 12.5px; font-weight: 700;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      transition: all 0.14s var(--ease); white-space: nowrap;
+      border-radius: 11px; padding: 8px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.14s var(--ease); white-space: nowrap;
     }
     .btn:hover { border-color: var(--brand); transform: translateY(-1px); }
-    .btn:active { transform: translateY(0); }
     .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFF; }
     .btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
     .btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 9px; }
     .btn.danger { color: var(--danger); border-color: rgba(220, 38, 38, 0.3); }
     .btn.danger:hover { background: var(--danger-bg); border-color: var(--danger); }
-    .btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; transform: none; box-shadow: none; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; transform: none; }
 
     /* Inline Form Panel */
-    .editor-panel {
-      margin-top: 16px; padding: 16px; border-radius: 16px;
-      background: var(--surface-soft); border: 1.5px solid var(--border-strong);
-    }
-    .editor-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end;
-    }
+    .editor-panel { margin-top: 16px; padding: 16px; border-radius: 16px; background: var(--surface-soft); border: 1.5px solid var(--border-strong); }
+    .editor-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
     .mobile-mode .editor-grid { grid-template-columns: 1fr 1fr; }
     .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .field label { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 5px; }
     .input {
-      width: 100%; height: 37px; padding: 0 10px; border-radius: 10px;
-      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
-      font-size: 13px; font-weight: 600;
+      width: 100%; height: 37px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--border-strong);
+      background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600;
     }
     .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-
-    .day-btn {
-      width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--border-strong);
-      background: var(--surface); color: var(--ink-muted); font-size: 11px; font-weight: 800; cursor: pointer;
-    }
+    .day-btn { width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink-muted); font-size: 11px; font-weight: 800; cursor: pointer; }
     .day-btn.on { background: var(--brand); border-color: var(--brand); color: #FFF; }
 
     /* ════════════════════════════════════════════════════════
-       VIEW 2: ITEM ADD / ORDER COMPOSER SCREEN
+       VIEW 2: ITEM ADD SCREEN + VEG / NON-VEG BUFFET PICKER
     ════════════════════════════════════════════════════════ */
-    .pos-layout {
-      flex: 1; min-height: 0;
-      display: grid; grid-template-columns: minmax(0, 1fr) 430px; overflow: hidden;
-    }
+    .pos-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; overflow: hidden; }
     .mobile-mode .pos-layout { grid-template-columns: 1fr; position: relative; }
-
     .pos-left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); overflow: hidden; }
     .mobile-mode .pos-left { border-right: none; }
 
-    .pos-subbar {
-      padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    }
-    .search-box { flex: 1; min-width: 160px; position: relative; display: flex; align-items: center; }
-    .search-box input {
-      width: 100%; height: 36px; padding: 0 12px 0 34px; border-radius: 10px;
-      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink); font-size: 13px;
-    }
+    .pos-subbar { padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-box { flex: 1; min-width: 150px; position: relative; display: flex; align-items: center; }
+    .search-box input { width: 100%; height: 36px; padding: 0 12px 0 34px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink); font-size: 13px; }
     .search-box input:focus { outline: none; border-color: var(--brand); background: var(--surface); }
     .search-ico { position: absolute; left: 11px; font-size: 13px; opacity: 0.6; pointer-events: none; }
 
-    .cat-strip {
-      padding: 9px 16px; background: var(--bg); border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
+    .diet-filter-seg { display: inline-flex; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; padding: 2px; gap: 2px; }
+    .df-btn {
+      border: none; background: transparent; color: var(--ink-muted); padding: 5px 9px; border-radius: 8px;
+      font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
     }
+    .df-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); }
+    .df-btn.veg.active { background: var(--veg-bg); color: var(--veg); }
+    .df-btn.nv.active { background: var(--nonveg-bg); color: var(--nonveg); }
+
+    .cat-strip { padding: 9px 16px; background: var(--bg); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
     .cat-strip::-webkit-scrollbar { display: none; }
     .cat-chip {
-      border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
-      border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 700;
-      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
-      transition: all 0.14s var(--ease);
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px;
+      padding: 6px 13px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
     }
     .cat-chip.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
     .cat-chip.buffet-chip { border-color: rgba(230, 81, 0, 0.45); background: var(--brand-soft); color: var(--brand-ink); }
     .cat-chip.buffet-chip.active { background: linear-gradient(135deg, #FF8F00, #E65100); border-color: var(--brand); color: #FFF; }
 
-    .menu-scroll {
-      flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 90px;
-      display: flex; flex-direction: column; gap: 14px;
-    }
+    .menu-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 90px; display: flex; flex-direction: column; gap: 14px; }
 
     /* Prominent Buffet Hero Card */
     .buffet-hero-card {
       background: linear-gradient(135deg, rgba(255, 143, 0, 0.13), rgba(230, 81, 0, 0.08));
-      border: 1.5px solid rgba(230, 81, 0, 0.38);
-      border-radius: 16px; padding: 13px 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-      cursor: pointer; transition: transform 0.14s var(--ease), box-shadow 0.14s ease;
+      border: 1.5px solid rgba(230, 81, 0, 0.38); border-radius: 16px; padding: 13px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; cursor: pointer;
+      transition: transform 0.14s var(--ease), box-shadow 0.14s ease;
     }
     .buffet-hero-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); border-color: var(--brand); }
     .bh-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
-    .bh-icon {
-      width: 44px; height: 44px; border-radius: 12px;
-      background: linear-gradient(135deg, #FF8F00, #E65100);
-      color: #FFF; display: grid; place-items: center; font-size: 21px; flex-shrink: 0;
-    }
+    .bh-icon { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #FF8F00, #E65100); color: #FFF; display: grid; place-items: center; font-size: 21px; flex-shrink: 0; }
     .bh-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .bh-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
     .bh-right { display: flex; align-items: center; gap: 10px; }
     .bh-price { text-align: right; }
-    .bh-price strong { display: block; font-size: 16.5px; font-weight: 800; color: var(--brand); }
+    .bh-price strong { display: block; font-size: 15px; font-weight: 800; color: var(--brand); }
     .bh-price span { font-size: 11px; color: var(--ink-muted); font-weight: 600; }
 
-    /* Buffet Tiered Guest Picker Panel */
+    /* Buffet Veg / Non-Veg Picker Panel */
     .buffet-picker-panel {
-      background: var(--surface); border: 2px solid var(--brand); border-radius: 18px;
-      padding: 16px; box-shadow: var(--shadow-md);
-      display: flex; flex-direction: column; gap: 14px; animation: popIn 0.18s var(--ease);
+      background: var(--surface); border: 2px solid var(--brand); border-radius: 18px; padding: 16px;
+      box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 14px; animation: popIn 0.18s var(--ease);
     }
     @keyframes popIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
     .bp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
     .bp-head h3 { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
 
-    .bp-sessions { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 8px; }
+    .bp-sessions { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 8px; }
     .bp-sess-btn {
-      text-align: left; padding: 10px 12px; border-radius: 12px;
-      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink);
-      cursor: pointer; transition: all 0.14s var(--ease); display: flex; flex-direction: column; gap: 4px;
+      text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--surface-soft); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 4px;
     }
     .bp-sess-btn:hover { border-color: var(--brand); }
     .bp-sess-btn.selected { background: var(--brand-soft); border-color: var(--brand); box-shadow: 0 0 0 2px rgba(230, 81, 0, 0.14); }
     .bp-sess-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; }
     .bp-sess-time { font-size: 11px; color: var(--ink-muted); }
-    .bp-sess-rates { font-size: 12.5px; font-weight: 800; color: var(--brand); margin-top: 2px; }
+    .bp-sess-rates { font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 
-    /* Tiered Guest Rows (Adult / Child / Infant Free / Comp) */
-    .guest-tier-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    /* Veg & Non-Veg Tier Containers */
+    .diet-sections { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .diet-sections.single { grid-template-columns: 1fr; }
+    .mobile-mode .diet-sections { grid-template-columns: 1fr; }
+
+    .diet-tier-panel {
+      border-radius: 14px; padding: 12px; border: 1.5px solid var(--border);
+      background: var(--surface-soft); display: flex; flex-direction: column; gap: 9px;
     }
-    .mobile-mode .guest-tier-grid { grid-template-columns: 1fr; }
+    .diet-tier-panel.veg { border-color: rgba(27, 135, 63, 0.42); background: linear-gradient(135deg, var(--surface-soft), rgba(22, 163, 74, 0.07)); }
+    .diet-tier-panel.nonveg { border-color: rgba(198, 40, 40, 0.42); background: linear-gradient(135deg, var(--surface-soft), rgba(220, 38, 38, 0.07)); }
+    .dtp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dtp-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; }
 
+    .tier-line-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .tlb-meta { display: flex; flex-direction: column; gap: 2px; }
+    .tlb-name { font-size: 12px; font-weight: 800; }
+    .tlb-rate { font-size: 11.5px; font-weight: 700; color: var(--brand); }
+    .tlb-rate.v { color: var(--veg); }
+    .tlb-rate.nv { color: var(--nonveg); }
+
+    .extras-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .mobile-mode .extras-row { grid-template-columns: 1fr; }
     .guest-tier-card {
-      background: var(--surface-soft); border: 1.5px solid var(--border);
-      border-radius: 13px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
-    }
-    .guest-tier-card.promo-hit {
-      border-color: var(--success);
-      background: linear-gradient(135deg, var(--surface-soft), rgba(22, 163, 74, 0.08));
+      background: var(--surface-soft); border: 1.5px solid var(--border); border-radius: 13px; padding: 11px 12px;
+      display: flex; flex-direction: column; gap: 8px;
     }
     .gtc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .gtc-title { font-size: 13px; font-weight: 800; }
     .gtc-sub { font-size: 11px; color: var(--ink-muted); margin-top: 1px; }
-    .gtc-rate { font-size: 13px; font-weight: 800; color: var(--brand); }
 
-    .stepper {
-      display: inline-flex; align-items: center; background: var(--surface);
-      border: 1.5px solid var(--border-strong); border-radius: 10px; padding: 2px; gap: 3px;
-    }
-    .stepper button {
-      width: 30px; height: 30px; border: none; border-radius: 7px;
-      background: var(--surface-soft); color: var(--ink); font-size: 16px; font-weight: 800; cursor: pointer;
-    }
+    .stepper { display: inline-flex; align-items: center; background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: 10px; padding: 2px; gap: 3px; }
+    .stepper button { width: 28px; height: 28px; border: none; border-radius: 7px; background: var(--surface-soft); color: var(--ink); font-size: 15px; font-weight: 800; cursor: pointer; }
     .stepper button:hover { background: var(--brand); color: #FFF; }
-    .stepper span { min-width: 28px; text-align: center; font-size: 14px; font-weight: 800; }
+    .stepper span { min-width: 24px; text-align: center; font-size: 13.5px; font-weight: 800; }
 
-    .quick-pax { display: flex; gap: 4px; flex-wrap: wrap; }
-    .pax-pill {
-      border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
-      border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
-    }
-    .pax-pill.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-
-    .promo-nudge {
-      padding: 9px 12px; border-radius: 11px; font-size: 12px; font-weight: 700;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    }
+    .promo-nudge { padding: 9px 12px; border-radius: 11px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .promo-nudge.unlocked { background: var(--success-bg); color: var(--success); border: 1px solid rgba(22, 163, 74, 0.3); }
     .promo-nudge.near { background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(217, 119, 6, 0.3); }
 
     .calc-summary-strip {
-      background: var(--surface-tint); border: 1.5px solid rgba(230, 81, 0, 0.3);
-      border-radius: 13px; padding: 12px 14px;
+      background: var(--surface-tint); border: 1.5px solid rgba(230, 81, 0, 0.3); border-radius: 13px; padding: 12px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
-    .cs-lines { font-size: 11.5px; color: var(--ink-muted); line-height: 1.55; }
+    .cs-lines { font-size: 11.5px; color: var(--ink-muted); line-height: 1.6; }
     .cs-lines strong { color: var(--ink); }
     .cs-total-col { text-align: right; }
     .cs-total { font-size: 21px; font-weight: 800; color: var(--brand); }
@@ -578,19 +480,13 @@
     .section-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); display: flex; align-items: center; justify-content: space-between; }
     .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
     .mobile-mode .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
     .item-tile {
-      background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px;
-      padding: 11px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 5px;
-      transition: transform 0.12s var(--ease), border-color 0.12s ease;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 11px; text-align: left;
+      cursor: pointer; display: flex; flex-direction: column; gap: 5px; transition: transform 0.12s var(--ease), border-color 0.12s ease;
     }
     .item-tile:hover { transform: translateY(-2px); border-color: var(--brand); box-shadow: var(--shadow-sm); }
     .item-tile.in-cart { border-color: var(--brand); background: var(--surface-tint); }
     .it-top { display: flex; align-items: center; justify-content: space-between; }
-    .diet-mark { width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--veg); display: grid; place-items: center; }
-    .diet-mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--veg); }
-    .diet-mark.nonveg { border-color: var(--nonveg); }
-    .diet-mark.nonveg::after { background: var(--nonveg); }
     .it-qty-badge { min-width: 21px; height: 21px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #FFF; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
     .it-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
     .it-cat { font-size: 11px; color: var(--ink-muted); }
@@ -615,37 +511,26 @@
     .cart-row.is-buffet { background: var(--surface-tint); border: 1.5px solid rgba(230, 81, 0, 0.4); }
     .cr-main { display: flex; align-items: center; gap: 8px; }
     .cr-info { flex: 1; min-width: 0; }
-    .cr-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .cr-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+    .cr-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .cr-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
 
-    .buffet-tier-mini {
-      display: flex; flex-direction: column; gap: 5px;
-      padding-top: 6px; border-top: 1px dashed rgba(230, 81, 0, 0.25);
-    }
-    .btm-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
-    }
-    .btm-label { font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 5px; }
+    .buffet-tier-mini { display: flex; flex-direction: column; gap: 5px; padding-top: 6px; border-top: 1px dashed rgba(230, 81, 0, 0.25); }
+    .btm-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; }
+    .btm-label { font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 5px; min-width: 0; }
     .btm-amt { font-weight: 800; min-width: 66px; text-align: right; }
 
-    .qty-box {
-      display: inline-flex; align-items: center; background: var(--surface);
-      border: 1px solid var(--border-strong); border-radius: 8px; padding: 1px; gap: 2px; flex-shrink: 0;
-    }
+    .qty-box { display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 1px; gap: 2px; flex-shrink: 0; }
     .qty-box button { width: 22px; height: 22px; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 800; border-radius: 6px; cursor: pointer; }
     .qty-box button:hover { background: var(--brand-soft); color: var(--brand); }
-    .qty-box span { min-width: 20px; text-align: center; font-size: 11.5px; font-weight: 800; }
+    .qty-box span { min-width: 19px; text-align: center; font-size: 11.5px; font-weight: 800; }
 
     .cr-amt { font-size: 13.5px; font-weight: 800; min-width: 64px; text-align: right; }
     .cr-del { width: 22px; height: 22px; border: none; background: transparent; color: var(--ink-subtle); border-radius: 6px; cursor: pointer; font-size: 12px; display: grid; place-items: center; }
     .cr-del:hover { background: var(--danger-bg); color: var(--danger); }
 
-    /* Cart Footer Calculation */
     .cart-foot {
-      background: var(--surface); border-top: 1px solid var(--border);
-      border-radius: 18px 18px 0 0; padding: 11px 15px 15px;
-      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.05);
-      display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+      background: var(--surface); border-top: 1px solid var(--border); border-radius: 18px 18px 0 0;
+      padding: 11px 15px 15px; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.05); display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
     }
     .tax-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 11.5px; }
     .mini-chip { border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--ink); border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -658,54 +543,35 @@
     .t-line.grand { margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--border-strong); color: var(--ink); font-size: 15px; font-weight: 800; }
     .t-line.grand .val { color: var(--brand); font-size: 20px; }
 
-    .per-head-note {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 6px 10px; border-radius: 9px;
-      background: var(--success-bg); color: var(--success); font-size: 11.5px; font-weight: 700;
-    }
-
+    .per-head-note { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 9px; background: var(--success-bg); color: var(--success); font-size: 11.5px; font-weight: 700; }
     .cta-row { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 7px; }
-    .pay-btn {
-      height: 40px; border: none; border-radius: 11px; color: #FFF;
-      font-size: 12px; font-weight: 800; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-      transition: filter 0.12s ease, transform 0.12s ease;
-    }
+    .pay-btn { height: 40px; border: none; border-radius: 11px; color: #FFF; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
     .pay-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
     .pay-btn.kot { background: var(--ink); color: var(--surface); }
     .pay-btn.bill { background: var(--info); }
     .pay-btn.cash { background: #16A34A; }
 
-    .mobile-cart-bar {
-      display: none; position: absolute; left: 12px; right: 12px; bottom: 12px;
-      background: var(--surface); border: 1.5px solid var(--brand); border-radius: 15px;
-      padding: 10px 14px; box-shadow: var(--shadow-lg); align-items: center; justify-content: space-between; gap: 10px; z-index: 20;
-    }
+    .mobile-cart-bar { display: none; position: absolute; left: 12px; right: 12px; bottom: 12px; background: var(--surface); border: 1.5px solid var(--brand); border-radius: 15px; padding: 10px 14px; box-shadow: var(--shadow-lg); align-items: center; justify-content: space-between; gap: 10px; z-index: 20; }
     .mobile-mode .mobile-cart-bar { display: flex; }
 
-    /* Modal Thermal Bill Preview */
     .modal-backdrop { position: absolute; inset: 0; background: rgba(15, 15, 20, 0.55); display: grid; place-items: center; padding: 18px; z-index: 60; }
-    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; max-width: 400px; width: 100%; padding: 18px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 14px; max-height: 92%; overflow: auto; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; max-width: 410px; width: 100%; padding: 18px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 14px; max-height: 92%; overflow: auto; }
     .paper { background: #FFF; color: #111; border: 1px solid #E5E7EB; border-radius: 10px; padding: 16px 14px; font: 500 11.5px/1.45 'JetBrains Mono', monospace; box-shadow: var(--shadow-sm); }
     .paper .c { text-align: center; }
     .paper .b { font-weight: 800; }
     .paper .hr { border-top: 1px dashed #9CA3AF; margin: 8px 0; }
     .paper .row { display: flex; justify-content: space-between; gap: 8px; }
 
-    .toast {
-      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-      background: #1C1917; color: #FFF; padding: 9px 15px; border-radius: 999px;
-      font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); z-index: 70; animation: popIn 0.18s var(--ease);
-    }
+    .toast { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1C1917; color: #FFF; padding: 9px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); z-index: 70; animation: popIn 0.18s var(--ease); }
   </style>
 </head>
 <body>
-  <!-- ── Top Preview Controls ── -->
+  <!-- ── Top Preview Review Controls ── -->
   <div class="preview-bar">
     <div class="pv-left">
       <span class="pv-dot"></span>
       <span>RasaBhojan UI Preview</span>
-      <span class="pv-tag">Buffet Master · Adult / Child / Group Offer</span>
+      <span class="pv-tag">Veg / Non-Veg Buffet · Adult / Child / 5+1 Free</span>
     </div>
     <div class="pv-controls">
       <div class="pv-group">
@@ -738,7 +604,6 @@
   <!-- ── App Stage ── -->
   <div id="stage" class="stage">
     <div class="app-frame">
-      <!-- App Header -->
       <header class="app-header">
         <div class="brand-cluster">
           <div class="brand-logo heading-font">R</div>
@@ -769,17 +634,16 @@
       </header>
 
       <!-- ════════════════════════════════════════════════════════
-           VIEW 1: COMPANY SETTINGS + BUFFET MASTER
+           VIEW 1: COMPANY SETTINGS + VEG / NON-VEG BUFFET MASTER
       ════════════════════════════════════════════════════════ -->
       <section id="viewMaster" class="view-pane">
         <div class="master-layout">
-          <!-- Left Column: Company Master Operational Switch -->
           <div class="stack">
             <div class="card">
               <div class="card-head">
                 <div>
                   <h2 class="card-title heading-font">Company Master</h2>
-                  <p class="card-sub">Operational settings for RasaBhojan Cafe &amp; Kitchen</p>
+                  <p class="card-sub">Operational switches for RasaBhojan</p>
                 </div>
                 <span class="badge brand">Company Flag</span>
               </div>
@@ -792,42 +656,32 @@
                 <button class="sw" type="button" aria-checked="true" disabled></button>
               </div>
 
-              <div class="switch-tile">
-                <div>
-                  <div class="st-title">Item variants</div>
-                  <div class="st-sub">Sizes or portions per item</div>
-                </div>
-                <button class="sw" type="button" aria-checked="true" disabled></button>
-              </div>
-
               <div class="switch-tile highlighted">
                 <div>
                   <div class="st-title">
                     <span>Enable Buffet Master</span>
                     <span id="companyBuffetBadge" class="badge ok">ON</span>
                   </div>
-                  <div class="st-sub">Adult, Child, Kids Free &amp; 5+1 Group Offer in Item Add screen</div>
+                  <div class="st-sub">Veg &amp; Non-Veg Buffet tiers in Item Add</div>
                 </div>
                 <button id="companyBuffetSwitch" class="sw" type="button" role="switch" aria-checked="true"></button>
               </div>
 
               <div class="info-callout">
-                <strong>Industry Buffet Rules Included:</strong><br />
-                • <strong>Adult &amp; Child Rates:</strong> Separate per-person pricing per session + weekday/weekend rate support.<br />
-                • <strong>Kids Under 5 Free:</strong> Tracked in total cover count (`₹0.00`).<br />
-                • <strong>Group Offer (e.g. 5+1 Free):</strong> 6 adults automatically bills 5 adults + 1 free adult.<br />
-                • <strong>Comp Guests:</strong> Manager-reason complimentary guest tracking.<br />
-                • <strong>Disable Lock:</strong> When OFF, session Add/Edit/Disable controls are locked and POS hides Buffet.
+                <strong>Veg &amp; Non-Veg Buffet Features:</strong><br />
+                • <strong>Dietary Category per Session:</strong> Pure Veg, Non-Veg, or Mixed <strong>Veg + Non-Veg</strong> with distinct Adult &amp; Child rates.<br />
+                • <strong>Mixed Table Billing:</strong> One table can combine Veg guests + Non-Veg guests + Child covers + Kids &lt;5 Free.<br />
+                • <strong>Smart 5+1 Group Offer:</strong> Counts combined Veg + Non-Veg adults; automatically gives 1 lowest-rate cover free!<br />
+                • <strong>Disable Lock:</strong> When OFF, Add/Edit/Disable locks and POS hides Buffet.
               </div>
             </div>
           </div>
 
-          <!-- Right Column: Buffet Master -->
           <div id="buffetMasterCard" class="card buffet-master-card">
             <div class="card-head">
               <div>
-                <h2 class="card-title heading-font">Buffet Master — Sessions, Child Pricing &amp; Group Free Offers</h2>
-                <p class="card-sub">Configure session timings, Adult/Child per-person rates, weekend pricing, and automatic N+1 free guest rules.</p>
+                <h2 class="card-title heading-font">Buffet Master — Veg &amp; Non-Veg Sessions</h2>
+                <p class="card-sub">Set dietary mode (Veg, Non-Veg, or Both), weekday/weekend Adult &amp; Child rates, and group free offers.</p>
               </div>
               <button id="btnAddSession" class="btn primary" type="button">+ Add Session</button>
             </div>
@@ -837,19 +691,18 @@
               <button id="btnQuickEnable" class="btn sm primary" type="button">Enable Now</button>
             </div>
 
-            <!-- Global Buffet Policy Strip -->
             <div class="policy-box">
               <div class="pol-item">
-                <span class="pol-label">Child Age Tier</span>
-                <span class="pol-val">Ages 5–12 yrs · Separate Child Rate</span>
+                <span class="pol-label">Dietary Tiers</span>
+                <span class="pol-val"><span class="diet-mark"></span> Veg &amp; <span class="diet-mark nonveg"></span> Non-Veg Rates</span>
               </div>
               <div class="pol-item">
-                <span class="pol-label">Infant / Toddler Policy</span>
-                <span class="pol-val">Under 5 yrs · <span class="badge ok">₹0 FREE COVER</span></span>
+                <span class="pol-label">Child &amp; Toddler Policy</span>
+                <span class="pol-val">5–12y Child Rate · &lt;5y <span class="badge ok">FREE</span></span>
               </div>
               <div class="pol-item">
-                <span class="pol-label">Complimentary Control</span>
-                <span class="pol-val">Reason Required + <span class="badge purple">Manager PIN</span></span>
+                <span class="pol-label">5+1 Offer Rule</span>
+                <span class="pol-val">6+ Adults → Lowest Cover Free</span>
               </div>
             </div>
 
@@ -860,7 +713,7 @@
               <div class="card-head" style="margin-bottom: 10px;">
                 <div>
                   <h3 id="editorTitle" class="card-title" style="font-size: 14px;">Edit Buffet Session</h3>
-                  <p class="card-sub" style="margin-top: 2px;">Set Adult &amp; Child rates, weekend rate, and N+1 group free offer</p>
+                  <p class="card-sub" style="margin-top: 2px;">Configure Veg / Non-Veg Adult &amp; Child rates, weekend rates &amp; offers</p>
                 </div>
                 <button id="btnCloseEditor" class="btn sm" type="button">✕ Close</button>
               </div>
@@ -871,6 +724,19 @@
                   <input id="edName" class="input" type="text" placeholder="e.g. Afternoon Lunch Buffet" />
                 </div>
                 <div class="field">
+                  <label>Dietary Category</label>
+                  <select id="edDietMode" class="input">
+                    <option value="both">Veg + Non-Veg (Both)</option>
+                    <option value="veg">Pure Veg Only</option>
+                    <option value="nonveg">Non-Veg Only</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>GST %</label>
+                  <input id="edGst" class="input mono" type="number" min="0" max="28" step="0.5" />
+                </div>
+
+                <div class="field">
                   <label>Start Time</label>
                   <input id="edStart" class="input mono" type="time" />
                 </div>
@@ -878,45 +744,58 @@
                   <label>End Time</label>
                   <input id="edEnd" class="input mono" type="time" />
                 </div>
-
                 <div class="field">
-                  <label>Adult Rate (₹)</label>
-                  <input id="edAdultRate" class="input mono" type="number" min="1" step="1" />
-                </div>
-                <div class="field">
-                  <label>Weekend Adult (₹)</label>
-                  <input id="edWeekendAdultRate" class="input mono" type="number" min="0" step="1" />
-                </div>
-                <div class="field">
-                  <label>Child Rate 5–12y (₹)</label>
-                  <input id="edChildRate" class="input mono" type="number" min="0" step="1" />
-                </div>
-                <div class="field">
-                  <label>Weekend Child (₹)</label>
-                  <input id="edWeekendChildRate" class="input mono" type="number" min="0" step="1" />
-                </div>
-
-                <div class="field">
-                  <label>Group Free Offer (Buy N Paid)</label>
+                  <label>Group Free Offer</label>
                   <select id="edGroupPaid" class="input">
                     <option value="0">No Group Offer</option>
-                    <option value="5">5 + 1 Free (6 Guests = Pay 5)</option>
-                    <option value="9">9 + 1 Free (10 Guests = Pay 9)</option>
-                    <option value="10">10 + 1 Free (11 Guests = Pay 10)</option>
+                    <option value="5">5 + 1 Free (6 = Pay 5)</option>
+                    <option value="9">9 + 1 Free (10 = Pay 9)</option>
+                    <option value="10">10 + 1 Free (11 = Pay 10)</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label>Free Guests Per Group</label>
+                  <label>Free Guests / Group</label>
                   <input id="edGroupFree" class="input mono" type="number" min="0" max="5" step="1" />
                 </div>
-                <div class="field">
-                  <label>GST %</label>
-                  <input id="edGst" class="input mono" type="number" min="0" max="28" step="0.5" />
+
+                <!-- Veg Rate Inputs -->
+                <div id="edVegRatesGroup" style="grid-column: span 4; display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px; padding:10px; border-radius:12px; background:var(--surface); border:1px solid rgba(27,135,63,0.3);">
+                  <div class="field">
+                    <label><span class="diet-mark"></span> Veg Adult (₹)</label>
+                    <input id="edVegAdult" class="input mono" type="number" min="0" step="1" />
+                  </div>
+                  <div class="field">
+                    <label>Weekend Veg Adult (₹)</label>
+                    <input id="edWkndVegAdult" class="input mono" type="number" min="0" step="1" />
+                  </div>
+                  <div class="field">
+                    <label>Veg Child 5–12y (₹)</label>
+                    <input id="edVegChild" class="input mono" type="number" min="0" step="1" />
+                  </div>
+                  <div class="field">
+                    <label>Weekend Veg Child (₹)</label>
+                    <input id="edWkndVegChild" class="input mono" type="number" min="0" step="1" />
+                  </div>
                 </div>
-                <div class="field" style="justify-content:center;">
-                  <label style="display:flex; align-items:center; gap:6px; text-transform:none; font-size:12px; color:var(--ink); cursor:pointer;">
-                    <input id="edKidsUnder5Free" type="checkbox" checked /> Kids &lt;5 yrs Free
-                  </label>
+
+                <!-- Non-Veg Rate Inputs -->
+                <div id="edNonVegRatesGroup" style="grid-column: span 4; display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px; padding:10px; border-radius:12px; background:var(--surface); border:1px solid rgba(198,40,40,0.3);">
+                  <div class="field">
+                    <label><span class="diet-mark nonveg"></span> Non-Veg Adult (₹)</label>
+                    <input id="edNvAdult" class="input mono" type="number" min="0" step="1" />
+                  </div>
+                  <div class="field">
+                    <label>Wknd Non-Veg Adult (₹)</label>
+                    <input id="edWkndNvAdult" class="input mono" type="number" min="0" step="1" />
+                  </div>
+                  <div class="field">
+                    <label>Non-Veg Child 5–12y (₹)</label>
+                    <input id="edNvChild" class="input mono" type="number" min="0" step="1" />
+                  </div>
+                  <div class="field">
+                    <label>Wknd Non-Veg Child (₹)</label>
+                    <input id="edWkndNvChild" class="input mono" type="number" min="0" step="1" />
+                  </div>
                 </div>
               </div>
 
@@ -925,7 +804,10 @@
                   <span style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-right:4px;">ACTIVE DAYS:</span>
                   <div id="edDays" style="display:flex; gap:4px;"></div>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px;">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer;">
+                    <input id="edKidsUnder5Free" type="checkbox" checked /> Kids &lt;5 yrs Free
+                  </label>
                   <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer;">
                     <input id="edActive" type="checkbox" checked /> Active Session
                   </label>
@@ -938,19 +820,23 @@
       </section>
 
       <!-- ════════════════════════════════════════════════════════
-           VIEW 2: ITEM ADD SCREEN + BUFFET OPTION + TIERED CALC
+           VIEW 2: ITEM ADD SCREEN + VEG / NON-VEG BUFFET FLOW
       ════════════════════════════════════════════════════════ -->
       <section id="viewOrder" class="view-pane active">
         <div class="pos-layout">
-          <!-- Left: Item Add Area -->
           <div class="pos-left">
             <div class="pos-subbar">
               <div class="search-box">
                 <span class="search-ico">🔍</span>
-                <input id="itemSearch" type="text" placeholder="Search add-on drinks, starters..." />
+                <input id="itemSearch" type="text" placeholder="Search drinks, starters, add-ons..." />
               </div>
-              <span class="badge brand" id="tableContextBadge">Table T-04 · Dine-In</span>
-              <button id="btnGoMaster" class="btn sm" type="button">⚙️ Edit Buffet Master</button>
+              <div class="diet-filter-seg" aria-label="Dietary Filter">
+                <button class="df-btn active" data-diet-filter="all" type="button">All</button>
+                <button class="df-btn veg" data-diet-filter="veg" type="button"><span class="diet-mark"></span> Veg</button>
+                <button class="df-btn nv" data-diet-filter="nonveg" type="button"><span class="diet-mark nonveg"></span> Non-Veg</button>
+              </div>
+              <span class="badge brand" id="tableContextBadge">Dine-In · T-04</span>
+              <button id="btnGoMaster" class="btn sm" type="button">⚙️ Buffet Master</button>
             </div>
 
             <div id="catStrip" class="cat-strip"></div>
@@ -964,30 +850,31 @@
                     <div class="bh-title">
                       <span id="heroTitleText">Buffet — Afternoon Lunch</span>
                       <span id="heroLiveBadge" class="badge ok">LIVE NOW</span>
+                      <span id="heroDietBadge" class="badge veg">VEG + NON-VEG</span>
                       <span id="heroOfferBadge" class="badge ok">5+1 FREE</span>
                     </div>
-                    <div id="heroSessionSub" class="bh-sub">Adult ₹499 · Child ₹299 · Kids &lt;5 Free · Tap to add guests</div>
+                    <div id="heroSessionSub" class="bh-sub">Veg Adult ₹399 · Non-Veg Adult ₹549 · Child &lt;5y Free</div>
                   </div>
                 </div>
                 <div class="bh-right">
                   <div class="bh-price">
-                    <strong id="heroRateText" class="mono">₹499 / ₹299</strong>
-                    <span>Adult / Child</span>
+                    <strong id="heroRateText" class="mono">₹399 / ₹549</strong>
+                    <span id="heroRateCaption">Veg / Non-Veg</span>
                   </div>
-                  <button class="btn primary" type="button">+ Add Buffet Guests</button>
+                  <button class="btn primary" type="button">+ Add Buffet Covers</button>
                 </div>
               </div>
 
-              <!-- Interactive Tiered Buffet Guest Picker -->
+              <!-- Interactive Veg / Non-Veg Buffet Cover Picker -->
               <div id="buffetPicker" class="buffet-picker-panel" hidden>
                 <div class="bp-head">
-                  <h3>🍽️ Buffet Session &amp; Tiered Guest Entry</h3>
+                  <h3>🍽️ Buffet Session — Veg &amp; Non-Veg Guest Entry</h3>
                   <button id="btnClosePicker" class="btn sm" type="button">Done</button>
                 </div>
 
                 <div>
                   <div class="section-label" style="margin-bottom: 7px;">
-                    <span>1. Choose Session (Adult / Child / Group Offer)</span>
+                    <span>1. Choose Session &amp; Dietary Category</span>
                     <span id="pickerClockHint" class="mono">01:15 PM · Weekday</span>
                   </div>
                   <div id="pickerSessions" class="bp-sessions"></div>
@@ -995,117 +882,131 @@
 
                 <div>
                   <div class="section-label" style="margin-bottom: 7px;">
-                    <span>2. Enter Guest Covers by Category</span>
-                    <span id="pickerCoverTotalHint" class="mono">Total Covers: 6 Guests</span>
+                    <span>2. Enter Veg &amp; Non-Veg Covers (Mixed Table Supported)</span>
+                    <span id="pickerCoverTotalHint" class="mono">Total Covers: 8 Guests</span>
                   </div>
 
-                  <div class="guest-tier-grid">
-                    <!-- Adult Tier -->
-                    <div id="adultTierCard" class="guest-tier-card">
-                      <div class="gtc-top">
-                        <div>
-                          <div class="gtc-title">Adults (13+ yrs)</div>
-                          <div class="gtc-sub" id="adultOfferHint">Standard flat rate</div>
-                        </div>
-                        <span id="adultRateChip" class="gtc-rate mono">₹499</span>
+                  <div id="dietSectionsGrid" class="diet-sections">
+                    <!-- VEG TIER PANEL -->
+                    <div id="pickerVegPanel" class="diet-tier-panel veg">
+                      <div class="dtp-head">
+                        <div class="dtp-title"><span class="diet-mark"></span> <span>VEG BUFFET</span></div>
+                        <span id="pickerVegTotalsPill" class="badge veg mono">0 Covers</span>
                       </div>
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                        <div class="stepper">
-                          <button id="btnAdultMinus" type="button">−</button>
-                          <span id="adultVal" class="mono">6</span>
-                          <button id="btnAdultPlus" type="button">+</button>
+
+                      <div class="tier-line-box">
+                        <div class="tlb-meta">
+                          <span class="tlb-name">Veg Adult (13+ yrs)</span>
+                          <span id="pickerVegAdultRate" class="tlb-rate v mono">₹399 / guest</span>
                         </div>
-                        <div class="quick-pax">
-                          <button class="pax-pill" data-adult="2" type="button">2</button>
-                          <button class="pax-pill" data-adult="4" type="button">4</button>
-                          <button class="pax-pill" data-adult="5" type="button">5</button>
-                          <button class="pax-pill" data-adult="6" type="button">6</button>
-                          <button class="pax-pill" data-adult="12" type="button">12</button>
+                        <div class="stepper">
+                          <button id="btnVegAdultMinus" type="button">−</button>
+                          <span id="vegAdultVal" class="mono">2</span>
+                          <button id="btnVegAdultPlus" type="button">+</button>
+                        </div>
+                      </div>
+
+                      <div class="tier-line-box">
+                        <div class="tlb-meta">
+                          <span class="tlb-name">Veg Child (5–12 yrs)</span>
+                          <span id="pickerVegChildRate" class="tlb-rate v mono">₹249 / child</span>
+                        </div>
+                        <div class="stepper">
+                          <button id="btnVegChildMinus" type="button">−</button>
+                          <span id="vegChildVal" class="mono">1</span>
+                          <button id="btnVegChildPlus" type="button">+</button>
                         </div>
                       </div>
                     </div>
 
-                    <!-- Child Tier -->
-                    <div class="guest-tier-card">
-                      <div class="gtc-top">
-                        <div>
-                          <div class="gtc-title">Children (5–12 yrs)</div>
-                          <div class="gtc-sub">Separate child buffet rate</div>
-                        </div>
-                        <span id="childRateChip" class="gtc-rate mono" style="color:var(--info);">₹299</span>
+                    <!-- NON-VEG TIER PANEL -->
+                    <div id="pickerNvPanel" class="diet-tier-panel nonveg">
+                      <div class="dtp-head">
+                        <div class="dtp-title"><span class="diet-mark nonveg"></span> <span>NON-VEG BUFFET</span></div>
+                        <span id="pickerNvTotalsPill" class="badge nonveg mono">0 Covers</span>
                       </div>
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                        <div class="stepper">
-                          <button id="btnChildMinus" type="button">−</button>
-                          <span id="childVal" class="mono">1</span>
-                          <button id="btnChildPlus" type="button">+</button>
-                        </div>
-                        <div class="quick-pax">
-                          <button class="pax-pill" data-child="0" type="button">0</button>
-                          <button class="pax-pill" data-child="1" type="button">1</button>
-                          <button class="pax-pill" data-child="2" type="button">2</button>
-                          <button class="pax-pill" data-child="3" type="button">3</button>
-                        </div>
-                      </div>
-                    </div>
 
-                    <!-- Kids Under 5 Free -->
-                    <div id="infantTierCard" class="guest-tier-card">
-                      <div class="gtc-top">
-                        <div>
-                          <div class="gtc-title">Kids Under 5 (Free)</div>
-                          <div class="gtc-sub">Tracked in covers · ₹0 charge</div>
+                      <div class="tier-line-box">
+                        <div class="tlb-meta">
+                          <span class="tlb-name">Non-Veg Adult (13+ yrs)</span>
+                          <span id="pickerNvAdultRate" class="tlb-rate nv mono">₹549 / guest</span>
                         </div>
-                        <span class="badge ok">₹0 FREE</span>
-                      </div>
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                         <div class="stepper">
-                          <button id="btnInfantMinus" type="button">−</button>
-                          <span id="infantVal" class="mono">1</span>
-                          <button id="btnInfantPlus" type="button">+</button>
+                          <button id="btnNvAdultMinus" type="button">−</button>
+                          <span id="nvAdultVal" class="mono">4</span>
+                          <button id="btnNvAdultPlus" type="button">+</button>
                         </div>
-                        <span style="font-size:11px; color:var(--ink-muted);">Kitchen &amp; seat count</span>
                       </div>
-                    </div>
 
-                    <!-- Complimentary / Manager Free -->
-                    <div class="guest-tier-card">
-                      <div class="gtc-top">
-                        <div>
-                          <div class="gtc-title">Complimentary (Comp)</div>
-                          <div class="gtc-sub">Manager PIN · Free adult cover</div>
+                      <div class="tier-line-box">
+                        <div class="tlb-meta">
+                          <span class="tlb-name">Non-Veg Child (5–12 yrs)</span>
+                          <span id="pickerNvChildRate" class="tlb-rate nv mono">₹349 / child</span>
                         </div>
-                        <span class="badge purple">COMP</span>
-                      </div>
-                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                         <div class="stepper">
-                          <button id="btnCompMinus" type="button">−</button>
-                          <span id="compVal" class="mono">0</span>
-                          <button id="btnCompPlus" type="button">+</button>
+                          <button id="btnNvChildMinus" type="button">−</button>
+                          <span id="nvChildVal" class="mono">0</span>
+                          <button id="btnNvChildPlus" type="button">+</button>
                         </div>
-                        <select id="compReasonSel" class="input" style="height:30px; font-size:11.5px; flex:1;">
-                          <option value="Birthday Special">Birthday Special</option>
-                          <option value="Manager Comp">Manager Comp</option>
-                          <option value="VIP / Influencer">VIP / Influencer</option>
-                          <option value="Service Recovery">Service Recovery</option>
-                        </select>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Live 5+1 / Group Offer Nudge Banner -->
+                <!-- Infants Free & Comp Row -->
+                <div class="extras-row">
+                  <div id="infantTierCard" class="guest-tier-card">
+                    <div class="gtc-top">
+                      <div>
+                        <div class="gtc-title">Kids Under 5 (Free)</div>
+                        <div class="gtc-sub">Tracked for kitchen &amp; seating · ₹0</div>
+                      </div>
+                      <span class="badge ok">₹0 FREE</span>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                      <div class="stepper">
+                        <button id="btnInfantMinus" type="button">−</button>
+                        <span id="infantVal" class="mono">1</span>
+                        <button id="btnInfantPlus" type="button">+</button>
+                      </div>
+                      <span style="font-size:11px; color:var(--ink-muted);">All dietary sections</span>
+                    </div>
+                  </div>
+
+                  <div class="guest-tier-card">
+                    <div class="gtc-top">
+                      <div>
+                        <div class="gtc-title">Complimentary (Comp)</div>
+                        <div class="gtc-sub">Manager free cover (lowest/selected)</div>
+                      </div>
+                      <span class="badge purple">COMP</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <div class="stepper">
+                        <button id="btnCompMinus" type="button">−</button>
+                        <span id="compVal" class="mono">0</span>
+                        <button id="btnCompPlus" type="button">+</button>
+                      </div>
+                      <select id="compReasonSel" class="input" style="height:32px; font-size:11.5px; flex:1;">
+                        <option value="Birthday Special">Birthday Special</option>
+                        <option value="Manager Comp">Manager Comp</option>
+                        <option value="VIP / Influencer">VIP / Influencer</option>
+                        <option value="Service Recovery">Service Recovery</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
                 <div id="promoNudge" class="promo-nudge unlocked" hidden>
                   <span id="promoNudgeText">🎉 5+1 Group Offer Applied!</span>
                   <button id="btnUnlockPromo" class="btn sm primary" type="button" hidden>+1 Adult to Unlock</button>
                 </div>
 
-                <!-- Live Calculation Box -->
                 <div class="calc-summary-strip">
                   <div class="cs-lines" id="pickerFormulaLines"></div>
                   <div class="cs-total-col">
-                    <div class="cs-total mono" id="pickerSubtotal">₹2,794.00</div>
-                    <div class="cs-tax mono" id="pickerTaxHint">+ 5% GST = ₹2,933.70</div>
+                    <div class="cs-total mono" id="pickerSubtotal">₹2,844.00</div>
+                    <div class="cs-tax mono" id="pickerTaxHint">+ 5% GST = ₹2,986.20</div>
                     <button id="btnApplyBuffet" class="btn primary" style="margin-top:8px;" type="button">
                       Update Buffet in Order
                     </button>
@@ -1113,7 +1014,7 @@
                 </div>
               </div>
 
-              <!-- Regular À la Carte Add-ons (Beverages / Extras) -->
+              <!-- À la Carte Add-ons -->
               <div class="section-label">
                 <span id="menuSectionLabel">À la Carte Add-ons (Drinks, Starters &amp; Extras)</span>
                 <span id="menuCountLabel" class="mono">8 items</span>
@@ -1121,7 +1022,6 @@
               <div id="menuGrid" class="menu-grid"></div>
             </div>
 
-            <!-- Mobile Sticky Cart Bar -->
             <div id="mobileCartBar" class="mobile-cart-bar">
               <div>
                 <div style="font-size:12px; font-weight:800;" id="mobCartSummary">0 covers · ₹0.00</div>
@@ -1131,7 +1031,7 @@
             </div>
           </div>
 
-          <!-- Right: Order Cart & Calculation Panel -->
+          <!-- Right Cart Panel -->
           <aside id="posCart" class="pos-cart">
             <div class="cart-head">
               <div class="ch-row">
@@ -1209,17 +1109,20 @@
     const state = {
       companyBuffetEnabled: true,
       isWeekend: false,
-      activeTab: 'order', // 'master' | 'order'
+      activeTab: 'order',
       simTime: '13:15',
       viewport: 'desktop',
       theme: 'light',
       orderType: 'Dine-In · T-04',
       selectedCategory: 'All',
+      dietFilter: 'all', // 'all' | 'veg' | 'nonveg'
       searchQuery: '',
       pickerOpen: false,
       pickerSessionId: null,
-      pickerAdults: 6,
-      pickerChildren: 1,
+      pickerVegAdults: 2,
+      pickerVegChildren: 1,
+      pickerNvAdults: 4,
+      pickerNvChildren: 0,
       pickerInfants: 1,
       pickerComp: 0,
       pickerCompReason: 'Birthday Special',
@@ -1230,30 +1133,40 @@
       sessions: [
         {
           id: 'buf-morning',
-          name: 'Morning Breakfast Buffet',
+          name: 'Morning South & Veg Buffet',
+          dietMode: 'veg', // 'veg' | 'nonveg' | 'both'
           start: '07:30',
           end: '11:00',
-          adultRate: 249,
-          weekendAdultRate: 299,
-          childRate: 149,
-          weekendChildRate: 179,
+          vegAdultRate: 249,
+          wkndVegAdultRate: 299,
+          vegChildRate: 149,
+          wkndVegChildRate: 179,
+          nvAdultRate: 0,
+          wkndNvAdultRate: 0,
+          nvChildRate: 0,
+          wkndNvChildRate: 0,
           kidsUnder5Free: true,
           groupBuyPaid: 5,
           groupFreeCount: 1,
           gst: 5,
           days: [true, true, true, true, true, true, true],
-          color: '#D97706',
+          color: '#16A34A',
           active: true,
         },
         {
           id: 'buf-afternoon',
           name: 'Afternoon Lunch Buffet',
+          dietMode: 'both',
           start: '12:00',
           end: '15:30',
-          adultRate: 499,
-          weekendAdultRate: 599,
-          childRate: 299,
-          weekendChildRate: 349,
+          vegAdultRate: 399,
+          wkndVegAdultRate: 499,
+          vegChildRate: 249,
+          wkndVegChildRate: 299,
+          nvAdultRate: 549,
+          wkndNvAdultRate: 649,
+          nvChildRate: 349,
+          wkndNvChildRate: 399,
           kidsUnder5Free: true,
           groupBuyPaid: 5,
           groupFreeCount: 1,
@@ -1264,13 +1177,18 @@
         },
         {
           id: 'buf-night',
-          name: 'Night Dinner Buffet',
+          name: 'Night BBQ & Grill Buffet',
+          dietMode: 'both',
           start: '19:00',
           end: '23:00',
-          adultRate: 649,
-          weekendAdultRate: 749,
-          childRate: 399,
-          weekendChildRate: 449,
+          vegAdultRate: 549,
+          wkndVegAdultRate: 649,
+          vegChildRate: 349,
+          wkndVegChildRate: 399,
+          nvAdultRate: 699,
+          wkndNvAdultRate: 799,
+          nvChildRate: 449,
+          wkndNvChildRate: 499,
           kidsUnder5Free: true,
           groupBuyPaid: 5,
           groupFreeCount: 1,
@@ -1286,19 +1204,21 @@
         { id: 'm2', name: 'Virgin Mojito', cat: 'Beverages', price: 140, gst: 5, veg: true },
         { id: 'm3', name: 'Mineral Water 1L', cat: 'Beverages', price: 30, gst: 5, veg: true },
         { id: 'm4', name: 'Filter Coffee', cat: 'Beverages', price: 45, gst: 5, veg: true },
-        { id: 'm5', name: 'Cold Coffee', cat: 'Beverages', price: 120, gst: 5, veg: true },
-        { id: 'm6', name: 'Extra Paneer Tikka', cat: 'Extras', price: 240, gst: 5, veg: true },
-        { id: 'm7', name: 'Extra Chicken Grill', cat: 'Extras', price: 290, gst: 5, veg: false },
+        { id: 'm5', name: 'Extra Paneer Tikka', cat: 'Extras', price: 240, gst: 5, veg: true },
+        { id: 'm6', name: 'Extra Chicken Grill', cat: 'Extras', price: 290, gst: 5, veg: false },
+        { id: 'm7', name: 'Mutton Seekh Add-on', cat: 'Extras', price: 340, gst: 5, veg: false },
         { id: 'm8', name: 'Sizzling Brownie', cat: 'Desserts', price: 160, gst: 5, veg: true },
       ],
 
-      // Default cart showcases 6 Adults (5+1 Free!) + 1 Child + 1 Kid Under 5 + 2 Lime Sodas
+      // Default mixed-table showcase: 2 Veg Adults (₹399) + 4 Non-Veg Adults (₹549) = 6 Adults (5+1 Free!) + 1 Veg Child + 1 Kid <5
       cart: [
         {
           kind: 'buffet',
           sessionId: 'buf-afternoon',
-          adults: 6,
-          children: 1,
+          vegAdults: 2,
+          vegChildren: 1,
+          nvAdults: 4,
+          nvChildren: 0,
           infants: 1,
           comp: 0,
           compReason: 'Birthday Special',
@@ -1307,7 +1227,6 @@
       ],
     };
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
     const fmtRs = (n) =>
       '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -1323,10 +1242,14 @@
       return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
     }
 
-    function effectiveRates(sess) {
-      const adult = state.isWeekend && sess.weekendAdultRate > 0 ? sess.weekendAdultRate : sess.adultRate;
-      const child = state.isWeekend && sess.weekendChildRate > 0 ? sess.weekendChildRate : sess.childRate;
-      return { adult, child };
+    function effectiveDietRates(sess) {
+      const pick = (wkday, wknd) => (state.isWeekend && wknd > 0 ? wknd : wkday);
+      return {
+        vegAdult: sess.dietMode === 'nonveg' ? 0 : pick(sess.vegAdultRate, sess.wkndVegAdultRate),
+        vegChild: sess.dietMode === 'nonveg' ? 0 : pick(sess.vegChildRate, sess.wkndVegChildRate),
+        nvAdult: sess.dietMode === 'veg' ? 0 : pick(sess.nvAdultRate, sess.wkndNvAdultRate),
+        nvChild: sess.dietMode === 'veg' ? 0 : pick(sess.nvChildRate, sess.wkndNvChildRate),
+      };
     }
 
     function isSessionLive(sess) {
@@ -1334,70 +1257,100 @@
       const now = toMinutes(state.simTime);
       const s = toMinutes(sess.start);
       const e = toMinutes(sess.end);
-      if (e >= s) return now >= s && now < e;
-      return now >= s || now < e;
+      return e >= s ? (now >= s && now < e) : (now >= s || now < e);
     }
 
     function getLiveSession() {
-      return state.sessions.find((s) => isSessionLive(s)) || state.sessions.find((s) => s.active) || state.sessions[0];
+      const filtered = state.sessions.filter((s) => {
+        if (!s.active) return false;
+        if (state.dietFilter === 'veg') return s.dietMode !== 'nonveg';
+        if (state.dietFilter === 'nonveg') return s.dietMode !== 'veg';
+        return true;
+      });
+      return filtered.find((s) => isSessionLive(s)) || filtered[0] || state.sessions[0];
     }
 
-    /// Computes tiered Adult + Child + Free Infant + Comp + N+1 Group Free Offer math.
-    function calcBuffetBreakdown(sess, { adults, children, infants, comp }) {
-      const { adult: adultRate, child: childRate } = effectiveRates(sess);
-      const safeAdults = Math.max(0, adults);
-      const safeChildren = Math.max(0, children);
-      const safeInfants = sess.kidsUnder5Free ? Math.max(0, infants) : 0;
-      const safeComp = Math.min(safeAdults, Math.max(0, comp));
+    /// Computes mixed Veg + Non-Veg Adult + Child + Infant Free + Comp + N+1 Free (lowest adult rate free first).
+    function calcBuffetBreakdown(sess, entry) {
+      const r = effectiveDietRates(sess);
+      const vegAdults = sess.dietMode === 'nonveg' ? 0 : Math.max(0, entry.vegAdults || 0);
+      const vegChildren = sess.dietMode === 'nonveg' ? 0 : Math.max(0, entry.vegChildren || 0);
+      const nvAdults = sess.dietMode === 'veg' ? 0 : Math.max(0, entry.nvAdults || 0);
+      const nvChildren = sess.dietMode === 'veg' ? 0 : Math.max(0, entry.nvChildren || 0);
+      const infants = sess.kidsUnder5Free ? Math.max(0, entry.infants || 0) : 0;
 
-      // Paid pool after manual Manager Comp
-      const eligibleAdults = Math.max(0, safeAdults - safeComp);
+      const totalAdults = vegAdults + nvAdults;
+      const safeComp = Math.min(totalAdults, Math.max(0, entry.comp || 0));
+      const eligibleAdults = Math.max(0, totalAdults - safeComp);
 
-      // Group N+M Offer (e.g., 5+1 means every block of 6 eligible adults gets 1 free!)
       let groupFreeAdults = 0;
       let neededForNextFree = 0;
-      const blockSize = sess.groupBuyPaid > 0 && sess.groupFreeCount > 0
-        ? sess.groupBuyPaid + sess.groupFreeCount
-        : 0;
+      const blockSize = sess.groupBuyPaid > 0 && sess.groupFreeCount > 0 ? sess.groupBuyPaid + sess.groupFreeCount : 0;
       if (blockSize > 0) {
-        const fullBlocks = Math.floor(eligibleAdults / blockSize);
-        groupFreeAdults = fullBlocks * sess.groupFreeCount;
+        groupFreeAdults = Math.floor(eligibleAdults / blockSize) * sess.groupFreeCount;
         const remainder = eligibleAdults % blockSize;
-        neededForNextFree = Math.max(1, sess.groupBuyPaid + 1 - remainder);
-        if (remainder >= sess.groupBuyPaid && remainder < blockSize) {
-          neededForNextFree = blockSize - remainder;
+        neededForNextFree = remainder >= sess.groupBuyPaid && remainder < blockSize
+          ? blockSize - remainder
+          : sess.groupBuyPaid + 1 - remainder;
+      }
+
+      // Build ordered adult ticket list ascending by price (lowest-priced adult cover goes free/comp first)
+      const tickets = [];
+      for (let i = 0; i < vegAdults; i++) tickets.push({ type: 'veg', rate: r.vegAdult });
+      for (let i = 0; i < nvAdults; i++) tickets.push({ type: 'nv', rate: r.nvAdult });
+      tickets.sort((a, b) => a.rate - b.rate);
+
+      let compSavings = 0;
+      let groupSavings = 0;
+      let freeVegCount = 0;
+      let freeNvCount = 0;
+      let idx = 0;
+
+      for (let c = 0; c < safeComp && idx < tickets.length; c++, idx++) {
+        compSavings += tickets[idx].rate;
+      }
+      for (let g = 0; g < groupFreeAdults && idx < tickets.length; g++, idx++) {
+        groupSavings += tickets[idx].rate;
+        if (tickets[idx].type === 'veg') freeVegCount++;
+        else freeNvCount++;
+      }
+
+      let netVegAdultAmt = 0;
+      let netNvAdultAmt = 0;
+      let paidVegAdults = 0;
+      let paidNvAdults = 0;
+      for (; idx < tickets.length; idx++) {
+        if (tickets[idx].type === 'veg') {
+          paidVegAdults++;
+          netVegAdultAmt += tickets[idx].rate;
         } else {
-          neededForNextFree = sess.groupBuyPaid + 1 - remainder;
+          paidNvAdults++;
+          netNvAdultAmt += tickets[idx].rate;
         }
       }
 
-      const paidAdults = Math.max(0, eligibleAdults - groupFreeAdults);
-      const grossAdultAmt = safeAdults * adultRate;
-      const compSavings = safeComp * adultRate;
-      const groupSavings = groupFreeAdults * adultRate;
-      const netAdultAmt = paidAdults * adultRate;
-      const childAmt = safeChildren * childRate;
-      const netBuffetTotal = netAdultAmt + childAmt;
-      const totalCovers = safeAdults + safeChildren + safeInfants;
+      const grossVegAdultAmt = vegAdults * r.vegAdult;
+      const grossNvAdultAmt = nvAdults * r.nvAdult;
+      const vegChildAmt = vegChildren * r.vegChild;
+      const nvChildAmt = nvChildren * r.nvChild;
+
+      const grossBuffetTotal = grossVegAdultAmt + grossNvAdultAmt + vegChildAmt + nvChildAmt;
+      const netBuffetTotal = netVegAdultAmt + netNvAdultAmt + vegChildAmt + nvChildAmt;
+
+      const totalVegCovers = vegAdults + vegChildren;
+      const totalNvCovers = nvAdults + nvChildren;
+      const totalCovers = totalVegCovers + totalNvCovers + infants;
+      const totalFreeCovers = groupFreeAdults + safeComp + infants;
 
       return {
-        adultRate,
-        childRate,
-        adults: safeAdults,
-        children: safeChildren,
-        infants: safeInfants,
-        comp: safeComp,
-        groupFreeAdults,
-        paidAdults,
-        neededForNextFree,
-        blockSize,
-        grossAdultAmt,
-        compSavings,
-        groupSavings,
-        netAdultAmt,
-        childAmt,
-        netBuffetTotal,
-        totalCovers,
+        r,
+        vegAdults, vegChildren, nvAdults, nvChildren, infants, comp: safeComp,
+        totalAdults, eligibleAdults, groupFreeAdults, neededForNextFree,
+        freeVegCount, freeNvCount, paidVegAdults, paidNvAdults,
+        grossVegAdultAmt, grossNvAdultAmt, netVegAdultAmt, netNvAdultAmt,
+        vegChildAmt, nvChildAmt,
+        compSavings, groupSavings, grossBuffetTotal, netBuffetTotal,
+        totalVegCovers, totalNvCovers, totalCovers, totalFreeCovers,
       };
     }
 
@@ -1410,15 +1363,9 @@
       toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
     }
 
-    // ── Bill Calculation Engine ──────────────────────────────────────────────
     function computeBill() {
-      let buffetGross = 0;
-      let buffetOfferSaved = 0;
-      let buffetCompSaved = 0;
-      let buffetNetSubtotal = 0;
-      let totalCovers = 0;
-      let totalFreeCovers = 0;
-      let itemsSubtotal = 0;
+      let buffetGross = 0, buffetOfferSaved = 0, buffetCompSaved = 0, buffetNetSubtotal = 0;
+      let totalCovers = 0, totalFreeCovers = 0, itemsSubtotal = 0;
       const lines = [];
 
       for (const entry of state.cart) {
@@ -1428,33 +1375,19 @@
           if (!sess) continue;
           const bd = calcBuffetBreakdown(sess, entry);
           if (bd.totalCovers <= 0) continue;
-          buffetGross += bd.grossAdultAmt + bd.childAmt;
+          buffetGross += bd.grossBuffetTotal;
           buffetOfferSaved += bd.groupSavings;
           buffetCompSaved += bd.compSavings;
           buffetNetSubtotal += bd.netBuffetTotal;
           totalCovers += bd.totalCovers;
-          totalFreeCovers += bd.groupFreeAdults + bd.comp + bd.infants;
-          lines.push({
-            kind: 'buffet',
-            entry,
-            session: sess,
-            bd,
-            gstRate: sess.gst,
-            total: bd.netBuffetTotal,
-          });
+          totalFreeCovers += bd.totalFreeCovers;
+          lines.push({ kind: 'buffet', entry, session: sess, bd, gstRate: sess.gst, total: bd.netBuffetTotal });
         } else {
           const item = state.menuItems.find((m) => m.id === entry.itemId);
           if (!item) continue;
           const total = entry.qty * item.price;
           itemsSubtotal += total;
-          lines.push({
-            kind: 'item',
-            item,
-            qty: entry.qty,
-            rate: item.price,
-            gstRate: item.gst,
-            total,
-          });
+          lines.push({ kind: 'item', item, qty: entry.qty, rate: item.price, gstRate: item.gst, total });
         }
       }
 
@@ -1464,42 +1397,25 @@
 
       let taxTotal = 0;
       if (rawSubtotal > 0) {
-        const discountFactor = netAfterDisc / rawSubtotal;
+        const factor = netAfterDisc / rawSubtotal;
         for (const line of lines) {
-          const discountedLine = line.total * discountFactor;
-          if (state.pricesIncludeGst) {
-            const base = discountedLine / (1 + line.gstRate / 100);
-            taxTotal += discountedLine - base;
-          } else {
-            taxTotal += discountedLine * (line.gstRate / 100);
-          }
+          const dLine = line.total * factor;
+          taxTotal += state.pricesIncludeGst
+            ? dLine - dLine / (1 + line.gstRate / 100)
+            : dLine * (line.gstRate / 100);
         }
       }
 
-      const preRoundTotal = state.pricesIncludeGst ? netAfterDisc : netAfterDisc + taxTotal;
-      const grandTotal = Math.round(preRoundTotal);
-      const roundOff = grandTotal - preRoundTotal;
-
+      const preRound = state.pricesIncludeGst ? netAfterDisc : netAfterDisc + taxTotal;
+      const grandTotal = Math.round(preRound);
       return {
-        lines,
-        buffetGross,
-        buffetOfferSaved,
-        buffetCompSaved,
-        buffetNetSubtotal,
-        totalCovers,
-        totalFreeCovers,
-        itemsSubtotal,
-        rawSubtotal,
-        discountAmt,
-        cgst: taxTotal / 2,
-        sgst: taxTotal / 2,
-        taxTotal,
-        roundOff,
-        grandTotal,
+        lines, buffetGross, buffetOfferSaved, buffetCompSaved, buffetNetSubtotal,
+        totalCovers, totalFreeCovers, itemsSubtotal, rawSubtotal, discountAmt,
+        cgst: taxTotal / 2, sgst: taxTotal / 2, taxTotal,
+        roundOff: grandTotal - preRound, grandTotal,
       };
     }
 
-    // ── Render: Chrome ───────────────────────────────────────────────────────
     function renderChrome() {
       const stage = document.getElementById('stage');
       stage.classList.toggle('mobile-mode', state.viewport === 'mobile');
@@ -1511,14 +1427,10 @@
       document.getElementById('themeDark').classList.toggle('active', state.theme === 'dark');
       document.getElementById('pvWeekday').classList.toggle('active', !state.isWeekend);
       document.getElementById('pvWeekend').classList.toggle('active', state.isWeekend);
-
       document.getElementById('pvBuffetOn').className = 'pv-btn ' + (state.companyBuffetEnabled ? 'on' : '');
       document.getElementById('pvBuffetOff').className = 'pv-btn ' + (!state.companyBuffetEnabled ? 'off' : '');
 
-      document.querySelectorAll('[data-time]').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.time === state.simTime);
-      });
-
+      document.querySelectorAll('[data-time]').forEach((b) => b.classList.toggle('active', b.dataset.time === state.simTime));
       document.getElementById('tabMaster').classList.toggle('active', state.activeTab === 'master');
       document.getElementById('tabOrder').classList.toggle('active', state.activeTab === 'order');
       document.getElementById('viewMaster').classList.toggle('active', state.activeTab === 'master');
@@ -1532,20 +1444,28 @@
       if (!state.companyBuffetEnabled) {
         liveTextEl.textContent = 'Buffet Disabled · À la Carte Mode';
       } else if (live && isSessionLive(live)) {
-        const rates = effectiveRates(live);
-        liveTextEl.textContent = `${live.name} (Adult ${fmtRs(rates.adult)} · Child ${fmtRs(rates.child)})`;
+        const r = effectiveDietRates(live);
+        const rTxt = live.dietMode === 'veg'
+          ? `Veg ${fmtRs(r.vegAdult)}`
+          : live.dietMode === 'nonveg'
+          ? `Non-Veg ${fmtRs(r.nvAdult)}`
+          : `Veg ${fmtRs(r.vegAdult)} · Non-Veg ${fmtRs(r.nvAdult)}`;
+        liveTextEl.textContent = `${live.name} (${rTxt})`;
       } else {
         liveTextEl.textContent = 'No live buffet window now';
       }
 
       const headerPill = document.getElementById('headerCompanyStatus');
       headerPill.className = 'status-pill ' + (state.companyBuffetEnabled ? 'buffet-on' : 'buffet-off');
-      headerPill.textContent = state.companyBuffetEnabled
-        ? '● Buffet Master Enabled'
-        : '○ Buffet Master Disabled';
+      headerPill.textContent = state.companyBuffetEnabled ? '● Buffet Master Enabled' : '○ Buffet Master Disabled';
     }
 
-    // ── Render: View 1 (Company Settings + Buffet Master) ────────────────────
+    function dietBadgeHtml(mode) {
+      if (mode === 'veg') return '<span class="badge veg"><span class="diet-mark"></span> VEG ONLY</span>';
+      if (mode === 'nonveg') return '<span class="badge nonveg"><span class="diet-mark nonveg"></span> NON-VEG ONLY</span>';
+      return '<span class="badge brand"><span class="diet-mark"></span><span class="diet-mark nonveg"></span> VEG &amp; NON-VEG</span>';
+    }
+
     function renderMaster() {
       const enabled = state.companyBuffetEnabled;
       document.getElementById('companyBuffetSwitch').setAttribute('aria-checked', String(enabled));
@@ -1553,21 +1473,17 @@
       badge.textContent = enabled ? 'ON' : 'OFF';
       badge.className = 'badge ' + (enabled ? 'ok' : 'off');
 
-      const masterCard = document.getElementById('buffetMasterCard');
-      masterCard.classList.toggle('disabled-state', !enabled);
+      document.getElementById('buffetMasterCard').classList.toggle('disabled-state', !enabled);
       document.getElementById('masterDisabledBanner').hidden = enabled;
       document.getElementById('btnAddSession').disabled = !enabled;
-      if (!enabled) {
-        document.getElementById('sessionEditor').hidden = true;
-        state.editingSessionId = null;
-      }
+      if (!enabled) { document.getElementById('sessionEditor').hidden = true; state.editingSessionId = null; }
 
       const grid = document.getElementById('sessionGrid');
       grid.innerHTML = '';
 
       state.sessions.forEach((sess) => {
         const live = isSessionLive(sess);
-        const rates = effectiveRates(sess);
+        const r = effectiveDietRates(sess);
         const hasGroupOffer = sess.groupBuyPaid > 0 && sess.groupFreeCount > 0;
         const card = document.createElement('div');
         card.className = 'session-card' + (live && enabled ? ' live-now' : '') + (!sess.active ? ' inactive' : '');
@@ -1580,64 +1496,64 @@
               </div>
               <div class="sc-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)} · GST ${sess.gst}%</div>
             </div>
-            ${live && enabled
-              ? '<span class="badge ok">LIVE NOW</span>'
-              : (!sess.active ? '<span class="badge off">INACTIVE</span>' : '<span class="badge brand">ACTIVE</span>')}
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+              ${live && enabled ? '<span class="badge ok">LIVE NOW</span>' : (!sess.active ? '<span class="badge off">INACTIVE</span>' : '<span class="badge brand">ACTIVE</span>')}
+              ${dietBadgeHtml(sess.dietMode)}
+            </div>
           </div>
 
-          <div class="tier-rates">
-            <div class="tier-box">
-              <div class="tier-label">Adult (13+ yrs)</div>
-              <div class="tier-val mono">${fmtRs(rates.adult)}</div>
-              <div class="tier-sub mono">${state.isWeekend ? 'Weekday: ' + fmtRs(sess.adultRate) : 'Weekend: ' + fmtRs(sess.weekendAdultRate)}</div>
-            </div>
-            <div class="tier-box">
-              <div class="tier-label">Child (5–12 yrs)</div>
-              <div class="tier-val child mono">${fmtRs(rates.child)}</div>
-              <div class="tier-sub mono">${sess.kidsUnder5Free ? 'Under 5 yrs: Free' : 'No infant free'}</div>
-            </div>
+          <div class="diet-rate-grid ${sess.dietMode === 'both' ? '' : 'single'}">
+            ${sess.dietMode !== 'nonveg' ? `
+              <div class="diet-box veg-box">
+                <div class="db-head v"><span style="display:flex;align-items:center;gap:5px;"><span class="diet-mark"></span> VEG</span><span>13+ / 5-12y</span></div>
+                <div class="db-price mono">${fmtRs(r.vegAdult)}</div>
+                <div class="db-child mono">Child: ${fmtRs(r.vegChild)}</div>
+              </div>` : ''}
+            ${sess.dietMode !== 'veg' ? `
+              <div class="diet-box nv-box">
+                <div class="db-head nv"><span style="display:flex;align-items:center;gap:5px;"><span class="diet-mark nonveg"></span> NON-VEG</span><span>13+ / 5-12y</span></div>
+                <div class="db-price mono">${fmtRs(r.nvAdult)}</div>
+                <div class="db-child mono">Child: ${fmtRs(r.nvChild)}</div>
+              </div>` : ''}
           </div>
 
           <div class="offer-strip ${hasGroupOffer ? '' : 'none'}">
             <span>${hasGroupOffer
-              ? `🎁 Group Offer: ${sess.groupBuyPaid}+${sess.groupFreeCount} Free (${sess.groupBuyPaid + sess.groupFreeCount} Guests = Pay ${sess.groupBuyPaid})`
-              : 'No Group Free Offer configured'}</span>
+              ? `🎁 Offer: ${sess.groupBuyPaid}+${sess.groupFreeCount} Free (${sess.kidsUnder5Free ? 'Kids <5y Free' : 'No Infant Free'})`
+              : `${sess.kidsUnder5Free ? 'Kids <5y Free' : 'Standard Rate'}`}</span>
           </div>
 
           <div class="days-row">
             <div style="display:flex; gap:4px;">
               ${DAYS.map((d, idx) => `<span class="day-pill ${sess.days[idx] ? 'on' : ''}">${d}</span>`).join('')}
             </div>
-            <span style="font-size:11px; color:var(--ink-muted); font-weight:600;">All Days</span>
+            <span style="font-size:11px; color:var(--ink-muted); font-weight:600;">${state.isWeekend ? 'Weekend Rates' : 'Weekday Rates'}</span>
           </div>
 
           <div class="sc-actions">
-            <button class="btn sm" data-edit="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>✏️ Edit Rates &amp; Offer</button>
-            <button class="btn sm ${sess.active ? 'danger' : ''}" data-toggle="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>
-              ${sess.active ? 'Disable' : 'Enable'}
-            </button>
+            <button class="btn sm" data-edit="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>✏️ Edit Veg/Non-Veg Rates</button>
+            <button class="btn sm ${sess.active ? 'danger' : ''}" data-toggle="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>${sess.active ? 'Disable' : 'Enable'}</button>
           </div>
         `;
         grid.appendChild(card);
       });
 
       grid.querySelectorAll('[data-edit]').forEach((btn) => {
-        btn.onclick = () => {
-          if (!state.companyBuffetEnabled) return;
-          openEditor(btn.dataset.edit);
-        };
+        btn.onclick = () => { if (state.companyBuffetEnabled) openEditor(btn.dataset.edit); };
       });
       grid.querySelectorAll('[data-toggle]').forEach((btn) => {
         btn.onclick = () => {
           if (!state.companyBuffetEnabled) return;
           const s = state.sessions.find((x) => x.id === btn.dataset.toggle);
-          if (s) {
-            s.active = !s.active;
-            renderAll();
-            showToast(`${s.name} ${s.active ? 'enabled' : 'disabled'}`);
-          }
+          if (s) { s.active = !s.active; renderAll(); showToast(`${s.name} ${s.active ? 'enabled' : 'disabled'}`); }
         };
       });
+    }
+
+    function syncEditorDietFields() {
+      const mode = document.getElementById('edDietMode').value;
+      document.getElementById('edVegRatesGroup').hidden = mode === 'nonveg';
+      document.getElementById('edNonVegRatesGroup').hidden = mode === 'veg';
     }
 
     function openEditor(sessionId) {
@@ -1649,17 +1565,23 @@
       const existing = sessionId ? state.sessions.find((s) => s.id === sessionId) : null;
       document.getElementById('editorTitle').textContent = existing ? `Edit: ${existing.name}` : 'New Buffet Session';
       document.getElementById('edName').value = existing ? existing.name : '';
+      document.getElementById('edDietMode').value = existing ? existing.dietMode : 'both';
       document.getElementById('edStart').value = existing ? existing.start : '12:00';
       document.getElementById('edEnd').value = existing ? existing.end : '15:30';
-      document.getElementById('edAdultRate').value = existing ? existing.adultRate : 499;
-      document.getElementById('edWeekendAdultRate').value = existing ? existing.weekendAdultRate : 599;
-      document.getElementById('edChildRate').value = existing ? existing.childRate : 299;
-      document.getElementById('edWeekendChildRate').value = existing ? existing.weekendChildRate : 349;
+      document.getElementById('edVegAdult').value = existing ? existing.vegAdultRate : 399;
+      document.getElementById('edWkndVegAdult').value = existing ? existing.wkndVegAdultRate : 499;
+      document.getElementById('edVegChild').value = existing ? existing.vegChildRate : 249;
+      document.getElementById('edWkndVegChild').value = existing ? existing.wkndVegChildRate : 299;
+      document.getElementById('edNvAdult').value = existing ? existing.nvAdultRate : 549;
+      document.getElementById('edWkndNvAdult').value = existing ? existing.wkndNvAdultRate : 649;
+      document.getElementById('edNvChild').value = existing ? existing.nvChildRate : 349;
+      document.getElementById('edWkndNvChild').value = existing ? existing.wkndNvChildRate : 399;
       document.getElementById('edGroupPaid').value = existing ? String(existing.groupBuyPaid) : '5';
       document.getElementById('edGroupFree').value = existing ? existing.groupFreeCount : 1;
       document.getElementById('edGst').value = existing ? existing.gst : 5;
       document.getElementById('edKidsUnder5Free').checked = existing ? existing.kidsUnder5Free : true;
       document.getElementById('edActive').checked = existing ? existing.active : true;
+      syncEditorDietFields();
 
       const daysArr = existing ? [...existing.days] : [true, true, true, true, true, true, true];
       const daysContainer = document.getElementById('edDays');
@@ -1680,19 +1602,18 @@
       editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    // ── Render: View 2 (Item Add & Buffet Calculation) ───────────────────────
     function renderOrderScreen() {
       const live = getLiveSession();
       if (!state.pickerSessionId && live) state.pickerSessionId = live.id;
 
+      document.querySelectorAll('[data-diet-filter]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.dietFilter === state.dietFilter);
+      });
+
       const cats = ['All'];
       if (state.companyBuffetEnabled) cats.push('Buffet');
-      for (const m of state.menuItems) {
-        if (!cats.includes(m.cat)) cats.push(m.cat);
-      }
-      if (!state.companyBuffetEnabled && state.selectedCategory === 'Buffet') {
-        state.selectedCategory = 'All';
-      }
+      for (const m of state.menuItems) if (!cats.includes(m.cat)) cats.push(m.cat);
+      if (!state.companyBuffetEnabled && state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
 
       const catStrip = document.getElementById('catStrip');
       catStrip.innerHTML = '';
@@ -1710,20 +1631,37 @@
       });
 
       const hero = document.getElementById('buffetHero');
-      hero.hidden = !state.companyBuffetEnabled;
+      hero.hidden = !state.companyBuffetEnabled || !live;
       if (state.companyBuffetEnabled && live) {
-        const rates = effectiveRates(live);
+        const r = effectiveDietRates(live);
         const liveNow = isSessionLive(live);
         document.getElementById('heroTitleText').textContent = `Buffet — ${live.name}`;
         document.getElementById('heroLiveBadge').textContent = liveNow ? 'LIVE NOW' : 'SESSION';
         document.getElementById('heroLiveBadge').className = 'badge ' + (liveNow ? 'ok' : 'brand');
+
+        const db = document.getElementById('heroDietBadge');
+        if (live.dietMode === 'veg') { db.className = 'badge veg'; db.textContent = 'PURE VEG'; }
+        else if (live.dietMode === 'nonveg') { db.className = 'badge nonveg'; db.textContent = 'NON-VEG'; }
+        else { db.className = 'badge brand'; db.textContent = 'VEG + NON-VEG'; }
+
         const hasOffer = live.groupBuyPaid > 0 && live.groupFreeCount > 0;
         const offerEl = document.getElementById('heroOfferBadge');
         offerEl.hidden = !hasOffer;
         if (hasOffer) offerEl.textContent = `${live.groupBuyPaid}+${live.groupFreeCount} FREE`;
-        document.getElementById('heroSessionSub').textContent =
-          `Adult ${fmtRs(rates.adult)} · Child ${fmtRs(rates.child)} · ${live.kidsUnder5Free ? 'Kids <5 Free · ' : ''}Tap to add covers`;
-        document.getElementById('heroRateText').textContent = `${fmtRs(rates.adult)} / ${fmtRs(rates.child)}`;
+
+        if (live.dietMode === 'veg') {
+          document.getElementById('heroSessionSub').textContent = `Veg Adult ${fmtRs(r.vegAdult)} · Veg Child ${fmtRs(r.vegChild)} · Kids <5y Free`;
+          document.getElementById('heroRateText').textContent = fmtRs(r.vegAdult);
+          document.getElementById('heroRateCaption').textContent = 'Veg Adult';
+        } else if (live.dietMode === 'nonveg') {
+          document.getElementById('heroSessionSub').textContent = `Non-Veg Adult ${fmtRs(r.nvAdult)} · Non-Veg Child ${fmtRs(r.nvChild)} · Kids <5y Free`;
+          document.getElementById('heroRateText').textContent = fmtRs(r.nvAdult);
+          document.getElementById('heroRateCaption').textContent = 'Non-Veg Adult';
+        } else {
+          document.getElementById('heroSessionSub').textContent = `Veg ${fmtRs(r.vegAdult)} / Child ${fmtRs(r.vegChild)} · Non-Veg ${fmtRs(r.nvAdult)} / Child ${fmtRs(r.nvChild)}`;
+          document.getElementById('heroRateText').textContent = `${fmtRs(r.vegAdult)} / ${fmtRs(r.nvAdult)}`;
+          document.getElementById('heroRateCaption').textContent = 'Veg / Non-Veg';
+        }
       }
 
       const picker = document.getElementById('buffetPicker');
@@ -1735,6 +1673,8 @@
       const itemsToShow = state.menuItems.filter((item) => {
         if (state.selectedCategory === 'Buffet') return false;
         if (state.selectedCategory !== 'All' && item.cat !== state.selectedCategory) return false;
+        if (state.dietFilter === 'veg' && !item.veg) return false;
+        if (state.dietFilter === 'nonveg' && item.veg) return false;
         if (q && !item.name.toLowerCase().includes(q) && !item.cat.toLowerCase().includes(q)) return false;
         return true;
       });
@@ -1776,15 +1716,26 @@
       const existing = state.cart.find((c) => c.kind === 'buffet' && (!targetSessionId || c.sessionId === targetSessionId));
       state.pickerSessionId = targetSessionId || (existing ? existing.sessionId : (live ? live.id : null));
       if (existing && existing.sessionId === state.pickerSessionId) {
-        state.pickerAdults = existing.adults;
-        state.pickerChildren = existing.children;
-        state.pickerInfants = existing.infants;
-        state.pickerComp = existing.comp;
+        state.pickerVegAdults = existing.vegAdults || 0;
+        state.pickerVegChildren = existing.vegChildren || 0;
+        state.pickerNvAdults = existing.nvAdults || 0;
+        state.pickerNvChildren = existing.nvChildren || 0;
+        state.pickerInfants = existing.infants || 0;
+        state.pickerComp = existing.comp || 0;
         state.pickerCompReason = existing.compReason || 'Birthday Special';
       } else {
-        state.pickerAdults = 6;
-        state.pickerChildren = 1;
-        state.pickerInfants = 1;
+        const target = state.sessions.find((s) => s.id === state.pickerSessionId) || live;
+        if (target && target.dietMode === 'veg') {
+          state.pickerVegAdults = 2; state.pickerVegChildren = 0; state.pickerNvAdults = 0; state.pickerNvChildren = 0;
+        } else if (target && target.dietMode === 'nonveg') {
+          state.pickerVegAdults = 0; state.pickerVegChildren = 0; state.pickerNvAdults = 2; state.pickerNvChildren = 0;
+        } else {
+          state.pickerVegAdults = state.dietFilter === 'nonveg' ? 0 : 2;
+          state.pickerVegChildren = 0;
+          state.pickerNvAdults = state.dietFilter === 'veg' ? 0 : 4;
+          state.pickerNvChildren = 0;
+        }
+        state.pickerInfants = 0;
         state.pickerComp = 0;
       }
       state.pickerOpen = true;
@@ -1792,9 +1743,7 @@
     }
 
     function renderBuffetPicker() {
-      document.getElementById('pickerClockHint').textContent =
-        `${fmt12h(state.simTime).toUpperCase()} · ${state.isWeekend ? 'Weekend' : 'Weekday'}`;
-
+      document.getElementById('pickerClockHint').textContent = `${fmt12h(state.simTime).toUpperCase()} · ${state.isWeekend ? 'Weekend' : 'Weekday'}`;
       const activeSessions = state.sessions.filter((s) => s.active);
       if (!activeSessions.some((s) => s.id === state.pickerSessionId) && activeSessions.length) {
         state.pickerSessionId = activeSessions[0].id;
@@ -1805,7 +1754,7 @@
       activeSessions.forEach((sess) => {
         const selected = sess.id === state.pickerSessionId;
         const live = isSessionLive(sess);
-        const rates = effectiveRates(sess);
+        const r = effectiveDietRates(sess);
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'bp-sess-btn' + (selected ? ' selected' : '');
@@ -1815,10 +1764,17 @@
             ${live ? '<span class="badge ok">LIVE</span>' : ''}
           </div>
           <div class="bp-sess-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)}${sess.groupBuyPaid > 0 ? ` · ${sess.groupBuyPaid}+${sess.groupFreeCount} Free` : ''}</div>
-          <div class="bp-sess-rates mono">Adult ${fmtRs(rates.adult)} · Child ${fmtRs(rates.child)}</div>
+          <div class="bp-sess-rates mono">
+            ${sess.dietMode !== 'nonveg' ? `<span style="color:var(--veg);display:inline-flex;align-items:center;gap:4px;"><span class="diet-mark"></span>${fmtRs(r.vegAdult)}</span>` : ''}
+            ${sess.dietMode !== 'veg' ? `<span style="color:var(--nonveg);display:inline-flex;align-items:center;gap:4px;"><span class="diet-mark nonveg"></span>${fmtRs(r.nvAdult)}</span>` : ''}
+          </div>
         `;
         b.onclick = () => {
           state.pickerSessionId = sess.id;
+          if (sess.dietMode === 'veg' && state.pickerVegAdults === 0 && state.pickerNvAdults > 0) {
+            state.pickerVegAdults = state.pickerNvAdults;
+            state.pickerNvAdults = 0;
+          }
           renderBuffetPicker();
         };
         wrap.appendChild(b);
@@ -1827,38 +1783,42 @@
       const chosen = activeSessions.find((s) => s.id === state.pickerSessionId) || activeSessions[0];
       if (!chosen) return;
 
-      // Clamp comp to adults
-      state.pickerComp = Math.min(state.pickerAdults, Math.max(0, state.pickerComp));
+      const vegOnly = chosen.dietMode === 'veg';
+      const nvOnly = chosen.dietMode === 'nonveg';
+      const showVeg = !nvOnly && state.dietFilter !== 'nonveg';
+      const showNv = !vegOnly && state.dietFilter !== 'veg';
+
+      document.getElementById('pickerVegPanel').hidden = !showVeg;
+      document.getElementById('pickerNvPanel').hidden = !showNv;
+      document.getElementById('dietSectionsGrid').classList.toggle('single', !(showVeg && showNv));
 
       const bd = calcBuffetBreakdown(chosen, {
-        adults: state.pickerAdults,
-        children: state.pickerChildren,
+        vegAdults: showVeg ? state.pickerVegAdults : 0,
+        vegChildren: showVeg ? state.pickerVegChildren : 0,
+        nvAdults: showNv ? state.pickerNvAdults : 0,
+        nvChildren: showNv ? state.pickerNvChildren : 0,
         infants: state.pickerInfants,
         comp: state.pickerComp,
       });
 
+      state.pickerComp = bd.comp;
       document.getElementById('pickerCoverTotalHint').textContent = `Total Covers: ${bd.totalCovers} Guests`;
-      document.getElementById('adultVal').textContent = bd.adults;
-      document.getElementById('childVal').textContent = bd.children;
+      document.getElementById('pickerVegTotalsPill').textContent = `${bd.totalVegCovers} Veg Cover${bd.totalVegCovers === 1 ? '' : 's'}`;
+      document.getElementById('pickerNvTotalsPill').textContent = `${bd.totalNvCovers} Non-Veg Cover${bd.totalNvCovers === 1 ? '' : 's'}`;
+
+      document.getElementById('pickerVegAdultRate').textContent = `${fmtRs(bd.r.vegAdult)} / adult`;
+      document.getElementById('pickerVegChildRate').textContent = `${fmtRs(bd.r.vegChild)} / child`;
+      document.getElementById('pickerNvAdultRate').textContent = `${fmtRs(bd.r.nvAdult)} / adult`;
+      document.getElementById('pickerNvChildRate').textContent = `${fmtRs(bd.r.nvChild)} / child`;
+
+      document.getElementById('vegAdultVal').textContent = bd.vegAdults;
+      document.getElementById('vegChildVal').textContent = bd.vegChildren;
+      document.getElementById('nvAdultVal').textContent = bd.nvAdults;
+      document.getElementById('nvChildVal').textContent = bd.nvChildren;
       document.getElementById('infantVal').textContent = bd.infants;
       document.getElementById('compVal').textContent = bd.comp;
       document.getElementById('compReasonSel').value = state.pickerCompReason;
-
-      document.getElementById('adultRateChip').textContent = fmtRs(bd.adultRate);
-      document.getElementById('childRateChip').textContent = fmtRs(bd.childRate);
       document.getElementById('infantTierCard').hidden = !chosen.kidsUnder5Free;
-
-      document.getElementById('adultOfferHint').textContent = chosen.groupBuyPaid > 0
-        ? `Offer: ${chosen.groupBuyPaid}+${chosen.groupFreeCount} Free`
-        : 'Standard flat rate';
-      document.getElementById('adultTierCard').classList.toggle('promo-hit', bd.groupFreeAdults > 0);
-
-      document.querySelectorAll('[data-adult]').forEach((p) => {
-        p.classList.toggle('active', Number(p.dataset.adult) === bd.adults);
-      });
-      document.querySelectorAll('[data-child]').forEach((p) => {
-        p.classList.toggle('active', Number(p.dataset.child) === bd.children);
-      });
 
       // Promo Nudge
       const nudge = document.getElementById('promoNudge');
@@ -1868,16 +1828,22 @@
         nudge.hidden = false;
         if (bd.groupFreeAdults > 0) {
           nudge.className = 'promo-nudge unlocked';
-          nudgeTxt.textContent = `🎉 ${chosen.groupBuyPaid}+${chosen.groupFreeCount} Group Offer Applied: ${bd.groupFreeAdults} Adult${bd.groupFreeAdults > 1 ? 's' : ''} FREE (Saved ${fmtRs(bd.groupSavings)})`;
+          const whoFree = bd.freeVegCount > 0 && bd.freeNvCount === 0
+            ? `${bd.freeVegCount} Veg Adult${bd.freeVegCount > 1 ? 's' : ''}`
+            : (bd.freeNvCount > 0 && bd.freeVegCount === 0
+                ? `${bd.freeNvCount} Non-Veg Adult${bd.freeNvCount > 1 ? 's' : ''}`
+                : `${bd.groupFreeAdults} Adults`);
+          nudgeTxt.textContent = `🎉 ${chosen.groupBuyPaid}+${chosen.groupFreeCount} Offer Applied: ${whoFree} FREE (Saved ${fmtRs(bd.groupSavings)})`;
           unlockBtn.hidden = true;
         } else {
           nudge.className = 'promo-nudge near';
           const rem = bd.neededForNextFree;
-          nudgeTxt.textContent = `💡 Add ${rem} more Adult${rem > 1 ? 's' : ''} to unlock ${chosen.groupFreeCount} FREE Guest (${chosen.groupBuyPaid}+${chosen.groupFreeCount} Offer)`;
+          nudgeTxt.textContent = `💡 Add ${rem} more Adult${rem > 1 ? 's' : ''} (Veg or Non-Veg) for ${chosen.groupFreeCount} FREE Guest!`;
           unlockBtn.hidden = rem > 2;
-          unlockBtn.textContent = `+${rem} Adult to Unlock Free`;
+          unlockBtn.textContent = `+${rem} Adult to Unlock`;
           unlockBtn.onclick = () => {
-            state.pickerAdults += rem;
+            if (showVeg && (!showNv || state.pickerVegAdults > 0)) state.pickerVegAdults += rem;
+            else state.pickerNvAdults += rem;
             renderBuffetPicker();
           };
         }
@@ -1885,31 +1851,19 @@
         nudge.hidden = true;
       }
 
-      // Formula lines
       const linesHtml = [];
-      if (bd.adults > 0) {
-        linesHtml.push(
-          `<div><strong>Adults:</strong> ${bd.paidAdults} paid × ${fmtRs(bd.adultRate)} = <strong>${fmtRs(bd.netAdultAmt)}</strong>` +
-          (bd.groupFreeAdults > 0 ? ` <span style="color:var(--success);font-weight:700;">(+${bd.groupFreeAdults} free)</span>` : '') +
-          (bd.comp > 0 ? ` <span style="color:var(--purple);font-weight:700;">(+${bd.comp} comp)</span>` : '') +
-          `</div>`
-        );
-      }
-      if (bd.children > 0) {
-        linesHtml.push(`<div><strong>Children (5–12y):</strong> ${bd.children} × ${fmtRs(bd.childRate)} = <strong>${fmtRs(bd.childAmt)}</strong></div>`);
-      }
-      if (bd.infants > 0) {
-        linesHtml.push(`<div><strong>Kids Under 5:</strong> ${bd.infants} × ₹0.00 = <strong>FREE</strong></div>`);
-      }
-      if (!linesHtml.length) linesHtml.push('<div>Add at least 1 guest cover above</div>');
-
+      if (bd.vegAdults > 0) linesHtml.push(`<div>🟢 <strong>Veg Adults:</strong> ${bd.paidVegAdults} paid${bd.freeVegCount > 0 ? ` (+${bd.freeVegCount} free)` : ''} × ${fmtRs(bd.r.vegAdult)} = <strong>${fmtRs(bd.netVegAdultAmt)}</strong></div>`);
+      if (bd.vegChildren > 0) linesHtml.push(`<div>🟢 <strong>Veg Child:</strong> ${bd.vegChildren} × ${fmtRs(bd.r.vegChild)} = <strong>${fmtRs(bd.vegChildAmt)}</strong></div>`);
+      if (bd.nvAdults > 0) linesHtml.push(`<div>🔴 <strong>Non-Veg Adults:</strong> ${bd.paidNvAdults} paid${bd.freeNvCount > 0 ? ` (+${bd.freeNvCount} free)` : ''} × ${fmtRs(bd.r.nvAdult)} = <strong>${fmtRs(bd.netNvAdultAmt)}</strong></div>`);
+      if (bd.nvChildren > 0) linesHtml.push(`<div>🔴 <strong>Non-Veg Child:</strong> ${bd.nvChildren} × ${fmtRs(bd.r.nvChild)} = <strong>${fmtRs(bd.nvChildAmt)}</strong></div>`);
+      if (bd.infants > 0) linesHtml.push(`<div>👶 <strong>Kids &lt;5y:</strong> ${bd.infants} × ₹0.00 = <strong>FREE</strong></div>`);
+      if (!linesHtml.length) linesHtml.push('<div>Add at least 1 Veg or Non-Veg guest above</div>');
       document.getElementById('pickerFormulaLines').innerHTML = linesHtml.join('');
 
       const gst = state.pricesIncludeGst
         ? bd.netBuffetTotal - bd.netBuffetTotal / (1 + chosen.gst / 100)
         : bd.netBuffetTotal * (chosen.gst / 100);
       const totalWithTax = state.pricesIncludeGst ? bd.netBuffetTotal : bd.netBuffetTotal + gst;
-
       document.getElementById('pickerSubtotal').textContent = fmtRs(bd.netBuffetTotal);
       document.getElementById('pickerTaxHint').textContent = state.pricesIncludeGst
         ? `Incl. ${chosen.gst}% GST (${fmtRs(gst)})`
@@ -1932,13 +1886,7 @@
       document.getElementById('cartItemCount').textContent = itemQty;
 
       if (bill.lines.length === 0) {
-        cartEl.innerHTML = `
-          <div class="cart-empty">
-            <div style="font-size:28px; margin-bottom:6px; opacity:0.5;">🍽️</div>
-            <strong>Order is empty</strong>
-            <p style="margin-top:4px;">${state.companyBuffetEnabled ? 'Click Buffet above to add Adult/Child/Free covers, or tap add-on items.' : 'Tap menu items to add them to the order.'}</p>
-          </div>
-        `;
+        cartEl.innerHTML = `<div class="cart-empty"><div style="font-size:28px; margin-bottom:6px; opacity:0.5;">🍽️</div><strong>Order is empty</strong><p style="margin-top:4px;">${state.companyBuffetEnabled ? 'Tap Buffet above to add Veg / Non-Veg covers or pick menu add-ons.' : 'Tap menu items to add them to the order.'}</p></div>`;
       } else {
         bill.lines.forEach((line) => {
           const row = document.createElement('div');
@@ -1953,40 +1901,68 @@
                     <span class="badge brand">BUFFET</span>
                     ${bd.groupFreeAdults > 0 ? `<span class="badge ok">${session.groupBuyPaid}+${session.groupFreeCount} FREE</span>` : ''}
                   </div>
-                  <div class="cr-sub mono">${bd.totalCovers} Covers (${bd.paidAdults + bd.children} Paid · ${bd.groupFreeAdults + bd.comp + bd.infants} Free)</div>
+                  <div class="cr-sub mono">${bd.totalCovers} Covers · ${bd.totalVegCovers > 0 ? `${bd.totalVegCovers} Veg ` : ''}${bd.totalNvCovers > 0 ? `${bd.totalNvCovers} Non-Veg ` : ''}${bd.infants > 0 ? `${bd.infants} <5y Free` : ''}</div>
                 </div>
                 <div class="cr-amt mono">${fmtRs(bd.netBuffetTotal)}</div>
                 <button class="cr-del" data-bdel="${session.id}" type="button" title="Remove">✕</button>
               </div>
 
               <div class="buffet-tier-mini">
+                ${session.dietMode !== 'nonveg' ? `
                 <div class="btm-row">
-                  <span class="btm-label">Adults (${fmtRs(bd.adultRate)}) ${bd.groupFreeAdults > 0 ? `<span class="badge ok">-${bd.groupFreeAdults} free</span>` : ''}</span>
+                  <span class="btm-label"><span class="diet-mark"></span> Veg Adult (${fmtRs(bd.r.vegAdult)}) ${bd.freeVegCount > 0 ? `<span class="badge ok">-${bd.freeVegCount} free</span>` : ''}</span>
                   <div style="display:flex; align-items:center; gap:6px;">
                     <div class="qty-box">
-                      <button data-tminus="${session.id}:adults" type="button">−</button>
-                      <span class="mono">${bd.adults}</span>
-                      <button data-tplus="${session.id}:adults" type="button">+</button>
+                      <button data-tminus="${session.id}:vegAdults" type="button">−</button>
+                      <span class="mono">${bd.vegAdults}</span>
+                      <button data-tplus="${session.id}:vegAdults" type="button">+</button>
                     </div>
-                    <span class="btm-amt mono">${fmtRs(bd.netAdultAmt)}</span>
+                    <span class="btm-amt mono">${fmtRs(bd.netVegAdultAmt)}</span>
                   </div>
-                </div>
+                </div>` : ''}
 
+                ${bd.vegChildren > 0 ? `
                 <div class="btm-row">
-                  <span class="btm-label">Child 5–12y (${fmtRs(bd.childRate)})</span>
+                  <span class="btm-label"><span class="diet-mark"></span> Veg Child (${fmtRs(bd.r.vegChild)})</span>
                   <div style="display:flex; align-items:center; gap:6px;">
                     <div class="qty-box">
-                      <button data-tminus="${session.id}:children" type="button">−</button>
-                      <span class="mono">${bd.children}</span>
-                      <button data-tplus="${session.id}:children" type="button">+</button>
+                      <button data-tminus="${session.id}:vegChildren" type="button">−</button>
+                      <span class="mono">${bd.vegChildren}</span>
+                      <button data-tplus="${session.id}:vegChildren" type="button">+</button>
                     </div>
-                    <span class="btm-amt mono">${fmtRs(bd.childAmt)}</span>
+                    <span class="btm-amt mono">${fmtRs(bd.vegChildAmt)}</span>
                   </div>
-                </div>
+                </div>` : ''}
 
-                ${session.kidsUnder5Free ? `
+                ${session.dietMode !== 'veg' ? `
                 <div class="btm-row">
-                  <span class="btm-label">Kids &lt;5y <span class="badge ok">FREE</span></span>
+                  <span class="btm-label"><span class="diet-mark nonveg"></span> Non-Veg Adult (${fmtRs(bd.r.nvAdult)}) ${bd.freeNvCount > 0 ? `<span class="badge ok">-${bd.freeNvCount} free</span>` : ''}</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <div class="qty-box">
+                      <button data-tminus="${session.id}:nvAdults" type="button">−</button>
+                      <span class="mono">${bd.nvAdults}</span>
+                      <button data-tplus="${session.id}:nvAdults" type="button">+</button>
+                    </div>
+                    <span class="btm-amt mono">${fmtRs(bd.netNvAdultAmt)}</span>
+                  </div>
+                </div>` : ''}
+
+                ${bd.nvChildren > 0 ? `
+                <div class="btm-row">
+                  <span class="btm-label"><span class="diet-mark nonveg"></span> Non-Veg Child (${fmtRs(bd.r.nvChild)})</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <div class="qty-box">
+                      <button data-tminus="${session.id}:nvChildren" type="button">−</button>
+                      <span class="mono">${bd.nvChildren}</span>
+                      <button data-tplus="${session.id}:nvChildren" type="button">+</button>
+                    </div>
+                    <span class="btm-amt mono">${fmtRs(bd.nvChildAmt)}</span>
+                  </div>
+                </div>` : ''}
+
+                ${bd.infants > 0 ? `
+                <div class="btm-row">
+                  <span class="btm-label">👶 Kids &lt;5y <span class="badge ok">FREE</span></span>
                   <div style="display:flex; align-items:center; gap:6px;">
                     <div class="qty-box">
                       <button data-tminus="${session.id}:infants" type="button">−</button>
@@ -2006,10 +1982,10 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
                   <span style="font-size:11px; color:var(--ink-muted);">
                     ${bd.groupFreeAdults > 0
-                      ? `Group Promo Saved ${fmtRs(bd.groupSavings)}`
+                      ? `Group Offer Saved ${fmtRs(bd.groupSavings)}`
                       : (session.groupBuyPaid > 0 ? `Add ${bd.neededForNextFree} Adult for 1 Free` : '')}
                   </span>
-                  <button class="btn sm" data-bedit="${session.id}" type="button" style="padding:2px 8px; font-size:11px;">Edit All Covers</button>
+                  <button class="btn sm" data-bedit="${session.id}" type="button" style="padding:2px 8px; font-size:11px;">Edit Veg / Non-Veg</button>
                 </div>
               </div>
             `;
@@ -2017,6 +1993,7 @@
             row.className = 'cart-row';
             row.innerHTML = `
               <div class="cr-main">
+                <span class="diet-mark ${line.item.veg ? '' : 'nonveg'}"></span>
                 <div class="cr-info">
                   <div class="cr-title">${line.item.name}</div>
                   <div class="cr-sub mono">${fmtRs(line.rate)} each</div>
@@ -2035,15 +2012,11 @@
         });
       }
 
-      // Wire cart controls
       cartEl.querySelectorAll('[data-tplus]').forEach((b) => {
         b.onclick = () => {
           const [sid, field] = b.dataset.tplus.split(':');
           const entry = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === sid);
-          if (entry) {
-            entry[field] = Math.min(99, (entry[field] || 0) + 1);
-            renderOrderScreen();
-          }
+          if (entry) { entry[field] = Math.min(99, (entry[field] || 0) + 1); renderOrderScreen(); }
         };
       });
       cartEl.querySelectorAll('[data-tminus]').forEach((b) => {
@@ -2053,93 +2026,44 @@
           if (idx >= 0) {
             const entry = state.cart[idx];
             entry[field] = Math.max(0, (entry[field] || 0) - 1);
-            if (field === 'adults') entry.comp = Math.min(entry.comp, entry.adults);
-            if (entry.adults + entry.children + entry.infants <= 0) state.cart.splice(idx, 1);
+            entry.comp = Math.min(entry.comp || 0, (entry.vegAdults || 0) + (entry.nvAdults || 0));
+            if ((entry.vegAdults || 0) + (entry.vegChildren || 0) + (entry.nvAdults || 0) + (entry.nvChildren || 0) + (entry.infants || 0) <= 0) {
+              state.cart.splice(idx, 1);
+            }
             renderOrderScreen();
           }
         };
       });
       cartEl.querySelectorAll('[data-bdel]').forEach((b) => {
-        b.onclick = () => {
-          state.cart = state.cart.filter((c) => !(c.kind === 'buffet' && c.sessionId === b.dataset.bdel));
-          renderOrderScreen();
-        };
+        b.onclick = () => { state.cart = state.cart.filter((c) => !(c.kind === 'buffet' && c.sessionId === b.dataset.bdel)); renderOrderScreen(); };
       });
       cartEl.querySelectorAll('[data-bedit]').forEach((b) => {
-        b.onclick = () => {
-          document.getElementById('posCart').classList.remove('open');
-          openBuffetPicker(b.dataset.bedit);
-        };
+        b.onclick = () => { document.getElementById('posCart').classList.remove('open'); openBuffetPicker(b.dataset.bedit); };
       });
-
       cartEl.querySelectorAll('[data-iplus]').forEach((b) => {
-        b.onclick = () => {
-          const entry = state.cart.find((c) => c.kind === 'item' && c.itemId === b.dataset.iplus);
-          if (entry) { entry.qty += 1; renderOrderScreen(); }
-        };
+        b.onclick = () => { const e = state.cart.find((c) => c.kind === 'item' && c.itemId === b.dataset.iplus); if (e) { e.qty++; renderOrderScreen(); } };
       });
       cartEl.querySelectorAll('[data-iminus]').forEach((b) => {
         b.onclick = () => {
           const idx = state.cart.findIndex((c) => c.kind === 'item' && c.itemId === b.dataset.iminus);
-          if (idx >= 0) {
-            if (state.cart[idx].qty > 1) state.cart[idx].qty -= 1;
-            else state.cart.splice(idx, 1);
-            renderOrderScreen();
-          }
+          if (idx >= 0) { if (state.cart[idx].qty > 1) state.cart[idx].qty--; else state.cart.splice(idx, 1); renderOrderScreen(); }
         };
       });
       cartEl.querySelectorAll('[data-idel]').forEach((b) => {
-        b.onclick = () => {
-          state.cart = state.cart.filter((c) => !(c.kind === 'item' && c.itemId === b.dataset.idel));
-          renderOrderScreen();
-        };
+        b.onclick = () => { state.cart = state.cart.filter((c) => !(c.kind === 'item' && c.itemId === b.dataset.idel)); renderOrderScreen(); };
       });
 
-      // Totals breakdown
       const totalsBox = document.getElementById('totalsBox');
       totalsBox.innerHTML = `
-        ${bill.totalCovers > 0 ? `
-          <div class="t-line">
-            <span>Buffet Gross (${bill.totalCovers} Covers)</span>
-            <span class="mono">${fmtRs(bill.buffetGross)}</span>
-          </div>` : ''}
-        ${bill.buffetOfferSaved > 0 ? `
-          <div class="t-line disc">
-            <span>Group Offer (Free Guest)</span>
-            <span class="mono">−${fmtRs(bill.buffetOfferSaved)}</span>
-          </div>` : ''}
-        ${bill.buffetCompSaved > 0 ? `
-          <div class="t-line disc">
-            <span>Complimentary Guest</span>
-            <span class="mono">−${fmtRs(bill.buffetCompSaved)}</span>
-          </div>` : ''}
-        ${bill.itemsSubtotal > 0 ? `
-          <div class="t-line">
-            <span>À la Carte Add-ons</span>
-            <span class="mono">${fmtRs(bill.itemsSubtotal)}</span>
-          </div>` : ''}
-        <div class="t-line buffet-hi">
-          <span>Net Subtotal</span>
-          <span class="mono">${fmtRs(bill.rawSubtotal)}</span>
-        </div>
-        ${bill.discountAmt > 0 ? `
-          <div class="t-line disc">
-            <span>Extra Discount (${state.discountPct}%)</span>
-            <span class="mono">−${fmtRs(bill.discountAmt)}</span>
-          </div>` : ''}
-        <div class="t-line">
-          <span>CGST (2.5%) + SGST (2.5%) ${state.pricesIncludeGst ? '(Incl.)' : ''}</span>
-          <span class="mono">${fmtRs(bill.taxTotal)}</span>
-        </div>
-        ${Math.abs(bill.roundOff) >= 0.01 ? `
-          <div class="t-line">
-            <span>Round Off</span>
-            <span class="mono">${bill.roundOff >= 0 ? '+' : ''}${bill.roundOff.toFixed(2)}</span>
-          </div>` : ''}
-        <div class="t-line grand">
-          <span>Payable Total</span>
-          <span class="val mono">${fmtRs(bill.grandTotal)}</span>
-        </div>
+        ${bill.totalCovers > 0 ? `<div class="t-line"><span>Buffet Gross (${bill.totalCovers} Covers)</span><span class="mono">${fmtRs(bill.buffetGross)}</span></div>` : ''}
+        ${bill.buffetOfferSaved > 0 ? `<div class="t-line disc"><span>Group Offer (Free Guest)</span><span class="mono">−${fmtRs(bill.buffetOfferSaved)}</span></div>` : ''}
+        ${bill.buffetCompSaved > 0 ? `<div class="t-line disc"><span>Complimentary Guest</span><span class="mono">−${fmtRs(bill.buffetCompSaved)}</span></div>` : ''}
+        ${bill.itemsSubtotal > 0 ? `<div class="t-line"><span>À la Carte Add-ons</span><span class="mono">${fmtRs(bill.itemsSubtotal)}</span></div>` : ''}
+        <div class="t-line buffet-hi"><span>Net Subtotal</span><span class="mono">${fmtRs(bill.rawSubtotal)}</span></div>
+        ${bill.discountAmt > 0 ? `<div class="t-line disc"><span>Extra Discount (${state.discountPct}%)</span><span class="mono">−${fmtRs(bill.discountAmt)}</span></div>` : ''}
+        <div class="t-line"><span>CGST (2.5%) + SGST (2.5%) ${state.pricesIncludeGst ? '(Incl.)' : ''}</span><span class="mono">${fmtRs(bill.taxTotal)}</span></div>
+        ${Math.abs(bill.roundOff) >= 0.01 ? `<div class="t-line"><span>Round Off</span><span class="mono">${bill.roundOff >= 0 ? '+' : ''}${bill.roundOff.toFixed(2)}</span></div>` : ''}
+        <div class="t-line grand"><span>Payable Total</span><span class="val mono">${fmtRs(bill.grandTotal)}</span></div>
       `;
 
       const perHead = document.getElementById('perHeadNote');
@@ -2160,17 +2084,12 @@
 
       document.getElementById('taxExclBtn').classList.toggle('active', !state.pricesIncludeGst);
       document.getElementById('taxInclBtn').classList.toggle('active', state.pricesIncludeGst);
-      document.querySelectorAll('.disc-chip').forEach((d) => {
-        d.classList.toggle('active', Number(d.dataset.disc) === state.discountPct);
-      });
+      document.querySelectorAll('.disc-chip').forEach((d) => d.classList.toggle('active', Number(d.dataset.disc) === state.discountPct));
     }
 
     function openBillModal() {
       const bill = computeBill();
-      if (bill.lines.length === 0) {
-        showToast('Add Buffet covers or items first');
-        return;
-      }
+      if (bill.lines.length === 0) return showToast('Add Buffet covers or items first');
       const paper = document.getElementById('receiptPaper');
       paper.innerHTML = `
         <div class="c b" style="font-size:13.5px;">RASABHOJAN CAFE &amp; KITCHEN</div>
@@ -2184,10 +2103,12 @@
             const { session, bd, entry } = l;
             return `
               <div class="b">${session.name.toUpperCase()}</div>
-              ${bd.adults > 0 ? `<div class="row"><span>  Adult ${bd.adults} x ${bd.adultRate.toFixed(2)}</span><span>${bd.grossAdultAmt.toFixed(2)}</span></div>` : ''}
+              ${bd.vegAdults > 0 ? `<div class="row"><span>  Veg Adult ${bd.vegAdults} x ${bd.r.vegAdult.toFixed(2)}</span><span>${bd.grossVegAdultAmt.toFixed(2)}</span></div>` : ''}
+              ${bd.vegChildren > 0 ? `<div class="row"><span>  Veg Child ${bd.vegChildren} x ${bd.r.vegChild.toFixed(2)}</span><span>${bd.vegChildAmt.toFixed(2)}</span></div>` : ''}
+              ${bd.nvAdults > 0 ? `<div class="row"><span>  Non-Veg Adult ${bd.nvAdults} x ${bd.r.nvAdult.toFixed(2)}</span><span>${bd.grossNvAdultAmt.toFixed(2)}</span></div>` : ''}
+              ${bd.nvChildren > 0 ? `<div class="row"><span>  Non-Veg Child ${bd.nvChildren} x ${bd.r.nvChild.toFixed(2)}</span><span>${bd.nvChildAmt.toFixed(2)}</span></div>` : ''}
               ${bd.groupFreeAdults > 0 ? `<div class="row"><span>  Offer ${session.groupBuyPaid}+${session.groupFreeCount} (${bd.groupFreeAdults} Free)</span><span>-${bd.groupSavings.toFixed(2)}</span></div>` : ''}
               ${bd.comp > 0 ? `<div class="row"><span>  Comp (${entry.compReason})</span><span>-${bd.compSavings.toFixed(2)}</span></div>` : ''}
-              ${bd.children > 0 ? `<div class="row"><span>  Child ${bd.children} x ${bd.childRate.toFixed(2)}</span><span>${bd.childAmt.toFixed(2)}</span></div>` : ''}
               ${bd.infants > 0 ? `<div class="row"><span>  Kids &lt;5y ${bd.infants} x 0.00 (Free)</span><span>0.00</span></div>` : ''}
             `;
           }
@@ -2208,35 +2129,24 @@
       document.getElementById('billModal').hidden = false;
     }
 
-    // ── Event Wiring ─────────────────────────────────────────────────────────
-    function renderAll() {
-      renderChrome();
-      renderMaster();
-      renderOrderScreen();
-    }
+    function renderAll() { renderChrome(); renderMaster(); renderOrderScreen(); }
 
     document.getElementById('pvBuffetOn').onclick = () => { state.companyBuffetEnabled = true; renderAll(); showToast('Company Buffet Master Enabled'); };
     document.getElementById('pvBuffetOff').onclick = () => { state.companyBuffetEnabled = false; state.pickerOpen = false; renderAll(); showToast('Company Buffet Master Disabled'); };
     document.getElementById('pvWeekday').onclick = () => { state.isWeekend = false; renderAll(); showToast('Weekday Buffet Rates'); };
     document.getElementById('pvWeekend').onclick = () => { state.isWeekend = true; renderAll(); showToast('Weekend Buffet Rates'); };
-
-    document.getElementById('companyBuffetSwitch').onclick = () => {
-      state.companyBuffetEnabled = !state.companyBuffetEnabled;
-      if (!state.companyBuffetEnabled) state.pickerOpen = false;
-      renderAll();
-    };
-    document.getElementById('btnQuickEnable').onclick = () => {
-      state.companyBuffetEnabled = true;
-      renderAll();
-      showToast('Buffet Master enabled');
-    };
+    document.getElementById('companyBuffetSwitch').onclick = () => { state.companyBuffetEnabled = !state.companyBuffetEnabled; if (!state.companyBuffetEnabled) state.pickerOpen = false; renderAll(); };
+    document.getElementById('btnQuickEnable').onclick = () => { state.companyBuffetEnabled = true; renderAll(); showToast('Buffet Master enabled'); };
 
     document.querySelectorAll('[data-time]').forEach((btn) => {
+      btn.onclick = () => { state.simTime = btn.dataset.time; const live = getLiveSession(); if (live) state.pickerSessionId = live.id; renderAll(); };
+    });
+    document.querySelectorAll('[data-diet-filter]').forEach((btn) => {
       btn.onclick = () => {
-        state.simTime = btn.dataset.time;
+        state.dietFilter = btn.dataset.dietFilter;
         const live = getLiveSession();
         if (live) state.pickerSessionId = live.id;
-        renderAll();
+        renderOrderScreen();
       };
     });
 
@@ -2244,21 +2154,25 @@
     document.getElementById('vpMobile').onclick = () => { state.viewport = 'mobile'; renderAll(); };
     document.getElementById('themeLight').onclick = () => { state.theme = 'light'; renderAll(); };
     document.getElementById('themeDark').onclick = () => { state.theme = 'dark'; renderAll(); };
-
     document.getElementById('tabMaster').onclick = () => { state.activeTab = 'master'; renderAll(); };
     document.getElementById('tabOrder').onclick = () => { state.activeTab = 'order'; renderAll(); };
     document.getElementById('btnGoMaster').onclick = () => { state.activeTab = 'master'; renderAll(); };
 
+    document.getElementById('edDietMode').onchange = syncEditorDietFields;
     document.getElementById('btnAddSession').onclick = () => openEditor(null);
     document.getElementById('btnCloseEditor').onclick = () => { document.getElementById('sessionEditor').hidden = true; };
-
     document.getElementById('btnSaveSession').onclick = () => {
       if (!state.companyBuffetEnabled) return;
       const name = document.getElementById('edName').value.trim();
-      const adultRate = Number(document.getElementById('edAdultRate').value);
-      const weekendAdultRate = Number(document.getElementById('edWeekendAdultRate').value || 0);
-      const childRate = Number(document.getElementById('edChildRate').value || 0);
-      const weekendChildRate = Number(document.getElementById('edWeekendChildRate').value || 0);
+      const dietMode = document.getElementById('edDietMode').value;
+      const vegAdultRate = Number(document.getElementById('edVegAdult').value || 0);
+      const wkndVegAdultRate = Number(document.getElementById('edWkndVegAdult').value || 0);
+      const vegChildRate = Number(document.getElementById('edVegChild').value || 0);
+      const wkndVegChildRate = Number(document.getElementById('edWkndVegChild').value || 0);
+      const nvAdultRate = Number(document.getElementById('edNvAdult').value || 0);
+      const wkndNvAdultRate = Number(document.getElementById('edWkndNvAdult').value || 0);
+      const nvChildRate = Number(document.getElementById('edNvChild').value || 0);
+      const wkndNvChildRate = Number(document.getElementById('edWkndNvChild').value || 0);
       const start = document.getElementById('edStart').value || '12:00';
       const end = document.getElementById('edEnd').value || '15:30';
       const groupBuyPaid = Number(document.getElementById('edGroupPaid').value || 0);
@@ -2268,86 +2182,70 @@
       const active = document.getElementById('edActive').checked;
       const days = JSON.parse(document.getElementById('sessionEditor').dataset.days || '[true,true,true,true,true,true,true]');
 
-      if (!name || adultRate <= 0) {
-        showToast('Enter session name and valid Adult rate');
-        return;
+      if (!name || (dietMode !== 'nonveg' && vegAdultRate <= 0) || (dietMode !== 'veg' && nvAdultRate <= 0)) {
+        return showToast('Enter session name and valid Adult rates');
       }
+      const payload = {
+        name, dietMode, vegAdultRate, wkndVegAdultRate, vegChildRate, wkndVegChildRate,
+        nvAdultRate, wkndNvAdultRate, nvChildRate, wkndNvChildRate,
+        start, end, groupBuyPaid, groupFreeCount, gst, kidsUnder5Free, active, days,
+      };
       if (state.editingSessionId) {
         const s = state.sessions.find((x) => x.id === state.editingSessionId);
-        if (s) {
-          Object.assign(s, {
-            name, adultRate, weekendAdultRate, childRate, weekendChildRate,
-            start, end, groupBuyPaid, groupFreeCount, gst, kidsUnder5Free, active, days,
-          });
-        }
+        if (s) Object.assign(s, payload);
       } else {
-        const colors = ['#D97706', '#0D9488', '#DB2777', '#4338CA', '#15803D'];
-        state.sessions.push({
-          id: 'buf-' + Date.now(),
-          name, adultRate, weekendAdultRate, childRate, weekendChildRate,
-          start, end, groupBuyPaid, groupFreeCount, gst, kidsUnder5Free, active, days,
-          color: colors[state.sessions.length % colors.length],
-        });
+        const colors = ['#16A34A', '#0D9488', '#D97706', '#4338CA', '#DB2777'];
+        state.sessions.push({ id: 'buf-' + Date.now(), ...payload, color: colors[state.sessions.length % colors.length] });
       }
       document.getElementById('sessionEditor').hidden = true;
       renderAll();
       showToast(`Saved "${name}"`);
     };
 
-    document.getElementById('itemSearch').oninput = (e) => {
-      state.searchQuery = e.target.value;
-      renderOrderScreen();
-    };
-
+    document.getElementById('itemSearch').oninput = (e) => { state.searchQuery = e.target.value; renderOrderScreen(); };
     document.getElementById('buffetHero').onclick = () => {
-      if (state.pickerOpen) {
-        state.pickerOpen = false;
-        renderOrderScreen();
-      } else {
-        openBuffetPicker();
-      }
+      if (state.pickerOpen) { state.pickerOpen = false; renderOrderScreen(); }
+      else openBuffetPicker();
     };
-    document.getElementById('btnClosePicker').onclick = () => {
-      state.pickerOpen = false;
-      if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
-      renderOrderScreen();
-    };
+    document.getElementById('btnClosePicker').onclick = () => { state.pickerOpen = false; if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All'; renderOrderScreen(); };
 
-    document.getElementById('btnAdultMinus').onclick = () => { state.pickerAdults = Math.max(0, state.pickerAdults - 1); renderBuffetPicker(); };
-    document.getElementById('btnAdultPlus').onclick = () => { state.pickerAdults = Math.min(99, state.pickerAdults + 1); renderBuffetPicker(); };
-    document.getElementById('btnChildMinus').onclick = () => { state.pickerChildren = Math.max(0, state.pickerChildren - 1); renderBuffetPicker(); };
-    document.getElementById('btnChildPlus').onclick = () => { state.pickerChildren = Math.min(99, state.pickerChildren + 1); renderBuffetPicker(); };
+    document.getElementById('btnVegAdultMinus').onclick = () => { state.pickerVegAdults = Math.max(0, state.pickerVegAdults - 1); renderBuffetPicker(); };
+    document.getElementById('btnVegAdultPlus').onclick = () => { state.pickerVegAdults = Math.min(99, state.pickerVegAdults + 1); renderBuffetPicker(); };
+    document.getElementById('btnVegChildMinus').onclick = () => { state.pickerVegChildren = Math.max(0, state.pickerVegChildren - 1); renderBuffetPicker(); };
+    document.getElementById('btnVegChildPlus').onclick = () => { state.pickerVegChildren = Math.min(99, state.pickerVegChildren + 1); renderBuffetPicker(); };
+    document.getElementById('btnNvAdultMinus').onclick = () => { state.pickerNvAdults = Math.max(0, state.pickerNvAdults - 1); renderBuffetPicker(); };
+    document.getElementById('btnNvAdultPlus').onclick = () => { state.pickerNvAdults = Math.min(99, state.pickerNvAdults + 1); renderBuffetPicker(); };
+    document.getElementById('btnNvChildMinus').onclick = () => { state.pickerNvChildren = Math.max(0, state.pickerNvChildren - 1); renderBuffetPicker(); };
+    document.getElementById('btnNvChildPlus').onclick = () => { state.pickerNvChildren = Math.min(99, state.pickerNvChildren + 1); renderBuffetPicker(); };
     document.getElementById('btnInfantMinus').onclick = () => { state.pickerInfants = Math.max(0, state.pickerInfants - 1); renderBuffetPicker(); };
     document.getElementById('btnInfantPlus').onclick = () => { state.pickerInfants = Math.min(99, state.pickerInfants + 1); renderBuffetPicker(); };
     document.getElementById('btnCompMinus').onclick = () => { state.pickerComp = Math.max(0, state.pickerComp - 1); renderBuffetPicker(); };
-    document.getElementById('btnCompPlus').onclick = () => { state.pickerComp = Math.min(state.pickerAdults, state.pickerComp + 1); renderBuffetPicker(); };
+    document.getElementById('btnCompPlus').onclick = () => { state.pickerComp = Math.min(state.pickerVegAdults + state.pickerNvAdults, state.pickerComp + 1); renderBuffetPicker(); };
     document.getElementById('compReasonSel').onchange = (e) => { state.pickerCompReason = e.target.value; };
 
-    document.querySelectorAll('[data-adult]').forEach((p) => {
-      p.onclick = () => { state.pickerAdults = Number(p.dataset.adult); renderBuffetPicker(); };
-    });
-    document.querySelectorAll('[data-child]').forEach((p) => {
-      p.onclick = () => { state.pickerChildren = Number(p.dataset.child); renderBuffetPicker(); };
-    });
-
     document.getElementById('btnApplyBuffet').onclick = () => {
-      if (!state.pickerSessionId) return;
+      const sess = state.sessions.find((s) => s.id === state.pickerSessionId);
+      if (!sess) return;
+      const showVeg = sess.dietMode !== 'nonveg' && state.dietFilter !== 'nonveg';
+      const showNv = sess.dietMode !== 'veg' && state.dietFilter !== 'veg';
       const payload = {
         kind: 'buffet',
-        sessionId: state.pickerSessionId,
-        adults: state.pickerAdults,
-        children: state.pickerChildren,
+        sessionId: sess.id,
+        vegAdults: showVeg ? state.pickerVegAdults : 0,
+        vegChildren: showVeg ? state.pickerVegChildren : 0,
+        nvAdults: showNv ? state.pickerNvAdults : 0,
+        nvChildren: showNv ? state.pickerNvChildren : 0,
         infants: state.pickerInfants,
         comp: state.pickerComp,
         compReason: state.pickerCompReason,
       };
-      const existing = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === state.pickerSessionId);
+      const existing = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === sess.id);
       if (existing) Object.assign(existing, payload);
       else state.cart.unshift(payload);
       state.pickerOpen = false;
       if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
       renderOrderScreen();
-      showToast(`Updated Buffet covers (${state.pickerAdults + state.pickerChildren + state.pickerInfants} Guests)`);
+      showToast(`Updated Veg/Non-Veg Buffet covers`);
     };
 
     document.querySelectorAll('.ot-btn').forEach((btn) => {
@@ -2360,10 +2258,7 @@
 
     document.getElementById('taxExclBtn').onclick = () => { state.pricesIncludeGst = false; renderOrderScreen(); };
     document.getElementById('taxInclBtn').onclick = () => { state.pricesIncludeGst = true; renderOrderScreen(); };
-    document.querySelectorAll('.disc-chip').forEach((d) => {
-      d.onclick = () => { state.discountPct = Number(d.dataset.disc); renderOrderScreen(); };
-    });
-
+    document.querySelectorAll('.disc-chip').forEach((d) => { d.onclick = () => { state.discountPct = Number(d.dataset.disc); renderOrderScreen(); }; });
     document.getElementById('btnClearCart').onclick = () => { state.cart = []; renderOrderScreen(); };
     document.getElementById('btnOpenMobileCart').onclick = () => { document.getElementById('posCart').classList.add('open'); };
     document.getElementById('btnCloseMobileCart').onclick = () => { document.getElementById('posCart').classList.remove('open'); };

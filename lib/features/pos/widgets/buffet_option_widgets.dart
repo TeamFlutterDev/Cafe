@@ -46,7 +46,10 @@ class BuffetOptionBanner extends StatelessWidget {
     final hasActive = live != null;
     final isLiveNow = live != null && live.isActiveAt(now);
     final adultRate = live?.effectiveAdultRate(now: now) ?? 0;
+    final nvAdultRate = live?.effectiveNonVegAdultRate(now: now) ?? 0;
     final childRate = live?.effectiveChildRate(now: now) ?? 0;
+    final splitDiet = live?.showsSplitDiet ?? false;
+    final dietMode = live?.normalizedDietMode ?? BuffetDietModes.both;
 
     return Material(
       color: Colors.transparent,
@@ -114,6 +117,22 @@ class BuffetOptionBanner extends StatelessWidget {
                           const SizedBox(width: 6),
                           _pill('LIVE', AppColors.success),
                         ],
+                        if (hasActive &&
+                            (splitDiet || dietMode != BuffetDietModes.both)) ...[
+                          const SizedBox(width: 5),
+                          _pill(
+                            dietMode == BuffetDietModes.veg
+                                ? 'PURE VEG'
+                                : dietMode == BuffetDietModes.nonVeg
+                                ? 'NON-VEG'
+                                : 'VEG + NON-VEG',
+                            dietMode == BuffetDietModes.nonVeg
+                                ? AppColors.error
+                                : dietMode == BuffetDietModes.veg
+                                ? AppColors.success
+                                : accent,
+                          ),
+                        ],
                         if (hasActive && live.hasGroupOffer) ...[
                           const SizedBox(width: 5),
                           _pill(live.groupOfferLabel.toUpperCase(), accent),
@@ -126,7 +145,11 @@ class BuffetOptionBanner extends StatelessWidget {
                           ? 'No active buffet sessions configured yet'
                           : cartCovers > 0
                           ? '$cartCovers cover${cartCovers == 1 ? '' : 's'} added · ${_fmtRs(cartAmount)}'
-                          : 'Adult ${_fmtRs(adultRate)}'
+                          : splitDiet
+                          ? 'Veg ${_fmtRs(adultRate)} · Non-Veg ${_fmtRs(nvAdultRate)}'
+                                '${live.kidsUnder5Free ? ' · <5y Free' : ''}'
+                                ' · ${formatTimeOfDay12h(live.startMinute)}–${formatTimeOfDay12h(live.endMinute)}'
+                          : '${dietMode == BuffetDietModes.nonVeg ? 'Non-Veg ' : (dietMode == BuffetDietModes.veg ? 'Veg ' : 'Adult ')}${_fmtRs(adultRate)}'
                                 '${childRate > 0 ? ' · Child ${_fmtRs(childRate)}' : ''}'
                                 '${live.kidsUnder5Free ? ' · <5y Free' : ''}'
                                 ' · ${formatTimeOfDay12h(live.startMinute)}–${formatTimeOfDay12h(live.endMinute)}',
@@ -235,12 +258,16 @@ class _BuffetGuestPickerDialog extends StatefulWidget {
 
 class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
   late BuffetSession _selected;
-  late int _adults;
-  late int _children;
+  late int _vegAdults;
+  late int _vegChildren;
+  late int _nvAdults;
+  late int _nvChildren;
   late int _infants;
   late int _comp;
   late String _compReason;
   late bool _isWeekend;
+
+  int get _totalAdults => _vegAdults + _nvAdults;
 
   @override
   void initState() {
@@ -257,15 +284,19 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
           widget.sessions.first;
       final sel = existingCartBuffet.buffetSelection;
       if (sel != null) {
-        _adults = sel.adults;
-        _children = sel.children;
+        _vegAdults = sel.adults;
+        _vegChildren = sel.children;
+        _nvAdults = sel.nonVegAdults;
+        _nvChildren = sel.nonVegChildren;
         _infants = sel.infants;
         _comp = sel.comp;
         _compReason = sel.compReason ?? kBuffetCompReasons.first;
         _isWeekend = sel.isWeekend;
       } else {
-        _adults = existingCartBuffet.qty;
-        _children = 0;
+        _vegAdults = _selected.allowsVeg ? existingCartBuffet.qty : 0;
+        _nvAdults = _selected.allowsVeg ? 0 : existingCartBuffet.qty;
+        _vegChildren = 0;
+        _nvChildren = 0;
         _infants = 0;
         _comp = 0;
         _compReason = kBuffetCompReasons.first;
@@ -275,8 +306,16 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
       _selected =
           pickDefaultBuffetSession(widget.sessions, widget.now) ??
           widget.sessions.first;
-      _adults = widget.initialGuests < 1 ? 2 : widget.initialGuests;
-      _children = 0;
+      final defaultPax = widget.initialGuests < 1 ? 2 : widget.initialGuests;
+      if (_selected.normalizedDietMode == BuffetDietModes.nonVeg) {
+        _vegAdults = 0;
+        _nvAdults = defaultPax;
+      } else {
+        _vegAdults = defaultPax;
+        _nvAdults = 0;
+      }
+      _vegChildren = 0;
+      _nvChildren = 0;
       _infants = 0;
       _comp = 0;
       _compReason = kBuffetCompReasons.first;
@@ -292,17 +331,39 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
       _selected = s;
       if (match?.buffetSelection != null) {
         final sel = match!.buffetSelection!;
-        _adults = sel.adults;
-        _children = sel.children;
+        _vegAdults = sel.adults;
+        _vegChildren = sel.children;
+        _nvAdults = sel.nonVegAdults;
+        _nvChildren = sel.nonVegChildren;
         _infants = sel.infants;
         _comp = sel.comp;
         _compReason = sel.compReason ?? kBuffetCompReasons.first;
         _isWeekend = sel.isWeekend;
       } else if (match != null) {
-        _adults = match.qty;
+        _vegAdults = s.allowsVeg ? match.qty : 0;
+        _nvAdults = s.allowsVeg ? 0 : match.qty;
+      } else {
+        if (s.normalizedDietMode == BuffetDietModes.veg && _vegAdults == 0) {
+          _vegAdults = _nvAdults > 0 ? _nvAdults : 2;
+          _nvAdults = 0;
+          _nvChildren = 0;
+        } else if (s.normalizedDietMode == BuffetDietModes.nonVeg &&
+            _nvAdults == 0) {
+          _nvAdults = _vegAdults > 0 ? _vegAdults : 2;
+          _vegAdults = 0;
+          _vegChildren = 0;
+        }
+      }
+      if (!s.allowsVeg) {
+        _vegAdults = 0;
+        _vegChildren = 0;
+      }
+      if (!s.allowsNonVeg) {
+        _nvAdults = 0;
+        _nvChildren = 0;
       }
       if (!_selected.kidsUnder5Free) _infants = 0;
-      _comp = _comp.clamp(0, _adults);
+      _comp = _comp.clamp(0, _totalAdults);
     });
   }
 
@@ -320,8 +381,10 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
     );
 
     final bd = _selected.calculateBreakdown(
-      adults: _adults,
-      children: _children,
+      adults: _vegAdults,
+      children: _vegChildren,
+      nonVegAdults: _nvAdults,
+      nonVegChildren: _nvChildren,
       infants: _infants,
       comp: _comp,
       isWeekend: _isWeekend,
@@ -340,7 +403,14 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
         : bd.netBuffetTotal + gstAmt;
 
     final hasWeekendRates =
-        _selected.weekendAdultRate > 0 || _selected.weekendChildRate > 0;
+        _selected.weekendAdultRate > 0 ||
+        _selected.weekendChildRate > 0 ||
+        _selected.weekendNonVegAdultRate > 0 ||
+        _selected.weekendNonVegChildRate > 0;
+    final showSplitDiet = _selected.showsSplitDiet;
+    final isNonVegOnly =
+        _selected.normalizedDietMode == BuffetDietModes.nonVeg;
+    final isPureVegOnly = _selected.normalizedDietMode == BuffetDietModes.veg;
 
     return AlertDialog(
       backgroundColor: surface,
@@ -464,48 +534,122 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    // Adult Tier Card
-                    _TierCounterCard(
-                      title: 'Adults (13+ yrs)',
-                      subtitle: _selected.hasGroupOffer
-                          ? 'Offer: ${_selected.groupOfferLabel}'
-                          : 'Standard per-person rate',
-                      rateText: _fmtRs(bd.adultRate),
-                      rateColor: accent,
-                      count: _adults,
-                      minCount: 0,
-                      highlightSuccess: bd.groupFreeAdults > 0,
-                      quickPaxs: const [1, 2, 4, 6, 8],
-                      quickLabelFn: (p) => p == 4 ? '4 Guests' : '$p',
-                      surface: surface,
-                      border: border,
-                      muted: muted,
-                      onChanged: (v) => setState(() {
-                        _adults = v.clamp(0, 99);
-                        _comp = _comp.clamp(0, _adults);
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    // Child Tier Card (5-12 yrs)
-                    _TierCounterCard(
-                      title: 'Children (5–12 yrs)',
-                      subtitle: bd.childRate > 0
-                          ? 'Separate child rate'
-                          : 'Same / No child rate set',
-                      rateText: bd.childRate > 0
-                          ? _fmtRs(bd.childRate)
-                          : 'Free',
-                      rateColor: AppColors.info,
-                      count: _children,
-                      minCount: 0,
-                      quickPaxs: const [0, 1, 2, 3],
-                      quickLabelFn: (p) => '$p',
-                      surface: surface,
-                      border: border,
-                      muted: muted,
-                      onChanged: (v) => setState(() => _children = v.clamp(0, 99)),
-                    ),
-                    if (_selected.kidsUnder5Free || _adults > 0) ...[
+                    // Veg / Default Adult & Child OR Split Veg + Non-Veg Panels
+                    if (!isNonVegOnly) ...[
+                      if (showSplitDiet)
+                        _DietHeaderStrip(
+                          label: 'VEG BUFFET',
+                          isVeg: true,
+                          covers: bd.totalVegCovers,
+                        ),
+                      _TierCounterCard(
+                        title: isPureVegOnly || showSplitDiet
+                            ? 'Veg Adults (13+ yrs)'
+                            : 'Adults (13+ yrs)',
+                        subtitle: _selected.hasGroupOffer
+                            ? 'Offer: ${_selected.groupOfferLabel}'
+                            : 'Standard per-person rate',
+                        rateText: _fmtRs(
+                          _selected.effectiveAdultRate(isWeekend: _isWeekend),
+                        ),
+                        rateColor: (isPureVegOnly || showSplitDiet)
+                            ? AppColors.success
+                            : accent,
+                        count: _vegAdults,
+                        minCount: 0,
+                        highlightSuccess: bd.freeVegAdults > 0,
+                        quickPaxs: const [1, 2, 4, 6, 8],
+                        quickLabelFn: (p) => p == 4 ? '4 Guests' : '$p',
+                        surface: surface,
+                        border: border,
+                        muted: muted,
+                        onChanged: (v) => setState(() {
+                          _vegAdults = v.clamp(0, 99);
+                          _comp = _comp.clamp(0, _totalAdults);
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      _TierCounterCard(
+                        title: isPureVegOnly || showSplitDiet
+                            ? 'Veg Children (5–12 yrs)'
+                            : 'Children (5–12 yrs)',
+                        subtitle: _selected.effectiveChildRate(
+                                  isWeekend: _isWeekend,
+                                ) >
+                                0
+                            ? 'Separate child rate'
+                            : 'Same / No child rate set',
+                        rateText: _selected.effectiveChildRate(
+                                  isWeekend: _isWeekend,
+                                ) >
+                                0
+                            ? _fmtRs(
+                                _selected.effectiveChildRate(
+                                  isWeekend: _isWeekend,
+                                ),
+                              )
+                            : 'Free',
+                        rateColor: AppColors.info,
+                        count: _vegChildren,
+                        minCount: 0,
+                        quickPaxs: const [0, 1, 2, 3],
+                        quickLabelFn: (p) => '$p',
+                        surface: surface,
+                        border: border,
+                        muted: muted,
+                        onChanged: (v) =>
+                            setState(() => _vegChildren = v.clamp(0, 99)),
+                      ),
+                    ],
+                    if (showSplitDiet || isNonVegOnly) ...[
+                      if (showSplitDiet) const SizedBox(height: 10),
+                      _DietHeaderStrip(
+                        label: 'NON-VEG BUFFET',
+                        isVeg: false,
+                        covers: bd.totalNonVegCovers,
+                      ),
+                      _TierCounterCard(
+                        title: 'Non-Veg Adults (13+ yrs)',
+                        subtitle: _selected.hasGroupOffer
+                            ? 'Offer: ${_selected.groupOfferLabel}'
+                            : 'Non-Veg per-person rate',
+                        rateText: _fmtRs(bd.nonVegAdultRate),
+                        rateColor: AppColors.error,
+                        count: _nvAdults,
+                        minCount: 0,
+                        highlightSuccess: bd.freeNonVegAdults > 0,
+                        quickPaxs: const [0, 1, 2, 4, 6],
+                        quickLabelFn: (p) => p == 4 ? '4 NV' : '$p',
+                        surface: surface,
+                        border: border,
+                        muted: muted,
+                        onChanged: (v) => setState(() {
+                          _nvAdults = v.clamp(0, 99);
+                          _comp = _comp.clamp(0, _totalAdults);
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      _TierCounterCard(
+                        title: 'Non-Veg Children (5–12 yrs)',
+                        subtitle: bd.nonVegChildRate > 0
+                            ? 'Separate non-veg child rate'
+                            : 'Same / No child rate set',
+                        rateText: bd.nonVegChildRate > 0
+                            ? _fmtRs(bd.nonVegChildRate)
+                            : 'Free',
+                        rateColor: AppColors.error,
+                        count: _nvChildren,
+                        minCount: 0,
+                        quickPaxs: const [0, 1, 2, 3],
+                        quickLabelFn: (p) => '$p',
+                        surface: surface,
+                        border: border,
+                        muted: muted,
+                        onChanged: (v) =>
+                            setState(() => _nvChildren = v.clamp(0, 99)),
+                      ),
+                    ],
+                    if (_selected.kidsUnder5Free || _totalAdults > 0) ...[
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -532,7 +676,7 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                               badgeText: 'COMP',
                               badgeColor: const Color(0xFF7C3AED),
                               count: _comp,
-                              maxCount: _adults,
+                              maxCount: _totalAdults,
                               surface: surface,
                               border: border,
                               muted: muted,
@@ -564,7 +708,7 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                                     )
                                   : null,
                               onChanged: (v) => setState(
-                                () => _comp = v.clamp(0, _adults),
+                                () => _comp = v.clamp(0, _totalAdults),
                               ),
                             ),
                           ),
@@ -576,8 +720,16 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                       _PromoNudgeBanner(
                         session: _selected,
                         bd: bd,
-                        onUnlock: bd.neededForNextFree > 0 && bd.neededForNextFree <= 2
-                            ? () => setState(() => _adults += bd.neededForNextFree)
+                        onUnlock:
+                            bd.neededForNextFree > 0 && bd.neededForNextFree <= 2
+                            ? () => setState(() {
+                                if (!isNonVegOnly &&
+                                    (_vegAdults > 0 || !showSplitDiet)) {
+                                  _vegAdults += bd.neededForNextFree;
+                                } else {
+                                  _nvAdults += bd.neededForNextFree;
+                                }
+                              })
                             : null,
                       ),
                     ],
@@ -609,9 +761,9 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                                 else ...[
                                   if (bd.adults > 0)
                                     Text(
-                                      'Adults: ${bd.paidAdults} paid × ${_fmtRs(bd.adultRate)} = ${_fmtRs(bd.netAdultAmt)}'
-                                      '${bd.groupFreeAdults > 0 ? ' (+${bd.groupFreeAdults} free)' : ''}'
-                                      '${bd.comp > 0 ? ' (+${bd.comp} comp)' : ''}',
+                                      '${(isPureVegOnly || showSplitDiet) ? 'Veg Adults' : 'Adults'}: '
+                                      '${bd.paidVegAdults} paid × ${_fmtRs(bd.adultRate)} = ${_fmtRs(bd.netVegAdultAmt)}'
+                                      '${bd.freeVegAdults > 0 ? ' (+${bd.freeVegAdults} free)' : ''}',
                                       style: GoogleFonts.jetBrainsMono(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -620,11 +772,40 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                                     ),
                                   if (bd.children > 0)
                                     Text(
-                                      'Child 5–12y: ${bd.children} × ${_fmtRs(bd.childRate)} = ${_fmtRs(bd.childAmt)}',
+                                      '${(isPureVegOnly || showSplitDiet) ? 'Veg Child' : 'Child 5–12y'}: '
+                                      '${bd.children} × ${_fmtRs(bd.childRate)} = ${_fmtRs(bd.vegChildAmt)}',
                                       style: GoogleFonts.jetBrainsMono(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                         color: muted,
+                                      ),
+                                    ),
+                                  if (bd.nonVegAdults > 0)
+                                    Text(
+                                      'Non-Veg Adults: ${bd.paidNonVegAdults} paid × ${_fmtRs(bd.nonVegAdultRate)} = ${_fmtRs(bd.netNonVegAdultAmt)}'
+                                      '${bd.freeNonVegAdults > 0 ? ' (+${bd.freeNonVegAdults} free)' : ''}',
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  if (bd.nonVegChildren > 0)
+                                    Text(
+                                      'Non-Veg Child: ${bd.nonVegChildren} × ${_fmtRs(bd.nonVegChildRate)} = ${_fmtRs(bd.nonVegChildAmt)}',
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  if (bd.comp > 0)
+                                    Text(
+                                      'Comp: ${bd.comp} guest (−${_fmtRs(bd.compSavings)})',
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF7C3AED),
                                       ),
                                     ),
                                   if (bd.infants > 0)
@@ -686,8 +867,10 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
               : () => Navigator.of(context).pop(
                   BuffetCoverSelection(
                     session: _selected,
-                    adults: _adults,
-                    children: _children,
+                    adults: _vegAdults,
+                    children: _vegChildren,
+                    nonVegAdults: _nvAdults,
+                    nonVegChildren: _nvChildren,
                     infants: _infants,
                     comp: _comp,
                     compReason: _comp > 0 ? _compReason : null,
@@ -701,6 +884,64 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DietHeaderStrip extends StatelessWidget {
+  const _DietHeaderStrip({
+    required this.label,
+    required this.isVeg,
+    required this.covers,
+  });
+
+  final String label;
+  final bool isVeg;
+  final int covers;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = isVeg ? AppColors.success : AppColors.error;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 11,
+            height: 11,
+            decoration: BoxDecoration(
+              border: Border.all(color: c, width: 1.5),
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Center(
+              child: Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+              color: c,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            '$covers Cover${covers == 1 ? '' : 's'}',
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: c,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -998,7 +1239,13 @@ class _PromoNudgeBanner extends StatelessWidget {
           Expanded(
             child: Text(
               unlocked
-                  ? '${session.groupOfferLabel} Applied: ${bd.groupFreeAdults} Adult${bd.groupFreeAdults > 1 ? 's' : ''} FREE (Saved ${_fmtRs(bd.groupSavings)})'
+                  ? '${session.groupOfferLabel} Applied: '
+                        '${(session.showsSplitDiet || session.normalizedDietMode != BuffetDietModes.both) && bd.freeVegAdults > 0 && bd.freeNonVegAdults == 0
+                            ? '${bd.freeVegAdults} Veg Adult${bd.freeVegAdults > 1 ? 's' : ''}'
+                            : ((session.showsSplitDiet || session.normalizedDietMode != BuffetDietModes.both) && bd.freeNonVegAdults > 0 && bd.freeVegAdults == 0
+                                  ? '${bd.freeNonVegAdults} Non-Veg Adult${bd.freeNonVegAdults > 1 ? 's' : ''}'
+                                  : '${bd.groupFreeAdults} Adult${bd.groupFreeAdults > 1 ? 's' : ''}')} '
+                        'FREE (Saved ${_fmtRs(bd.groupSavings)})'
                   : 'Add ${bd.neededForNextFree} more Adult${bd.neededForNextFree > 1 ? 's' : ''} to unlock ${session.groupFreeCount} FREE Guest (${session.groupOfferLabel})',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
@@ -1135,10 +1382,12 @@ class _SessionChoiceCard extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             Text(
-              'Adult ${_fmtRs(adultRate)}'
-              '${childRate > 0 ? ' · Child ${_fmtRs(childRate)}' : ''}',
+              session.showsSplitDiet
+                  ? 'Veg ${_fmtRs(session.effectiveAdultRate(isWeekend: isWeekend))} · Non-Veg ${_fmtRs(session.effectiveNonVegAdultRate(isWeekend: isWeekend))}'
+                  : '${session.normalizedDietMode == BuffetDietModes.nonVeg ? 'Non-Veg ' : (session.normalizedDietMode == BuffetDietModes.veg ? 'Veg ' : 'Adult ')}${_fmtRs(adultRate)}'
+                        '${childRate > 0 ? ' · Child ${_fmtRs(childRate)}' : ''}',
               style: GoogleFonts.jetBrainsMono(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w800,
                 color: accent,
               ),

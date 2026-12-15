@@ -644,20 +644,20 @@ class CounterTicket extends StatelessWidget {
     _Stepper(
       value: ci.buffetSelection != null &&
               !ci.buffetSelection!.breakdown.isSimpleAdultOnly
-          ? ci.buffetSelection!.adults
+          ? ci.buffetSelection!.primaryStepAdults
           : ci.qty,
       label: ci.itemName,
       onLess: saving
           ? null
           : () => onChangeQty(
               ci,
-              (ci.buffetSelection?.adults ?? ci.qty) - 1,
+              (ci.buffetSelection?.primaryStepAdults ?? ci.qty) - 1,
             ),
       onMore: saving
           ? null
           : () => onChangeQty(
               ci,
-              (ci.buffetSelection?.adults ?? ci.qty) + 1,
+              (ci.buffetSelection?.primaryStepAdults ?? ci.qty) + 1,
             ),
     ),
     _amount(s, ci.total),
