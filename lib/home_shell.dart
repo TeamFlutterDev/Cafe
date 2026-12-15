@@ -52,6 +52,8 @@ import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
 import 'features/admin/presentation/category_section_master_screen.dart';
 import 'features/admin/presentation/buffet_master_screen.dart';
+import 'features/admin/presentation/widgets/database_update_button.dart';
+import 'features/admin/presentation/widgets/local_schema_update_dialog.dart';
 import 'features/printing/ui/printing_screen.dart';
 import 'features/printing/ui/print_queue_banner.dart';
 import 'features/kitchen/kitchen_screen.dart';
@@ -142,6 +144,16 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         await ref.read(authStateProvider.notifier).signOut(clearRemote: false);
       }
     }());
+  }
+
+  void _updateDatabase() {
+    final db = activeLocalDb;
+    if (db == null) return;
+    if (!ref.read(currentAccessProvider).can('set.view')) {
+      AppFeedback.warn(context, 'Ask an admin to update the local database.');
+      return;
+    }
+    unawaited(LocalSchemaUpdateDialog.updateActive(context, db));
   }
 
   void _bindServerMonitor() {
@@ -462,10 +474,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                           resolved.groupId,
                           groups,
                         )
-                      : LocalSyncShellBar(
-                          child: PrintQueueBanner(
-                            child: SchemaWarningBanner(
-                              child: _wrapMasterOfflineBanner(resolved.item),
+                      : DatabaseUpdateBar(
+                          onPressed: _updateDatabase,
+                          child: LocalSyncShellBar(
+                            child: PrintQueueBanner(
+                              child: SchemaWarningBanner(
+                                child: _wrapMasterOfflineBanner(resolved.item),
+                              ),
                             ),
                           ),
                         ),
@@ -501,10 +516,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       children: [
         Positioned.fill(
           left: target,
-          child: LocalSyncShellBar(
-            child: PrintQueueBanner(
-              child: SchemaWarningBanner(
-                child: _wrapMasterOfflineBanner(activeItem),
+          child: DatabaseUpdateBar(
+            onPressed: _updateDatabase,
+            child: LocalSyncShellBar(
+              child: PrintQueueBanner(
+                child: SchemaWarningBanner(
+                  child: _wrapMasterOfflineBanner(activeItem),
+                ),
               ),
             ),
           ),

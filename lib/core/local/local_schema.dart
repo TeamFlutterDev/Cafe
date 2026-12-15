@@ -40,6 +40,51 @@ class LocalSchema {
     }
   }
 
+  static final _createTable = RegExp(
+    r'^CREATE TABLE IF NOT EXISTS (\w+)\s*\(',
+  );
+
+  /// Columns start with a lower-case name; keys and constraints are written
+  /// in capitals.
+  static final _columnLine = RegExp(
+    r'^\s+([a-z_][a-z0-9_]*)\s',
+    multiLine: true,
+  );
+
+  /// Every table in [script] with its columns.
+  static Map<String, Set<String>> tablesIn(String script) => {
+    for (final statement in split(script))
+      if (_createTable.firstMatch(statement)?[1] case final String table)
+        table: {
+          for (final m in _columnLine.allMatches(statement))
+            if (m[1] case final String column) column,
+        },
+  };
+
+  /// What this app needs but the connected database does not have: `table`
+  /// for a whole missing table, `table.column` for a missing column.
+  ///
+  /// This compares the real tables, so it needs no [kLocalSchemaVersion]
+  /// change (raising that pauses syncing on devices with an older app).
+  static Future<Set<String>> missingIn(LocalDb db, {String? script}) async {
+    final rows = await db.rows(
+      'SELECT TABLE_NAME AS tbl, COLUMN_NAME AS col '
+      'FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()',
+    );
+    final installed = <String, Set<String>>{};
+    for (final r in rows) {
+      installed.putIfAbsent('${r['tbl']}', () => {}).add('${r['col']}');
+    }
+    final needed = tablesIn(script ?? await loadScript());
+    return {
+      for (final MapEntry(key: table, value: columns) in needed.entries)
+        if (installed[table] case final existing?)
+          for (final column in columns.difference(existing)) '$table.$column'
+        else
+          table,
+    };
+  }
+
   /// Applies the script. Every statement is `IF NOT EXISTS` / `INSERT
   /// IGNORE`, so it is safe to run again. Also upgrades older `kot_item`
   /// tables idempotently.

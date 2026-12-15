@@ -97,6 +97,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _kotLateMinCtrl = TextEditingController();
   final _offlineLoginDaysCtrl = TextEditingController();
 
+  /// Keeps the schema status right when the update is run from the top bar.
+  LocalDb? _watchedDb;
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +109,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _onSchemaUpdateRequested();
       });
     }
+    _watchedDb = activeLocalDb;
+    _watchedDb?.missingSchema.addListener(_refreshLocalSchemaStatus);
     _load();
   }
 
@@ -120,6 +125,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   void dispose() {
+    _watchedDb?.missingSchema.removeListener(_refreshLocalSchemaStatus);
     widget.openSchemaUpdateRequest?.removeListener(_onSchemaUpdateRequested);
     _billPrefixCtrl.dispose();
     _takeawayPrefixCtrl.dispose();
@@ -371,7 +377,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _refreshLocalSchemaStatus() async {
-    if (_checkingSchema) return;
+    if (_checkingSchema || !mounted) return;
     setState(() => _checkingSchema = true);
     try {
       final status = await _fetchLocalSchemaStatus();
