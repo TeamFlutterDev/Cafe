@@ -427,7 +427,7 @@ class CartItemRow extends StatelessWidget {
                                           .buffetSelection!
                                           .breakdown
                                           .isSimpleAdultOnly
-                                  ? '${cartItem.buffetSelection!.adults}A'
+                                  ? cartItem.buffetSelection!.primaryStepLabel
                                   : '${cartItem.qty}',
                               style: GoogleFonts.inter(
                                 fontSize: qtySz,

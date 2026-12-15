@@ -114,9 +114,14 @@ class LocalSchema {
       );
     }
     const buffetTierCols = [
+      ('diet_mode', "VARCHAR(16) NOT NULL DEFAULT 'both'"),
       ('weekend_adult_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
       ('child_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
       ('weekend_child_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('non_veg_adult_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('weekend_non_veg_adult_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('non_veg_child_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('weekend_non_veg_child_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
       ('kids_under_5_free', 'TINYINT(1) NOT NULL DEFAULT 1'),
       ('group_buy_paid', 'INT NOT NULL DEFAULT 0'),
       ('group_free_count', 'INT NOT NULL DEFAULT 0'),

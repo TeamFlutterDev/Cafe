@@ -28,35 +28,50 @@ const _buffetColors = [
 const _buffetPresets = [
   (
     name: 'Morning Breakfast Buffet',
+    dietMode: BuffetDietModes.veg,
     start: 450,
     end: 660,
-    adult: 249.0,
-    weekendAdult: 299.0,
-    child: 149.0,
-    weekendChild: 179.0,
+    vegAdult: 249.0,
+    wkndVegAdult: 299.0,
+    vegChild: 149.0,
+    wkndVegChild: 179.0,
+    nvAdult: 0.0,
+    wkndNvAdult: 0.0,
+    nvChild: 0.0,
+    wkndNvChild: 0.0,
   ),
   (
     name: 'Afternoon Lunch Buffet',
+    dietMode: BuffetDietModes.both,
     start: 720,
     end: 930,
-    adult: 499.0,
-    weekendAdult: 599.0,
-    child: 299.0,
-    weekendChild: 349.0,
+    vegAdult: 399.0,
+    wkndVegAdult: 499.0,
+    vegChild: 249.0,
+    wkndVegChild: 299.0,
+    nvAdult: 549.0,
+    wkndNvAdult: 649.0,
+    nvChild: 349.0,
+    wkndNvChild: 399.0,
   ),
   (
     name: 'Night Dinner Buffet',
+    dietMode: BuffetDietModes.both,
     start: 1140,
     end: 1380,
-    adult: 649.0,
-    weekendAdult: 749.0,
-    child: 399.0,
-    weekendChild: 449.0,
+    vegAdult: 549.0,
+    wkndVegAdult: 649.0,
+    vegChild: 349.0,
+    wkndVegChild: 399.0,
+    nvAdult: 699.0,
+    wkndNvAdult: 799.0,
+    nvChild: 449.0,
+    wkndNvChild: 499.0,
   ),
 ];
 
-/// Admin Master screen for Session-Wise Buffet pricing (Adult/Child tiers,
-/// weekday/weekend rates, Kids <5 Free, and N+1 Group Free Offers).
+/// Admin Master screen for Session-Wise Buffet pricing (Veg & Non-Veg categories,
+/// Adult/Child tiers, weekday/weekend rates, Kids <5 Free, and N+1 Group Offers).
 ///
 /// Mirrors `docs/web-view/buffet_master_preview.html`:
 /// - When `company.hasBuffetMaster` is disabled, all add/edit/toggle controls
@@ -194,12 +209,17 @@ class _BuffetMasterScreenState extends ConsumerState<BuffetMasterScreen> {
             id: const Uuid().v4(),
             companyId: companyId,
             name: p.name,
+            dietMode: p.dietMode,
             startMinute: p.start,
             endMinute: p.end,
-            ratePerPerson: p.adult,
-            weekendAdultRate: p.weekendAdult,
-            childRate: p.child,
-            weekendChildRate: p.weekendChild,
+            ratePerPerson: p.vegAdult,
+            weekendAdultRate: p.wkndVegAdult,
+            childRate: p.vegChild,
+            weekendChildRate: p.wkndVegChild,
+            nonVegAdultRate: p.nvAdult,
+            weekendNonVegAdultRate: p.wkndNvAdult,
+            nonVegChildRate: p.nvChild,
+            weekendNonVegChildRate: p.wkndNvChild,
             kidsUnder5Free: true,
             groupBuyPaid: 5,
             groupFreeCount: 1,
@@ -364,7 +384,7 @@ class _BuffetMasterScreenState extends ConsumerState<BuffetMasterScreen> {
                                   crossAxisCount: cols,
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
-                                  mainAxisExtent: 298,
+                                  mainAxisExtent: 316,
                                 ),
                             itemCount: sessions.length,
                             itemBuilder: (context, index) => _SessionCard(
@@ -528,8 +548,22 @@ class _SessionCard extends StatelessWidget {
     final dotColor = hexColor(session.color) ?? AdminTokens.primary;
     final locked = !companyEnabled || saving || !canEdit;
     final isWeekend = BuffetSession.isWeekendDate(now);
-    final adultRate = session.effectiveAdultRate(now: now, isWeekend: isWeekend);
-    final childRate = session.effectiveChildRate(now: now, isWeekend: isWeekend);
+    final vegAdultRate = session.effectiveAdultRate(now: now, isWeekend: isWeekend);
+    final vegChildRate = session.effectiveChildRate(now: now, isWeekend: isWeekend);
+    final nvAdultRate = session.effectiveNonVegAdultRate(now: now, isWeekend: isWeekend);
+    final nvChildRate = session.effectiveNonVegChildRate(now: now, isWeekend: isWeekend);
+    final showSplitDiet = session.showsSplitDiet;
+    final dietMode = session.normalizedDietMode;
+    final dietLabel = dietMode == BuffetDietModes.veg
+        ? 'VEG'
+        : dietMode == BuffetDietModes.nonVeg
+        ? 'NON-VEG'
+        : 'VEG + NON-VEG';
+    final dietColor = dietMode == BuffetDietModes.nonVeg
+        ? AdminTokens.danger
+        : dietMode == BuffetDietModes.veg
+        ? AdminTokens.success
+        : AdminTokens.primary;
     final cardOpacity = !companyEnabled
         ? 0.56
         : session.isActive
@@ -593,140 +627,275 @@ class _SessionCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isLiveNow
-                        ? AdminTokens.success.withValues(alpha: 0.14)
-                        : session.isActive
-                        ? t.accentTint
-                        : t.subtle,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    isLiveNow
-                        ? 'LIVE NOW'
-                        : (session.isActive ? 'ACTIVE' : 'INACTIVE'),
-                    style: GoogleFonts.inter(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: isLiveNow
-                          ? AdminTokens.success
-                          : session.isActive
-                          ? t.accentText
-                          : t.muted,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isLiveNow
+                            ? AdminTokens.success.withValues(alpha: 0.14)
+                            : session.isActive
+                            ? t.accentTint
+                            : t.subtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        isLiveNow
+                            ? 'LIVE NOW'
+                            : (session.isActive ? 'ACTIVE' : 'INACTIVE'),
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: isLiveNow
+                              ? AdminTokens.success
+                              : session.isActive
+                              ? t.accentText
+                              : t.muted,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: dietColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        dietLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: dietColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: t.subtle,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: t.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'ADULT (13+)',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
-                            color: t.muted,
-                          ),
+            if (showSplitDiet)
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AdminTokens.success.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: AdminTokens.success.withValues(alpha: 0.35),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _fmtPrice(adultRate),
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: AdminTokens.primary,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'VEG (13+ / CHILD)',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AdminTokens.success,
+                            ),
                           ),
-                        ),
-                        Text(
-                          session.weekendAdultRate > 0
-                              ? (isWeekend
-                                  ? 'Wkday: ${_fmtPrice(session.ratePerPerson)}'
-                                  : 'Wkend: ${_fmtPrice(session.weekendAdultRate)}')
-                              : 'All days',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 10.5,
-                            color: t.muted,
+                          const SizedBox(height: 2),
+                          Text(
+                            _fmtPrice(vegAdultRate),
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: t.text,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: t.subtle,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: t.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'CHILD (5–12Y)',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
-                            color: t.muted,
+                          Text(
+                            vegChildRate > 0
+                                ? 'Child: ${_fmtPrice(vegChildRate)}'
+                                : (session.kidsUnder5Free ? '<5y Free' : 'No child'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              color: t.muted,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          childRate > 0 ? _fmtPrice(childRate) : 'Same',
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: childRate > 0
-                                ? const Color(0xFF2563EB)
-                                : t.muted,
-                          ),
-                        ),
-                        Text(
-                          session.kidsUnder5Free
-                              ? 'Under 5y: Free'
-                              : 'No infant free',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 10.5,
-                            color: t.muted,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AdminTokens.danger.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: AdminTokens.danger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'NON-VEG (13+ / CHILD)',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AdminTokens.danger,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _fmtPrice(nvAdultRate),
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: t.text,
+                            ),
+                          ),
+                          Text(
+                            nvChildRate > 0
+                                ? 'Child: ${_fmtPrice(nvChildRate)}'
+                                : (session.kidsUnder5Free ? '<5y Free' : 'No child'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              color: t.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.subtle,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            dietMode == BuffetDietModes.nonVeg
+                                ? 'NON-VEG ADULT (13+)'
+                                : dietMode == BuffetDietModes.veg
+                                ? 'VEG ADULT (13+)'
+                                : 'ADULT (13+)',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                              color: dietMode == BuffetDietModes.nonVeg
+                                  ? AdminTokens.danger
+                                  : dietMode == BuffetDietModes.veg
+                                  ? AdminTokens.success
+                                  : t.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _fmtPrice(vegAdultRate),
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AdminTokens.primary,
+                            ),
+                          ),
+                          Text(
+                            session.weekendAdultRate > 0
+                                ? (isWeekend
+                                    ? 'Wkday: ${_fmtPrice(session.ratePerPerson)}'
+                                    : 'Wkend: ${_fmtPrice(session.weekendAdultRate)}')
+                                : 'All days',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              color: t.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.subtle,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'CHILD (5–12Y)',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                              color: t.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            vegChildRate > 0 ? _fmtPrice(vegChildRate) : 'Same',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: vegChildRate > 0
+                                  ? const Color(0xFF2563EB)
+                                  : t.muted,
+                            ),
+                          ),
+                          Text(
+                            session.kidsUnder5Free
+                                ? 'Under 5y: Free'
+                                : 'No infant free',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              color: t.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -882,9 +1051,14 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
   late final TextEditingController _weekendAdultCtrl;
   late final TextEditingController _childRateCtrl;
   late final TextEditingController _weekendChildCtrl;
+  late final TextEditingController _nvRateCtrl;
+  late final TextEditingController _nvWeekendAdultCtrl;
+  late final TextEditingController _nvChildRateCtrl;
+  late final TextEditingController _nvWeekendChildCtrl;
   late final TextEditingController _groupPaidCtrl;
   late final TextEditingController _groupFreeCtrl;
   late final TextEditingController _gstCtrl;
+  late String _dietMode;
   late int _startMinute;
   late int _endMinute;
   late int _daysMask;
@@ -900,18 +1074,31 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    _dietMode = e?.normalizedDietMode ?? BuffetDietModes.both;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _rateCtrl = TextEditingController(
-      text: e != null ? _numText(e.ratePerPerson) : '499',
+      text: e != null ? _numText(e.ratePerPerson) : '399',
     );
     _weekendAdultCtrl = TextEditingController(
-      text: e != null ? _numText(e.weekendAdultRate) : '599',
+      text: e != null ? _numText(e.weekendAdultRate) : '499',
     );
     _childRateCtrl = TextEditingController(
-      text: e != null ? _numText(e.childRate) : '299',
+      text: e != null ? _numText(e.childRate) : '249',
     );
     _weekendChildCtrl = TextEditingController(
-      text: e != null ? _numText(e.weekendChildRate) : '349',
+      text: e != null ? _numText(e.weekendChildRate) : '299',
+    );
+    _nvRateCtrl = TextEditingController(
+      text: e != null ? _numText(e.nonVegAdultRate) : '549',
+    );
+    _nvWeekendAdultCtrl = TextEditingController(
+      text: e != null ? _numText(e.weekendNonVegAdultRate) : '649',
+    );
+    _nvChildRateCtrl = TextEditingController(
+      text: e != null ? _numText(e.nonVegChildRate) : '349',
+    );
+    _nvWeekendChildCtrl = TextEditingController(
+      text: e != null ? _numText(e.weekendNonVegChildRate) : '399',
     );
     _groupPaidCtrl = TextEditingController(
       text: e != null ? '${e.groupBuyPaid}' : '5',
@@ -941,6 +1128,10 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
     _weekendAdultCtrl.dispose();
     _childRateCtrl.dispose();
     _weekendChildCtrl.dispose();
+    _nvRateCtrl.dispose();
+    _nvWeekendAdultCtrl.dispose();
+    _nvChildRateCtrl.dispose();
+    _nvWeekendChildCtrl.dispose();
     _groupPaidCtrl.dispose();
     _groupFreeCtrl.dispose();
     _gstCtrl.dispose();
@@ -979,15 +1170,27 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
     final weekendAdult = double.tryParse(_weekendAdultCtrl.text.trim()) ?? 0;
     final child = double.tryParse(_childRateCtrl.text.trim()) ?? 0;
     final weekendChild = double.tryParse(_weekendChildCtrl.text.trim()) ?? 0;
+    final nvRate = double.tryParse(_nvRateCtrl.text.trim()) ?? 0;
+    final nvWeekendAdult = double.tryParse(_nvWeekendAdultCtrl.text.trim()) ?? 0;
+    final nvChild = double.tryParse(_nvChildRateCtrl.text.trim()) ?? 0;
+    final nvWeekendChild = double.tryParse(_nvWeekendChildCtrl.text.trim()) ?? 0;
     final groupPaid = int.tryParse(_groupPaidCtrl.text.trim()) ?? 0;
     final groupFree = int.tryParse(_groupFreeCtrl.text.trim()) ?? 0;
     final gst = double.tryParse(_gstCtrl.text.trim()) ?? -1;
+    final effectiveBase = _dietMode == BuffetDietModes.nonVeg && rate <= 0
+        ? nvRate
+        : rate;
     var err = validateBuffetSession(
       name: name,
-      ratePerPerson: rate,
+      dietMode: _dietMode,
+      ratePerPerson: effectiveBase,
       weekendAdultRate: weekendAdult,
       childRate: child,
       weekendChildRate: weekendChild,
+      nonVegAdultRate: nvRate,
+      weekendNonVegAdultRate: nvWeekendAdult,
+      nonVegChildRate: nvChild,
+      weekendNonVegChildRate: nvWeekendChild,
       groupBuyPaid: groupPaid,
       groupFreeCount: groupFree,
       gstRate: gst,
@@ -1012,12 +1215,19 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
       id: widget.existing?.id ?? const Uuid().v4(),
       companyId: widget.companyId,
       name: name,
+      dietMode: _dietMode,
       startMinute: _startMinute,
       endMinute: _endMinute,
-      ratePerPerson: rate,
+      ratePerPerson: effectiveBase,
       weekendAdultRate: weekendAdult,
       childRate: child,
       weekendChildRate: weekendChild,
+      nonVegAdultRate: _dietMode == BuffetDietModes.veg ? 0 : nvRate,
+      weekendNonVegAdultRate:
+          _dietMode == BuffetDietModes.veg ? 0 : nvWeekendAdult,
+      nonVegChildRate: _dietMode == BuffetDietModes.veg ? 0 : nvChild,
+      weekendNonVegChildRate:
+          _dietMode == BuffetDietModes.veg ? 0 : nvWeekendChild,
       kidsUnder5Free: _kidsUnder5Free,
       groupBuyPaid: groupPaid,
       groupFreeCount: groupFree,
@@ -1058,7 +1268,7 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
         style: adminHeadingStyle(t),
       ),
       content: SizedBox(
-        width: 480,
+        width: 500,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1075,41 +1285,122 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _numField(_rateCtrl, 'Adult Rate (13+) ₹', prefix: '₹ '),
+              Text('DIETARY CATEGORY', style: adminLabelStyle(t)),
+              const SizedBox(height: 6),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: BuffetDietModes.both,
+                    label: Text('Veg + Non-Veg'),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _numField(
-                      _weekendAdultCtrl,
-                      'Weekend Adult ₹',
-                      prefix: '₹ ',
-                    ),
+                  ButtonSegment(
+                    value: BuffetDietModes.veg,
+                    label: Text('Pure Veg'),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _numField(
-                      _childRateCtrl,
-                      'Child Rate (5–12y) ₹',
-                      prefix: '₹ ',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _numField(
-                      _weekendChildCtrl,
-                      'Weekend Child ₹',
-                      prefix: '₹ ',
-                    ),
+                  ButtonSegment(
+                    value: BuffetDietModes.nonVeg,
+                    label: Text('Non-Veg Only'),
                   ),
                 ],
+                selected: {_dietMode},
+                onSelectionChanged: (s) => setState(() {
+                  _dietMode = s.first;
+                  _error = null;
+                }),
               ),
+              if (_dietMode != BuffetDietModes.nonVeg) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _dietMode == BuffetDietModes.both
+                      ? 'VEG RATES (13+ ADULT & 5–12Y CHILD)'
+                      : 'PURE VEG RATES (13+ ADULT & 5–12Y CHILD)',
+                  style: adminLabelStyle(t).copyWith(color: AdminTokens.success),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _numField(_rateCtrl, 'Veg Adult (13+) ₹', prefix: '₹ '),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _numField(
+                        _weekendAdultCtrl,
+                        'Wknd Veg Adult ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _numField(
+                        _childRateCtrl,
+                        'Veg Child (5–12y) ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _numField(
+                        _weekendChildCtrl,
+                        'Wknd Veg Child ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (_dietMode != BuffetDietModes.veg) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'NON-VEG RATES (13+ ADULT & 5–12Y CHILD)',
+                  style: adminLabelStyle(t).copyWith(color: AdminTokens.danger),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _numField(
+                        _nvRateCtrl,
+                        'Non-Veg Adult ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _numField(
+                        _nvWeekendAdultCtrl,
+                        'Wknd Non-Veg Adult ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _numField(
+                        _nvChildRateCtrl,
+                        'Non-Veg Child ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _numField(
+                        _nvWeekendChildCtrl,
+                        'Wknd Non-Veg Child ₹',
+                        prefix: '₹ ',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 10),
               Text('GROUP FREE OFFER (E.G. 5+1 FREE)', style: adminLabelStyle(t)),
               const SizedBox(height: 6),
