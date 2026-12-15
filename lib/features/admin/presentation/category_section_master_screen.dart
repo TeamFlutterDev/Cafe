@@ -922,7 +922,7 @@ class _InlineMasterFormState extends State<_InlineMasterForm> {
                       label: 'Colour $hex',
                       selected: _color == hex,
                       button: true,
-                      child: InkWell(
+                      child: ExcludeFocus(child: InkWell(
                         borderRadius: BorderRadius.circular(8),
                         onTap: () => setState(() => _color = hex),
                         child: Container(
@@ -939,7 +939,7 @@ class _InlineMasterFormState extends State<_InlineMasterForm> {
                             ),
                           ),
                         ),
-                      ),
+                      )),
                     ),
                 ],
               ),

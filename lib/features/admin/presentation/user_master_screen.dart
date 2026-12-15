@@ -1312,17 +1312,20 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
                       ? 'Leave blank to keep current'
                       : null,
                 ).copyWith(
-                  suffixIcon: IconButton(
-                    tooltip: _showPassword ? 'Hide' : 'Show',
-                    icon: Icon(
-                      _showPassword
-                          ? Icons.visibility_off_rounded
-                          : Icons.visibility_rounded,
-                      size: 18,
-                      color: t.muted,
+                  // Skipped by Tab so password → phone, not password → eye.
+                  suffixIcon: ExcludeFocus(
+                    child: IconButton(
+                      tooltip: _showPassword ? 'Hide' : 'Show',
+                      icon: Icon(
+                        _showPassword
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded,
+                        size: 18,
+                        color: t.muted,
+                      ),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
                     ),
-                    onPressed: () =>
-                        setState(() => _showPassword = !_showPassword),
                   ),
                 ),
           ),

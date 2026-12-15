@@ -118,8 +118,7 @@ class CounterTableBill {
   List<CounterCoverEntry> get unpaidCovers =>
       covers.where((c) => !c.paid).toList();
 
-  double get unpaidTotal =>
-      unpaidCovers.fold<double>(0, (s, c) => s + c.total);
+  double get unpaidTotal => unpaidCovers.fold<double>(0, (s, c) => s + c.total);
 
   int elapsedMinutes(DateTime now) =>
       now.difference(startedAt).inMinutes.clamp(0, 9999);
@@ -127,8 +126,7 @@ class CounterTableBill {
   bool get allKotsDone =>
       kots.isEmpty || kots.every((k) => k.status == KotStatus.done);
 
-  bool get anyKotCooking =>
-      kots.any((k) => k.status == KotStatus.inProgress);
+  bool get anyKotCooking => kots.any((k) => k.status == KotStatus.inProgress);
 }
 
 class CounterTargetCover {
@@ -139,8 +137,7 @@ class CounterTargetCover {
 
   String get mergeKey => '${bill.sessionId}:${cover.cover.id}';
 
-  String get displayTag =>
-      (bill.covers.length > 1 || bill.isPartialCover)
+  String get displayTag => (bill.covers.length > 1 || bill.isPartialCover)
       ? '${bill.table.displayTableName}·${cover.shortLabel}'
       : bill.table.displayTableName;
 }
@@ -215,7 +212,9 @@ ComputedTargetTotals computeTargetsTotals({
   );
   final safeDisc = discountValue < 0 ? 0.0 : discountValue;
   final totalDisc = discountKind == DiscountKind.percent
-      ? double.parse((totalRawSub * safeDisc.clamp(0, 100) / 100).toStringAsFixed(2))
+      ? double.parse(
+          (totalRawSub * safeDisc.clamp(0, 100) / 100).toStringAsFixed(2),
+        )
       : (safeDisc > totalRawSub ? totalRawSub : safeDisc);
 
   for (final entry in bySession.entries) {

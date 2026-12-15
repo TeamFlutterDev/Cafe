@@ -59,11 +59,11 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
 
     final itemGroupsAsync = ref.watch(itemGroupsProvider(user.companyId));
     // Quick Bill never exposes or applies discounts, regardless of stale provider state.
-    final total = _totalsFor(
-      cart,
-      ref.watch(companySettingsProvider(user.companyId)).value ??
-          CompanySettings(companyId: user.companyId),
-    ).total;
+    final settings =
+        ref.watch(companySettingsProvider(user.companyId)).value ??
+        CompanySettings(companyId: user.companyId);
+    final total = _totalsFor(cart, settings).total;
+    final enabledModes = settings.enabledPaymentModes;
 
     return Scaffold(
       body: SafeArea(
@@ -197,8 +197,14 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                   // since this may sit next to the permanent web nav panel).
                   return LayoutBuilder(
                     builder: (context, constraints) {
-                      final cols = (constraints.maxWidth / 220).floor().clamp(4, 10);
-                      final closures = watchSessionClosures(ref, user.companyId);
+                      final cols = (constraints.maxWidth / 220).floor().clamp(
+                        4,
+                        10,
+                      );
+                      final closures = watchSessionClosures(
+                        ref,
+                        user.companyId,
+                      );
                       final cartQtyByItem = <String, int>{};
                       for (final ci in cart) {
                         cartQtyByItem[ci.item.id] =
@@ -207,19 +213,18 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                       return GridView.builder(
                         scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                         padding: const EdgeInsets.all(12),
-                        gridDelegate:
-                            SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: cols,
-                              childAspectRatio: 1.5,
-                              crossAxisSpacing: 8,
-                              mainAxisSpacing: 8,
-                            ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: cols,
+                          childAspectRatio: 1.5,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                        ),
                         itemCount: filteredItems.length,
                         itemBuilder: (context, index) {
                           final item = filteredItems[index];
                           final cartQty = cartQtyByItem[item.id] ?? 0;
-                          final isClosed =
-                              closures.isGroupClosedForCurrentSession(item);
+                          final isClosed = closures
+                              .isGroupClosedForCurrentSession(item);
                           final closedSess = isClosed
                               ? (closures.closedSessionNameFor(item.id) ??
                                     closures.closedSessionNameFor(
@@ -299,8 +304,9 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                                       Icons.close,
                                       size: 14,
                                     ),
-                                    onDeleted: () =>
-                                        ref.read(cartProvider(null).notifier).removeItem(ci.item.id),
+                                    onDeleted: () => ref
+                                        .read(cartProvider(null).notifier)
+                                        .removeItem(ci.item.id),
                                     visualDensity: VisualDensity.compact,
                                   ),
                                 )
@@ -308,7 +314,8 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () => ref.read(cartProvider(null).notifier).clear(),
+                          onPressed: () =>
+                              ref.read(cartProvider(null).notifier).clear(),
                           child: Text(
                             'Clear',
                             style: GoogleFonts.inter(
@@ -335,26 +342,30 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                           ),
                         ),
                         const Spacer(),
-                        _quickPayBtn(
-                          'Cash',
-                          'CASH',
-                          AppColors.success,
-                          () => _pay(context, ref, 'CASH', total, cart, user),
-                        ),
-                        const SizedBox(width: 8),
-                        _quickPayBtn(
-                          'UPI',
-                          'UPI',
-                          AppColors.info,
-                          () => _pay(context, ref, 'UPI', total, cart, user),
-                        ),
-                        const SizedBox(width: 8),
-                        _quickPayBtn(
-                          'Card',
-                          'CARD',
-                          AppColors.warning,
-                          () => _pay(context, ref, 'CARD', total, cart, user),
-                        ),
+                        for (var i = 0; i < enabledModes.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          _quickPayBtn(
+                            switch (enabledModes[i]) {
+                              'upi' => 'UPI',
+                              'card' => 'Card',
+                              _ => 'Cash',
+                            },
+                            enabledModes[i].toUpperCase(),
+                            switch (enabledModes[i]) {
+                              'upi' => AppColors.info,
+                              'card' => AppColors.warning,
+                              _ => AppColors.success,
+                            },
+                            () => _pay(
+                              context,
+                              ref,
+                              enabledModes[i].toUpperCase(),
+                              total,
+                              cart,
+                              user,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -392,7 +403,10 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
             )
           : Text(
               label,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
             ),
     );
   }
@@ -435,9 +449,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
           discountType: 'percent',
           totalAmount: total,
           paymentMode: mode,
-          billItems: [
-            for (final ci in cart) ci.toBillItemJson(),
-          ],
+          billItems: [for (final ci in cart) ci.toBillItemJson()],
         ),
         timeout: const Duration(seconds: 20),
       );
@@ -461,14 +473,18 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
         ref.read(discountProvider.notifier).reset();
         if (!context.mounted) return;
         if (!printSummary.skipped) {
-          final msg = '₹${total.toStringAsFixed(0)} via $mode · ${printSummary.message('Bill $billNo')}';
+          final msg =
+              '₹${total.toStringAsFixed(0)} via $mode · ${printSummary.message('Bill $billNo')}';
           if (printSummary.allSent) {
             AppFeedback.success(context, msg);
           } else {
             AppFeedback.warn(context, msg);
           }
         } else {
-          AppFeedback.success(context, '₹${total.toStringAsFixed(0)} via $mode');
+          AppFeedback.success(
+            context,
+            '₹${total.toStringAsFixed(0)} via $mode',
+          );
         }
       }
     } catch (e) {
@@ -550,10 +566,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
             ),
             const SizedBox(height: 16),
             ...item.variants.map((v) {
-              final isClosed = closures.isItemClosed(
-                item.id,
-                variantId: v.id,
-              );
+              final isClosed = closures.isItemClosed(item.id, variantId: v.id);
               final closedSess = isClosed
                   ? closures.closedSessionNameFor(item.id, variantId: v.id)
                   : null;
@@ -683,7 +696,9 @@ class _QuickItemTile extends StatelessWidget {
                                 : AppColors.primaryOrange)
                           : (isDark
                                 ? AppColors.darkBorder.withValues(alpha: 0.3)
-                                : AppColors.lightBorder.withValues(alpha: 0.4))),
+                                : AppColors.lightBorder.withValues(
+                                    alpha: 0.4,
+                                  ))),
                 width: isClosed ? 1.3 : (qty > 0 ? 1.5 : 1),
               ),
             ),
@@ -698,8 +713,9 @@ class _QuickItemTile extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        decoration:
-                            isClosed ? TextDecoration.lineThrough : null,
+                        decoration: isClosed
+                            ? TextDecoration.lineThrough
+                            : null,
                         color: isClosed
                             ? (isDark
                                   ? AppColors.textWhiteMuted

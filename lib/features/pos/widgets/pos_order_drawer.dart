@@ -148,7 +148,9 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
     if (widget.cart.isEmpty && _cashCtrl.text.isNotEmpty) {
       _cashCtrl.clear();
     }
-    if (widget.discountValue == 0 && _discCtrl.text.isNotEmpty && !_customDiscOpen) {
+    if (widget.discountValue == 0 &&
+        _discCtrl.text.isNotEmpty &&
+        !_customDiscOpen) {
       _discCtrl.clear();
     }
   }
@@ -197,7 +199,9 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             final ci = widget.cart[i];
                             return CartItemRow(
                               cartItem: ci,
-                              isOutOfTime: widget.timing.isOutOfTime(ci.item.id),
+                              isOutOfTime: widget.timing.isOutOfTime(
+                                ci.item.id,
+                              ),
                               isSessionClosed:
                                   !ci.isBuffet &&
                                   (widget.closedItemIds.contains(ci.item.id) ||
@@ -244,8 +248,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
     final muted = isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted;
     final soft = isDark ? AppColors.darkElevated : const Color(0xFFF2EEE8);
 
-    final tokenLabel = widget.orderType == PosOrderType.dinein &&
-            widget.selectedTable != null
+    final tokenLabel =
+        widget.orderType == PosOrderType.dinein && widget.selectedTable != null
         ? widget.selectedTable!.tableNumber
         : '#Q-${widget.tokenNumber}';
     final subtitle = switch (widget.orderType) {
@@ -559,7 +563,10 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             : null,
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Text('−', style: TextStyle(fontWeight: FontWeight.w800)),
+                          child: Text(
+                            '−',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
                         ),
                       ),
                       Text(
@@ -575,7 +582,10 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             : null,
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Text('+', style: TextStyle(fontWeight: FontWeight.w800)),
+                          child: Text(
+                            '+',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
                         ),
                       ),
                     ],
@@ -590,13 +600,15 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: (widget.customerName.isNotEmpty ||
+                    color:
+                        (widget.customerName.isNotEmpty ||
                             widget.orderNote.isNotEmpty)
                         ? accent.withValues(alpha: 0.1)
                         : (isDark ? AppColors.darkCard : AppColors.lightCard),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: (widget.customerName.isNotEmpty ||
+                      color:
+                          (widget.customerName.isNotEmpty ||
                               widget.orderNote.isNotEmpty)
                           ? accent
                           : border,
@@ -609,7 +621,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: (widget.customerName.isNotEmpty ||
+                      color:
+                          (widget.customerName.isNotEmpty ||
                               widget.orderNote.isNotEmpty)
                           ? accent
                           : muted,
@@ -922,7 +935,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             for (final pct in widget.settings.discountPresets)
               ChoiceChip(
                 label: Text('$pct%'),
-                selected: !_customDiscOpen &&
+                selected:
+                    !_customDiscOpen &&
                     widget.discountKind == DiscountKind.percent &&
                     widget.discountValue == pct.toDouble(),
                 onSelected: (_) {
@@ -1156,6 +1170,11 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             valueListenable: widget.processingPayment,
             builder: (context, processing, _) {
               final busy = processing != null;
+              final enabledModes = widget.settings.enabledPaymentModes
+                  .map((m) => m.toUpperCase())
+                  .toList();
+              final defaultMode = widget.settings.effectiveDefaultPaymentMode
+                  .toUpperCase();
               return Row(
                 children: [
                   SizedBox(
@@ -1196,43 +1215,18 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                         icon: Icons.payments_rounded,
                         color: const Color(0xFF16A34A),
                         busy: busy,
-                        loading: processing == 'CASH',
-                        onTap: () => widget.onPay('CASH', _cashTendered),
+                        loading: processing == defaultMode,
+                        onTap: () => widget.onPay(
+                          defaultMode,
+                          defaultMode == 'CASH' ? _cashTendered : null,
+                        ),
                       ),
                     ),
                   ] else ...[
-                    Expanded(
-                      child: _payBtn(
-                        label: 'Cash',
-                        icon: Icons.payments_rounded,
-                        color: const Color(0xFF16A34A),
-                        busy: busy,
-                        loading: processing == 'CASH',
-                        onTap: () => widget.onPay('CASH', _cashTendered),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _payBtn(
-                        label: 'UPI',
-                        icon: Icons.qr_code_rounded,
-                        color: const Color(0xFF2563EB),
-                        busy: busy,
-                        loading: processing == 'UPI',
-                        onTap: () => widget.onPay('UPI', null),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _payBtn(
-                        label: 'Card',
-                        icon: Icons.credit_card_rounded,
-                        color: const Color(0xFFD97706),
-                        busy: busy,
-                        loading: processing == 'CARD',
-                        onTap: () => widget.onPay('CARD', null),
-                      ),
-                    ),
+                    for (var i = 0; i < enabledModes.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(child: _modePayBtn(enabledModes[i], processing)),
+                    ],
                   ],
                 ],
               );
@@ -1281,9 +1275,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                         decoration: BoxDecoration(
                           color: tendered == amt
                               ? accent
-                              : (isDark
-                                    ? AppColors.darkSurface
-                                    : Colors.white),
+                              : (isDark ? AppColors.darkSurface : Colors.white),
                           borderRadius: BorderRadius.circular(7),
                           border: Border.all(
                             color: tendered == amt ? accent : border,
@@ -1340,10 +1332,9 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
             decoration: BoxDecoration(
-              color: (!hasInput || diff >= 0
-                      ? AppColors.success
-                      : AppColors.error)
-                  .withValues(alpha: 0.14),
+              color:
+                  (!hasInput || diff >= 0 ? AppColors.success : AppColors.error)
+                      .withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(7),
             ),
             child: Text(
@@ -1366,12 +1357,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
     );
   }
 
-  Widget _totalLine(
-    String label,
-    String val,
-    bool isDark, {
-    Color? color,
-  }) {
+  Widget _totalLine(String label, String val, bool isDark, {Color? color}) {
     final c =
         color ?? (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted);
     return Padding(
@@ -1402,6 +1388,22 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _modePayBtn(String mode, String? processing) {
+    final (label, icon, color) = switch (mode) {
+      'UPI' => ('UPI', Icons.qr_code_rounded, const Color(0xFF2563EB)),
+      'CARD' => ('Card', Icons.credit_card_rounded, const Color(0xFFD97706)),
+      _ => ('Cash', Icons.payments_rounded, const Color(0xFF16A34A)),
+    };
+    return _payBtn(
+      label: label,
+      icon: icon,
+      color: color,
+      busy: processing != null,
+      loading: processing == mode,
+      onTap: () => widget.onPay(mode, mode == 'CASH' ? _cashTendered : null),
     );
   }
 
@@ -1492,7 +1494,9 @@ class _OrderTypeTab extends StatelessWidget {
                 icon,
                 size: 13,
                 color: selected
-                    ? (isDark ? AppColors.primaryAmber : AppColors.primaryOrange)
+                    ? (isDark
+                          ? AppColors.primaryAmber
+                          : AppColors.primaryOrange)
                     : muted,
               ),
               const SizedBox(width: 4),

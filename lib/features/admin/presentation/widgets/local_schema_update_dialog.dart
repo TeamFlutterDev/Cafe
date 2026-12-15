@@ -325,22 +325,25 @@ class _LocalSchemaUpdateDialogState extends State<LocalSchemaUpdateDialog> {
                           onSubmitted: (_) => _submit(),
                           style: GoogleFonts.inter(fontSize: 14, color: t.text),
                           decoration: adminInputDecoration(t).copyWith(
-                            suffixIcon: IconButton(
-                              tooltip: _obscurePassword
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                size: 18,
-                                color: t.muted,
+                            suffixIcon: ExcludeFocus(
+                              child: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 18,
+                                  color: t.muted,
+                                ),
+                                onPressed: _running
+                                    ? null
+                                    : () => setState(
+                                        () => _obscurePassword =
+                                            !_obscurePassword,
+                                      ),
                               ),
-                              onPressed: _running
-                                  ? null
-                                  : () => setState(
-                                      () => _obscurePassword = !_obscurePassword,
-                                    ),
                             ),
                           ),
                         ),

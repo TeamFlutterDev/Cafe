@@ -1703,24 +1703,27 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     required VoidCallback onTap,
   }) {
     final t = AdminTokens.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? t.accentTint : t.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AdminTokens.primary : t.inputBorder,
+    // Click-only: Tab goes field to field, not through every pill.
+    return ExcludeFocus(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? t.accentTint : t.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AdminTokens.primary : t.inputBorder,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? t.accentText : t.text,
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: selected ? t.accentText : t.text,
+            ),
           ),
         ),
       ),
@@ -1732,23 +1735,25 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
     final c = _parseHex(hex)!;
     return Tooltip(
       message: hex,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => setState(() => _colorTagController.text = hex),
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: c,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? t.text : Colors.transparent,
-              width: 2,
+      child: ExcludeFocus(
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => setState(() => _colorTagController.text = hex),
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: c,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected ? t.text : Colors.transparent,
+                width: 2,
+              ),
             ),
+            child: selected
+                ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                : null,
           ),
-          child: selected
-              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-              : null,
         ),
       ),
     );

@@ -198,6 +198,22 @@ class CompanySettings {
   final String defaultPaymentMode;
   final String? upiId;
 
+  /// Enabled payment modes, lower-case, never empty (falls back to cash).
+  List<String> get enabledPaymentModes {
+    final modes = paymentModes
+        .map((m) => m.trim().toLowerCase())
+        .where(kAllPaymentModes.contains)
+        .toList();
+    return modes.isEmpty ? const ['cash'] : modes;
+  }
+
+  /// Default mode, lower-case, guaranteed to be one of [enabledPaymentModes].
+  String get effectiveDefaultPaymentMode {
+    final modes = enabledPaymentModes;
+    final def = defaultPaymentMode.trim().toLowerCase();
+    return modes.contains(def) ? def : modes.first;
+  }
+
   // Kitchen, business day & region, security
   final int kotLateMinutes;
   final String businessDayCutoff;
@@ -231,15 +247,24 @@ class CompanySettings {
         ? rawPrefix
         : (cleanFallback.isNotEmpty ? cleanFallback : 'CAFE');
 
-    final modes = _parseStringList(
-      json['payment_modes'],
-      fallback: kAllPaymentModes,
-    ).where(kAllPaymentModes.contains).toList();
-    final safeModes = modes.isEmpty ? kAllPaymentModes : modes;
-    final rawDefaultMode =
-        (json['default_payment_mode'] as String? ?? 'cash').toLowerCase();
-    final safeDefaultMode =
-        safeModes.contains(rawDefaultMode) ? rawDefaultMode : safeModes.first;
+    final rawModes = json['payment_modes'];
+    // Key absent → legacy default (all modes). Key present but empty/invalid
+    // → Cash only, never silently re-enable every mode.
+    final List<String> safeModes;
+    if (rawModes is List) {
+      final modes = rawModes
+          .map((e) => e?.toString().trim().toLowerCase() ?? '')
+          .where(kAllPaymentModes.contains)
+          .toList();
+      safeModes = modes.isEmpty ? const ['cash'] : modes;
+    } else {
+      safeModes = kAllPaymentModes;
+    }
+    final rawDefaultMode = (json['default_payment_mode'] as String? ?? 'cash')
+        .toLowerCase();
+    final safeDefaultMode = safeModes.contains(rawDefaultMode)
+        ? rawDefaultMode
+        : safeModes.first;
 
     final rawGst = json['gst_type'] as String?;
     final gstType = rawGst != null
@@ -248,7 +273,9 @@ class CompanySettings {
 
     return CompanySettings(
       companyId: json['company_id'] as String,
-      billNumberMode: NumberingMode.fromWire(json['bill_number_mode'] as String?),
+      billNumberMode: NumberingMode.fromWire(
+        json['bill_number_mode'] as String?,
+      ),
       billPrefix: resolvedPrefix,
       billDigits: _clampInt(json['bill_digits'], min: 4, max: 6, fallback: 6),
       billSeparator: json['bill_separator'] == '-' ? '-' : '/',
@@ -490,8 +517,9 @@ String formatBusinessDate(DateTime businessDate) {
 
 /// Indian financial year (1 April – 31 March) for a [businessDate], e.g. `2026-27`.
 String financialYearFor(DateTime businessDate) {
-  final startYear =
-      businessDate.month >= 4 ? businessDate.year : businessDate.year - 1;
+  final startYear = businessDate.month >= 4
+      ? businessDate.year
+      : businessDate.year - 1;
   final endShort = ((startYear + 1) % 100).toString().padLeft(2, '0');
   return '$startYear-$endShort';
 }
@@ -499,8 +527,7 @@ String financialYearFor(DateTime businessDate) {
 /// Key identifying which bill counter series an order belongs to.
 String billSeriesKey(CompanySettings settings, {String billType = 'dine_in'}) {
   final t = billType.toLowerCase();
-  if (settings.takeawaySeparateSeries &&
-      (t == 'takeaway' || t == 'delivery')) {
+  if (settings.takeawaySeparateSeries && (t == 'takeaway' || t == 'delivery')) {
     return 'bill_takeaway';
   }
   return 'bill';
@@ -533,8 +560,7 @@ String formatBillNumber(
       settings.takeawaySeparateSeries &&
       (billType.toLowerCase() == 'takeaway' ||
           billType.toLowerCase() == 'delivery');
-  final rawPrefix =
-      useTakeaway ? settings.takeawayPrefix : settings.billPrefix;
+  final rawPrefix = useTakeaway ? settings.takeawayPrefix : settings.billPrefix;
   final prefix = sanitizePrefix(rawPrefix);
   final cleanDev =
       (forceDeviceCode || settings.billNumberMode == NumberingMode.device)
@@ -581,8 +607,7 @@ String? _nullableTrim(String? v) {
 String _nonEmptyOr(String value, String fallback) =>
     value.isEmpty ? fallback : value;
 
-String _normalizeKotSep(String? raw) =>
-    (raw == '/' || raw == '') ? raw! : '-';
+String _normalizeKotSep(String? raw) => (raw == '/' || raw == '') ? raw! : '-';
 
 int _clampInt(
   Object? raw, {
@@ -597,13 +622,14 @@ int _clampInt(
 
 List<int> _parseIntList(Object? raw, {required List<int> fallback}) {
   if (raw is! List) return fallback;
-  final parsed = raw
-      .map((e) => (e as num?)?.toInt())
-      .whereType<int>()
-      .where((n) => n > 0 && n <= 100)
-      .toSet()
-      .toList()
-    ..sort();
+  final parsed =
+      raw
+          .map((e) => (e as num?)?.toInt())
+          .whereType<int>()
+          .where((n) => n > 0 && n <= 100)
+          .toSet()
+          .toList()
+        ..sort();
   return parsed.isEmpty ? fallback : parsed;
 }
 

@@ -134,10 +134,7 @@ class PosTopBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  _LiveClockBadge(
-                    timing: timing,
-                    mutedColor: muted,
-                  ),
+                  _LiveClockBadge(timing: timing, mutedColor: muted),
                 ],
               ),
             ),
@@ -345,7 +342,8 @@ class _TopActionPill extends StatelessWidget {
               : (isDark ? AppColors.darkCard : const Color(0xFFFFFDF9)));
     final fg = isActive
         ? Colors.white
-        : (tint ?? (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted));
+        : (tint ??
+              (isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted));
     final borderCol = isActive
         ? accent
         : (tint != null
@@ -470,8 +468,8 @@ class PosMenuToolbar extends StatelessWidget {
                         label: g.itemName,
                         count: groupItemCounts[g.id] ?? 0,
                         swatchColor: groupColors[g.id],
-                        isAllDay: timing.isConfigured &&
-                            timing.timing.isAllDay(g.id),
+                        isAllDay:
+                            timing.isConfigured && timing.timing.isAllDay(g.id),
                         isSelected: selectedGroupId == g.id,
                         onTap: () => onSelectGroup(g.id),
                       ),
@@ -539,20 +537,14 @@ class PosMenuToolbar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     searchCluster,
-                    if (showGroups) ...[
-                      const SizedBox(height: 5),
-                      groupStrip,
-                    ],
+                    if (showGroups) ...[const SizedBox(height: 5), groupStrip],
                   ],
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (showGroups) ...[
-                      groupStrip,
-                      const SizedBox(height: 7),
-                    ],
+                    if (showGroups) ...[groupStrip, const SizedBox(height: 7)],
                     searchCluster,
                   ],
                 ),
@@ -778,8 +770,9 @@ class _SearchPill extends StatelessWidget {
                   width: 26,
                   height: 26,
                   decoration: BoxDecoration(
-                    color: (isListening ? AppColors.error : accent)
-                        .withValues(alpha: 0.14),
+                    color: (isListening ? AppColors.error : accent).withValues(
+                      alpha: 0.14,
+                    ),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -1169,7 +1162,10 @@ class _SwitchRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         Switch(

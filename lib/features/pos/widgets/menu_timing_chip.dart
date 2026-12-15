@@ -44,7 +44,8 @@ class MenuTimingView {
 /// Reads the timing providers for [companyId].
 MenuTimingView watchMenuTiming(WidgetRef ref, String companyId) {
   return MenuTimingView(
-    timing: ref.watch(menuTimingProvider(companyId)).value ?? MenuTimingData.empty,
+    timing:
+        ref.watch(menuTimingProvider(companyId)).value ?? MenuTimingData.empty,
     now: ref.watch(menuClockProvider).value ?? DateTime.now(),
     pickedSessionId: ref.watch(menuTimingPickProvider),
   );
@@ -188,7 +189,9 @@ class MenuTimingSegmentedBar extends ConsumerWidget {
     if (lower.contains('after') || lower.contains('lunch')) {
       return Icons.wb_sunny_rounded;
     }
-    if (lower.contains('din') || lower.contains('night') || lower.contains('eve')) {
+    if (lower.contains('din') ||
+        lower.contains('night') ||
+        lower.contains('eve')) {
       return Icons.nights_stay_rounded;
     }
     return Icons.schedule_rounded;
@@ -236,7 +239,8 @@ class MenuTimingSegmentedBar extends ConsumerWidget {
                     tooltip: activeIds.isEmpty
                         ? 'Auto · Off-peak (All-Day items)'
                         : 'Auto · Follows live clock',
-                    onTap: () => ref.read(menuTimingPickProvider.notifier).pick(null),
+                    onTap: () =>
+                        ref.read(menuTimingPickProvider.notifier).pick(null),
                   ),
                   for (final s in sessions) ...[
                     const SizedBox(width: 2),
@@ -419,7 +423,11 @@ class _TimingPill extends StatelessWidget {
 /// Greys a tile and adds a clock when the item is sold outside its timing.
 /// It can still be tapped and added — nothing is ever blocked.
 class OutOfTimeMark extends StatelessWidget {
-  const OutOfTimeMark({super.key, required this.outOfTime, required this.child});
+  const OutOfTimeMark({
+    super.key,
+    required this.outOfTime,
+    required this.child,
+  });
 
   final bool outOfTime;
   final Widget child;

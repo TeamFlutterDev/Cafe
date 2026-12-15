@@ -1414,12 +1414,12 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                     ('9+1 Free', 9, 1),
                     ('10+1 Free', 10, 1),
                   ])
-                    ChoiceChip(
+                    ExcludeFocus(child: ChoiceChip(
                       label: Text(preset.$1),
                       selected: curPaid == preset.$2 && curFree == preset.$3,
                       onSelected: (_) => _applyGroupPreset(preset.$2, preset.$3),
                       visualDensity: VisualDensity.compact,
-                    ),
+                    )),
                 ],
               ),
               const SizedBox(height: 8),
@@ -1483,7 +1483,7 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                 runSpacing: 6,
                 children: [
                   for (var i = 0; i < 7; i++)
-                    FilterChip(
+                    ExcludeFocus(child: FilterChip(
                       label: Text(kDayNames[i]),
                       selected: (_daysMask >> i) & 1 == 1,
                       onSelected: (sel) {
@@ -1496,7 +1496,7 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                           _error = null;
                         });
                       },
-                    ),
+                    )),
                 ],
               ),
               const SizedBox(height: 14),
@@ -1506,7 +1506,7 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                 spacing: 8,
                 children: [
                   for (final hex in _buffetColors)
-                    InkWell(
+                    ExcludeFocus(child: InkWell(
                       onTap: () => setState(() => _color = hex),
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
@@ -1521,7 +1521,7 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                           ),
                         ),
                       ),
-                    ),
+                    )),
                 ],
               ),
               const SizedBox(height: 10),

@@ -37,7 +37,7 @@ class TakeawayBoardPane extends StatelessWidget {
   final ValueChanged<TakeawaySort> onSortChanged;
   final VoidCallback onNewTakeaway;
   final void Function(TakeawayOrderTicket ticket, TakeawayPackStage nextStage)
-      onAdvanceStage;
+  onAdvanceStage;
   final ValueChanged<TakeawayOrderTicket> onViewSlip;
 
   TakeawayPackStage _effectiveStage(TakeawayOrderTicket t) {
@@ -67,9 +67,11 @@ class TakeawayBoardPane extends StatelessWidget {
       return hay.contains(q);
     }).toList();
 
-    out.sort((a, b) => sort == TakeawaySort.oldest
-        ? a.createdAt.compareTo(b.createdAt)
-        : b.createdAt.compareTo(a.createdAt));
+    out.sort(
+      (a, b) => sort == TakeawaySort.oldest
+          ? a.createdAt.compareTo(b.createdAt)
+          : b.createdAt.compareTo(a.createdAt),
+    );
     return out;
   }
 
@@ -111,12 +113,12 @@ class TakeawayBoardPane extends StatelessWidget {
           Expanded(
             child: switch (viewMode) {
               TakeawayViewMode.grouped => _buildGroupedBoard(
-                  s,
-                  pending: pending,
-                  readyToPack: readyToPack,
-                  packed: packed,
-                  handedOver: handedOver,
-                ),
+                s,
+                pending: pending,
+                readyToPack: readyToPack,
+                packed: packed,
+                handedOver: handedOver,
+              ),
               TakeawayViewMode.cards => _buildAllCardsGrid(s, list),
               TakeawayViewMode.dense => _buildDenseTable(s, list),
             },
@@ -159,11 +161,7 @@ class TakeawayBoardPane extends StatelessWidget {
             icon: const Icon(Icons.local_mall_rounded, size: 15),
             label: const Text('New Takeaway (F2)'),
           ),
-          _ViewSeg(
-            s: s,
-            viewMode: viewMode,
-            onChanged: onViewModeChanged,
-          ),
+          _ViewSeg(s: s, viewMode: viewMode, onChanged: onViewModeChanged),
           _SortDropdown(s: s, sort: sort, onChanged: onSortChanged),
           CounterPillBadge(
             label: 'Cooking: $pendingCount',
@@ -355,19 +353,22 @@ class TakeawayBoardPane extends StatelessWidget {
     List<TakeawayOrderTicket> list,
   ) {
     if (list.isEmpty) {
-      return _EmptyTakeaway(s: s, canCreate: canCreate, onNewTakeaway: onNewTakeaway);
+      return _EmptyTakeaway(
+        s: s,
+        canCreate: canCreate,
+        onNewTakeaway: onNewTakeaway,
+      );
     }
     return LayoutBuilder(
       builder: (context, constraints) {
         final cols = constraints.maxWidth >= 1220
             ? 4
             : constraints.maxWidth >= 860
-                ? 3
-                : constraints.maxWidth >= 520
-                    ? 2
-                    : 1;
-        final width =
-            (constraints.maxWidth - (cols - 1) * 10) / cols;
+            ? 3
+            : constraints.maxWidth >= 520
+            ? 2
+            : 1;
+        final width = (constraints.maxWidth - (cols - 1) * 10) / cols;
         return SingleChildScrollView(
           child: Wrap(
             spacing: 10,
@@ -395,12 +396,13 @@ class TakeawayBoardPane extends StatelessWidget {
     );
   }
 
-  Widget _buildDenseTable(
-    CashCounterStyle s,
-    List<TakeawayOrderTicket> list,
-  ) {
+  Widget _buildDenseTable(CashCounterStyle s, List<TakeawayOrderTicket> list) {
     if (list.isEmpty) {
-      return _EmptyTakeaway(s: s, canCreate: canCreate, onNewTakeaway: onNewTakeaway);
+      return _EmptyTakeaway(
+        s: s,
+        canCreate: canCreate,
+        onNewTakeaway: onNewTakeaway,
+      );
     }
     return Container(
       decoration: BoxDecoration(
@@ -414,42 +416,89 @@ class TakeawayBoardPane extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
               color: s.soft,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(11)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(11),
+              ),
               border: Border(bottom: BorderSide(color: s.border)),
             ),
             child: Row(
               children: [
                 SizedBox(
                   width: 82,
-                  child: Text('TOKEN', style: s.body(10.5, weight: FontWeight.w800, color: s.muted)),
+                  child: Text(
+                    'TOKEN',
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
+                  ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Text('CUSTOMER', style: s.body(10.5, weight: FontWeight.w800, color: s.muted)),
+                  child: Text(
+                    'CUSTOMER',
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
+                  ),
                 ),
                 Expanded(
                   flex: 4,
-                  child: Text('ITEMS', style: s.body(10.5, weight: FontWeight.w800, color: s.muted)),
+                  child: Text(
+                    'ITEMS',
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 78,
-                  child: Text('MODE', style: s.body(10.5, weight: FontWeight.w800, color: s.muted)),
+                  child: Text(
+                    'MODE',
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 96,
-                  child: Text('TIME', style: s.body(10.5, weight: FontWeight.w800, color: s.muted)),
+                  child: Text(
+                    'TIME',
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 96,
-                  child: Text('STAGE', style: s.body(10.5, weight: FontWeight.w800, color: s.muted)),
+                  child: Text(
+                    'STAGE',
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 76,
                   child: Text(
                     'AMOUNT',
                     textAlign: TextAlign.right,
-                    style: s.body(10.5, weight: FontWeight.w800, color: s.muted),
+                    style: s.body(
+                      10.5,
+                      weight: FontWeight.w800,
+                      color: s.muted,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 170),
@@ -459,8 +508,7 @@ class TakeawayBoardPane extends StatelessWidget {
           Expanded(
             child: ListView.separated(
               itemCount: list.length,
-              separatorBuilder: (_, _) =>
-                  Divider(height: 1, color: s.border),
+              separatorBuilder: (_, _) => Divider(height: 1, color: s.border),
               itemBuilder: (_, i) {
                 final t = list[i];
                 final stage = _effectiveStage(t);
@@ -469,8 +517,10 @@ class TakeawayBoardPane extends StatelessWidget {
                     .map((x) => '${x.qty}× ${x.name}')
                     .join(', ');
                 return Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       SizedBox(
@@ -501,7 +551,11 @@ class TakeawayBoardPane extends StatelessWidget {
                         width: 78,
                         child: Text(
                           t.paymentMode.toUpperCase(),
-                          style: s.body(10.5, weight: FontWeight.w700, color: s.muted),
+                          style: s.body(
+                            10.5,
+                            weight: FontWeight.w700,
+                            color: s.muted,
+                          ),
                         ),
                       ),
                       SizedBox(
@@ -535,7 +589,9 @@ class TakeawayBoardPane extends StatelessWidget {
                                 onPressed: () => onViewSlip(t),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 28),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
                                   side: BorderSide(color: s.border),
                                 ),
                                 child: Text('👁', style: s.body(11)),
@@ -545,10 +601,8 @@ class TakeawayBoardPane extends StatelessWidget {
                               s: s,
                               stage: stage,
                               enabled: canPackHandover,
-                              onPressed: () => onAdvanceStage(
-                                t,
-                                _nextStageFor(stage),
-                              ),
+                              onPressed: () =>
+                                  onAdvanceStage(t, _nextStageFor(stage)),
                             ),
                           ],
                         ),
@@ -703,8 +757,9 @@ class _StageColumn extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(11)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(11),
+              ),
               border: Border(bottom: BorderSide(color: s.border)),
             ),
             child: Row(
@@ -719,8 +774,10 @@ class _StageColumn extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: s.surface,
                     borderRadius: BorderRadius.circular(999),
@@ -837,7 +894,7 @@ class _TakeawayTokenCard extends StatelessWidget {
   final bool canPackHandover;
   final bool canReprint;
   final void Function(TakeawayOrderTicket ticket, TakeawayPackStage nextStage)
-      onAdvanceStage;
+  onAdvanceStage;
   final ValueChanged<TakeawayOrderTicket> onViewSlip;
 
   @override
@@ -866,26 +923,40 @@ class _TakeawayTokenCard extends StatelessWidget {
                   Text(
                     ticket.token,
                     textAlign: TextAlign.center,
-                    style: s.mono(11, weight: FontWeight.w800, color: Colors.white),
+                    style: s.mono(
+                      11,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       ticket.paymentMode.toUpperCase(),
-                      style: s.body(8.5, weight: FontWeight.w800, color: Colors.white),
+                      style: s.body(
+                        8.5,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     effectiveStage.label,
                     textAlign: TextAlign.center,
-                    style: s.body(8, weight: FontWeight.w800, color: Colors.white),
+                    style: s.body(
+                      8,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -940,7 +1011,9 @@ class _TakeawayTokenCard extends StatelessWidget {
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 5),
+                        horizontal: 7,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: s.soft,
                         borderRadius: BorderRadius.circular(7),
@@ -964,7 +1037,10 @@ class _TakeawayTokenCard extends StatelessWidget {
                                   ),
                                   TextSpan(
                                     text: item.name,
-                                    style: s.body(10.5, weight: FontWeight.w600),
+                                    style: s.body(
+                                      10.5,
+                                      weight: FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -993,7 +1069,9 @@ class _TakeawayTokenCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 4),
+                                    horizontal: 7,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: s.surface,
                                     borderRadius: BorderRadius.circular(6),
@@ -1122,13 +1200,13 @@ class _ElapsedPill extends StatelessWidget {
     final bg = isLate
         ? s.dangerBg
         : isWarn
-            ? s.warningBg
-            : s.soft;
+        ? s.warningBg
+        : s.soft;
     final fg = isLate
         ? s.danger
         : isWarn
-            ? s.warning
-            : s.muted;
+        ? s.warning
+        : s.muted;
     return CounterPillBadge(
       label: isLate ? '🔥 ${mins}m' : '🕒 ${mins}m',
       bg: bg,
@@ -1180,22 +1258,22 @@ class _EmptyTakeaway extends StatelessWidget {
 }
 
 TakeawayPackStage _nextStageFor(TakeawayPackStage current) => switch (current) {
-      TakeawayPackStage.pending => TakeawayPackStage.packed,
-      TakeawayPackStage.readyToPack => TakeawayPackStage.packed,
-      TakeawayPackStage.packed => TakeawayPackStage.handedOver,
-      TakeawayPackStage.handedOver => TakeawayPackStage.handedOver,
-    };
+  TakeawayPackStage.pending => TakeawayPackStage.packed,
+  TakeawayPackStage.readyToPack => TakeawayPackStage.packed,
+  TakeawayPackStage.packed => TakeawayPackStage.handedOver,
+  TakeawayPackStage.handedOver => TakeawayPackStage.handedOver,
+};
 
 Color _stageFg(CashCounterStyle s, TakeawayPackStage st) => switch (st) {
-      TakeawayPackStage.pending => s.info,
-      TakeawayPackStage.readyToPack => s.warning,
-      TakeawayPackStage.packed => s.success,
-      TakeawayPackStage.handedOver => s.muted,
-    };
+  TakeawayPackStage.pending => s.info,
+  TakeawayPackStage.readyToPack => s.warning,
+  TakeawayPackStage.packed => s.success,
+  TakeawayPackStage.handedOver => s.muted,
+};
 
 Color _stageBg(CashCounterStyle s, TakeawayPackStage st) => switch (st) {
-      TakeawayPackStage.pending => s.infoBg,
-      TakeawayPackStage.readyToPack => s.warningBg,
-      TakeawayPackStage.packed => s.successBg,
-      TakeawayPackStage.handedOver => s.soft,
-    };
+  TakeawayPackStage.pending => s.infoBg,
+  TakeawayPackStage.readyToPack => s.warningBg,
+  TakeawayPackStage.packed => s.successBg,
+  TakeawayPackStage.handedOver => s.soft,
+};

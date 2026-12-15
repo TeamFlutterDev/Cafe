@@ -49,7 +49,8 @@ class SettledLedgerPane extends StatelessWidget {
       final billedAt = b.createdAt ?? now;
       if (cutoff != null && billedAt.isBefore(cutoff)) return false;
 
-      final isTakeaway = takeawaysByBillId.containsKey(b.id) ||
+      final isTakeaway =
+          takeawaysByBillId.containsKey(b.id) ||
           b.tableName == null ||
           b.tableName!.isEmpty;
       final matchesKind = switch (filterKind) {
@@ -77,9 +78,7 @@ class SettledLedgerPane extends StatelessWidget {
       return hay.contains(q);
     }).toList();
 
-    list.sort(
-      (a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now),
-    );
+    list.sort((a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now));
     return list;
   }
 
@@ -197,11 +196,7 @@ class SettledLedgerPane extends StatelessWidget {
     );
   }
 
-  Widget _timeChip(
-    CashCounterStyle s,
-    SettledTimeFilter tf,
-    String label,
-  ) {
+  Widget _timeChip(CashCounterStyle s, SettledTimeFilter tf, String label) {
     final active = timeFilter == tf;
     return InkWell(
       onTap: () => onTimeFilterChanged(tf),
@@ -211,9 +206,7 @@ class SettledLedgerPane extends StatelessWidget {
         decoration: BoxDecoration(
           color: active ? s.brandSoft : s.soft,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: active ? CashCounterStyle.brand : s.border,
-          ),
+          border: Border.all(color: active ? CashCounterStyle.brand : s.border),
         ),
         child: Text(
           label,
@@ -294,7 +287,8 @@ class SettledLedgerPane extends StatelessWidget {
   }
 
   Widget _buildRow(CashCounterStyle s, Bill bill) {
-    final isTakeaway = takeawaysByBillId.containsKey(bill.id) ||
+    final isTakeaway =
+        takeawaysByBillId.containsKey(bill.id) ||
         bill.tableName == null ||
         bill.tableName!.isEmpty;
     final isVoid =
@@ -306,13 +300,13 @@ class SettledLedgerPane extends StatelessWidget {
     final targetLabel = isTakeaway
         ? '${tw?.token ?? 'TW'} · ${tw?.customerName.isNotEmpty == true ? tw!.customerName : 'Walk-in'}'
         : mergeLabel ??
-            (bill.tableName?.isNotEmpty == true ? bill.tableName! : 'Table');
+              (bill.tableName?.isNotEmpty == true ? bill.tableName! : 'Table');
 
     final itemsText = bill.items.isNotEmpty
         ? bill.items.map((i) => '${i.qty}× ${i.itemName}').join(', ')
         : tw != null
-            ? tw.items.map((i) => '${i.qty}× ${i.name}').join(', ')
-            : '—';
+        ? tw.items.map((i) => '${i.qty}× ${i.name}').join(', ')
+        : '—';
 
     return Opacity(
       opacity: isVoid ? 0.65 : 1.0,

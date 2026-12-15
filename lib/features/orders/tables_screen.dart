@@ -911,7 +911,12 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
       final mode = await showDialog<String>(
         context: context,
-        builder: (_) => PaymentDialog(total: total, coverName: title),
+        builder: (_) => PaymentDialog(
+          total: total,
+          coverName: title,
+          modes: (settings ?? CompanySettings(companyId: widget.companyId))
+              .enabledPaymentModes,
+        ),
       );
       if (mode == null || !mounted) return;
 

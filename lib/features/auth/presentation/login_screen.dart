@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/local/app_bootstrap.dart';
 import '../../../core/local/app_mode.dart';
 import '../../../core/theme/app_colors.dart';
@@ -817,21 +818,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   textInputAction: TextInputAction.done,
                   onSubmitted: _isLoading ? null : (_) => _signIn(),
                   hasError: passEmptyError || authErrorHighlight,
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(
-                      () => _obscurePassword = !_obscurePassword,
-                    ),
-                    icon: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      transitionBuilder: (child, anim) =>
-                          ScaleTransition(scale: anim, child: child),
-                      child: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        key: ValueKey(_obscurePassword),
-                        size: 20,
-                        color: p.inkMuted,
+                  suffixIcon: ExcludeFocus(
+                    child: IconButton(
+                      onPressed: () => setState(
+                        () => _obscurePassword = !_obscurePassword,
+                      ),
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        transitionBuilder: (child, anim) =>
+                            ScaleTransition(scale: anim, child: child),
+                        child: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          key: ValueKey(_obscurePassword),
+                          size: 20,
+                          color: p.inkMuted,
+                        ),
                       ),
                     ),
                   ),
@@ -863,6 +866,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
       const SizedBox(height: 20),
       _buildLocalServerFooter(p),
+      const SizedBox(height: 6),
+      Center(
+        child: Text(
+          'Version ${AppConstants.appVersion}',
+          style: GoogleFonts.outfit(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: p.inkMuted,
+          ),
+        ),
+      ),
       // Temporarily commented out while focusing on Local Storage configuration:
       // Center(
       //   child: Wrap(

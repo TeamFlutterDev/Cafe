@@ -1486,7 +1486,7 @@ class _TableEditorState extends State<_TableEditor> {
     required VoidCallback onTap,
   }) {
     final t = AdminTokens.of(context);
-    return InkWell(
+    return ExcludeFocus(child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Container(
@@ -1518,12 +1518,12 @@ class _TableEditorState extends State<_TableEditor> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _pill(String label, {required bool selected, VoidCallback? onTap}) {
     final t = AdminTokens.of(context);
-    return InkWell(
+    return ExcludeFocus(child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
@@ -1546,7 +1546,7 @@ class _TableEditorState extends State<_TableEditor> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _stepButton(IconData icon, VoidCallback? onTap) {

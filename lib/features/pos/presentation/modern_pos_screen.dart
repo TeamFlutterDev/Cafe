@@ -276,9 +276,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     List<ItemCategory> categories,
   ) {
     final byId = {for (final c in categories) c.id: c};
-    final byKey = {
-      for (final c in categories) c.name.trim().toLowerCase(): c,
-    };
+    final byKey = {for (final c in categories) c.name.trim().toLowerCase(): c};
     final out = <String, Color>{};
     for (final g in groups) {
       final cat =
@@ -311,10 +309,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       return [
         for (final v in variants)
           () {
-            final closure = closures.closureForItem(
-              group.id,
-              variantId: v.id,
-            );
+            final closure = closures.closureForItem(group.id, variantId: v.id);
             final closedLabel = closure != null
                 ? closures.closedSessionNameFor(group.id, variantId: v.id)
                 : null;
@@ -563,7 +558,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 : '';
             final closedSig = [
               for (final c in closures.closures)
-                if (c.isClosed) '${c.itemId}:${c.menuSessionId}:${c.businessDate}',
+                if (c.isClosed)
+                  '${c.itemId}:${c.menuSessionId}:${c.businessDate}',
             ].join(',');
             final filterKey =
                 '${_searchQuery.trim()}|$_groupView|$_selectedGroupId|$_dietFilter|'
@@ -584,7 +580,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               timingGroups = (timing.isConfigured && _searchQuery.isEmpty)
                   ? allGroups.where((g) => timing.showsInGrid(g.id)).toList()
                   : allGroups;
-              final allColors = _cachedAllGroupColors ?? const <String, Color>{};
+              final allColors =
+                  _cachedAllGroupColors ?? const <String, Color>{};
               groupColors = {
                 for (final g in timingGroups)
                   if (allColors.containsKey(g.id)) g.id: allColors[g.id]!,
@@ -850,7 +847,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                         ? _buildEmptyState(
                             isDark,
                             timing,
-                            hasFilters: _searchQuery.isNotEmpty ||
+                            hasFilters:
+                                _searchQuery.isNotEmpty ||
                                 _dietFilter != PosDietFilter.all ||
                                 _selectedGroupId != null ||
                                 (timing.isConfigured && !timing.isShowingAll),
@@ -999,7 +997,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               ),
             ),
           ),
-          if (timing.isConfigured && (closedCount > 0 || canManageClosures)) ...[
+          if (timing.isConfigured &&
+              (closedCount > 0 || canManageClosures)) ...[
             const SizedBox(width: 8),
             InkWell(
               onTap: canManageClosures
@@ -1007,7 +1006,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       context,
                       companyId: companyId,
                       permissionKey: 'pos.itemClose',
-                      initialSessionId: pickedSession?.id ?? active.firstOrNull?.id,
+                      initialSessionId:
+                          pickedSession?.id ?? active.firstOrNull?.id,
                     )
                   : null,
               borderRadius: BorderRadius.circular(999),
@@ -1016,12 +1016,16 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 decoration: BoxDecoration(
                   color: closedCount > 0
                       ? AppColors.error.withValues(alpha: 0.12)
-                      : (isDark ? AppColors.darkElevated : const Color(0xFFF2EEE8)),
+                      : (isDark
+                            ? AppColors.darkElevated
+                            : const Color(0xFFF2EEE8)),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: closedCount > 0
                         ? AppColors.error.withValues(alpha: 0.4)
-                        : (isDark ? AppColors.darkBorder : const Color(0xFFE5DDD2)),
+                        : (isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFE5DDD2)),
                   ),
                 ),
                 child: Text(
@@ -1384,8 +1388,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
           _orderNote = '';
         });
       },
-      onIncrementItem: (ci) => notifier.incrementQty(ci.item.id, ci.variant?.id),
-      onDecrementItem: (ci) => notifier.decrementQty(ci.item.id, ci.variant?.id),
+      onIncrementItem: (ci) =>
+          notifier.incrementQty(ci.item.id, ci.variant?.id),
+      onDecrementItem: (ci) =>
+          notifier.decrementQty(ci.item.id, ci.variant?.id),
       onRemoveItem: (ci) => notifier.removeItem(ci.item.id, ci.variant?.id),
       onEditItemNote: (ci) => _showItemNoteDialog(ci),
       onClearItemNote: (ci) =>
@@ -1438,8 +1444,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         tokenNumber: tokenNumber,
         canDiscount: canDiscount,
       ),
-      onSendDineInKot: () =>
-          _sendDineInKot(cart, user, resolvedTable),
+      onSendDineInKot: () => _sendDineInKot(cart, user, resolvedTable),
     );
   }
 
@@ -1509,7 +1514,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   void _holdCurrentOrder(List<CartItem> cart, CafeTable? table) {
     if (cart.isEmpty) return;
     final token = ref.read(quickOrderTokenProvider.notifier).consumeNext();
-    ref.read(heldOrdersProvider.notifier).add(
+    ref
+        .read(heldOrdersProvider.notifier)
+        .add(
           HeldPosOrder(
             id: 'H-$token',
             tokenNumber: token,
@@ -1544,7 +1551,13 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         builder: (ctx, ref, _) {
           final held = ref.watch(heldOrdersProvider);
           final tables =
-              ref.watch(tablesProvider(ref.read(authStateProvider).value?.companyId ?? '')).value ??
+              ref
+                  .watch(
+                    tablesProvider(
+                      ref.read(authStateProvider).value?.companyId ?? '',
+                    ),
+                  )
+                  .value ??
               const <CafeTable>[];
           return AlertDialog(
             title: Text('Held Quick Orders (${held.length})'),
@@ -1653,7 +1666,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     CafeTable? table,
   ) async {
     if (table == null) {
-      AppFeedback.warn(context, 'No table available. Select Quick Bill or Takeaway.');
+      AppFeedback.warn(
+        context,
+        'No table available. Select Quick Bill or Takeaway.',
+      );
       return;
     }
     if (!await ensureAccess(context, 'tab.kot') || !mounted) return;
@@ -1754,8 +1770,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     if (_processingPayment.value != null) return;
     _processingPayment.value = paymentMode;
 
-    final billType =
-        _orderType == PosOrderType.dinein ? 'dine_in' : 'takeaway';
+    final billType = _orderType == PosOrderType.dinein ? 'dine_in' : 'takeaway';
 
     try {
       final saved = await safeApiCall(
@@ -1781,8 +1796,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         timeout: const Duration(seconds: 20),
       );
 
-      final billNumber =
-          saved['bill_number']?.toString() ?? 'Q-$tokenNumber';
+      final billNumber = saved['bill_number']?.toString() ?? 'Q-$tokenNumber';
 
       if (_autoPrintKot && mounted) {
         final coordinator = ref.read(printCoordinatorProvider(user.companyId));
@@ -1945,17 +1959,21 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       context,
       message: message,
       slipTitle: title,
-      headerDetails: [
-        if (billNumber != null) ('Bill #', billNumber),
-      ],
+      headerDetails: [if (billNumber != null) ('Bill #', billNumber)],
       table: slipTable,
       summary: [
         ('Subtotal', money(totals.subtotal)),
         if (totals.discountAmount > 0)
           ('Discount', '- ${money(totals.discountAmount)}'),
         if (settings.gstType == GstType.regular && totals.taxTotal > 0) ...[
-          (settings.pricesIncludeGst ? 'CGST (incl.)' : 'CGST', money(totals.cgst)),
-          (settings.pricesIncludeGst ? 'SGST (incl.)' : 'SGST', money(totals.sgst)),
+          (
+            settings.pricesIncludeGst ? 'CGST (incl.)' : 'CGST',
+            money(totals.cgst),
+          ),
+          (
+            settings.pricesIncludeGst ? 'SGST (incl.)' : 'SGST',
+            money(totals.sgst),
+          ),
         ],
         if (totals.packingCharge > 0)
           ('Packing Charge', money(totals.packingCharge)),
@@ -2087,9 +2105,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkElevated : AppColors.lightSurface,
-        border: Border(
-          top: BorderSide(color: accent, width: 1.5),
-        ),
+        border: Border(top: BorderSide(color: accent, width: 1.5)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.14),
@@ -2187,7 +2203,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         builder: (sheetCtx, setSheetState) {
           final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
           final surface = isDark ? AppColors.darkSurface : Colors.white;
-          final border = isDark ? AppColors.darkBorder : const Color(0xFFE5DDD2);
+          final border = isDark
+              ? AppColors.darkBorder
+              : const Color(0xFFE5DDD2);
           final muted = isDark
               ? AppColors.textWhiteMuted
               : AppColors.textDarkMuted;
@@ -2197,9 +2215,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
 
           return Material(
             color: surface,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(22),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
@@ -2209,188 +2225,196 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 20 + MediaQuery.viewPaddingOf(sheetCtx).bottom,
               ),
               child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: border,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'POS Mobile Controls',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.spaceGrotesk(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(sheetCtx).pop(),
-                    ),
-                  ],
-                ),
-                if (timing.isConfigured) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'MENU TIMING SESSION',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: muted,
-                    ),
                   ),
-                  const SizedBox(height: 6),
-                  MenuTimingSegmentedBar(companyId: companyId, compact: true),
-                ],
-                if (companyAllowsImages) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'CARD DENSITY',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: muted,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
                   Row(
                     children: [
-                      for (final entry in const [
-                        (PosGridDensity.photo, 'Photo'),
-                        (PosGridDensity.densePhoto, 'Dense'),
-                        (PosGridDensity.textOnly, 'Text'),
-                      ])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: InkWell(
-                              onTap: () {
-                                ref
-                                    .read(posGridDensityProvider.notifier)
-                                    .setDensity(entry.$1);
-                                setSheetState(() {});
-                              },
-                              borderRadius: BorderRadius.circular(9),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: ref.read(posGridDensityProvider) == entry.$1
-                                      ? accent
-                                      : (isDark
-                                            ? AppColors.darkElevated
-                                            : const Color(0xFFF2EEE8)),
-                                  borderRadius: BorderRadius.circular(9),
-                                ),
-                                child: Text(
-                                  entry.$2,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: ref.read(posGridDensityProvider) == entry.$1
-                                        ? Colors.white
-                                        : null,
+                      Expanded(
+                        child: Text(
+                          'POS Mobile Controls',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                      ),
+                    ],
+                  ),
+                  if (timing.isConfigured) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'MENU TIMING SESSION',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    MenuTimingSegmentedBar(companyId: companyId, compact: true),
+                  ],
+                  if (companyAllowsImages) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'CARD DENSITY',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        for (final entry in const [
+                          (PosGridDensity.photo, 'Photo'),
+                          (PosGridDensity.densePhoto, 'Dense'),
+                          (PosGridDensity.textOnly, 'Text'),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: InkWell(
+                                onTap: () {
+                                  ref
+                                      .read(posGridDensityProvider.notifier)
+                                      .setDensity(entry.$1);
+                                  setSheetState(() {});
+                                },
+                                borderRadius: BorderRadius.circular(9),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        ref.read(posGridDensityProvider) ==
+                                            entry.$1
+                                        ? accent
+                                        : (isDark
+                                              ? AppColors.darkElevated
+                                              : const Color(0xFFF2EEE8)),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Text(
+                                    entry.$2,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color:
+                                          ref.read(posGridDensityProvider) ==
+                                              entry.$1
+                                          ? Colors.white
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: Icon(Icons.category_rounded, color: accent),
+                    title: Text(
+                      'Show Category Pills',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    value: _groupView,
+                    activeTrackColor: accent,
+                    onChanged: (v) {
+                      setState(() => _groupView = v);
+                      setSheetState(() {});
+                    },
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    secondary: Icon(Icons.mic_rounded, color: accent),
+                    title: Text(
+                      'Voice AI Order',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    value: _isVoiceAIEnabled,
+                    activeTrackColor: accent,
+                    onChanged: (v) {
+                      setState(() => _isVoiceAIEnabled = v);
+                      setSheetState(() {});
+                    },
+                  ),
+                  const Divider(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Appearance',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: muted,
+                          ),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          ref.read(isDarkModeProvider.notifier).toggle();
+                          setSheetState(() {});
+                        },
+                        icon: Icon(
+                          isDark
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          size: 16,
+                        ),
+                        label: Text(isDark ? 'Light' : 'Dark'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 10),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  secondary: Icon(Icons.category_rounded, color: accent),
-                  title: Text(
-                    'Show Category Pills',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  value: _groupView,
-                  activeTrackColor: accent,
-                  onChanged: (v) {
-                    setState(() => _groupView = v);
-                    setSheetState(() {});
-                  },
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  secondary: Icon(Icons.mic_rounded, color: accent),
-                  title: Text(
-                    'Voice AI Order',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  value: _isVoiceAIEnabled,
-                  activeTrackColor: accent,
-                  onChanged: (v) {
-                    setState(() => _isVoiceAIEnabled = v);
-                    setSheetState(() {});
-                  },
-                ),
-                const Divider(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Appearance',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: muted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        ref.read(isDarkModeProvider.notifier).toggle();
-                        setSheetState(() {});
-                      },
-                      icon: Icon(
-                        isDark
-                            ? Icons.light_mode_rounded
-                            : Icons.dark_mode_rounded,
-                        size: 16,
-                      ),
-                      label: Text(isDark ? 'Light' : 'Dark'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
             ),
           );
         },
@@ -2696,9 +2720,7 @@ class _PlateCutleryGraphic extends StatelessWidget {
       size: const Size(74, 52),
       painter: _PlateCutleryPainter(
         plateFill: isDark ? AppColors.darkSurface : Colors.white,
-        plateBorder: isDark
-            ? AppColors.darkBorder
-            : const Color(0xFFD4C8B8),
+        plateBorder: isDark ? AppColors.darkBorder : const Color(0xFFD4C8B8),
         utensilColor: muted.withValues(alpha: 0.72),
       ),
     );
@@ -2723,11 +2745,7 @@ class _PlateCutleryPainter extends CustomPainter {
     final center = Offset(cx, cy);
 
     // Plate fill + outer rim + inner well
-    canvas.drawCircle(
-      center,
-      20,
-      Paint()..color = plateFill,
-    );
+    canvas.drawCircle(center, 20, Paint()..color = plateFill);
     canvas.drawCircle(
       center,
       20,
@@ -2756,7 +2774,11 @@ class _PlateCutleryPainter extends CustomPainter {
     const fx = 9.0;
     canvas.drawLine(Offset(fx, cy - 2), Offset(fx, cy + 18), stroke);
     for (final dx in const [-3.2, 0.0, 3.2]) {
-      canvas.drawLine(Offset(fx + dx, cy - 17), Offset(fx + dx, cy - 7), stroke);
+      canvas.drawLine(
+        Offset(fx + dx, cy - 17),
+        Offset(fx + dx, cy - 7),
+        stroke,
+      );
     }
     final forkBridge = Path()
       ..moveTo(fx - 3.2, cy - 7)

@@ -54,6 +54,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
   bool _discEnabled = false;
   DiscountKind _discKind = DiscountKind.percent;
   double _discValue = 0;
+
   /// Picked by the cashier for [_payModeTarget] only; never preselected, so a
   /// mode chosen for one bill can't carry over to the next.
   String? _payMode;
@@ -157,9 +158,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     final occupied = tables
         .where((t) => t.isOccupied && t.activeSessionId != null)
         .toList();
-    final sig = occupied
-        .map((t) => '${t.id}:${t.activeSessionId}')
-        .join(',');
+    final sig = occupied.map((t) => '${t.id}:${t.activeSessionId}').join(',');
     if (!force && sig == _lastSessionSignature && _sessionCache.isNotEmpty) {
       return;
     }
@@ -213,10 +212,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     }
   }
 
-  ({
-    List<CounterTableBill> waiting,
-    List<CounterTableBill> running,
-  }) _buildTableBills({
+  ({List<CounterTableBill> waiting, List<CounterTableBill> running})
+  _buildTableBills({
     required List<CafeTable> tables,
     required List<KotMaster> kots,
     required List<UserProfile> users,
@@ -246,18 +243,17 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       if (sdata == null) continue;
 
       final sessionKots = kotsBySession[sid] ?? const <KotMaster>[];
-      final waiterId = t.activeSessionWaiterId ??
-          sessionKots
-              .map((k) => k.waiterId)
-              .whereType<String>()
-              .firstOrNull;
-      final waiterName = (t.activeSessionWaiterName?.trim().isNotEmpty == true
+      final waiterId =
+          t.activeSessionWaiterId ??
+          sessionKots.map((k) => k.waiterId).whereType<String>().firstOrNull;
+      final waiterName =
+          (t.activeSessionWaiterName?.trim().isNotEmpty == true
               ? t.activeSessionWaiterName!.trim()
               : null) ??
           (waiterId != null ? userNames[waiterId] : null) ??
           'Staff';
-      final waiterColor = _waiterPalette[
-          waiterName.hashCode.abs() % _waiterPalette.length];
+      final waiterColor =
+          _waiterPalette[waiterName.hashCode.abs() % _waiterPalette.length];
 
       final billByCover = <String, Map<String, dynamic>>{};
       for (final b in sdata.sessionBills) {
@@ -275,8 +271,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         final rate = (row['rate'] as num?)?.toDouble() ?? 0.0;
         final qty = (row['qty'] as num?)?.toInt() ?? 1;
         final gstRate = (row['gst_rate'] as num?)?.toDouble() ?? 0.0;
-        final isTaxable =
-            (row['is_taxable'] as bool?) ?? (gstRate > 0);
+        final isTaxable = (row['is_taxable'] as bool?) ?? (gstRate > 0);
         (linesByCover[cid] ??= []).add(
           CoverLine(
             (row['item_name'] as String?) ?? '—',
@@ -300,7 +295,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         if (rawLines.isEmpty) continue;
         final mergedLines = _mergeIdenticalCoverLines(rawLines);
         final bmeta = billByCover[c.id];
-        final isPrinted = (bmeta?['is_printed'] as bool?) == true ||
+        final isPrinted =
+            (bmeta?['is_printed'] as bool?) == true ||
             ((bmeta?['print_count'] as num?)?.toInt() ?? 0) > 0 ||
             _localState.pulledCoverIds.contains(c.id);
         final printCount =
@@ -329,14 +325,23 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       if (allCoverEntries.isEmpty) continue;
 
       final waitingCovers = allCoverEntries
-          .where((c) => c.isPrinted || _localState.pulledCoverIds.contains(c.cover.id))
+          .where(
+            (c) =>
+                c.isPrinted || _localState.pulledCoverIds.contains(c.cover.id),
+          )
           .toList();
       final runningCovers = allCoverEntries
-          .where((c) => !c.isPrinted && !_localState.pulledCoverIds.contains(c.cover.id))
+          .where(
+            (c) =>
+                !c.isPrinted &&
+                !_localState.pulledCoverIds.contains(c.cover.id),
+          )
           .toList();
 
-      final kotDates =
-          sessionKots.map((k) => k.createdAt).whereType<DateTime>().toList();
+      final kotDates = sessionKots
+          .map((k) => k.createdAt)
+          .whereType<DateTime>()
+          .toList();
       final sessionStart = kotDates.isNotEmpty
           ? kotDates.reduce((a, b) => a.isBefore(b) ? a : b)
           : (allCoverEntries.first.startedAt ?? t.occupiedSince ?? _now);
@@ -439,8 +444,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       if (merged.length >= 2) return merged;
     }
 
-    var selected =
-        allBills.where((b) => b.key == _selectedBillKey).firstOrNull;
+    var selected = allBills.where((b) => b.key == _selectedBillKey).firstOrNull;
     if (selected == null && waiting.isNotEmpty) {
       selected = waiting.first;
     }
@@ -477,7 +481,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
   }
 
   void _toggleWholeTableMerge(CounterTableBill bill) {
-    final keys = [for (final c in bill.covers) '${bill.sessionId}:${c.cover.id}'];
+    final keys = [
+      for (final c in bill.covers) '${bill.sessionId}:${c.cover.id}',
+    ];
     final allIn = keys.every(_mergeKeys.contains);
     setState(() {
       if (allIn) {
@@ -502,14 +508,15 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
     // Cover-aware: if cashier clicked a single cover chip on the running table
     // (e.g. C1), print/move ONLY C1 and keep remaining covers (C2) running.
-    final bool pullSingle = _selectedBillKey == runningBill.key &&
+    final bool pullSingle =
+        _selectedBillKey == runningBill.key &&
         _selectedSingleCoverId != null &&
         runningBill.covers.any((c) => c.cover.id == _selectedSingleCoverId);
 
     final targetCovers = pullSingle
         ? runningBill.covers
-            .where((c) => c.cover.id == _selectedSingleCoverId)
-            .toList()
+              .where((c) => c.cover.id == _selectedSingleCoverId)
+              .toList()
         : runningBill.covers;
     if (targetCovers.isEmpty) return;
 
@@ -590,7 +597,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             _tableFilter = CounterTableFilter.all;
           }
           _selectedBillKey = waitingKey;
-          _selectedSingleCoverId = pullSingle ? targetCovers.first.cover.id : null;
+          _selectedSingleCoverId = pullSingle
+              ? targetCovers.first.cover.id
+              : null;
         });
       }
 
@@ -655,20 +664,29 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         _ => 'cash',
       };
 
-      final totalRawSub = targets.fold<double>(0, (s, t) => s + t.cover.subtotal);
+      final totalRawSub = targets.fold<double>(
+        0,
+        (s, t) => s + t.cover.subtotal,
+      );
 
       var splitLeft = split;
       for (final entry in bySession.entries) {
         final sessionTargets = entry.value;
         final bill = sessionTargets.first.bill;
-        final summaries = [for (final t in sessionTargets) t.cover.toCoverSummary()];
+        final summaries = [
+          for (final t in sessionTargets) t.cover.toCoverSummary(),
+        ];
 
         // Compute session-level discount when multiple tables are merged.
         DiscountKind effKind = _discEnabled ? _discKind : DiscountKind.percent;
         double effVal = _discEnabled ? _discValue : 0;
-        if (bySession.length > 1 && effVal > 0 && effKind == DiscountKind.flat) {
-          final sessSub =
-              sessionTargets.fold<double>(0, (s, t) => s + t.cover.subtotal);
+        if (bySession.length > 1 &&
+            effVal > 0 &&
+            effKind == DiscountKind.flat) {
+          final sessSub = sessionTargets.fold<double>(
+            0,
+            (s, t) => s + t.cover.subtotal,
+          );
           final share = totalRawSub > 0 ? (sessSub / totalRawSub) : 0.0;
           effVal = (effVal * share * 100).round() / 100.0;
         }
@@ -717,7 +735,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
       // Thermal print single combined receipt
       if (mounted) {
-        final combinedSummaries = [for (final t in targets) t.cover.toCoverSummary()];
+        final combinedSummaries = [
+          for (final t in targets) t.cover.toCoverSummary(),
+        ];
         final groups = computeBillGroups(
           selectedCovers: combinedSummaries,
           splitMode: BillSplitMode.combined,
@@ -734,7 +754,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
           settings: settings,
           printOnly: false,
           paymentMode: wirePayMode,
-          tableName: mergeLabel ??
+          tableName:
+              mergeLabel ??
               (targets.length == 1
                   ? targets.first.displayTag
                   : targets.first.bill.table.displayTableName),
@@ -873,7 +894,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         ),
       );
       await _refreshLive(silent: false);
-      if (mounted) _showSnack('${bill.table.displayTableName} settled as COMPLIMENTARY');
+      if (mounted)
+        _showSnack('${bill.table.displayTableName} settled as COMPLIMENTARY');
     } catch (e) {
       if (mounted) _showSnack('Failed: $e', isError: true);
     } finally {
@@ -931,7 +953,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     final user = ref.read(authStateProvider).value;
     if (user == null) return;
 
-    final tokenStr = '#TW-${_localState.nextTokenSeq.toString().padLeft(2, '0')}';
+    final tokenStr =
+        '#TW-${_localState.nextTokenSeq.toString().padLeft(2, '0')}';
     final result = await showDialog<TakeawayCollectResult>(
       context: context,
       barrierDismissible: false,
@@ -987,16 +1010,21 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         billItems: billItems,
       );
 
-      final billId = (created['id'] as String?) ?? '${DateTime.now().millisecondsSinceEpoch}';
+      final billId =
+          (created['id'] as String?) ??
+          '${DateTime.now().millisecondsSinceEpoch}';
       final billNumber = (created['bill_number'] as String?) ?? tokenStr;
-      final kotNo = 'K-TW-${_localState.nextTokenSeq.toString().padLeft(2, '0')}';
+      final kotNo =
+          'K-TW-${_localState.nextTokenSeq.toString().padLeft(2, '0')}';
 
       final ticket = TakeawayOrderTicket(
         id: billId,
         billId: billId,
         token: tokenStr,
         billNumber: billNumber,
-        customerName: result.customerName.isEmpty ? 'Walk-in' : result.customerName,
+        customerName: result.customerName.isEmpty
+            ? 'Walk-in'
+            : result.customerName,
         customerPhone: result.customerPhone,
         note: result.note,
         paymentMode: result.paymentMode,
@@ -1023,7 +1051,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
       // Fire KOT + print takeaway bill slip
       if (mounted) {
-        final coordinator = ref.read(printCoordinatorProvider(widget.companyId));
+        final coordinator = ref.read(
+          printCoordinatorProvider(widget.companyId),
+        );
         unawaited(
           coordinator.printKot(
             KotPrintRequest(
@@ -1128,13 +1158,16 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     if (!await ensureAccess(context, 'cc.reprint')) return;
     if (!mounted) return;
 
-    final identity =
-        await ref.read(printIdentityProvider(widget.companyId).future);
+    final identity = await ref.read(
+      printIdentityProvider(widget.companyId).future,
+    );
     if (!mounted) return;
 
     final first = targets.first.bill;
     final label = targets.map((t) => t.displayTag).toSet().join(' + ');
-    final billNo = first.isRunning ? 'EST-${first.table.displayTableName}' : first.billNo;
+    final billNo = first.isRunning
+        ? 'EST-${first.table.displayTableName}'
+        : first.billNo;
 
     final printData = BillPrintData(
       companyName: identity.company.name,
@@ -1193,7 +1226,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             billNumber: billNo,
             settings: settings,
             printOnly: true,
-            paymentMode: (_payModeFor(targets) ?? 'CASH').toLowerCase(),
+            paymentMode:
+                (_payModeFor(targets) ?? settings.effectiveDefaultPaymentMode)
+                    .toLowerCase(),
             tableName: label,
             discountKind: _discEnabled ? _discKind : DiscountKind.percent,
             discountValue: _discEnabled ? _discValue : 0,
@@ -1211,8 +1246,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
   ) async {
     if (!await ensureAccess(context, 'cc.reprint')) return;
     if (!mounted) return;
-    final identity =
-        await ref.read(printIdentityProvider(widget.companyId).future);
+    final identity = await ref.read(
+      printIdentityProvider(widget.companyId).future,
+    );
     if (!mounted) return;
 
     final billData = BillPrintData(
@@ -1255,14 +1291,12 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     );
   }
 
-  Future<void> _reprintSettledBill(
-    Bill bill,
-    CompanySettings settings,
-  ) async {
+  Future<void> _reprintSettledBill(Bill bill, CompanySettings settings) async {
     if (!await ensureAccess(context, 'cc.reprint')) return;
     if (!mounted) return;
-    final identity =
-        await ref.read(printIdentityProvider(widget.companyId).future);
+    final identity = await ref.read(
+      printIdentityProvider(widget.companyId).future,
+    );
     if (!mounted) return;
 
     final tw = _localState.takeaways
@@ -1290,7 +1324,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       gstType: settings.gstType,
       billNo: billNo,
       dateTime: bill.createdAt ?? _now,
-      tableLabel: _localState.mergedBillTags[bill.id] ??
+      tableLabel:
+          _localState.mergedBillTags[bill.id] ??
           bill.tableName ??
           (tw != null ? 'TAKEAWAY ${tw.token}' : null),
       lines: lines,
@@ -1316,8 +1351,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
   }
 
   Future<void> _showUpiQr(double amount, String title) async {
-    final identity =
-        await ref.read(printIdentityProvider(widget.companyId).future);
+    final identity = await ref.read(
+      printIdentityProvider(widget.companyId).future,
+    );
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -1360,12 +1396,13 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor:
-                    isDestructive ? s.danger : CashCounterStyle.brand,
+                backgroundColor: isDestructive
+                    ? s.danger
+                    : CashCounterStyle.brand,
               ),
-              onPressed: () => Navigator.of(ctx).pop(
-                ctrl.text.trim().isEmpty ? actionLabel : ctrl.text.trim(),
-              ),
+              onPressed: () => Navigator.of(
+                ctx,
+              ).pop(ctrl.text.trim().isEmpty ? actionLabel : ctrl.text.trim()),
               child: Text(actionLabel),
             ),
           ],
@@ -1384,9 +1421,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     final s = CashCounterStyle(context);
     final access = ref.watch(currentAccessProvider);
     final user = ref.watch(authStateProvider).value;
-    final settings = ref
-            .watch(companySettingsProvider(widget.companyId))
-            .value ??
+    final settings =
+        ref.watch(companySettingsProvider(widget.companyId)).value ??
         CompanySettings.defaultsFor(widget.companyId);
 
     final tablesAsync = ref.watch(tablesProvider(widget.companyId));
@@ -1394,7 +1430,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     final billsAsync = ref.watch(billsProvider(widget.companyId));
     final users =
         ref.watch(companyUsersProvider(widget.companyId)).value ??
-            const <UserProfile>[];
+        const <UserProfile>[];
     final regState = ref.watch(cashRegisterProvider(widget.companyId));
 
     final tables = tablesAsync.value ?? const <CafeTable>[];
@@ -1433,18 +1469,24 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       if (t.stage == TakeawayPackStage.handedOver) return false;
       return true;
     }).length;
-    final settledCount =
-        bills.where((b) => b.status == 'paid' || b.status == 'cancelled').length;
-    final sessionClosedCount =
-        watchSessionClosures(ref, widget.companyId).liveClosedCount;
+    final settledCount = bills
+        .where((b) => b.status == 'paid' || b.status == 'cancelled')
+        .length;
+    final sessionClosedCount = watchSessionClosures(
+      ref,
+      widget.companyId,
+    ).liveClosedCount;
 
     final openReg = regState.liveOpenSession;
     final todayPaid = bills.where((b) => b.status == 'paid').toList();
-    final cashTotal = openReg?.cashSales ??
+    final cashTotal =
+        openReg?.cashSales ??
         todayPaid.fold<double>(0, (sum, b) => sum + b.paidBy('cash'));
-    final upiTotal = openReg?.upiSales ??
+    final upiTotal =
+        openReg?.upiSales ??
         todayPaid.fold<double>(0, (sum, b) => sum + b.paidBy('upi'));
-    final cardTotal = openReg?.cardSales ??
+    final cardTotal =
+        openReg?.cardSales ??
         todayPaid.fold<double>(
           0,
           (sum, b) => sum + b.paidBy('card') + b.paidBy('split'),
@@ -1490,52 +1532,52 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
               Expanded(
                 child: switch (_mainTab) {
                   CounterMainTab.tables => _buildTablesSplitBody(
-                      s,
-                      waiting: built.waiting,
-                      running: built.running,
-                      targets: targets,
-                      isMerged: isMerged,
-                      totals: computedTotals,
-                      settings: settings,
-                      access: access,
-                    ),
+                    s,
+                    waiting: built.waiting,
+                    running: built.running,
+                    targets: targets,
+                    isMerged: isMerged,
+                    totals: computedTotals,
+                    settings: settings,
+                    access: access,
+                  ),
                   CounterMainTab.takeaway => TakeawayBoardPane(
-                      tickets: _localState.takeaways,
-                      kotsByNumber: kotsByNumber,
-                      viewMode: _takeawayViewMode,
-                      sort: _takeawaySort,
-                      searchQuery: _searchQuery,
-                      canCreate: access.can('cc.takeaway'),
-                      canPackHandover: access.can('cc.packHandover'),
-                      canReprint: access.can('cc.reprint'),
-                      now: _now,
-                      onViewModeChanged: (m) =>
-                          setState(() => _takeawayViewMode = m),
-                      onSortChanged: (so) => setState(() => _takeawaySort = so),
-                      onNewTakeaway: () => _openNewTakeaway(settings),
-                      onAdvanceStage: _advanceTakeawayStage,
-                      onViewSlip: (t) => _previewTakeawaySlip(t, settings),
-                    ),
+                    tickets: _localState.takeaways,
+                    kotsByNumber: kotsByNumber,
+                    viewMode: _takeawayViewMode,
+                    sort: _takeawaySort,
+                    searchQuery: _searchQuery,
+                    canCreate: access.can('cc.takeaway'),
+                    canPackHandover: access.can('cc.packHandover'),
+                    canReprint: access.can('cc.reprint'),
+                    now: _now,
+                    onViewModeChanged: (m) =>
+                        setState(() => _takeawayViewMode = m),
+                    onSortChanged: (so) => setState(() => _takeawaySort = so),
+                    onNewTakeaway: () => _openNewTakeaway(settings),
+                    onAdvanceStage: _advanceTakeawayStage,
+                    onViewSlip: (t) => _previewTakeawaySlip(t, settings),
+                  ),
                   CounterMainTab.settled => SettledLedgerPane(
-                      bills: bills,
-                      mergedTags: _localState.mergedBillTags,
-                      compVoidTags: _localState.compOrVoidTags,
-                      takeawaysByBillId: takeawaysByBillId,
-                      filterKind: _settledFilter,
-                      timeFilter: _settledTimeFilter,
-                      searchQuery: _searchQuery,
-                      canReprint: access.can('cc.reprint'),
-                      now: _now,
-                      onFilterKindChanged: (k) =>
-                          setState(() => _settledFilter = k),
-                      onTimeFilterChanged: (tf) =>
-                          setState(() => _settledTimeFilter = tf),
-                      onReprintBill: (b) => _reprintSettledBill(b, settings),
-                    ),
+                    bills: bills,
+                    mergedTags: _localState.mergedBillTags,
+                    compVoidTags: _localState.compOrVoidTags,
+                    takeawaysByBillId: takeawaysByBillId,
+                    filterKind: _settledFilter,
+                    timeFilter: _settledTimeFilter,
+                    searchQuery: _searchQuery,
+                    canReprint: access.can('cc.reprint'),
+                    now: _now,
+                    onFilterKindChanged: (k) =>
+                        setState(() => _settledFilter = k),
+                    onTimeFilterChanged: (tf) =>
+                        setState(() => _settledTimeFilter = tf),
+                    onReprintBill: (b) => _reprintSettledBill(b, settings),
+                  ),
                   CounterMainTab.sessionClose => SessionItemClosurePane(
-                      companyId: widget.companyId,
-                      permissionKey: 'cc.itemClose',
-                    ),
+                    companyId: widget.companyId,
+                    permissionKey: 'cc.itemClose',
+                  ),
                 },
               ),
             ],
@@ -1838,7 +1880,10 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       ),
       child: Row(
         children: [
-          Text('$label ', style: s.body(10.5, weight: FontWeight.w700, color: fg)),
+          Text(
+            '$label ',
+            style: s.body(10.5, weight: FontWeight.w700, color: fg),
+          ),
           Text(
             formatCounterRs(amount),
             style: s.mono(11.5, weight: FontWeight.w800, color: fg),
@@ -1879,9 +1924,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
-                color: active
-                    ? Colors.white.withValues(alpha: 0.2)
-                    : s.soft,
+                color: active ? Colors.white.withValues(alpha: 0.2) : s.soft,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -1909,8 +1952,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     required CompanySettings settings,
     required Access access,
   }) {
-    final rightWidth =
-        MediaQuery.of(context).size.width >= 1180 ? 410.0 : 370.0;
+    final rightWidth = MediaQuery.of(context).size.width >= 1180
+        ? 410.0
+        : 370.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1923,8 +1967,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             sort: _tableSort,
             waiterFilter: _waiterFilter,
             searchQuery: _searchQuery,
-            selectedBillKey:
-                targets.isNotEmpty && !isMerged ? targets.first.bill.key : null,
+            selectedBillKey: targets.isNotEmpty && !isMerged
+                ? targets.first.bill.key
+                : null,
             selectedSingleCoverId: _selectedSingleCoverId,
             mergeKeys: _mergeKeys,
             cozyCards: _cozyCards,
@@ -1947,11 +1992,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
             onToggleCoverMerge: _toggleCoverMerge,
             onToggleWholeTableMerge: _toggleWholeTableMerge,
             onClearMerge: () => setState(() => _mergeKeys.clear()),
-            onPullRunning: (b, {required printPreBill}) => _pullRunning(
-              b,
-              printPreBill: printPreBill,
-              settings: settings,
-            ),
+            onPullRunning: (b, {required printPreBill}) =>
+                _pullRunning(b, printPreBill: printPreBill, settings: settings),
             onOpenRunningInPanel: (b) => setState(() {
               _mergeKeys.clear();
               _selectedBillKey = b.key;
@@ -2007,11 +2049,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
               totals: totals,
               settings: settings,
             ),
-            onPrintAndMoveToWaiting: (b) => _pullRunning(
-              b,
-              printPreBill: true,
-              settings: settings,
-            ),
+            onPrintAndMoveToWaiting: (b) =>
+                _pullRunning(b, printPreBill: true, settings: settings),
             onMarkPaid: (cashTendered, split) => _markPaid(
               targets: targets,
               totals: totals,

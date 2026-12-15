@@ -130,7 +130,10 @@ class _SessionItemClosurePaneState
   }
 
   MenuSession? _resolveSession(MenuTimingData timing, DateTime now) {
-    final activeSessions = [for (final s in timing.sessions) if (s.isActive) s];
+    final activeSessions = [
+      for (final s in timing.sessions)
+        if (s.isActive) s,
+    ];
     if (activeSessions.isEmpty) return null;
     if (_selectedSessionId != null) {
       final hit = activeSessions
@@ -148,15 +151,18 @@ class _SessionItemClosurePaneState
     final raw = group.variants.isNotEmpty
         ? group.variants
         : (fallback ?? const <ItemVariant>[]);
-    final active = [for (final v in raw) if (v.isActive) v]
-      ..sort((a, b) {
-        final byOrder = a.displayOrder.compareTo(b.displayOrder);
-        return byOrder != 0
-            ? byOrder
-            : a.variantName.toLowerCase().compareTo(
-                b.variantName.toLowerCase(),
-              );
-      });
+    final active =
+        [
+          for (final v in raw)
+            if (v.isActive) v,
+        ]..sort((a, b) {
+          final byOrder = a.displayOrder.compareTo(b.displayOrder);
+          return byOrder != 0
+              ? byOrder
+              : a.variantName.toLowerCase().compareTo(
+                  b.variantName.toLowerCase(),
+                );
+        });
     return active;
   }
 
@@ -480,7 +486,10 @@ class _SessionItemClosurePaneState
         ref.watch(itemCategoriesProvider(widget.companyId)).value ??
         const <ItemCategory>[];
 
-    final activeSessions = [for (final m in timing.sessions) if (m.isActive) m];
+    final activeSessions = [
+      for (final m in timing.sessions)
+        if (m.isActive) m,
+    ];
     final selected = _resolveSession(timing, now);
 
     if (selected == null) {
@@ -647,12 +656,14 @@ class _SessionItemClosurePaneState
 
     final closedForSelected = index.activeClosuresForSession(selected);
     final todayStr = sessionBusinessDate(selected, now);
-    final logEntries = [
-      for (final c in closures)
-        if (c.businessDate == todayStr) c,
-    ]..sort(
-        (a, b) => (b.updatedAt ?? b.closedAt).compareTo(a.updatedAt ?? a.closedAt),
-      );
+    final logEntries =
+        [
+          for (final c in closures)
+            if (c.businessDate == todayStr) c,
+        ]..sort(
+          (a, b) =>
+              (b.updatedAt ?? b.closedAt).compareTo(a.updatedAt ?? a.closedAt),
+        );
     final itemById = {for (final it in items) it.id: it};
     final sessionById = {for (final m in activeSessions) m.id: m};
 
@@ -704,7 +715,8 @@ class _SessionItemClosurePaneState
                           isSelected: m.id == selected.id,
                           isLive: liveIds.contains(m.id),
                           closedCount: index.activeClosuresForSession(m).length,
-                          onTap: () => setState(() => _selectedSessionId = m.id),
+                          onTap: () =>
+                              setState(() => _selectedSessionId = m.id),
                         ),
                     ],
                   ),
@@ -721,11 +733,17 @@ class _SessionItemClosurePaneState
                           style: s.body(12.5),
                           decoration: InputDecoration(
                             hintText: 'Filter dishes…',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 17),
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 17,
+                            ),
                             suffixIcon: _search.isEmpty
                                 ? null
                                 : IconButton(
-                                    icon: const Icon(Icons.clear_rounded, size: 16),
+                                    icon: const Icon(
+                                      Icons.clear_rounded,
+                                      size: 16,
+                                    ),
                                     onPressed: () {
                                       _searchCtrl.clear();
                                       setState(() => _search = '');
@@ -748,12 +766,22 @@ class _SessionItemClosurePaneState
                       SegmentedButton<_ClosureFilter>(
                         showSelectedIcon: false,
                         segments: const [
-                          ButtonSegment(value: _ClosureFilter.all, label: Text('All')),
-                          ButtonSegment(value: _ClosureFilter.open, label: Text('Open')),
-                          ButtonSegment(value: _ClosureFilter.closed, label: Text('Closed')),
+                          ButtonSegment(
+                            value: _ClosureFilter.all,
+                            label: Text('All'),
+                          ),
+                          ButtonSegment(
+                            value: _ClosureFilter.open,
+                            label: Text('Open'),
+                          ),
+                          ButtonSegment(
+                            value: _ClosureFilter.closed,
+                            label: Text('Closed'),
+                          ),
                         ],
                         selected: {_filter},
-                        onSelectionChanged: (v) => setState(() => _filter = v.first),
+                        onSelectionChanged: (v) =>
+                            setState(() => _filter = v.first),
                       ),
                     ],
                   ),
@@ -762,7 +790,10 @@ class _SessionItemClosurePaneState
             ),
             if (!canEdit)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 color: s.dangerBg,
                 child: Text(
                   'Read-only: Your role does not have permission (${widget.permissionKey}) to close or reopen items.',
@@ -834,8 +865,8 @@ class _SessionItemClosurePaneState
                       emptyMessage: selectedGroup != null
                           ? 'No variants match this filter in ${selectedGroup.itemName}.'
                           : (_filter == _ClosureFilter.closed
-                              ? 'No closed items or variants in ${selected.name}.'
-                              : 'No dishes match "$q".'),
+                                ? 'No closed items or variants in ${selected.name}.'
+                                : 'No dishes match "$q".'),
                     )
                   : _buildGroupGrid(
                       s,
@@ -880,7 +911,8 @@ class _SessionItemClosurePaneState
                       ),
                     ),
                     TextButton(
-                      onPressed: canEdit && closedForSelected.isNotEmpty && !_busy
+                      onPressed:
+                          canEdit && closedForSelected.isNotEmpty && !_busy
                           ? () => _reopenAll(selected, now)
                           : null,
                       child: const Text('Reopen All'),
@@ -904,9 +936,13 @@ class _SessionItemClosurePaneState
                         itemBuilder: (context, i) {
                           final c = logEntries[i];
                           final name = logItemLabel(c);
-                          final sName = sessionById[c.menuSessionId]?.name ?? 'Session';
-                          final t = (c.isClosed ? c.closedAt : (c.reopenedAt ?? c.closedAt))
-                              .toLocal();
+                          final sName =
+                              sessionById[c.menuSessionId]?.name ?? 'Session';
+                          final t =
+                              (c.isClosed
+                                      ? c.closedAt
+                                      : (c.reopenedAt ?? c.closedAt))
+                                  .toLocal();
                           final hh = t.hour % 12 == 0 ? 12 : t.hour % 12;
                           final mm = t.minute.toString().padLeft(2, '0');
                           final ampm = t.hour < 12 ? 'am' : 'pm';
@@ -928,7 +964,9 @@ class _SessionItemClosurePaneState
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: c.isClosed ? s.dangerBg : s.successBg,
+                                        color: c.isClosed
+                                            ? s.dangerBg
+                                            : s.successBg,
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
@@ -936,7 +974,9 @@ class _SessionItemClosurePaneState
                                         style: s.body(
                                           9.5,
                                           weight: FontWeight.w800,
-                                          color: c.isClosed ? s.danger : s.success,
+                                          color: c.isClosed
+                                              ? s.danger
+                                              : s.success,
                                         ),
                                       ),
                                     ),
@@ -946,7 +986,10 @@ class _SessionItemClosurePaneState
                                         name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: s.body(12, weight: FontWeight.w700),
+                                        style: s.body(
+                                          12,
+                                          weight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                     Text(
@@ -1001,7 +1044,9 @@ class _SessionItemClosurePaneState
     required bool needsManager,
   }) {
     final closedCount = index.closedVariantCountForGroup(group, session);
-    final anyClosed = index.activeClosuresForGroupInSession(group.id, session).isNotEmpty;
+    final anyClosed = index
+        .activeClosuresForGroupInSession(group.id, session)
+        .isNotEmpty;
     final fullyClosed = index.isGroupFullyClosedInSession(group, session);
     final groupClosure = index.exactClosureInSession(group.id, session);
 
@@ -1038,7 +1083,10 @@ class _SessionItemClosurePaneState
                   '${closedCount > 0 ? ' · $closedCount closed' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: s.body(11, color: closedCount > 0 ? s.danger : s.muted),
+                  style: s.body(
+                    11,
+                    color: closedCount > 0 ? s.danger : s.muted,
+                  ),
                 ),
               ],
             ),
@@ -1051,7 +1099,12 @@ class _SessionItemClosurePaneState
                       group,
                       session,
                       groupClosure ??
-                          index.activeClosuresForGroupInSession(group.id, session).first,
+                          index
+                              .activeClosuresForGroupInSession(
+                                group.id,
+                                session,
+                              )
+                              .first,
                       index,
                       now,
                       groupVariants: variants,
@@ -1060,7 +1113,10 @@ class _SessionItemClosurePaneState
               style: FilledButton.styleFrom(
                 backgroundColor: s.successBg,
                 foregroundColor: s.success,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               child: Text(
                 needsManager ? '🔐 Reopen Group' : 'Reopen Group',
@@ -1081,7 +1137,10 @@ class _SessionItemClosurePaneState
               style: OutlinedButton.styleFrom(
                 foregroundColor: s.danger,
                 side: BorderSide(color: s.danger.withValues(alpha: 0.45)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
               ),
               child: Text(
                 needsManager
@@ -1129,8 +1188,10 @@ class _SessionItemClosurePaneState
         final activeVariants = _activeVariantsOf(group);
         final hasNamed = _hasNamedVariants(group, activeVariants);
         final groupClosure = index.exactClosureInSession(group.id, session);
-        final anyGroupClosure =
-            index.activeClosuresForGroupInSession(group.id, session);
+        final anyGroupClosure = index.activeClosuresForGroupInSession(
+          group.id,
+          session,
+        );
         final closedCount = index.closedVariantCountForGroup(group, session);
         final fullyClosed = index.isGroupFullyClosedInSession(group, session);
         final partiallyClosed = !fullyClosed && closedCount > 0;
@@ -1275,9 +1336,7 @@ class _SessionItemClosurePaneState
                         ),
                       ),
                       child: Text(
-                        needsManager
-                            ? '🔐 Close'
-                            : 'Close (${session.name})',
+                        needsManager ? '🔐 Close' : 'Close (${session.name})',
                         style: s.body(
                           11.5,
                           weight: FontWeight.w700,
@@ -1287,11 +1346,7 @@ class _SessionItemClosurePaneState
                     ),
                   if (hasNamed) ...[
                     const SizedBox(width: 2),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: s.muted,
-                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: s.muted),
                   ],
                 ],
               ),
@@ -1470,9 +1525,7 @@ class _SessionItemClosurePaneState
                         ),
                       ),
                       child: Text(
-                        needsManager
-                            ? '🔐 Close'
-                            : 'Close (${session.name})',
+                        needsManager ? '🔐 Close' : 'Close (${session.name})',
                         style: s.body(
                           11.5,
                           weight: FontWeight.w700,

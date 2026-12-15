@@ -1627,33 +1627,36 @@ class _VariantEditorState extends State<_VariantEditor> {
 
   Widget _foodOption(AdminTokens t, String value, String label) {
     final selected = _foodType == value;
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () => setState(() => _foodType = value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? t.selectedTint : t.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected ? AdminTokens.primary : t.inputBorder,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            FoodTypeMark(type: value),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: t.text,
-              ),
+    // Click-only: Tab goes Item name → Rate override, not through the options.
+    return ExcludeFocus(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() => _foodType = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? t.selectedTint : t.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? AdminTokens.primary : t.inputBorder,
+              width: selected ? 1.5 : 1,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FoodTypeMark(type: value),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: t.text,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
