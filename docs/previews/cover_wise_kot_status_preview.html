@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cover-wise item KOT status (preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F7F5F2; --panel:#fff; --soft:#F1EDE8; --line:#E8E2DA; --ink:#1C1917; --mute:#6F6862; --brand:#EA580C;
+  --wait:#B45309; --wait-bg:#FEF3C7; --fire:#0369A1; --fire-bg:#E0F2FE; --done:#15803D; --done-bg:#DCFCE7; --void:#DC2626;
+}
+body.dark {
+  --bg:#141210; --panel:#1D1A17; --soft:#26221E; --line:#332E29; --ink:#F3EFE9; --mute:#A8A29E;
+  --wait:#F59E0B; --wait-bg:#3A2D10; --fire:#38BDF8; --fire-bg:#0E2A3A; --done:#4ADE80; --done-bg:#142E1E; --void:#F87171;
+}
+* { box-sizing:border-box; }
+body { margin:0; padding:20px 28px 32px; background:var(--bg); color:var(--ink); font:500 14px/1.4 Inter,sans-serif; }
+h1,h2,h3,p { margin:0; }
+h1,.where { font-family:"Space Grotesk",sans-serif; letter-spacing:-.3px; }
+h1 { font-size:22px; } .where { font-size:16px; }
+button { font:700 14px Inter,sans-serif; color:inherit; cursor:pointer; }
+button:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+.mute { color:var(--mute); }
+.mono { font-family:"JetBrains Mono",monospace; font-variant-numeric:tabular-nums; }
+.top { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; margin-bottom:20px; }
+.top p { margin-top:4px; max-width:68ch; }
+.btn { min-height:36px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:var(--panel); white-space:nowrap; }
+.btn:hover { filter:brightness(.96); }
+.cols { display:grid; grid-template-columns:440px minmax(0,1fr); gap:28px; align-items:start; }
+.cols > * > .where { margin-bottom:10px; }
+
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 28px #0000001a; }
+.head { padding:16px 20px 14px; border-bottom:1px solid var(--line); }
+.head h3 { font-size:22px; font-weight:800; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+.stats div { background:var(--soft); border-radius:11px; padding:9px 11px; font-size:11.5px; color:var(--mute); }
+.stats b { display:block; font:800 15.5px "JetBrains Mono",monospace; color:var(--ink); }
+.covers { padding:14px 20px 6px; }
+.cover { --c:#2563EB; border:1.5px solid color-mix(in srgb,var(--c) 35%,transparent); background:color-mix(in srgb,var(--c) 7%,var(--panel)); border-radius:16px; padding:12px; margin-bottom:12px; }
+.cover.paid { background:var(--soft); border-color:var(--line); }
+.chead { display:flex; gap:10px; align-items:center; }
+.num { width:36px; height:36px; border-radius:50%; background:var(--c); color:#fff; font-weight:800; display:grid; place-items:center; flex:none; }
+.chead b { font-size:15px; } .chead small { display:block; font-size:12px; }
+.acts { display:flex; gap:6px; margin-top:10px; }
+.acts .add { background:var(--c); color:#fff; border-color:transparent; }
+
+.sum { width:100%; min-height:44px; margin-top:8px; padding:4px 8px; border:0; border-radius:10px; background:none; display:flex; align-items:center; gap:6px; flex-wrap:wrap; text-align:left; }
+.sum:hover { background:color-mix(in srgb,var(--c) 8%,transparent); }
+.sum .arrow { margin-left:auto; color:var(--c); }
+.tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:7px; white-space:nowrap; }
+.wait { color:var(--wait); background:var(--wait-bg); } .fire { color:var(--fire); background:var(--fire-bg); }
+.done { color:var(--done); background:var(--done-bg); } .void { color:var(--void); background:transparent; }
+
+.kots { background:var(--panel); border:1px solid color-mix(in srgb,var(--c) 35%,transparent); border-radius:10px; overflow:hidden; }
+.kothead { display:flex; justify-content:space-between; gap:8px; padding:7px 10px; background:var(--soft); font-size:12px; }
+.kothead b { font-size:12.5px; }
+.row { display:grid; grid-template-columns:28px minmax(0,1fr) auto 48px; gap:6px; align-items:center; padding:8px 10px; font-size:13px; border-top:1px solid var(--line); }
+.row .q { font-weight:800; color:var(--c); } .row .amt { text-align:right; font-weight:600; }
+.row small { display:block; font-size:12px; color:var(--mute); }
+.row.off .nm, .row.off .amt { text-decoration:line-through; color:var(--mute); }
+.newc { width:calc(100% - 40px); margin:0 20px 16px; min-height:46px; color:var(--brand); }
+
+.kds { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; }
+.ticket { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.ticket header { padding:10px 12px; background:var(--soft); display:flex; justify-content:space-between; gap:8px; }
+.ticket header b { display:block; font-size:15px; }
+.ki { width:100%; min-height:46px; border:0; border-top:1px solid var(--line); background:none; display:flex; gap:10px; align-items:center; padding:8px 12px; text-align:left; }
+.ki:hover:not(:disabled) { background:var(--soft); } .ki:disabled { cursor:default; opacity:.6; }
+.ki span:nth-child(2) { flex:1; }
+.hint { margin-bottom:12px; }
+@media (max-width:900px) { body { padding:14px; } .cols { grid-template-columns:minmax(0,1fr); } .top { flex-direction:column; } }
+@media (max-width:420px) { .covers { padding-inline:12px; } .newc { width:calc(100% - 24px); margin-inline:12px; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>Cover-wise item KOT status</h1>
+    <p class="mute">Each cover shows its own KOTs, and every item shows where it is in the kitchen. Sample data.</p>
+  </div>
+  <button class="btn" id="theme">Dark mode</button>
+</div>
+
+<div class="cols">
+  <section>
+    <h2 class="where">Table panel (new)</h2>
+    <div class="panel">
+      <div class="head">
+        <h3>Table T4</h3>
+        <span class="mute">Ground floor · 6 seats · Seated 24 min</span>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="covers" id="covers"></div>
+      <button class="btn newc" id="newCover">+ New cover for another guest</button>
+    </div>
+  </section>
+  <section>
+    <h2 class="where">Kitchen monitor (already in the app)</h2>
+    <p class="mute hint">Tap an item to move it: Waiting, Cooking, Ready. The cover on the left changes with it.</p>
+    <div class="kds" id="kds"></div>
+  </section>
+</div>
+
+<script>
+const LABEL = { wait:'Waiting', fire:'Cooking', done:'Ready ✓', void:'Cancelled' };
+const COLORS = ['#2563EB','#EA580C','#CA8A04','#DB2777','#0D9488','#7C3AED'];
+const it = (qty, name, rate, st, note) => ({ qty, name, rate, st, note });
+let covers = [
+  { n:1, pax:2, kots:[
+    { no:118, at:'7:42 PM', items:[it(2,'Masala Dosa',90,'done'), it(1,'Paneer Tikka',220,'fire','Less spicy')] },
+    { no:121, at:'7:55 PM', items:[it(2,'Filter Coffee',40,'wait'), it(1,'Gulab Jamun',60,'void','Guest changed mind')] } ] },
+  { n:2, pax:1, kots:[
+    { no:119, at:'7:44 PM', items:[it(1,'Veg Biryani',180,'fire'), it(1,'Lime Soda',50,'done')] } ] },
+  { n:3, pax:1, paid:true, kots:[
+    { no:117, at:'7:38 PM', items:[it(1,'Cold Coffee',110,'done')] } ] },
+];
+let nextKot = 122;
+const open = new Set([1]);
+const EXTRA = [[it(1,'Butter Naan',45,'wait'), it(1,'Dal Tadka',150,'wait')], [it(2,'Mineral Water',20,'wait')], [it(1,'Veg Cutlet',80,'wait','Extra sauce')]];
+
+const $ = id => document.getElementById(id);
+const items = c => c.kots.flatMap(k => k.items);
+const live = c => items(c).filter(i => i.st !== 'void');
+const total = c => live(c).reduce((a, i) => a + i.qty * i.rate, 0);
+const tag = (s, text) => `<span class="tag ${s}">${text}</span>`;
+
+function summary(c) {
+  const l = live(c), count = s => l.filter(i => i.st === s).reduce((a, i) => a + i.qty, 0);
+  if (l.every(i => i.st === 'done')) return tag('done', 'All items ready ✓');
+  return [['done','ready'],['fire','cooking'],['wait','waiting']]
+    .filter(([s]) => count(s)).map(([s, w]) => tag(s, `${count(s)} ${w}`)).join('');
+}
+const row = i => `<div class="row ${i.st === 'void' ? 'off' : ''}">
+  <span class="q">${i.qty}×</span><span><span class="nm">${i.name}</span>${i.note ? `<small>${i.note}</small>` : ''}</span>
+  ${tag(i.st, LABEL[i.st])}<span class="amt">₹${i.qty * i.rate}</span></div>`;
+
+function coverCard(c) {
+  const isOpen = open.has(c.n), n = live(c).reduce((a, i) => a + i.qty, 0);
+  return `<article class="cover ${c.paid ? 'paid' : ''}" style="--c:${c.paid ? '#16A34A' : COLORS[(c.n - 1) % 6]}">
+    <div class="chead"><span class="num">${c.paid ? '✓' : c.n}</span>
+      <div><b>Cover ${c.n}</b><small class="mute">${n} item${n === 1 ? '' : 's'} · ₹${total(c)}${c.pax > 1 ? ` · ${c.pax} pax` : ''}${c.paid ? ' · Paid · UPI' : ''}</small></div></div>
+    ${c.paid ? '' : `<div class="acts"><button class="btn add" data-add="${c.n}">+ Add</button><button class="btn">✎ Edit</button><button class="btn">Bill</button></div>`}
+    <button class="sum" data-open="${c.n}" aria-expanded="${isOpen}">${summary(c)}<span class="arrow">${isOpen ? 'Hide ▴' : 'Items ▾'}</span></button>
+    ${isOpen ? `<div class="kots">${[...c.kots].reverse().map(k => `<div class="kothead"><b class="mono">KOT ${k.no}</b><span class="mute">Sent ${k.at}</span></div>${k.items.map(row).join('')}`).join('')}</div>` : ''}
+  </article>`;
+}
+function render() {
+  const unpaid = covers.filter(c => !c.paid);
+  $('stats').innerHTML = `<div><b>₹${unpaid.reduce((a, c) => a + total(c), 0)}</b>Total</div><div><b>${covers.length}</b>Covers</div><div><b>${Math.max(0, 6 - unpaid.reduce((a, c) => a + c.pax, 0))}</b>Seats free</div>`;
+  $('covers').innerHTML = covers.map(coverCard).join('');
+  $('kds').innerHTML = unpaid.flatMap(c => c.kots.map(k => ({ c, k }))).sort((a, b) => a.k.no - b.k.no).map(({ c, k }) =>
+    `<article class="ticket"><header><div><b>Table T4 · Cover ${c.n}</b><span class="mute mono">KOT ${k.no}</span></div><span class="mute">${k.at}</span></header>
+    ${k.items.map((i, x) => `<button class="ki" data-kot="${k.no}" data-i="${x}" ${i.st === 'void' ? 'disabled' : ''}><span class="mono">${i.qty}×</span><span>${i.name}</span>${tag(i.st, LABEL[i.st])}</button>`).join('')}</article>`).join('');
+}
+function sendKot(c) {
+  const no = nextKot++;
+  const at = new Date().toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+  c.kots = [...c.kots, { no, at, items: EXTRA[no % EXTRA.length].map(i => ({ ...i })) }];
+  open.add(c.n); render();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.open) { const n = +d.open; open.has(n) ? open.delete(n) : open.add(n); render(); document.querySelector(`[data-open="${n}"]`).focus(); }
+  else if (d.add) sendKot(covers.find(c => c.n === +d.add));
+  else if (d.kot) {
+    const i = covers.flatMap(c => c.kots).find(k => k.no === +d.kot).items[+d.i];
+    i.st = { wait:'fire', fire:'done', done:'wait' }[i.st]; render();
+    document.querySelector(`[data-kot="${d.kot}"][data-i="${d.i}"]`).focus();
+  }
+  else if (b.id === 'newCover') { const c = { n: covers.length + 1, pax:1, kots:[] }; covers = [...covers, c]; sendKot(c); }
+  else if (b.id === 'theme') b.textContent = document.body.classList.toggle('dark') ? 'Light mode' : 'Dark mode';
+});
+render();
+</script>
+</body>
+</html>
