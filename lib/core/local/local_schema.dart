@@ -205,5 +205,14 @@ class LocalSchema {
         CONSTRAINT fk_isc_user    FOREIGN KEY (closed_by)       REFERENCES user_profiles (id) ON DELETE SET NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
     ''');
+    final mergeCol = await db.one(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+      "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'table_session' AND COLUMN_NAME = 'merged_table_ids'",
+    );
+    if (mergeCol == null) {
+      await db.exec(
+        'ALTER TABLE table_session ADD COLUMN merged_table_ids TEXT NULL AFTER total_pax',
+      );
+    }
   }
 }

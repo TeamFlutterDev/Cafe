@@ -86,6 +86,7 @@ class TableBillsPane extends StatelessWidget {
         ? runningBills
             .where(
               (b) =>
+                  b.table.displayTableName.toLowerCase().contains(q) ||
                   b.table.tableNumber.toLowerCase().contains(q) ||
                   b.waiterName.toLowerCase().contains(q) ||
                   b.billNo.toLowerCase().contains(q),
@@ -113,7 +114,7 @@ class TableBillsPane extends StatelessWidget {
       if (waiterFilter != 'all' && b.waiterName != waiterFilter) return false;
       if (q.isNotEmpty) {
         final hay =
-            '${b.table.tableNumber} ${b.billNo} ${b.waiterName}'.toLowerCase();
+            '${b.table.displayTableName} ${b.table.tableNumber} ${b.billNo} ${b.waiterName}'.toLowerCase();
         if (!hay.contains(q)) return false;
       }
       return true;
@@ -139,8 +140,8 @@ class TableBillsPane extends StatelessWidget {
         if (mergeKeys.contains('${b.sessionId}:${c.cover.id}')) {
           mergeLabels.add(
             (b.covers.length > 1 || b.isPartialCover)
-                ? '${b.table.tableNumber}·${c.shortLabel}'
-                : b.table.tableNumber,
+                ? '${b.table.displayTableName}·${c.shortLabel}'
+                : b.table.displayTableName,
           );
         }
       }
@@ -485,12 +486,21 @@ class _TableBillCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              bill.table.tableNumber,
+                              bill.table.displayTableName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: s.head(17.5),
                             ),
                           ),
+                          if (bill.table.isMerged) ...[
+                            const SizedBox(width: 5),
+                            CounterPillBadge(
+                              label: '🔗 Merged',
+                              bg: s.purpleBg,
+                              fg: s.purpleInk,
+                              fontSize: 9.5,
+                            ),
+                          ],
                           if (bill.isPartialCover && bill.covers.isNotEmpty) ...[
                             const SizedBox(width: 5),
                             CounterPillBadge(
@@ -793,7 +803,7 @@ class _RunningHitBanner extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '🔥 Running Table ${bill.table.tableNumber} · ${bill.waiterName} · ${formatCounterRs(bill.unpaidTotal)} · Waiter has not sent bill yet',
+              '🔥 Running Table ${bill.table.displayTableName} · ${bill.waiterName} · ${formatCounterRs(bill.unpaidTotal)} · Waiter has not sent bill yet',
               style: s.body(12, weight: FontWeight.w700, color: s.brandInk),
             ),
           ),

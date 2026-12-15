@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/models.dart';
 import '../../../models/waiter.dart';
 import 'counter_style.dart';
+import 'table_merge_widgets.dart';
 import 'tables_floor.dart';
 import 'tables_style.dart';
 
@@ -25,6 +26,10 @@ class CounterFloor extends StatelessWidget {
     this.onFilter,
     this.cardMinWidth = 176,
     this.onCardMinWidthChanged,
+    this.canMerge = false,
+    this.mergeMode = false,
+    this.mergeSelectedIds = const {},
+    this.onToggleMergeMode,
   });
 
   /// Already in table-number order.
@@ -44,6 +49,10 @@ class CounterFloor extends StatelessWidget {
   final ValueChanged<TableFilter>? onFilter;
   final double cardMinWidth;
   final ValueChanged<double>? onCardMinWidthChanged;
+  final bool canMerge;
+  final bool mergeMode;
+  final Set<String> mergeSelectedIds;
+  final VoidCallback? onToggleMergeMode;
 
   bool _matches(CafeTable t) {
     final waiter = resolveTableWaiter(t, waiters).id ?? '';
@@ -62,8 +71,9 @@ class CounterFloor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = CounterStyle(context);
+    final displayTables = collapseMergedFloorTables(tables);
     final sections = <String, List<CafeTable>>{};
-    for (final t in tables.where(_matches)) {
+    for (final t in displayTables.where(_matches)) {
       final name = t.section?.trim() ?? '';
       (sections[name.isEmpty ? 'Tables' : name] ??= []).add(t);
     }
@@ -92,8 +102,18 @@ class CounterFloor extends StatelessWidget {
               _filterBar(s, columns: columns),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    18,
+                    16,
+                    18,
+                    mergeMode ? 96 : 24,
+                  ),
                   children: [
+                    if (mergeMode && onToggleMergeMode != null)
+                      MergeModeGuideBanner(
+                        onExit: onToggleMergeMode!,
+                        margin: const EdgeInsets.only(bottom: 14),
+                      ),
                     if (adminExtras) ..._adminStats(s, innerWidth),
                     if (sections.isEmpty)
                       Padding(
@@ -121,7 +141,7 @@ class CounterFloor extends StatelessWidget {
                               ),
                             ),
                             CounterBadge(
-                              '${e.value.length} tables · 🪑 ${e.value.fold<int>(0, (sum, t) => sum + t.seatingCapacity)} seats',
+                              '${e.value.length} tables · 🪑 ${e.value.fold<int>(0, (sum, t) => sum + t.effectiveSeatingCapacity)} seats',
                               background: s.soft,
                               color: s.muted,
                             ),
@@ -163,10 +183,12 @@ class CounterFloor extends StatelessWidget {
   }
 
   Widget _filterBar(CounterStyle s, {required int columns}) {
-    int count(String id) => tables
+    final displayTables = collapseMergedFloorTables(tables);
+    int count(String id) => displayTables
         .where((t) => (resolveTableWaiter(t, waiters).id ?? '') == id)
         .length;
-    final occupiedCount = tables.where((t) => t.isOccupied).length;
+    final fStats = computeFloorStats(tables);
+    final occupiedCount = fStats.occupiedCount;
     final waiterChips = Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -240,17 +262,17 @@ class CounterFloor extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         for (final (value, label, n) in [
-                          (TableFilter.all, 'All', tables.length),
+                          (TableFilter.all, 'All', displayTables.length),
                           (TableFilter.occupied, 'Occupied', occupiedCount),
                           (
                             TableFilter.free,
                             'Available',
-                            tables.length - occupiedCount,
+                            fStats.freeCount,
                           ),
                           (
                             TableFilter.seatsFree,
                             'Seats free',
-                            tables.where((t) => t.hasFreeSeats).length,
+                            fStats.seatsFreeFilterCount,
                           ),
                         ])
                           CounterChip(
@@ -261,7 +283,19 @@ class CounterFloor extends StatelessWidget {
                           ),
                       ],
                     ),
-                    ?sizeControl,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (canMerge && onToggleMergeMode != null)
+                          MergeModeButton(
+                            active: mergeMode,
+                            onTap: onToggleMergeMode!,
+                          ),
+                        ?sizeControl,
+                      ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -285,7 +319,15 @@ class CounterFloor extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [?sizeControl, jumpGroup],
+                  children: [
+                    if (canMerge && onToggleMergeMode != null)
+                      MergeModeButton(
+                        active: mergeMode,
+                        onTap: onToggleMergeMode!,
+                      ),
+                    ?sizeControl,
+                    jumpGroup,
+                  ],
                 ),
               ],
             ),
@@ -293,20 +335,18 @@ class CounterFloor extends StatelessWidget {
   }
 
   List<Widget> _adminStats(CounterStyle s, double width) {
-    final occupied = tables.where((t) => t.isOccupied).toList();
-    final oldest = occupied
-        .map((t) => t.occupiedSince)
-        .whereType<DateTime>()
-        .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+    final fStats = computeFloorStats(tables);
     final figures = [
       (
-        rupees(occupied.fold<double>(0, (a, t) => a + t.activeOrderTotal)),
+        rupees(fStats.runningTotal),
         'Running total',
       ),
-      ('${occupied.fold<int>(0, (a, t) => a + t.activeCoverCount)}',
-          'Open covers'),
-      ('${tables.length - occupied.length}', 'Tables free'),
-      (oldest == null ? '—' : seatedFor(oldest), 'Longest seated'),
+      ('${fStats.coverCount}', 'Open covers'),
+      ('${fStats.freeCount}', 'Tables free'),
+      (
+        fStats.longestSeated == null ? '—' : seatedFor(fStats.longestSeated!),
+        'Longest seated',
+      ),
     ];
     final columns = width >= 640 ? 4 : 2;
     final box = (width - 12 * (columns - 1)) / columns;
@@ -346,14 +386,20 @@ class CounterFloor extends StatelessWidget {
   }) {
     final waiter = resolveTableWaiter(t, waiters);
     final busy = t.isOccupied;
+    final merged = t.isMerged;
     final printed = busy && t.hasPrintedBill;
     final since = t.occupiedSince;
     final stripe = waiter.id == null && waiter.name == null
         ? Colors.transparent
         : waiter.color;
-    final selected = t.id == selectedId;
+    final selected = !mergeMode &&
+        (t.id == selectedId ||
+            (merged && t.mergedTableIds.contains(selectedId)));
+    final mergePicked = mergeMode &&
+        (mergeSelectedIds.contains(t.id) ||
+            (merged && t.mergedTableIds.any(mergeSelectedIds.contains)));
     final covers = t.activeCoverCount;
-    final seats = t.seatingCapacity;
+    final seats = t.effectiveSeatingCapacity;
     final guests = t.effectiveActivePax;
     final freeSeats = t.remainingSeats;
     final over = busy && guests > seats;
@@ -361,22 +407,30 @@ class CounterFloor extends StatelessWidget {
     final shownDots = seats > dotLimit ? dotLimit : seats;
     return Material(
       key: ValueKey('tile-${t.id}'),
-      color: printed
+      color: mergePicked
+          ? mergeBg(s.dark)
+          : printed
           ? s.printedBg
+          : merged
+          ? mergeBg(s.dark).withValues(alpha: 0.45)
           : busy
           ? s.tint
           : s.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(xs ? 11 : 14),
         side: BorderSide(
-          color: selected
+          color: mergePicked
+              ? kMergeColor
+              : selected
               ? CounterStyle.brand
               : printed
               ? s.printedBorder
+              : merged
+              ? kMergeColor
               : busy
               ? s.busyBorder
               : s.border,
-          width: selected ? 2.5 : 1.5,
+          width: (selected || mergePicked || merged) ? 2.5 : 1.5,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -414,16 +468,27 @@ class CounterFloor extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            t.tableNumber,
+                            t.displayTableName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: s.head(xs ? 16 : (compact ? 18 : 21)),
                           ),
                         ),
                         const SizedBox(width: 4),
+                        if (mergeMode)
+                          Icon(
+                            mergePicked
+                                ? Icons.check_box_rounded
+                                : Icons.check_box_outline_blank_rounded,
+                            size: xs ? 16 : 18,
+                            color: mergePicked ? kMergeColor : s.muted,
+                          )
+                        else
                         Text(
                           printed
                               ? (xs ? 'Bill' : '🖨 Bill printed')
+                              : merged
+                              ? (xs ? '🔗' : '🔗 Merged')
                               : busy
                               ? '● Busy'
                               : 'Free',
@@ -432,6 +497,8 @@ class CounterFloor extends StatelessWidget {
                             weight: FontWeight.w700,
                             color: printed
                                 ? s.warning
+                                : merged
+                                ? kMergeColor
                                 : busy
                                 ? CounterStyle.brand
                                 : s.success,

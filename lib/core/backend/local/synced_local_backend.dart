@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/models.dart';
 import '../../../models/split_payment.dart';
 import '../../local/local_db.dart';
 import '../../local/offline_store.dart';
@@ -571,6 +572,44 @@ class SyncedLocalBackend implements PosBackend {
   );
 
   @override
+  Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) async {
+    if (!sync.isOffline) {
+      for (final tid in tableIds) {
+        await sync.ensureOpenTableSynced(companyId, tid);
+      }
+    }
+    final sid = await store.mergeTablesOffline(
+      cid: companyId,
+      tableIds: tableIds,
+      openedBy: openedBy,
+      waiterId: waiterId,
+      waiterName: waiterName,
+      pax: pax,
+    );
+    await _pushAfterWrite();
+    return sid;
+  }
+
+  @override
+  Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  }) async {
+    await store.unmergeTablesOffline(
+      sessionId: sessionId,
+      removeTableId: removeTableId,
+    );
+    await _pushAfterWrite();
+  }
+
+  @override
   Future<bool> isTableOccupied(String tableId) => _txRead(
     () => remote.isTableOccupied(tableId),
     () async {
@@ -578,7 +617,15 @@ class SyncedLocalBackend implements PosBackend {
         "SELECT 1 AS x FROM table_session WHERE table_id = :t AND status = 'open' LIMIT 1",
         {'t': tableId},
       );
-      return row != null;
+      if (row != null) return true;
+      for (final s in await store.db.rows(
+        "SELECT merged_table_ids FROM table_session WHERE status = 'open' AND merged_table_ids IS NOT NULL",
+      )) {
+        if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+          return true;
+        }
+      }
+      return false;
     },
   );
 

@@ -142,7 +142,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
     final showCoverTabs = !widget.isMerged && singleBill.covers.length > 1;
     final allKots = [
       for (final b in uniqueBills)
-        for (final k in b.kots) (table: b.table.tableNumber, kot: k),
+        for (final k in b.kots) (table: b.table.displayTableName, kot: k),
     ];
     final anyUnfinished = allKots.any((e) => e.kot.status != KotStatus.done);
     final totalPrints = uniqueBills.fold<int>(
@@ -161,8 +161,8 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
       titleText = ((singleBill.covers.length > 1 || singleBill.isPartialCover) &&
               (widget.selectedSingleCoverId != null ||
                   singleBill.isPartialCover))
-          ? 'Table ${singleBill.table.tableNumber} · ${widget.targets.first.cover.fullLabel}'
-          : 'Table ${singleBill.table.tableNumber}';
+          ? 'Table ${singleBill.table.displayTableName} · ${widget.targets.first.cover.fullLabel}'
+          : 'Table ${singleBill.table.displayTableName}';
       final mins = singleBill.elapsedMinutes(widget.now);
       subText =
           '${singleBill.billNo} · ${singleBill.waiterName} · Since ${formatCounterClock(singleBill.startedAt)} (${mins}m)';

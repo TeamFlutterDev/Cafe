@@ -570,7 +570,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
           await printCounterBillsPdf(
             context,
             companyName: widget.companyName,
-            tableName: widget.table.tableNumber,
+            tableName: widget.table.displayTableName,
             groups: submission.groups,
             billNumber: res.billNumber,
             settings: widget.settings,
@@ -696,7 +696,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Bill — Table ${widget.table.tableNumber}',
+                  'Bill — Table ${widget.table.displayTableName}',
                   style: s.head(20),
                 ),
                 CounterBadge(
@@ -1479,7 +1479,7 @@ class _ReceiptPreviewPane extends StatelessWidget {
               ),
             _dashedRule(s),
             _kv(s, 'Bill', billNo != null ? '#$billNo' : 'Preview', paperInk),
-            _kv(s, 'Table', '${table.tableNumber} · $coverTitle', paperInk),
+            _kv(s, 'Table', '${table.displayTableName} · $coverTitle', paperInk),
             if (waiterName != null && waiterName!.isNotEmpty)
               _kv(s, 'Waiter', waiterName!, paperInk),
             _kv(s, 'Guests', '${g.pax}', paperInk),

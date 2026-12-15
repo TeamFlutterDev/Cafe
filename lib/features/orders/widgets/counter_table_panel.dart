@@ -5,6 +5,7 @@ import '../../../models/cover_kot.dart';
 import '../../../models/models.dart';
 import 'counter_style.dart';
 import 'cover_kot_view.dart';
+import 'table_merge_widgets.dart';
 import 'table_panel.dart' show TableSeatSummary;
 import 'tables_floor.dart' show seatedFor;
 import 'tables_style.dart';
@@ -37,6 +38,11 @@ class CounterTablePanel extends StatefulWidget {
     this.canChangeWaiter = true,
     this.onChangeWaiter,
     this.focusTrigger = 0,
+    this.canMerge = false,
+    this.mergedTables = const [],
+    this.onMergeWithOther,
+    this.onUnmergeTable,
+    this.onSplitAll,
     this.kotsByCover = const {},
   });
 
@@ -70,6 +76,11 @@ class CounterTablePanel extends StatefulWidget {
   final bool canChangeWaiter;
   final VoidCallback? onChangeWaiter;
   final int focusTrigger;
+  final bool canMerge;
+  final List<CafeTable> mergedTables;
+  final VoidCallback? onMergeWithOther;
+  final ValueChanged<String>? onUnmergeTable;
+  final VoidCallback? onSplitAll;
 
   @override
   State<CounterTablePanel> createState() => _CounterTablePanelState();
@@ -130,7 +141,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
       0,
       (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
     );
-    final seats = widget.table.seatingCapacity;
+    final seats = widget.table.effectiveSeatingCapacity;
     final seatedGuests = !widget.loading && widget.covers.isNotEmpty
         ? openGuests
         : (widget.table.isOccupied ? widget.table.effectiveActivePax : 0);
@@ -158,7 +169,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(widget.table.tableNumber, style: s.head(20)),
+                          Text(widget.table.displayTableName, style: s.head(20)),
                           CounterBadge(
                             '🪑 $seats seat${seats == 1 ? '' : 's'} allowed',
                             background: overSeats ? s.warningBg : s.soft,
@@ -173,6 +184,36 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                         ],
                       ),
                     ),
+                    if (widget.canMerge && widget.onMergeWithOther != null) ...[
+                      const SizedBox(width: 6),
+                      TextButton.icon(
+                        onPressed: widget.busy ? null : widget.onMergeWithOther,
+                        icon: Icon(
+                          Icons.link_rounded,
+                          size: 15,
+                          color: mergeInk(s.dark),
+                        ),
+                        label: Text(
+                          widget.table.isMerged ? 'Merge +' : 'Merge',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: mergeInk(s.dark),
+                          ),
+                        ),
+                        style: TextButton.styleFrom(
+                          backgroundColor: mergeBg(s.dark),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: BorderSide(color: mergeBorder(s.dark)),
+                          ),
+                        ),
+                      ),
+                    ],
                     IconButton(
                       onPressed: widget.onClose,
                       tooltip: 'Close (Esc)',
@@ -180,6 +221,16 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                     ),
                   ],
                 ),
+                if (widget.table.isMerged && widget.mergedTables.length > 1) ...[
+                  const SizedBox(height: 10),
+                  MergedMembersBanner(
+                    memberTables: widget.mergedTables,
+                    primaryTableId: widget.table.primaryTableId,
+                    busy: widget.busy,
+                    onUnmergeTable: widget.onUnmergeTable,
+                    onSplitAll: widget.onSplitAll,
+                  ),
+                ],
                 if (section.isNotEmpty || open.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(

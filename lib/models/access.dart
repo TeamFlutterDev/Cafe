@@ -62,6 +62,7 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('tab.view', 'Open screen'),
     AccessAction('tab.kot', 'Take order / send KOT'),
     AccessAction('tab.cover', 'Add or remove a cover'),
+    AccessAction('tab.merge', 'Merge / split tables'),
     AccessAction('tab.cancelItem', 'Reduce / cancel sent items', canAsk: true),
     AccessAction(
       'tab.cancelPrinted',
@@ -281,6 +282,7 @@ final List<AccessRole> kBuiltInRoles = [
         'tab.view',
         'tab.kot',
         'tab.cover',
+        'tab.merge',
         'tab.waiter',
         'tab.prebill',
         'tab.settle',
@@ -309,7 +311,7 @@ final List<AccessRole> kBuiltInRoles = [
     name: 'Waiter',
     note: 'Takes orders',
     baseRole: 'waiter',
-    levels: _levels(['tab.view', 'tab.kot', 'tab.cover', 'tab.prebill']),
+    levels: _levels(['tab.view', 'tab.kot', 'tab.cover', 'tab.merge', 'tab.prebill']),
   ),
   AccessRole(
     key: 'kitchen',

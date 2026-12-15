@@ -7,6 +7,7 @@ import '../../models/counter_billing.dart';
 import '../../models/gst_rule.dart';
 import '../../models/master_lists.dart';
 import '../../models/menu_timing.dart';
+import '../../models/models.dart';
 import '../../models/split_payment.dart';
 import '../constants/app_constants.dart';
 import 'device_settings_service.dart';
@@ -751,35 +752,34 @@ class SupabaseService {
     try {
       openSessions = await client
           .from('table_session')
-          .select('table_id, id, opened_at, waiter_id, waiter_name')
+          .select('table_id, id, opened_at, waiter_id, waiter_name, merged_table_ids')
           .eq('company_id', companyId)
           .eq('status', 'open');
     } on PostgrestException catch (e) {
       if (!_isMissingColumnError(e)) rethrow;
-      openSessions = await client
-          .from('table_session')
-          .select('table_id, id, opened_at')
-          .eq('company_id', companyId)
-          .eq('status', 'open');
+      try {
+        openSessions = await client
+            .from('table_session')
+            .select('table_id, id, opened_at, waiter_id, waiter_name')
+            .eq('company_id', companyId)
+            .eq('status', 'open');
+      } on PostgrestException catch (e2) {
+        if (!_isMissingColumnError(e2)) rethrow;
+        openSessions = await client
+            .from('table_session')
+            .select('table_id, id, opened_at')
+            .eq('company_id', companyId)
+            .eq('status', 'open');
+      }
     }
 
-    final sessionMap = <String, String>{};
-    final sessionOpenedMap = <String, String>{};
-    final sessionWaiterIdMap = <String, String?>{};
-    final sessionWaiterNameMap = <String, String?>{};
-    for (final s in openSessions) {
-      final tid = s['table_id'] as String;
-      sessionMap[tid] = s['id'] as String;
-      if (s['opened_at'] != null) {
-        sessionOpenedMap[tid] = s['opened_at'] as String;
-      }
-      sessionWaiterIdMap[tid] = s['waiter_id'] as String?;
-      sessionWaiterNameMap[tid] = s['waiter_name'] as String?;
-    }
+    final sessionIds = <String>[
+      for (final s in openSessions) s['id'] as String,
+    ];
 
     // Server clock, fetched once, so occupancy elapsed-time is anchored to the
     // database — not the (possibly wrong) device/emulator clock.
-    final serverNow = sessionMap.isNotEmpty ? await getServerNow() : null;
+    final serverNow = sessionIds.isNotEmpty ? await getServerNow() : null;
 
     // Fetch open bill totals + pre-bill state + cover counts for all occupied sessions
     final Map<String, double> sessionTotals = {};
@@ -787,8 +787,7 @@ class SupabaseService {
     final Map<String, int> paxCounts = {};
     final Map<String, int> openBillCounts = {};
     final Map<String, int> printedBillCounts = {};
-    if (sessionMap.isNotEmpty) {
-      final sessionIds = sessionMap.values.toList();
+    if (sessionIds.isNotEmpty) {
       Future<List<dynamic>> loadOpenBills() async {
         try {
           return await client
@@ -838,41 +837,241 @@ class SupabaseService {
       }
     }
 
-    return (tables as List).map((t) {
-      final map = Map<String, dynamic>.from(t as Map);
-      final tableId = map['id'] as String;
-      final sessionId = sessionMap[tableId];
-      map['is_occupied'] = sessionId != null;
-      map['active_session_id'] = sessionId;
-      // Re-anchor opened_at into the device's clock frame using the measured
-      // server elapsed, so the elapsed chip stays correct even when the device
-      // clock is off. Falls back to the raw timestamp if server time is absent.
-      final openedStr = sessionOpenedMap[tableId];
-      if (openedStr != null && serverNow != null) {
-        final opened = DateTime.tryParse(openedStr)?.toUtc();
-        if (opened != null) {
-          final elapsed = serverNow.difference(opened);
-          map['occupied_since'] = DateTime.now()
-              .toUtc()
-              .subtract(elapsed.isNegative ? Duration.zero : elapsed)
-              .toIso8601String();
-        } else {
-          map['occupied_since'] = openedStr;
+    return buildEnrichedTableRows(
+      tables: [
+        for (final t in tables as List) Map<String, dynamic>.from(t as Map),
+      ],
+      openSessions: [
+        for (final s in openSessions) Map<String, dynamic>.from(s as Map),
+      ],
+      totals: sessionTotals,
+      openBills: openBillCounts,
+      printed: printedBillCounts,
+      covers: coverCounts,
+      paxTotals: paxCounts,
+      resolveOpenedSince: (s) {
+        final openedStr = s['opened_at'] as String?;
+        if (openedStr != null && serverNow != null) {
+          final opened = DateTime.tryParse(openedStr)?.toUtc();
+          if (opened != null) {
+            final elapsed = serverNow.difference(opened);
+            return DateTime.now()
+                .toUtc()
+                .subtract(elapsed.isNegative ? Duration.zero : elapsed)
+                .toIso8601String();
+          }
         }
-      } else {
-        map['occupied_since'] = openedStr;
+        return openedStr;
+      },
+    );
+  }
+
+  static Future<String> mergeTables({
+    required String companyId,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) async {
+    final orderedIds = <String>[];
+    for (final id in tableIds) {
+      final t = id.trim();
+      if (t.isNotEmpty && !orderedIds.contains(t)) orderedIds.add(t);
+    }
+    if (orderedIds.length < 2) {
+      throw Exception('Select at least 2 tables to merge.');
+    }
+
+    final openSessions = List<Map<String, dynamic>>.from(
+      await client
+          .from('table_session')
+          .select()
+          .eq('company_id', companyId)
+          .eq('status', 'open'),
+    );
+    final involved = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final tid in orderedIds) {
+      for (final s in openSessions) {
+        final sid = s['id'] as String;
+        if (seen.contains(sid)) continue;
+        if (s['table_id'] == tid ||
+            parseMergedTableIds(s['merged_table_ids']).contains(tid)) {
+          seen.add(sid);
+          involved.add(s);
+        }
       }
-      map['active_order_total'] = sessionId != null ? (sessionTotals[sessionId] ?? 0.0) : 0.0;
-      map['active_cover_count'] = sessionId != null ? (coverCounts[sessionId] ?? 0) : 0;
-      map['active_pax'] = sessionId != null ? (paxCounts[sessionId] ?? 0) : 0;
-      map['active_session_waiter_id'] = sessionWaiterIdMap[tableId];
-      map['active_session_waiter_name'] = sessionWaiterNameMap[tableId];
-      final openCount = sessionId != null ? (openBillCounts[sessionId] ?? 0) : 0;
-      final printedCount =
-          sessionId != null ? (printedBillCounts[sessionId] ?? 0) : 0;
-      map['has_printed_bill'] = openCount > 0 && printedCount == openCount;
-      return map;
-    }).toList();
+    }
+
+    final combinedIds = <String>[];
+    void addIds(Iterable<String> src) {
+      for (final id in src) {
+        if (!combinedIds.contains(id)) combinedIds.add(id);
+      }
+    }
+
+    if (involved.isEmpty) {
+      addIds(orderedIds);
+      final effectivePax = pax < 1 ? 1 : pax;
+      final session = await _retryWithoutColumns(
+        {
+          'company_id': companyId,
+          'table_id': combinedIds.first,
+          'opened_by': openedBy,
+          'status': 'open',
+          'total_pax': effectivePax,
+          if (waiterId != null) 'waiter_id': waiterId,
+          if (waiterName != null) 'waiter_name': waiterName,
+          'merged_table_ids': encodeMergedTableIds(combinedIds),
+        },
+        const ['waiter_id', 'waiter_name', 'merged_table_ids'],
+        (d) => client.from('table_session').insert(d).select().single(),
+      );
+      final sid = session['id'] as String;
+      await client.from('table_cover').insert({
+        'table_session_id': sid,
+        'company_id': companyId,
+        'cover_number': 1,
+        'pax': effectivePax,
+        'status': 'active',
+      });
+      return sid;
+    }
+
+    final host = involved.first;
+    final hostSid = host['id'] as String;
+    addIds([
+      host['table_id'] as String,
+      ...parseMergedTableIds(host['merged_table_ids']),
+    ]);
+    for (final s in involved.skip(1)) {
+      addIds([
+        s['table_id'] as String,
+        ...parseMergedTableIds(s['merged_table_ids']),
+      ]);
+    }
+    addIds(orderedIds);
+
+    final hostCovers = List<Map<String, dynamic>>.from(
+      await client
+          .from('table_cover')
+          .select('cover_number')
+          .eq('table_session_id', hostSid),
+    );
+    var maxNum = hostCovers.fold<int>(
+      0,
+      (m, r) =>
+          ((r['cover_number'] as num?)?.toInt() ?? 0) > m
+              ? (r['cover_number'] as num).toInt()
+              : m,
+    );
+
+    final now = DateTime.now().toUtc().toIso8601String();
+    for (final sec in involved.skip(1)) {
+      final secId = sec['id'] as String;
+      await client
+          .from('table_session')
+          .update({
+            'status': 'closed',
+            'closed_at': now,
+            'merged_table_ids': null,
+          })
+          .eq('id', secId);
+      final secCovers = List<Map<String, dynamic>>.from(
+        await client
+            .from('table_cover')
+            .select('id')
+            .eq('table_session_id', secId)
+            .order('cover_number'),
+      );
+      for (final c in secCovers) {
+        maxNum++;
+        await client
+            .from('table_cover')
+            .update({'table_session_id': hostSid, 'cover_number': maxNum})
+            .eq('id', c['id']);
+      }
+      await client
+          .from('bill_master')
+          .update({'table_session_id': hostSid})
+          .eq('table_session_id', secId);
+      await client
+          .from('kot_master')
+          .update({'table_session_id': hostSid})
+          .eq('table_session_id', secId);
+    }
+
+    await client
+        .from('table_session')
+        .update({'merged_table_ids': encodeMergedTableIds(combinedIds)})
+        .eq('id', hostSid);
+    return hostSid;
+  }
+
+  static Future<void> unmergeTables({
+    required String sessionId,
+    String? removeTableId,
+  }) async {
+    final session = await client
+        .from('table_session')
+        .select()
+        .eq('id', sessionId)
+        .eq('status', 'open')
+        .maybeSingle();
+    if (session == null) return;
+    final hostId = session['table_id'] as String;
+    final current = parseMergedTableIds(session['merged_table_ids']);
+    final groupIds = current.length > 1
+        ? [if (!current.contains(hostId)) hostId, ...current]
+        : [hostId];
+    if (groupIds.length <= 1) return;
+
+    if (removeTableId == null) {
+      final kots = await client
+          .from('kot_master')
+          .select('id')
+          .eq('table_session_id', sessionId)
+          .limit(1);
+      final bills = await client
+          .from('bill_master')
+          .select('id')
+          .eq('table_session_id', sessionId)
+          .limit(1);
+      if ((kots as List).isEmpty && (bills as List).isEmpty) {
+        await client
+            .from('table_cover')
+            .delete()
+            .eq('table_session_id', sessionId);
+        await client
+            .from('table_session')
+            .update({
+              'status': 'closed',
+              'closed_at': DateTime.now().toUtc().toIso8601String(),
+              'merged_table_ids': null,
+            })
+            .eq('id', sessionId);
+      } else {
+        await client
+            .from('table_session')
+            .update({'merged_table_ids': null})
+            .eq('id', sessionId);
+      }
+      return;
+    }
+
+    final remaining = [
+      for (final id in groupIds)
+        if (id != removeTableId) id,
+    ];
+    if (remaining.isEmpty) return;
+    await client
+        .from('table_session')
+        .update({
+          'table_id': remaining.first,
+          'merged_table_ids': encodeMergedTableIds(remaining),
+        })
+        .eq('id', sessionId);
   }
 
   // ─── TABLE MASTER (CRUD) ───────────────────────────────
@@ -1374,7 +1573,20 @@ class SupabaseService {
         .eq('table_id', tableId)
         .eq('status', 'open')
         .limit(1);
-    return (res as List).isNotEmpty;
+    if ((res as List).isNotEmpty) return true;
+    try {
+      final merged = await client
+          .from('table_session')
+          .select('merged_table_ids')
+          .eq('status', 'open')
+          .not('merged_table_ids', 'is', null);
+      for (final s in merged as List) {
+        if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
   }
 
   // ─── TABLE COVERS ──────────────────────────────────────
@@ -2095,7 +2307,7 @@ class SupabaseService {
   }) async {
     var query = client
         .from('bill_master')
-        .select('*, bill_item(*), table_session(table_master(table_number)), table_cover(cover_number, label)')
+        .select('*, bill_item(*), table_session(id, table_id, merged_table_ids, table_master(table_number)), table_cover(cover_number, label)')
         .eq('company_id', companyId);
 
     if (startDate != null) {
@@ -2105,8 +2317,68 @@ class SupabaseService {
       query = query.lte('bill_date', endDate.toIso8601String());
     }
 
-    final res = await query.order('bill_date', ascending: false);
-    return List<Map<String, dynamic>>.from(res);
+    List<dynamic> res;
+    try {
+      res = await query.order('bill_date', ascending: false);
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+      var fb = client
+          .from('bill_master')
+          .select('*, bill_item(*), table_session(table_master(table_number)), table_cover(cover_number, label)')
+          .eq('company_id', companyId);
+      if (startDate != null) fb = fb.gte('bill_date', startDate.toIso8601String());
+      if (endDate != null) fb = fb.lte('bill_date', endDate.toIso8601String());
+      res = await fb.order('bill_date', ascending: false);
+    }
+    return _attachMergedSessionLabels(companyId, List<Map<String, dynamic>>.from(res));
+  }
+
+  static Future<List<Map<String, dynamic>>> _attachMergedSessionLabels(
+    String companyId,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    final neededIds = <String>{};
+    for (final r in rows) {
+      final ts = r['table_session'];
+      if (ts is Map) {
+        neededIds.addAll(parseMergedTableIds(ts['merged_table_ids']));
+      }
+    }
+    if (neededIds.length <= 1) return rows;
+    final tableRows = await client
+        .from('table_master')
+        .select('id, table_number')
+        .eq('company_id', companyId);
+    final byId = {
+      for (final t in tableRows as List)
+        t['id'] as String: t['table_number'] as String,
+    };
+    return [
+      for (final r in rows)
+        () {
+          final ts = r['table_session'];
+          if (ts is! Map) return r;
+          final raw = parseMergedTableIds(ts['merged_table_ids']);
+          if (raw.length <= 1) return r;
+          final hostId = ts['table_id'] as String?;
+          final ids = [
+            if (hostId != null && !raw.contains(hostId)) hostId,
+            ...raw,
+          ];
+          final names = [
+            for (final id in ids)
+              if (byId[id] case final String n when n.isNotEmpty) n,
+          ];
+          if (names.length <= 1) return r;
+          return {
+            ...r,
+            'table_session': {
+              ...ts,
+              'table_master': {'table_number': names.join(' + ')},
+            },
+          };
+        }(),
+    ];
   }
 
   /// Cancels (voids) a finalized bill. The row is kept for audit — it is
@@ -2368,9 +2640,29 @@ class SupabaseService {
         .eq('status', 'open')
         .limit(1);
 
-    String sessionId;
+    String? foundSessionId;
     if ((existingSessions as List).isNotEmpty) {
-      sessionId = existingSessions[0]['id'] as String;
+      foundSessionId = existingSessions[0]['id'] as String;
+    } else {
+      try {
+        final mergedSessions = await client
+            .from('table_session')
+            .select('id, merged_table_ids')
+            .eq('company_id', companyId)
+            .eq('status', 'open')
+            .not('merged_table_ids', 'is', null);
+        for (final s in mergedSessions as List) {
+          if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+            foundSessionId = s['id'] as String;
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    String sessionId;
+    if (foundSessionId != null) {
+      sessionId = foundSessionId;
     } else {
       try {
         final session = await _retryWithoutColumns(
@@ -2996,17 +3288,32 @@ class SupabaseService {
     final todayStart = DateTime.now().toUtc().copyWith(
       hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0,
     );
-    final res = await client
-        .from('kot_master')
-        .select(
-          '*, table_session(table_master(table_number)), '
-          'kot_item(*, bill_item(item_name_snapshot))',
-        )
-        .eq('company_id', companyId)
-        .neq('status', 'cancelled')
-        .gte('created_at', todayStart.toIso8601String())
-        .order('created_at');
-    return List<Map<String, dynamic>>.from(res);
+    List<dynamic> res;
+    try {
+      res = await client
+          .from('kot_master')
+          .select(
+            '*, table_session(id, table_id, merged_table_ids, table_master(table_number)), '
+            'kot_item(*, bill_item(item_name_snapshot))',
+          )
+          .eq('company_id', companyId)
+          .neq('status', 'cancelled')
+          .gte('created_at', todayStart.toIso8601String())
+          .order('created_at');
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+      res = await client
+          .from('kot_master')
+          .select(
+            '*, table_session(table_master(table_number)), '
+            'kot_item(*, bill_item(item_name_snapshot))',
+          )
+          .eq('company_id', companyId)
+          .neq('status', 'cancelled')
+          .gte('created_at', todayStart.toIso8601String())
+          .order('created_at');
+    }
+    return _attachMergedSessionLabels(companyId, List<Map<String, dynamic>>.from(res));
   }
 
   static Future<void> updateKotStatus(String kotId, String status) async {

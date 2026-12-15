@@ -252,8 +252,8 @@ mixin OfflineStoreReads on OfflineStoreBase {
       {'c': cid},
     );
     final sessions = await db.rows(
-      'SELECT id, table_id, opened_at, waiter_id, waiter_name FROM table_session '
-      "WHERE company_id = :c AND status = 'open'",
+      'SELECT id, table_id, opened_at, waiter_id, waiter_name, merged_table_ids '
+      "FROM table_session WHERE company_id = :c AND status = 'open'",
       {'c': cid},
     );
     final bySession = {for (final s in sessions) s['id'] as String: s};
@@ -291,29 +291,45 @@ mixin OfflineStoreReads on OfflineStoreBase {
       }
     }
 
-    final sessionOfTable = {
-      for (final s in sessions) s['table_id'] as String: s,
+    return buildEnrichedTableRows(
+      tables: tables,
+      openSessions: sessions,
+      totals: totals,
+      openBills: openBills,
+      printed: printed,
+      covers: covers,
+      paxTotals: paxTotals,
+    );
+  }
+
+  Future<Map<String, String>> _sessionTableLabels(
+    String cid,
+    Iterable<String> sessionIds,
+  ) async {
+    final ids = sessionIds.toSet().toList();
+    if (ids.isEmpty) return const {};
+    final sessionRows = await rowsIn(
+      'SELECT s.id, s.table_id, s.merged_table_ids, t.table_number '
+      'FROM table_session s JOIN table_master t ON t.id = s.table_id '
+      'WHERE s.id IN ({in})',
+      ids,
+    );
+    final neededIds = <String>{
+      for (final r in sessionRows) ...parseMergedTableIds(r['merged_table_ids']),
     };
-    return [
-      for (final t in tables)
-        () {
-          final s = sessionOfTable[t['id']];
-          final sid = s?['id'] as String?;
-          final open = sid == null ? 0 : (openBills[sid] ?? 0);
-          return {
-            ...t,
-            'is_occupied': sid != null,
-            'active_session_id': sid,
-            'occupied_since': s?['opened_at'],
-            'active_order_total': sid == null ? 0.0 : (totals[sid] ?? 0.0),
-            'active_cover_count': sid == null ? 0 : (covers[sid] ?? 0),
-            'active_pax': sid == null ? 0 : (paxTotals[sid] ?? 0),
-            'active_session_waiter_id': s?['waiter_id'],
-            'active_session_waiter_name': s?['waiter_name'],
-            'has_printed_bill': open > 0 && (printed[sid] ?? 0) == open,
-          };
-        }(),
-    ];
+    final tableNumberById = <String, String>{};
+    if (neededIds.isNotEmpty) {
+      for (final t in await rowsIn(
+        'SELECT id, table_number FROM table_master WHERE id IN ({in})',
+        neededIds,
+      )) {
+        tableNumberById[t['id'] as String] = t['table_number'] as String;
+      }
+    }
+    return resolveSessionTableLabels(
+      sessionRows: sessionRows,
+      tableNumberById: tableNumberById,
+    );
   }
 
   Future<List<Map<String, dynamic>>> getCoversForSession(String sessionId) =>
@@ -418,17 +434,10 @@ mixin OfflineStoreReads on OfflineStoreBase {
         'bill_item': {'item_name_snapshot': name},
       });
     }
-    final tables = {
-      for (final r in await rowsIn(
-        'SELECT s.id, t.table_number FROM table_session s '
-        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
-        [
-          for (final k in kots)
-            if (k['table_session_id'] != null) k['table_session_id'] as String,
-        ],
-      ))
-        r['id'] as String: r['table_number'],
-    };
+    final tables = await _sessionTableLabels(cid, [
+      for (final k in kots)
+        if (k['table_session_id'] != null) k['table_session_id'] as String,
+    ]);
     final covers = {
       for (final r in await rowsIn(
         'SELECT id, cover_number FROM table_cover WHERE id IN ({in})',
@@ -480,25 +489,19 @@ mixin OfflineStoreReads on OfflineStoreBase {
     ];
     final fetched = await Future.wait([
       rowsIn('SELECT * FROM bill_item WHERE bill_id IN ({in})', billIds),
-      rowsIn(
-        'SELECT s.id, t.table_number FROM table_session s '
-        'JOIN table_master t ON t.id = s.table_id WHERE s.id IN ({in})',
-        sessionIds,
-      ),
+      _sessionTableLabels(cid, sessionIds),
       rowsIn(
         'SELECT id, cover_number, label FROM table_cover WHERE id IN ({in})',
         coverIds,
       ),
     ]);
     final items = <String, List<Map<String, dynamic>>>{};
-    for (final i in fetched[0]) {
+    for (final i in fetched[0] as List<Map<String, dynamic>>) {
       (items[i['bill_id'] as String] ??= []).add(i);
     }
-    final tables = {
-      for (final r in fetched[1]) r['id'] as String: r['table_number'],
-    };
+    final tables = fetched[1] as Map<String, String>;
     final covers = {
-      for (final r in fetched[2])
+      for (final r in fetched[2] as List<Map<String, dynamic>>)
         r['id'] as String: {'cover_number': r['cover_number'], 'label': r['label']},
     };
     return [
@@ -517,10 +520,20 @@ mixin OfflineStoreReads on OfflineStoreBase {
   }
 
   Future<Map<String, dynamic>?> getOpenBillForTable(String tableId) async {
-    final session = await db.one(
+    var session = await db.one(
       "SELECT id FROM table_session WHERE table_id = :t AND status = 'open' LIMIT 1",
       {'t': tableId},
     );
+    if (session == null) {
+      for (final s in await db.rows(
+        "SELECT id, merged_table_ids FROM table_session WHERE status = 'open' AND merged_table_ids IS NOT NULL",
+      )) {
+        if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+          session = s;
+          break;
+        }
+      }
+    }
     if (session == null) return null;
     final sessionId = session['id'] as String;
     final bill = await db.one(

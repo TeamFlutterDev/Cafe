@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'local_db.dart';
+import '../../models/models.dart';
 import 'local_schema.dart';
 import 'offline_store.dart';
 import 'offline_sync_models.dart';
@@ -321,13 +322,32 @@ class MysqlSyncRemote implements SyncRemote {
     }
   }
 
-  @override
-  Future<bool> hasOpenSessionForTable(String companyId, String tableId) async {
-    final row = await db.one(
-      "SELECT id FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
+  Future<Map<String, dynamic>?> _findOpenSessionRow(
+    String companyId,
+    String tableId,
+  ) async {
+    final direct = await db.one(
+      "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
       {'c': companyId, 't': tableId},
     );
-    return row != null;
+    if (direct != null) return direct;
+    try {
+      final rows = await db.rows(
+        "SELECT * FROM table_session WHERE company_id = :c AND status = 'open' AND merged_table_ids IS NOT NULL",
+        {'c': companyId},
+      );
+      for (final s in rows) {
+        if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+          return s;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  @override
+  Future<bool> hasOpenSessionForTable(String companyId, String tableId) async {
+    return (await _findOpenSessionRow(companyId, tableId)) != null;
   }
 
   @override
@@ -335,10 +355,7 @@ class MysqlSyncRemote implements SyncRemote {
     String companyId,
     String tableId,
   ) async {
-    final session = await db.one(
-      "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
-      {'c': companyId, 't': tableId},
-    );
+    final session = await _findOpenSessionRow(companyId, tableId);
     if (session == null) return null;
     final sid = session['id'] as String;
     final covers = await db.rows(

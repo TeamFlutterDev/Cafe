@@ -206,6 +206,7 @@ CREATE TABLE table_session (
   closed_at   DATETIME(3)  NULL,
   status      VARCHAR(10)  NOT NULL DEFAULT 'open',
   total_pax   INT          NOT NULL DEFAULT 1,
+  merged_table_ids TEXT    NULL,
   open_table_key CHAR(36) CHARACTER SET ascii COLLATE ascii_bin
       GENERATED ALWAYS AS (IF(status = 'open', table_id, NULL)) VIRTUAL,
   PRIMARY KEY (id),

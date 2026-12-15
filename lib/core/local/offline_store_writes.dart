@@ -3,6 +3,28 @@ part of 'offline_store.dart';
 double _r2(double v) => double.parse(v.toStringAsFixed(2));
 
 mixin OfflineStoreWrites on OfflineStoreBase {
+  Future<Map<String, dynamic>?> _findOpenSessionForTable(
+    OfflineSqlRunner tx,
+    String cid,
+    String tableId,
+  ) async {
+    final direct = await tx.one(
+      "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
+      {'c': cid, 't': tableId},
+    );
+    if (direct != null) return direct;
+    final merged = await tx.rows(
+      "SELECT * FROM table_session WHERE company_id = :c AND status = 'open' AND merged_table_ids IS NOT NULL",
+      {'c': cid},
+    );
+    for (final s in merged) {
+      if (parseMergedTableIds(s['merged_table_ids']).contains(tableId)) {
+        return s;
+      }
+    }
+    return null;
+  }
+
   Future<({String sessionId, String coverId, String? kotNumber})>
   saveOrderWithKotOffline({
     required String cid,
@@ -20,10 +42,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     final mutations = <SyncMutation>[];
     final now = DateTime.now().toUtc().toIso8601String();
 
-    var sessionRow = await tx.one(
-      "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
-      {'c': cid, 't': tableId},
-    );
+    var sessionRow = await _findOpenSessionForTable(tx, cid, tableId);
     String sessionId;
     if (sessionRow == null) {
       sessionId = newId();
@@ -1128,10 +1147,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       throw Exception('A table and a user are needed to open an order.');
     }
     return db.transaction((tx) async {
-      final existing = await tx.one(
-        "SELECT * FROM table_session WHERE company_id = :c AND table_id = :t AND status = 'open' LIMIT 1",
-        {'c': cid, 't': tableId},
-      );
+      final existing = await _findOpenSessionForTable(tx, cid, tableId);
       if (existing != null) return existing;
       final row = {
         'id': newId(),
@@ -1324,6 +1340,296 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       displayNumber: businessDate,
       details: 'Reopened ${rows.length} item(s) for session',
       operations: ops,
+    );
+  });
+
+  Future<String> mergeTablesOffline({
+    required String cid,
+    required List<String> tableIds,
+    required String openedBy,
+    String? waiterId,
+    String? waiterName,
+    int pax = 1,
+  }) => db.transaction((tx) async {
+    final orderedIds = <String>[];
+    for (final id in tableIds) {
+      final t = id.trim();
+      if (t.isNotEmpty && !orderedIds.contains(t)) orderedIds.add(t);
+    }
+    if (orderedIds.length < 2) {
+      throw Exception('Select at least 2 tables to merge.');
+    }
+
+    final now = DateTime.now().toUtc().toIso8601String();
+    final openSessions = await tx.rows(
+      "SELECT * FROM table_session WHERE company_id = :c AND status = 'open'",
+      {'c': cid},
+    );
+
+    final involved = <Map<String, dynamic>>[];
+    final seenSessionIds = <String>{};
+    for (final tid in orderedIds) {
+      for (final s in openSessions) {
+        final sid = s['id'] as String;
+        if (seenSessionIds.contains(sid)) continue;
+        final sHost = s['table_id'] as String;
+        final sMerged = parseMergedTableIds(s['merged_table_ids']);
+        if (sHost == tid || sMerged.contains(tid)) {
+          seenSessionIds.add(sid);
+          involved.add(s);
+        }
+      }
+    }
+
+    final combinedIds = <String>[];
+    void addIds(Iterable<String> src) {
+      for (final id in src) {
+        if (!combinedIds.contains(id)) combinedIds.add(id);
+      }
+    }
+
+    final mutations = <SyncMutation>[];
+    late final String hostSessionId;
+
+    if (involved.isEmpty) {
+      addIds(orderedIds);
+      hostSessionId = newId();
+      final effectivePax = pax < 1 ? 1 : pax;
+      final sRow = {
+        'id': hostSessionId,
+        'company_id': cid,
+        'table_id': combinedIds.first,
+        'opened_by': openedBy,
+        'waiter_id': waiterId,
+        'waiter_name': waiterName,
+        'opened_at': now,
+        'status': 'open',
+        'total_pax': effectivePax,
+        'merged_table_ids': encodeMergedTableIds(combinedIds),
+        'updated_at': now,
+      };
+      await db.save('table_session', sRow, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'table_session', data: sRow));
+
+      final coverRow = {
+        'id': newId(),
+        'table_session_id': hostSessionId,
+        'company_id': cid,
+        'cover_number': 1,
+        'pax': effectivePax,
+        'status': 'active',
+        'created_at': now,
+        'updated_at': now,
+      };
+      await db.save('table_cover', coverRow, via: tx);
+      mutations.add(SyncMutation.upsert(table: 'table_cover', data: coverRow));
+    } else {
+      final host = involved.first;
+      hostSessionId = host['id'] as String;
+      final hostPrimary = host['table_id'] as String;
+      addIds([hostPrimary, ...parseMergedTableIds(host['merged_table_ids'])]);
+      for (final s in involved.skip(1)) {
+        addIds([
+          s['table_id'] as String,
+          ...parseMergedTableIds(s['merged_table_ids']),
+        ]);
+      }
+      addIds(orderedIds);
+
+      final hostCovers = await tx.rows(
+        'SELECT cover_number, pax FROM table_cover WHERE table_session_id = :s',
+        {'s': hostSessionId},
+      );
+      var maxCoverNum = hostCovers.fold<int>(
+        0,
+        (m, r) =>
+            ((r['cover_number'] as num?)?.toInt() ?? 0) > m
+                ? (r['cover_number'] as num).toInt()
+                : m,
+      );
+
+      for (final sec in involved.skip(1)) {
+        final secId = sec['id'] as String;
+        final secClosed = {
+          ...sec,
+          'status': 'closed',
+          'closed_at': now,
+          'merged_table_ids': null,
+          'updated_at': now,
+        };
+        await db.save('table_session', secClosed, via: tx, upsert: true);
+        mutations.add(
+          SyncMutation.upsert(table: 'table_session', data: secClosed),
+        );
+
+        final secCovers = await tx.rows(
+          'SELECT * FROM table_cover WHERE table_session_id = :s ORDER BY cover_number',
+          {'s': secId},
+        );
+        for (final c in secCovers) {
+          maxCoverNum++;
+          final moved = {
+            ...c,
+            'table_session_id': hostSessionId,
+            'cover_number': maxCoverNum,
+            'updated_at': now,
+          };
+          await db.save('table_cover', moved, via: tx, upsert: true);
+          mutations.add(
+            SyncMutation.upsert(table: 'table_cover', data: moved),
+          );
+        }
+
+        for (final b in await tx.rows(
+          'SELECT * FROM bill_master WHERE table_session_id = :s',
+          {'s': secId},
+        )) {
+          final moved = {
+            ...b,
+            'table_session_id': hostSessionId,
+            'updated_at': now,
+          };
+          await db.save('bill_master', moved, via: tx, upsert: true);
+          mutations.add(
+            SyncMutation.upsert(table: 'bill_master', data: moved),
+          );
+        }
+
+        for (final k in await tx.rows(
+          'SELECT * FROM kot_master WHERE table_session_id = :s',
+          {'s': secId},
+        )) {
+          final moved = {
+            ...k,
+            'table_session_id': hostSessionId,
+            'updated_at': now,
+          };
+          await db.save('kot_master', moved, via: tx, upsert: true);
+          mutations.add(
+            SyncMutation.upsert(table: 'kot_master', data: moved),
+          );
+        }
+      }
+
+      final totalPax = (await tx.rows(
+        "SELECT pax FROM table_cover WHERE table_session_id = :s AND status = 'active'",
+        {'s': hostSessionId},
+      )).fold<int>(0, (sum, r) => sum + ((r['pax'] as num?)?.toInt() ?? 1));
+
+      final updatedHost = {
+        ...host,
+        'total_pax': totalPax > 0 ? totalPax : (host['total_pax'] ?? 1),
+        'merged_table_ids': encodeMergedTableIds(combinedIds),
+        'updated_at': now,
+      };
+      await db.save('table_session', updatedHost, via: tx, upsert: true);
+      mutations.add(
+        SyncMutation.upsert(table: 'table_session', data: updatedHost),
+      );
+    }
+
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'TableMerge',
+      displayNumber: '${combinedIds.length} tables',
+      details: 'Merged ${combinedIds.length} tables',
+      operations: mutations,
+    );
+    return hostSessionId;
+  });
+
+  Future<void> unmergeTablesOffline({
+    required String sessionId,
+    String? removeTableId,
+  }) => db.transaction((tx) async {
+    final session = await tx.one(
+      "SELECT * FROM table_session WHERE id = :s AND status = 'open' LIMIT 1",
+      {'s': sessionId},
+    );
+    if (session == null) return;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final cid = session['company_id'] as String;
+    final hostId = session['table_id'] as String;
+    final current = parseMergedTableIds(session['merged_table_ids']);
+    final groupIds = current.length > 1
+        ? [if (!current.contains(hostId)) hostId, ...current]
+        : [hostId];
+    if (groupIds.length <= 1) return;
+
+    final mutations = <SyncMutation>[];
+    if (removeTableId == null) {
+      final hasItems = await tx.one(
+        'SELECT 1 AS x FROM bill_master b '
+        'JOIN bill_item bi ON bi.bill_id = b.id '
+        'WHERE b.table_session_id = :s LIMIT 1',
+        {'s': sessionId},
+      );
+      final hasKots = await tx.one(
+        'SELECT 1 AS x FROM kot_master WHERE table_session_id = :s LIMIT 1',
+        {'s': sessionId},
+      );
+      if (hasItems == null && hasKots == null) {
+        final covers = await tx.rows(
+          'SELECT id FROM table_cover WHERE table_session_id = :s',
+          {'s': sessionId},
+        );
+        await tx.exec(
+          'DELETE FROM table_cover WHERE table_session_id = :s',
+          {'s': sessionId},
+        );
+        for (final c in covers) {
+          mutations.add(
+            SyncMutation.deleteById(table: 'table_cover', id: c['id'] as String),
+          );
+        }
+        final closed = {
+          ...session,
+          'status': 'closed',
+          'closed_at': now,
+          'merged_table_ids': null,
+          'updated_at': now,
+        };
+        await db.save('table_session', closed, via: tx, upsert: true);
+        mutations.add(
+          SyncMutation.upsert(table: 'table_session', data: closed),
+        );
+      } else {
+        final updated = {
+          ...session,
+          'merged_table_ids': null,
+          'updated_at': now,
+        };
+        await db.save('table_session', updated, via: tx, upsert: true);
+        mutations.add(
+          SyncMutation.upsert(table: 'table_session', data: updated),
+        );
+      }
+    } else {
+      final remaining = [
+        for (final id in groupIds)
+          if (id != removeTableId) id,
+      ];
+      if (remaining.isEmpty) return;
+      final updated = {
+        ...session,
+        'table_id': remaining.first,
+        'merged_table_ids': encodeMergedTableIds(remaining),
+        'updated_at': now,
+      };
+      await db.save('table_session', updated, via: tx, upsert: true);
+      mutations.add(
+        SyncMutation.upsert(table: 'table_session', data: updated),
+      );
+    }
+
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'TableMerge',
+      displayNumber: 'Unmerge',
+      details: removeTableId == null ? 'Split all merged tables' : 'Unmerged 1 table',
+      operations: mutations,
     );
   });
 }
