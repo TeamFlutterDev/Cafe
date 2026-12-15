@@ -422,6 +422,36 @@ class SupabaseBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) => _timed(
+    SupabaseService.getSessionItemClosures(
+      companyId,
+      businessDate: businessDate,
+    ),
+  );
+
+  @override
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data) =>
+      _timed(SupabaseService.saveSessionItemClosure(data));
+
+  @override
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) => _timed(
+    SupabaseService.reopenAllSessionItems(
+      companyId: companyId,
+      menuSessionId: menuSessionId,
+      businessDate: businessDate,
+      reopenedByName: reopenedByName,
+    ),
+  );
+
+  @override
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
       _timed(SupabaseService.getBuffetSessions(companyId));
 

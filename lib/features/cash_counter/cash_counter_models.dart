@@ -4,7 +4,7 @@ import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
 import '../../models/models.dart';
 
-enum CounterMainTab { tables, takeaway, settled }
+enum CounterMainTab { tables, takeaway, settled, sessionClose }
 
 enum CounterTableFilter { all, kotReady, cooking, late15, held, running }
 

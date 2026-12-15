@@ -144,6 +144,16 @@ mixin OfflineStoreReads on OfflineStoreBase {
     {'c': cid},
   );
 
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String cid, {
+    String? businessDate,
+  }) => db.rows(
+    businessDate == null
+        ? 'SELECT * FROM item_session_closure WHERE company_id = :c ORDER BY updated_at DESC'
+        : 'SELECT * FROM item_session_closure WHERE company_id = :c AND business_date = :d ORDER BY updated_at DESC',
+    {'c': cid, if (businessDate != null) 'd': businessDate},
+  );
+
   Future<List<Map<String, dynamic>>> getPrinters(String cid) => db.rows(
     'SELECT * FROM printer WHERE company_id = :c ORDER BY sort_order, name',
     {'c': cid},

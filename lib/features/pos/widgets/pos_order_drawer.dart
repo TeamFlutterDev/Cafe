@@ -70,12 +70,14 @@ class PosOrderDrawer extends ConsumerStatefulWidget {
     required this.onHoldOrder,
     required this.onPay,
     required this.onSendDineInKot,
+    this.closedItemIds = const {},
   });
 
   final List<CartItem> cart;
   final PosTotals totals;
   final CompanySettings settings;
   final MenuTimingView timing;
+  final Set<String> closedItemIds;
   final List<CafeTable> tables;
   final int tokenNumber;
   final PosOrderType orderType;
@@ -196,6 +198,9 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             return CartItemRow(
                               cartItem: ci,
                               isOutOfTime: widget.timing.isOutOfTime(ci.item.id),
+                              isSessionClosed:
+                                  !ci.isBuffet &&
+                                  widget.closedItemIds.contains(ci.item.id),
                               onIncrement: () => widget.onIncrementItem(ci),
                               onDecrement: () => widget.onDecrementItem(ci),
                               onRemove: () => widget.onRemoveItem(ci),
