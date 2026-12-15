@@ -1,3 +1,4 @@
+import 'buffet_session.dart';
 import 'split_payment.dart';
 
 /// Data model for a Company/Café
@@ -1583,6 +1584,7 @@ class CartItem {
   int qty;
   String? notes;
   final String? buffetSessionId;
+  final BuffetCoverSelection? buffetSelection;
 
   CartItem({
     required this.item,
@@ -1590,9 +1592,13 @@ class CartItem {
     this.qty = 1,
     this.notes,
     this.buffetSessionId,
+    this.buffetSelection,
   });
 
   bool get isBuffet => buffetSessionId != null;
+
+  int get buffetTotalCovers =>
+      buffetSelection?.breakdown.totalCovers ?? (isBuffet ? qty : 0);
 
   double get total => rate * qty;
   String get itemName =>
@@ -1615,20 +1621,38 @@ class CartItem {
     qty: qty ?? this.qty,
     notes: clearNotes ? null : (notes ?? this.notes),
     buffetSessionId: buffetSessionId,
+    buffetSelection: buffetSelection,
   );
 
-  Map<String, dynamic> toBillItemJson({String? fallbackNotes}) => {
-    'item_id': isBuffet ? null : item.id,
-    'variant_id': isBuffet ? null : variant?.id,
-    'qty': qty,
-    'rate': rate,
-    'item_name': itemName,
-    'hsn_code': variant?.hsnCode ?? item.hsnCode,
-    'gst_rate': variant?.gstRate ?? item.gstRate,
-    'is_taxable': item.isTaxable,
-    'discount_item': 0,
-    'notes': notes ?? fallbackNotes,
-  };
+  Map<String, dynamic> toBillItemJson({String? fallbackNotes}) {
+    String? effectiveNotes = notes;
+    if (isBuffet &&
+        buffetSelection != null &&
+        !buffetSelection!.breakdown.isSimpleAdultOnly) {
+      final bd = buffetSelection!.breakdown;
+      final summary = bd.receiptSummary(
+        session: buffetSelection!.session,
+        compReason: buffetSelection!.compReason,
+      );
+      effectiveNotes = (notes != null && notes!.trim().isNotEmpty)
+          ? '$summary | ${notes!.trim()}'
+          : summary;
+    } else {
+      effectiveNotes = notes ?? fallbackNotes;
+    }
+    return {
+      'item_id': isBuffet ? null : item.id,
+      'variant_id': isBuffet ? null : variant?.id,
+      'qty': qty,
+      'rate': rate,
+      'item_name': itemName,
+      'hsn_code': variant?.hsnCode ?? item.hsnCode,
+      'gst_rate': variant?.gstRate ?? item.gstRate,
+      'is_taxable': item.isTaxable,
+      'discount_item': 0,
+      'notes': effectiveNotes,
+    };
+  }
 }
 
 // ─── ROLE MASTER ──────────────────────────────────────────────────────────────

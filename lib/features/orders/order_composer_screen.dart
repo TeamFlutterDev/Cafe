@@ -788,11 +788,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           initialGuests: _pax,
         );
         if (res == null || !mounted) return;
-        ref
-            .read(cartProvider(_tableId).notifier)
-            .setBuffetSession(res.session, res.guests);
-        if (res.guests > _pax) {
-          setState(() => _pax = res.guests);
+        ref.read(cartProvider(_tableId).notifier).setBuffetSelection(res);
+        final covers = res.breakdown.totalCovers;
+        if (covers > _pax) {
+          setState(() => _pax = covers);
         }
       },
     );

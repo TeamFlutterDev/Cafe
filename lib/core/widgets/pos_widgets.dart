@@ -272,24 +272,24 @@ class CartItemRow extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Flexible(
-                                child: Text(
-                                  cartItem.itemName,
-                                  style: GoogleFonts.inter(
-                                    fontSize: nameSz,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? AppColors.textWhite
-                                        : AppColors.textDark,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              Text(
+                                cartItem.itemName,
+                                style: GoogleFonts.inter(
+                                  fontSize: nameSz,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? AppColors.textWhite
+                                      : AppColors.textDark,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               if (cartItem.isBuffet) ...[
-                                const SizedBox(width: 5),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 5,
@@ -308,11 +308,35 @@ class CartItemRow extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                                if (cartItem.buffetSelection != null &&
+                                    cartItem.buffetSelection!.breakdown.groupFreeAdults >
+                                        0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.success.withValues(
+                                        alpha: 0.16,
+                                      ),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      cartItem
+                                          .buffetSelection!
+                                          .session
+                                          .groupOfferLabel
+                                          .toUpperCase(),
+                                      style: GoogleFonts.inter(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.success,
+                                      ),
+                                    ),
+                                  ),
                               ],
-                              if (isOutOfTime) ...[
-                                const SizedBox(width: 5),
-                                const OutOfTimeBadge(compact: true),
-                              ],
+                              if (isOutOfTime) const OutOfTimeBadge(compact: true),
                             ],
                           ),
                           const SizedBox(height: 2),
@@ -321,7 +345,14 @@ class CartItemRow extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   cartItem.isBuffet
-                                      ? '₹${cartItem.rate.toStringAsFixed(0)}/guest'
+                                      ? (cartItem.buffetSelection != null &&
+                                              !cartItem
+                                                  .buffetSelection!
+                                                  .breakdown
+                                                  .isSimpleAdultOnly
+                                            ? '${cartItem.buffetSelection!.breakdown.totalCovers} Covers'
+                                                  '${cartItem.buffetSelection!.breakdown.totalSavings > 0 ? ' · Saved ₹${cartItem.buffetSelection!.breakdown.totalSavings.toStringAsFixed(0)}' : ''}'
+                                            : '₹${cartItem.rate.toStringAsFixed(0)}/guest')
                                       : '₹${cartItem.rate.toStringAsFixed(0)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -391,7 +422,13 @@ class CartItemRow extends StatelessWidget {
                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: qtyHPad),
                             child: Text(
-                              '${cartItem.qty}',
+                              cartItem.buffetSelection != null &&
+                                      !cartItem
+                                          .buffetSelection!
+                                          .breakdown
+                                          .isSimpleAdultOnly
+                                  ? cartItem.buffetSelection!.primaryStepLabel
+                                  : '${cartItem.qty}',
                               style: GoogleFonts.inter(
                                 fontSize: qtySz,
                                 fontWeight: FontWeight.w800,

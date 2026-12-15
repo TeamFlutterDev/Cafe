@@ -796,9 +796,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                         if (res == null || !mounted) return;
                         ref
                             .read(cartProvider(null).notifier)
-                            .setBuffetSession(res.session, res.guests);
+                            .setBuffetSelection(res);
                         setState(() {
-                          _pax = res.guests;
+                          _pax = res.breakdown.totalCovers;
                           if (_cartPanelCollapsed) _cartPanelCollapsed = false;
                         });
                         _collapseLeftNav();
