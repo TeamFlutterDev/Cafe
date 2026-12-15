@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RasaBhojan — Buffet Master &amp; Item Add Calculation Preview</title>
+  <title>RasaBhojan — Buffet Master (Adult, Child &amp; Group Free Offer) Preview</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -28,11 +28,6 @@
       --brand-soft: #FFF1E6;
       --brand-ink: #9A3412;
 
-      --morning: #D97706;
-      --afternoon: #0D9488;
-      --evening: #DB2777;
-      --night: #4338CA;
-
       --success: #16A34A;
       --success-bg: #DCFCE7;
       --info: #2563EB;
@@ -41,6 +36,8 @@
       --warning-bg: #FEF3C7;
       --danger: #DC2626;
       --danger-bg: #FEE2E2;
+      --purple: #7C3AED;
+      --purple-bg: #EDE9FE;
 
       --veg: #1B873F;
       --nonveg: #C62828;
@@ -76,11 +73,6 @@
       --brand-soft: rgba(255, 143, 0, 0.15);
       --brand-ink: #FFCC80;
 
-      --morning: #FBBF24;
-      --afternoon: #2DD4BF;
-      --evening: #F472B6;
-      --night: #818CF8;
-
       --success: #4ADE80;
       --success-bg: rgba(74, 222, 128, 0.14);
       --info: #60A5FA;
@@ -89,6 +81,8 @@
       --warning-bg: rgba(251, 191, 36, 0.16);
       --danger: #F87171;
       --danger-bg: rgba(248, 113, 113, 0.14);
+      --purple: #A78BFA;
+      --purple-bg: rgba(167, 139, 250, 0.15);
 
       --veg: #4ADE80;
       --nonveg: #F87171;
@@ -150,18 +144,13 @@
     }
     .pv-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .pv-group {
-      display: inline-flex;
-      align-items: center;
-      background: #1E1C1A;
-      border: 1px solid #302C28;
-      border-radius: 9px;
-      padding: 2px;
-      gap: 2px;
+      display: inline-flex; align-items: center;
+      background: #1E1C1A; border: 1px solid #302C28; border-radius: 9px; padding: 2px; gap: 2px;
     }
     .pv-label { font-size: 10.5px; color: #A8A29E; font-weight: 600; padding: 0 6px; white-space: nowrap; }
     .pv-btn {
       border: none; background: transparent; color: #A8A29E;
-      font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px;
+      font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px;
       cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
     }
     .pv-btn:hover { color: #FFF; }
@@ -176,7 +165,7 @@
       display: flex;
       justify-content: center;
       align-items: stretch;
-      padding: 14px;
+      padding: 12px;
       overflow: hidden;
     }
     .stage.mobile-mode {
@@ -187,7 +176,7 @@
 
     .app-frame {
       width: 100%;
-      max-width: 1420px;
+      max-width: 1460px;
       height: 100%;
       background: var(--bg);
       border: 1px solid var(--border);
@@ -200,9 +189,9 @@
       transition: width 0.25s var(--ease), max-width 0.25s var(--ease);
     }
     .stage.mobile-mode .app-frame {
-      width: 400px;
+      width: 405px;
       max-width: 100%;
-      height: min(810px, 100%);
+      height: min(820px, 100%);
       border-radius: 34px;
       border: 8px solid #1C1917;
     }
@@ -226,7 +215,7 @@
       box-shadow: 0 3px 10px rgba(230, 81, 0, 0.28); flex-shrink: 0;
     }
     .brand-meta h1 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
-    .brand-meta p { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .brand-meta p { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
 
     .screen-tabs {
       display: inline-flex;
@@ -263,54 +252,37 @@
     .mobile-mode .header-right { display: none; }
 
     /* ── Views ── */
-    .view-pane {
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-      display: none;
-    }
+    .view-pane { flex: 1; min-height: 0; overflow: hidden; display: none; }
     .view-pane.active { display: flex; }
 
     /* ════════════════════════════════════════════════════════
        VIEW 1: COMPANY SETTINGS + BUFFET MASTER
     ════════════════════════════════════════════════════════ */
     .master-layout {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
+      flex: 1; min-height: 0; overflow-y: auto;
       padding: 20px 24px 36px;
-      display: grid;
-      grid-template-columns: 360px minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
+      display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 20px; align-items: start;
     }
-    .mobile-mode .master-layout {
-      grid-template-columns: 1fr;
-      padding: 14px;
-      gap: 14px;
-    }
+    .mobile-mode .master-layout { grid-template-columns: 1fr; padding: 14px; gap: 14px; }
 
+    .stack { display: flex; flex-direction: column; gap: 16px; }
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r-l);
-      box-shadow: var(--shadow-sm);
-      padding: 18px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r-l); box-shadow: var(--shadow-sm); padding: 18px;
     }
-    .card-head {
-      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-      margin-bottom: 14px;
-    }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
     .card-title { font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; }
     .card-sub { font-size: 12.5px; color: var(--ink-muted); margin-top: 3px; line-height: 1.45; }
 
     .badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap;
     }
     .badge.ok { background: var(--success-bg); color: var(--success); }
     .badge.warn { background: var(--warning-bg); color: var(--warning); }
     .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.purple { background: var(--purple-bg); color: var(--purple); }
     .badge.off { background: var(--surface-soft); color: var(--ink-muted); }
 
     .switch-tile {
@@ -320,10 +292,7 @@
       cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
     }
     .switch-tile + .switch-tile { margin-top: 8px; }
-    .switch-tile.highlighted {
-      background: var(--surface-tint);
-      border-color: rgba(230, 81, 0, 0.35);
-    }
+    .switch-tile.highlighted { background: var(--surface-tint); border-color: rgba(230, 81, 0, 0.35); }
     .switch-tile .st-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
     .switch-tile .st-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
 
@@ -338,21 +307,18 @@
     }
     .sw[aria-checked="true"] { background: var(--success); }
     .sw[aria-checked="true"]::after { transform: translateX(18px); }
+    .sw:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .info-callout {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: var(--surface-tint);
-      border: 1px dashed rgba(230, 81, 0, 0.35);
-      font-size: 12px;
-      line-height: 1.55;
-      color: var(--ink-muted);
+      margin-top: 12px; padding: 12px 13px; border-radius: 12px;
+      background: var(--surface-tint); border: 1px dashed rgba(230, 81, 0, 0.35);
+      font-size: 12px; line-height: 1.55; color: var(--ink-muted);
     }
     .info-callout strong { color: var(--ink); }
 
-    /* Buffet Master List */
-    .buffet-master-card.disabled-state .session-grid {
+    /* Buffet Master Cards */
+    .buffet-master-card.disabled-state .session-grid,
+    .buffet-master-card.disabled-state .policy-box {
       opacity: 0.52;
       pointer-events: none;
     }
@@ -363,56 +329,68 @@
       color: var(--danger); font-size: 12.5px; font-weight: 600;
     }
 
+    .policy-box {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px;
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+    }
+    .pol-item { display: flex; flex-direction: column; gap: 3px; }
+    .pol-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+    .pol-val { font-size: 13px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+
     .session-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
       gap: 12px;
     }
     .mobile-mode .session-grid { grid-template-columns: 1fr; }
 
     .session-card {
-      background: var(--surface-card);
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      position: relative;
+      background: var(--surface-card); border: 1.5px solid var(--border);
+      border-radius: 15px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
       transition: transform 0.14s var(--ease), border-color 0.14s ease, box-shadow 0.14s ease;
     }
     .session-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
-    .session-card.live-now {
-      border-color: var(--brand);
-      background: var(--surface-tint);
-      box-shadow: 0 0 0 3px var(--brand-soft);
-    }
-    .session-card.inactive { opacity: 0.55; }
+    .session-card.live-now { border-color: var(--brand); background: var(--surface-tint); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .session-card.inactive { opacity: 0.56; }
 
     .sc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .sc-name-row { display: flex; align-items: center; gap: 8px; }
     .sc-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .sc-name { font-size: 14.5px; font-weight: 800; }
-    .sc-time { font-size: 12px; color: var(--ink-muted); margin-top: 3px; font-weight: 600; }
+    .sc-time { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; font-weight: 600; }
 
-    .sc-rate-box {
-      display: flex; align-items: baseline; justify-content: space-between;
-      padding: 10px 12px; border-radius: 11px;
-      background: var(--surface); border: 1px solid var(--border);
+    /* Tiered Rate Matrix inside Session Card */
+    .tier-rates {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
     }
-    .sc-rate-label { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .sc-rate-val { font-size: 20px; font-weight: 800; color: var(--brand); }
-    .sc-rate-val small { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+    .tier-box {
+      padding: 9px 11px; border-radius: 11px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .tier-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+    .tier-val { font-size: 17px; font-weight: 800; color: var(--brand); margin-top: 2px; }
+    .tier-val.child { color: var(--info); }
+    .tier-sub { font-size: 10.5px; color: var(--ink-muted); margin-top: 1px; }
 
-    .days-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .offer-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 7px 10px; border-radius: 10px;
+      background: var(--success-bg); color: var(--success);
+      font-size: 11.5px; font-weight: 700;
+    }
+    .offer-strip.none {
+      background: var(--surface-soft); color: var(--ink-muted);
+    }
+
+    .days-row { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
     .day-pill {
-      width: 24px; height: 24px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
+      width: 23px; height: 23px; border-radius: 6px; font-size: 10.5px; font-weight: 800;
       display: grid; place-items: center;
       background: var(--surface-soft); color: var(--ink-subtle); border: 1px solid var(--border);
     }
     .day-pill.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 
-    .sc-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px dashed var(--border); }
+    .sc-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
 
     .btn {
       border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
@@ -431,23 +409,17 @@
 
     /* Inline Form Panel */
     .editor-panel {
-      margin-top: 16px;
-      padding: 16px;
-      border-radius: 16px;
-      background: var(--surface-soft);
-      border: 1.5px solid var(--border-strong);
+      margin-top: 16px; padding: 16px; border-radius: 16px;
+      background: var(--surface-soft); border: 1.5px solid var(--border-strong);
     }
     .editor-grid {
-      display: grid;
-      grid-template-columns: 1.6fr 1fr 1fr 1fr 0.8fr;
-      gap: 10px;
-      align-items: end;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end;
     }
     .mobile-mode .editor-grid { grid-template-columns: 1fr 1fr; }
     .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .field label { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .input {
-      width: 100%; height: 38px; padding: 0 11px; border-radius: 10px;
+      width: 100%; height: 37px; padding: 0 10px; border-radius: 10px;
       border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
       font-size: 13px; font-weight: 600;
     }
@@ -463,410 +435,238 @@
        VIEW 2: ITEM ADD / ORDER COMPOSER SCREEN
     ════════════════════════════════════════════════════════ */
     .pos-layout {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 410px;
-      overflow: hidden;
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: minmax(0, 1fr) 430px; overflow: hidden;
     }
-    .mobile-mode .pos-layout {
-      grid-template-columns: 1fr;
-      position: relative;
-    }
+    .mobile-mode .pos-layout { grid-template-columns: 1fr; position: relative; }
 
-    .pos-left {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      border-right: 1px solid var(--border);
-      overflow: hidden;
-    }
+    .pos-left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); overflow: hidden; }
     .mobile-mode .pos-left { border-right: none; }
 
     .pos-subbar {
-      padding: 10px 16px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-    .search-box {
-      flex: 1;
-      min-width: 180px;
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
+    .search-box { flex: 1; min-width: 160px; position: relative; display: flex; align-items: center; }
     .search-box input {
-      width: 100%; height: 36px; padding: 0 12px 0 34px;
-      border-radius: 10px; border: 1.5px solid var(--border);
-      background: var(--surface-soft); color: var(--ink); font-size: 13px; font-weight: 500;
+      width: 100%; height: 36px; padding: 0 12px 0 34px; border-radius: 10px;
+      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink); font-size: 13px;
     }
     .search-box input:focus { outline: none; border-color: var(--brand); background: var(--surface); }
     .search-ico { position: absolute; left: 11px; font-size: 13px; opacity: 0.6; pointer-events: none; }
 
     .cat-strip {
-      padding: 10px 16px;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      flex-shrink: 0;
+      padding: 9px 16px; background: var(--bg); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
     }
     .cat-strip::-webkit-scrollbar { display: none; }
-
     .cat-chip {
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      border-radius: 999px;
-      padding: 6px 13px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
+      border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
       transition: all 0.14s var(--ease);
     }
-    .cat-chip:hover { border-color: var(--border-strong); }
     .cat-chip.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-    .cat-chip.buffet-chip {
-      border-color: rgba(230, 81, 0, 0.45);
-      background: var(--brand-soft);
-      color: var(--brand-ink);
-    }
-    .cat-chip.buffet-chip.active {
-      background: linear-gradient(135deg, #FF8F00, #E65100);
-      border-color: var(--brand);
-      color: #FFF;
-      box-shadow: 0 4px 12px rgba(230, 81, 0, 0.25);
-    }
+    .cat-chip.buffet-chip { border-color: rgba(230, 81, 0, 0.45); background: var(--brand-soft); color: var(--brand-ink); }
+    .cat-chip.buffet-chip.active { background: linear-gradient(135deg, #FF8F00, #E65100); border-color: var(--brand); color: #FFF; }
 
     .menu-scroll {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 14px 16px 90px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+      flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 90px;
+      display: flex; flex-direction: column; gap: 14px;
     }
 
-    /* Prominent Buffet Banner in Item Add Screen */
+    /* Prominent Buffet Hero Card */
     .buffet-hero-card {
       background: linear-gradient(135deg, rgba(255, 143, 0, 0.13), rgba(230, 81, 0, 0.08));
       border: 1.5px solid rgba(230, 81, 0, 0.38);
-      border-radius: 16px;
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      cursor: pointer;
-      transition: transform 0.14s var(--ease), box-shadow 0.14s ease;
+      border-radius: 16px; padding: 13px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      cursor: pointer; transition: transform 0.14s var(--ease), box-shadow 0.14s ease;
     }
-    .buffet-hero-card:hover {
-      transform: translateY(-1px);
-      box-shadow: var(--shadow-md);
-      border-color: var(--brand);
-    }
+    .buffet-hero-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); border-color: var(--brand); }
     .bh-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
     .bh-icon {
-      width: 46px; height: 46px; border-radius: 13px;
+      width: 44px; height: 44px; border-radius: 12px;
       background: linear-gradient(135deg, #FF8F00, #E65100);
-      color: #FFF; display: grid; place-items: center; font-size: 22px; flex-shrink: 0;
-      box-shadow: 0 6px 14px rgba(230, 81, 0, 0.26);
+      color: #FFF; display: grid; place-items: center; font-size: 21px; flex-shrink: 0;
     }
-    .bh-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bh-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .bh-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; }
     .bh-right { display: flex; align-items: center; gap: 10px; }
     .bh-price { text-align: right; }
-    .bh-price strong { display: block; font-size: 18px; font-weight: 800; color: var(--brand); }
+    .bh-price strong { display: block; font-size: 16.5px; font-weight: 800; color: var(--brand); }
     .bh-price span { font-size: 11px; color: var(--ink-muted); font-weight: 600; }
 
-    /* Buffet Guest Selector Drawer/Panel (Inline when user clicks Buffet) */
+    /* Buffet Tiered Guest Picker Panel */
     .buffet-picker-panel {
-      background: var(--surface);
-      border: 2px solid var(--brand);
-      border-radius: 18px;
-      padding: 16px;
-      box-shadow: var(--shadow-md);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      animation: popIn 0.18s var(--ease);
+      background: var(--surface); border: 2px solid var(--brand); border-radius: 18px;
+      padding: 16px; box-shadow: var(--shadow-md);
+      display: flex; flex-direction: column; gap: 14px; animation: popIn 0.18s var(--ease);
     }
-    @keyframes popIn {
-      from { opacity: 0; transform: translateY(-6px) scale(0.99); }
-      to { opacity: 1; transform: none; }
-    }
-    .bp-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding-bottom: 10px; border-bottom: 1px solid var(--border);
-    }
+    @keyframes popIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .bp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
     .bp-head h3 { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
 
-    .bp-sessions {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 8px;
-    }
+    .bp-sessions { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 8px; }
     .bp-sess-btn {
       text-align: left; padding: 10px 12px; border-radius: 12px;
       border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--ink);
       cursor: pointer; transition: all 0.14s var(--ease); display: flex; flex-direction: column; gap: 4px;
     }
     .bp-sess-btn:hover { border-color: var(--brand); }
-    .bp-sess-btn.selected {
-      background: var(--brand-soft);
-      border-color: var(--brand);
-      box-shadow: 0 0 0 2px rgba(230, 81, 0, 0.14);
-    }
+    .bp-sess-btn.selected { background: var(--brand-soft); border-color: var(--brand); box-shadow: 0 0 0 2px rgba(230, 81, 0, 0.14); }
     .bp-sess-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; }
     .bp-sess-time { font-size: 11px; color: var(--ink-muted); }
-    .bp-sess-rate { font-size: 14px; font-weight: 800; color: var(--brand); margin-top: 2px; }
+    .bp-sess-rates { font-size: 12.5px; font-weight: 800; color: var(--brand); margin-top: 2px; }
 
-    .guest-calc-box {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 14px;
-      align-items: center;
+    /* Tiered Guest Rows (Adult / Child / Infant Free / Comp) */
+    .guest-tier-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
     }
-    .mobile-mode .guest-calc-box { grid-template-columns: 1fr; }
+    .mobile-mode .guest-tier-grid { grid-template-columns: 1fr; }
 
-    .guest-controls { display: flex; flex-direction: column; gap: 8px; }
-    .guest-stepper-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .big-stepper {
-      display: inline-flex; align-items: center;
-      background: var(--surface); border: 1.5px solid var(--border-strong);
-      border-radius: 12px; padding: 3px; gap: 4px;
+    .guest-tier-card {
+      background: var(--surface-soft); border: 1.5px solid var(--border);
+      border-radius: 13px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
     }
-    .big-stepper button {
-      width: 36px; height: 36px; border: none; border-radius: 9px;
-      background: var(--surface-soft); color: var(--ink); font-size: 18px; font-weight: 800;
-      cursor: pointer; display: grid; place-items: center;
+    .guest-tier-card.promo-hit {
+      border-color: var(--success);
+      background: linear-gradient(135deg, var(--surface-soft), rgba(22, 163, 74, 0.08));
     }
-    .big-stepper button:hover { background: var(--brand); color: #FFF; }
-    .big-stepper input {
-      width: 54px; text-align: center; border: none; background: transparent;
-      color: var(--ink); font-size: 18px; font-weight: 800; outline: none;
+    .gtc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .gtc-title { font-size: 13px; font-weight: 800; }
+    .gtc-sub { font-size: 11px; color: var(--ink-muted); margin-top: 1px; }
+    .gtc-rate { font-size: 13px; font-weight: 800; color: var(--brand); }
+
+    .stepper {
+      display: inline-flex; align-items: center; background: var(--surface);
+      border: 1.5px solid var(--border-strong); border-radius: 10px; padding: 2px; gap: 3px;
     }
-    .quick-pax { display: flex; gap: 5px; flex-wrap: wrap; }
+    .stepper button {
+      width: 30px; height: 30px; border: none; border-radius: 7px;
+      background: var(--surface-soft); color: var(--ink); font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    .stepper button:hover { background: var(--brand); color: #FFF; }
+    .stepper span { min-width: 28px; text-align: center; font-size: 14px; font-weight: 800; }
+
+    .quick-pax { display: flex; gap: 4px; flex-wrap: wrap; }
     .pax-pill {
       border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
-      border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+      border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
-    .pax-pill:hover { border-color: var(--brand); }
     .pax-pill.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 
-    .calc-preview-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      min-width: 215px;
-      text-align: right;
+    .promo-nudge {
+      padding: 9px 12px; border-radius: 11px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     }
-    .mobile-mode .calc-preview-box { text-align: left; }
-    .cp-formula { font-size: 11.5px; color: var(--ink-muted); font-weight: 600; }
-    .cp-total { font-size: 22px; font-weight: 800; color: var(--brand); margin-top: 2px; }
-    .cp-tax { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+    .promo-nudge.unlocked { background: var(--success-bg); color: var(--success); border: 1px solid rgba(22, 163, 74, 0.3); }
+    .promo-nudge.near { background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(217, 119, 6, 0.3); }
+
+    .calc-summary-strip {
+      background: var(--surface-tint); border: 1.5px solid rgba(230, 81, 0, 0.3);
+      border-radius: 13px; padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .cs-lines { font-size: 11.5px; color: var(--ink-muted); line-height: 1.55; }
+    .cs-lines strong { color: var(--ink); }
+    .cs-total-col { text-align: right; }
+    .cs-total { font-size: 21px; font-weight: 800; color: var(--brand); }
+    .cs-tax { font-size: 11px; color: var(--ink-muted); }
 
     /* Regular Menu Grid */
-    .section-label {
-      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--ink-muted); display: flex; align-items: center; justify-content: space-between;
-    }
-    .menu-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
-      gap: 10px;
-    }
+    .section-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); display: flex; align-items: center; justify-content: space-between; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
     .mobile-mode .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
     .item-tile {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      text-align: left;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      transition: transform 0.12s var(--ease), border-color 0.12s ease, box-shadow 0.12s ease;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 11px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 5px;
+      transition: transform 0.12s var(--ease), border-color 0.12s ease;
     }
     .item-tile:hover { transform: translateY(-2px); border-color: var(--brand); box-shadow: var(--shadow-sm); }
     .item-tile.in-cart { border-color: var(--brand); background: var(--surface-tint); }
-    .it-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .diet-mark {
-      width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--veg);
-      display: grid; place-items: center; flex-shrink: 0;
-    }
+    .it-top { display: flex; align-items: center; justify-content: space-between; }
+    .diet-mark { width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--veg); display: grid; place-items: center; }
     .diet-mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--veg); }
     .diet-mark.nonveg { border-color: var(--nonveg); }
     .diet-mark.nonveg::after { background: var(--nonveg); }
-    .it-qty-badge {
-      min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
-      background: var(--brand); color: #FFF; font-size: 11px; font-weight: 800;
-      display: grid; place-items: center;
-    }
-    .it-name { font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+    .it-qty-badge { min-width: 21px; height: 21px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #FFF; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+    .it-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
     .it-cat { font-size: 11px; color: var(--ink-muted); }
-    .it-price { margin-top: auto; font-size: 14px; font-weight: 800; color: var(--brand); padding-top: 4px; }
+    .it-price { margin-top: auto; font-size: 13.5px; font-weight: 800; color: var(--brand); padding-top: 3px; }
 
     /* ── Right Cart / Calculation Drawer ── */
-    .pos-cart {
-      background: var(--surface);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
-    }
-    .mobile-mode .pos-cart {
-      position: absolute;
-      inset: 0;
-      z-index: 30;
-      transform: translateY(100%);
-      transition: transform 0.25s var(--ease);
-    }
+    .pos-cart { background: var(--surface); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .mobile-mode .pos-cart { position: absolute; inset: 0; z-index: 30; transform: translateY(100%); transition: transform 0.25s var(--ease); }
     .mobile-mode .pos-cart.open { transform: translateY(0); }
 
-    .cart-head {
-      padding: 12px 15px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      flex-shrink: 0;
-    }
+    .cart-head { padding: 12px 15px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
     .ch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .ch-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-    .order-type-seg {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
-      background: var(--surface-soft); padding: 3px; border-radius: 10px;
-    }
-    .order-type-seg button {
-      border: none; background: transparent; color: var(--ink-muted);
-      padding: 6px; border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer;
-    }
+    .order-type-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface-soft); padding: 3px; border-radius: 10px; }
+    .order-type-seg button { border: none; background: transparent; color: var(--ink-muted); padding: 6px; border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
     .order-type-seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); }
 
-    .cart-items {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 10px 12px;
-      background: var(--bg);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .cart-empty {
-      margin: auto; text-align: center; padding: 28px 18px; color: var(--ink-muted); font-size: 13px;
-    }
+    .cart-items { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+    .cart-empty { margin: auto; text-align: center; padding: 28px 18px; color: var(--ink-muted); font-size: 13px; }
 
-    .cart-row {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 10px 11px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      box-shadow: var(--shadow-xs);
-    }
-    .cart-row.is-buffet {
-      background: var(--surface-tint);
-      border: 1.5px solid rgba(230, 81, 0, 0.38);
-    }
+    .cart-row { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 10px 11px; display: flex; flex-direction: column; gap: 7px; box-shadow: var(--shadow-xs); }
+    .cart-row.is-buffet { background: var(--surface-tint); border: 1.5px solid rgba(230, 81, 0, 0.4); }
     .cr-main { display: flex; align-items: center; gap: 8px; }
     .cr-info { flex: 1; min-width: 0; }
     .cr-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .cr-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
 
+    .buffet-tier-mini {
+      display: flex; flex-direction: column; gap: 5px;
+      padding-top: 6px; border-top: 1px dashed rgba(230, 81, 0, 0.25);
+    }
+    .btm-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
+    }
+    .btm-label { font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 5px; }
+    .btm-amt { font-weight: 800; min-width: 66px; text-align: right; }
+
     .qty-box {
-      display: inline-flex; align-items: center; background: var(--surface-soft);
-      border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0;
+      display: inline-flex; align-items: center; background: var(--surface);
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 1px; gap: 2px; flex-shrink: 0;
     }
-    .qty-box button {
-      width: 24px; height: 24px; border: none; background: transparent; color: var(--ink);
-      font-size: 14px; font-weight: 800; border-radius: 6px; cursor: pointer;
-    }
+    .qty-box button { width: 22px; height: 22px; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 800; border-radius: 6px; cursor: pointer; }
     .qty-box button:hover { background: var(--brand-soft); color: var(--brand); }
-    .qty-box span { min-width: 24px; text-align: center; font-size: 12px; font-weight: 800; }
+    .qty-box span { min-width: 20px; text-align: center; font-size: 11.5px; font-weight: 800; }
 
     .cr-amt { font-size: 13.5px; font-weight: 800; min-width: 64px; text-align: right; }
-    .cr-del {
-      width: 22px; height: 22px; border: none; background: transparent; color: var(--ink-subtle);
-      border-radius: 6px; cursor: pointer; font-size: 12px; display: grid; place-items: center;
-    }
+    .cr-del { width: 22px; height: 22px; border: none; background: transparent; color: var(--ink-subtle); border-radius: 6px; cursor: pointer; font-size: 12px; display: grid; place-items: center; }
     .cr-del:hover { background: var(--danger-bg); color: var(--danger); }
-
-    .buffet-guest-strip {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding-top: 6px; border-top: 1px dashed rgba(230, 81, 0, 0.25);
-      font-size: 11.5px; color: var(--brand-ink); font-weight: 700;
-    }
 
     /* Cart Footer Calculation */
     .cart-foot {
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      border-radius: 18px 18px 0 0;
-      padding: 12px 15px 16px;
+      background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0; padding: 11px 15px 15px;
       box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.05);
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      flex-shrink: 0;
+      display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
     }
-    .tax-toggle-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
-      font-size: 11.5px;
-    }
-    .mini-chip {
-      border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--ink);
-      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
-    }
+    .tax-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 11.5px; }
+    .mini-chip { border: 1px solid var(--border-strong); background: var(--surface-soft); color: var(--ink); border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .mini-chip.active { background: var(--brand); border-color: var(--brand); color: #FFF; }
 
-    .totals-box { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .totals-box { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
     .t-line { display: flex; justify-content: space-between; align-items: center; color: var(--ink-muted); }
     .t-line.buffet-hi { color: var(--brand-ink); font-weight: 700; }
     .t-line.disc { color: var(--success); font-weight: 700; }
-    .t-line.grand {
-      margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--border-strong);
-      color: var(--ink); font-size: 15px; font-weight: 800;
-    }
+    .t-line.grand { margin-top: 4px; padding-top: 7px; border-top: 1px dashed var(--border-strong); color: var(--ink); font-size: 15px; font-weight: 800; }
     .t-line.grand .val { color: var(--brand); font-size: 20px; }
 
     .per-head-note {
       display: flex; align-items: center; justify-content: space-between;
       padding: 6px 10px; border-radius: 9px;
-      background: var(--success-bg); color: var(--success);
-      font-size: 11.5px; font-weight: 700;
+      background: var(--success-bg); color: var(--success); font-size: 11.5px; font-weight: 700;
     }
 
-    .cta-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1.2fr;
-      gap: 7px;
-    }
+    .cta-row { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 7px; }
     .pay-btn {
-      height: 42px; border: none; border-radius: 11px; color: #FFF;
+      height: 40px; border: none; border-radius: 11px; color: #FFF;
       font-size: 12px; font-weight: 800; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 5px;
       transition: filter 0.12s ease, transform 0.12s ease;
@@ -876,38 +676,17 @@
     .pay-btn.bill { background: var(--info); }
     .pay-btn.cash { background: #16A34A; }
 
-    /* Mobile Bottom Cart Bar */
     .mobile-cart-bar {
-      display: none;
-      position: absolute;
-      left: 12px; right: 12px; bottom: 12px;
-      background: var(--surface);
-      border: 1.5px solid var(--brand);
-      border-radius: 15px;
-      padding: 10px 14px;
-      box-shadow: var(--shadow-lg);
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      z-index: 20;
+      display: none; position: absolute; left: 12px; right: 12px; bottom: 12px;
+      background: var(--surface); border: 1.5px solid var(--brand); border-radius: 15px;
+      padding: 10px 14px; box-shadow: var(--shadow-lg); align-items: center; justify-content: space-between; gap: 10px; z-index: 20;
     }
     .mobile-mode .mobile-cart-bar { display: flex; }
 
     /* Modal Thermal Bill Preview */
-    .modal-backdrop {
-      position: absolute; inset: 0; background: rgba(15, 15, 20, 0.55);
-      display: grid; place-items: center; padding: 18px; z-index: 60;
-    }
-    .modal-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-      max-width: 390px; width: 100%; padding: 18px; box-shadow: var(--shadow-lg);
-      display: flex; flex-direction: column; gap: 14px; max-height: 90%; overflow: auto;
-    }
-    .paper {
-      background: #FFF; color: #111; border: 1px solid #E5E7EB; border-radius: 10px;
-      padding: 16px 14px; font: 500 12px/1.45 'JetBrains Mono', monospace;
-      box-shadow: var(--shadow-sm);
-    }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(15, 15, 20, 0.55); display: grid; place-items: center; padding: 18px; z-index: 60; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; max-width: 400px; width: 100%; padding: 18px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 14px; max-height: 92%; overflow: auto; }
+    .paper { background: #FFF; color: #111; border: 1px solid #E5E7EB; border-radius: 10px; padding: 16px 14px; font: 500 11.5px/1.45 'JetBrains Mono', monospace; box-shadow: var(--shadow-sm); }
     .paper .c { text-align: center; }
     .paper .b { font-weight: 800; }
     .paper .hr { border-top: 1px dashed #9CA3AF; margin: 8px 0; }
@@ -916,8 +695,7 @@
     .toast {
       position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: #1C1917; color: #FFF; padding: 9px 15px; border-radius: 999px;
-      font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); z-index: 70;
-      animation: popIn 0.18s var(--ease);
+      font-size: 12.5px; font-weight: 700; box-shadow: var(--shadow-lg); z-index: 70; animation: popIn 0.18s var(--ease);
     }
   </style>
 </head>
@@ -927,23 +705,26 @@
     <div class="pv-left">
       <span class="pv-dot"></span>
       <span>RasaBhojan UI Preview</span>
-      <span class="pv-tag">Buffet Master</span>
+      <span class="pv-tag">Buffet Master · Adult / Child / Group Offer</span>
     </div>
     <div class="pv-controls">
       <div class="pv-group">
-        <span class="pv-label">Company Buffet Master</span>
+        <span class="pv-label">Company Buffet</span>
         <button id="pvBuffetOn" class="pv-btn on" type="button">Enabled (ON)</button>
         <button id="pvBuffetOff" class="pv-btn" type="button">Disabled (OFF)</button>
       </div>
       <div class="pv-group">
-        <span class="pv-label">Sim Clock</span>
+        <span class="pv-label">Day</span>
+        <button id="pvWeekday" class="pv-btn active" type="button">Weekday</button>
+        <button id="pvWeekend" class="pv-btn" type="button">Weekend</button>
+      </div>
+      <div class="pv-group">
+        <span class="pv-label">Clock</span>
         <button class="pv-btn" data-time="09:00" type="button">09:00 AM</button>
         <button class="pv-btn active" data-time="13:15" type="button">01:15 PM</button>
-        <button class="pv-btn" data-time="17:00" type="button">05:00 PM</button>
         <button class="pv-btn" data-time="20:30" type="button">08:30 PM</button>
       </div>
       <div class="pv-group">
-        <span class="pv-label">Viewport</span>
         <button id="vpDesktop" class="pv-btn active" type="button">Desktop</button>
         <button id="vpMobile" class="pv-btn" type="button">Mobile</button>
       </div>
@@ -966,6 +747,8 @@
             <p>
               <span id="clockBadge" class="mono">01:15 PM</span>
               <span>•</span>
+              <span id="dayTypeBadge">Weekday Pricing</span>
+              <span>•</span>
               <span id="liveSessionText">Afternoon Lunch Buffet Active</span>
             </p>
           </div>
@@ -976,7 +759,7 @@
             <span>⚙️</span><span>1. Company &amp; Buffet Master</span>
           </button>
           <button id="tabOrder" class="screen-tab active" type="button">
-            <span>🍽️</span><span>2. Item Add &amp; Buffet Calculation</span>
+            <span>🍽️</span><span>2. Item Add &amp; Buffet Billing</span>
           </button>
         </nav>
 
@@ -1006,7 +789,7 @@
                   <div class="st-title">Table management</div>
                   <div class="st-sub">Floor plan &amp; table sessions</div>
                 </div>
-                <button class="sw" type="button" aria-checked="true" disabled title="Existing setting"></button>
+                <button class="sw" type="button" aria-checked="true" disabled></button>
               </div>
 
               <div class="switch-tile">
@@ -1014,41 +797,60 @@
                   <div class="st-title">Item variants</div>
                   <div class="st-sub">Sizes or portions per item</div>
                 </div>
-                <button class="sw" type="button" aria-checked="true" disabled title="Existing setting"></button>
+                <button class="sw" type="button" aria-checked="true" disabled></button>
               </div>
 
-              <div class="switch-tile highlighted" id="companyBuffetTile">
+              <div class="switch-tile highlighted">
                 <div>
                   <div class="st-title">
                     <span>Enable Buffet Master</span>
                     <span id="companyBuffetBadge" class="badge ok">ON</span>
                   </div>
-                  <div class="st-sub">Collect session-wise per-person amount in Item Add screen</div>
+                  <div class="st-sub">Adult, Child, Kids Free &amp; 5+1 Group Offer in Item Add screen</div>
                 </div>
                 <button id="companyBuffetSwitch" class="sw" type="button" role="switch" aria-checked="true"></button>
               </div>
 
               <div class="info-callout">
-                <strong>How this works:</strong><br />
-                • When <strong>Enable Buffet Master</strong> is <strong>ON</strong>, the Item Add / Order screen displays the <strong>Buffet</strong> option so staff can select a session and add guests.<br />
-                • When <strong>OFF</strong>, the Buffet option is completely hidden and the POS works as standard à la carte only.
+                <strong>Industry Buffet Rules Included:</strong><br />
+                • <strong>Adult &amp; Child Rates:</strong> Separate per-person pricing per session + weekday/weekend rate support.<br />
+                • <strong>Kids Under 5 Free:</strong> Tracked in total cover count (`₹0.00`).<br />
+                • <strong>Group Offer (e.g. 5+1 Free):</strong> 6 adults automatically bills 5 adults + 1 free adult.<br />
+                • <strong>Comp Guests:</strong> Manager-reason complimentary guest tracking.<br />
+                • <strong>Disable Lock:</strong> When OFF, session Add/Edit/Disable controls are locked and POS hides Buffet.
               </div>
             </div>
           </div>
 
-          <!-- Right Column: Buffet Master (Session-wise per-person amount) -->
+          <!-- Right Column: Buffet Master -->
           <div id="buffetMasterCard" class="card buffet-master-card">
             <div class="card-head">
               <div>
-                <h2 class="card-title heading-font">Buffet Master — Session-Wise Per Person Rate</h2>
-                <p class="card-sub">Configure session time windows and flat per-person amount collected per guest.</p>
+                <h2 class="card-title heading-font">Buffet Master — Sessions, Child Pricing &amp; Group Free Offers</h2>
+                <p class="card-sub">Configure session timings, Adult/Child per-person rates, weekend pricing, and automatic N+1 free guest rules.</p>
               </div>
               <button id="btnAddSession" class="btn primary" type="button">+ Add Session</button>
             </div>
 
             <div id="masterDisabledBanner" class="disabled-banner" hidden>
-              <span>⚠️ Buffet Master is currently disabled in Company Master. Enable it to activate Buffet in the Item Add screen.</span>
+              <span>⚠️ Buffet Master is disabled in Company Master. Enable it to edit sessions or show Buffet in Item Add.</span>
               <button id="btnQuickEnable" class="btn sm primary" type="button">Enable Now</button>
+            </div>
+
+            <!-- Global Buffet Policy Strip -->
+            <div class="policy-box">
+              <div class="pol-item">
+                <span class="pol-label">Child Age Tier</span>
+                <span class="pol-val">Ages 5–12 yrs · Separate Child Rate</span>
+              </div>
+              <div class="pol-item">
+                <span class="pol-label">Infant / Toddler Policy</span>
+                <span class="pol-val">Under 5 yrs · <span class="badge ok">₹0 FREE COVER</span></span>
+              </div>
+              <div class="pol-item">
+                <span class="pol-label">Complimentary Control</span>
+                <span class="pol-val">Reason Required + <span class="badge purple">Manager PIN</span></span>
+              </div>
             </div>
 
             <div id="sessionGrid" class="session-grid"></div>
@@ -1058,19 +860,15 @@
               <div class="card-head" style="margin-bottom: 10px;">
                 <div>
                   <h3 id="editorTitle" class="card-title" style="font-size: 14px;">Edit Buffet Session</h3>
-                  <p class="card-sub" style="margin-top: 2px;">Set session timing and amount collected per guest</p>
+                  <p class="card-sub" style="margin-top: 2px;">Set Adult &amp; Child rates, weekend rate, and N+1 group free offer</p>
                 </div>
                 <button id="btnCloseEditor" class="btn sm" type="button">✕ Close</button>
               </div>
 
               <div class="editor-grid">
-                <div class="field">
+                <div class="field" style="grid-column: span 2;">
                   <label>Session Name</label>
                   <input id="edName" class="input" type="text" placeholder="e.g. Afternoon Lunch Buffet" />
-                </div>
-                <div class="field">
-                  <label>Amount / Person (₹)</label>
-                  <input id="edRate" class="input mono" type="number" min="1" step="1" placeholder="449" />
                 </div>
                 <div class="field">
                   <label>Start Time</label>
@@ -1080,9 +878,45 @@
                   <label>End Time</label>
                   <input id="edEnd" class="input mono" type="time" />
                 </div>
+
+                <div class="field">
+                  <label>Adult Rate (₹)</label>
+                  <input id="edAdultRate" class="input mono" type="number" min="1" step="1" />
+                </div>
+                <div class="field">
+                  <label>Weekend Adult (₹)</label>
+                  <input id="edWeekendAdultRate" class="input mono" type="number" min="0" step="1" />
+                </div>
+                <div class="field">
+                  <label>Child Rate 5–12y (₹)</label>
+                  <input id="edChildRate" class="input mono" type="number" min="0" step="1" />
+                </div>
+                <div class="field">
+                  <label>Weekend Child (₹)</label>
+                  <input id="edWeekendChildRate" class="input mono" type="number" min="0" step="1" />
+                </div>
+
+                <div class="field">
+                  <label>Group Free Offer (Buy N Paid)</label>
+                  <select id="edGroupPaid" class="input">
+                    <option value="0">No Group Offer</option>
+                    <option value="5">5 + 1 Free (6 Guests = Pay 5)</option>
+                    <option value="9">9 + 1 Free (10 Guests = Pay 9)</option>
+                    <option value="10">10 + 1 Free (11 Guests = Pay 10)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Free Guests Per Group</label>
+                  <input id="edGroupFree" class="input mono" type="number" min="0" max="5" step="1" />
+                </div>
                 <div class="field">
                   <label>GST %</label>
                   <input id="edGst" class="input mono" type="number" min="0" max="28" step="0.5" />
+                </div>
+                <div class="field" style="justify-content:center;">
+                  <label style="display:flex; align-items:center; gap:6px; text-transform:none; font-size:12px; color:var(--ink); cursor:pointer;">
+                    <input id="edKidsUnder5Free" type="checkbox" checked /> Kids &lt;5 yrs Free
+                  </label>
                 </div>
               </div>
 
@@ -1091,7 +925,7 @@
                   <span style="font-size:11px; font-weight:700; color:var(--ink-muted); margin-right:4px;">ACTIVE DAYS:</span>
                   <div id="edDays" style="display:flex; gap:4px;"></div>
                 </div>
-                <div style="display:flex; align-items:center; gap:8px;">
+                <div style="display:flex; align-items:center; gap:10px;">
                   <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; cursor:pointer;">
                     <input id="edActive" type="checkbox" checked /> Active Session
                   </label>
@@ -1104,7 +938,7 @@
       </section>
 
       <!-- ════════════════════════════════════════════════════════
-           VIEW 2: ITEM ADD SCREEN + BUFFET OPTION + GUEST CALCULATION
+           VIEW 2: ITEM ADD SCREEN + BUFFET OPTION + TIERED CALC
       ════════════════════════════════════════════════════════ -->
       <section id="viewOrder" class="view-pane active">
         <div class="pos-layout">
@@ -1113,16 +947,14 @@
             <div class="pos-subbar">
               <div class="search-box">
                 <span class="search-ico">🔍</span>
-                <input id="itemSearch" type="text" placeholder="Search items or buffet sessions..." />
+                <input id="itemSearch" type="text" placeholder="Search add-on drinks, starters..." />
               </div>
               <span class="badge brand" id="tableContextBadge">Table T-04 · Dine-In</span>
               <button id="btnGoMaster" class="btn sm" type="button">⚙️ Edit Buffet Master</button>
             </div>
 
-            <!-- Category Strip (Buffet chip only appears if Company Buffet Master is ON) -->
             <div id="catStrip" class="cat-strip"></div>
 
-            <!-- Scrollable Menu + Buffet Option -->
             <div class="menu-scroll">
               <!-- Conditional Buffet Hero Option -->
               <div id="buffetHero" class="buffet-hero-card" role="button" tabindex="0">
@@ -1130,71 +962,160 @@
                   <div class="bh-icon">🍽️</div>
                   <div>
                     <div class="bh-title">
-                      <span>Buffet — Session Per Person</span>
+                      <span id="heroTitleText">Buffet — Afternoon Lunch</span>
                       <span id="heroLiveBadge" class="badge ok">LIVE NOW</span>
+                      <span id="heroOfferBadge" class="badge ok">5+1 FREE</span>
                     </div>
-                    <div id="heroSessionSub" class="bh-sub">Afternoon Lunch Buffet · 12:00 pm – 03:30 pm · Tap to add guests</div>
+                    <div id="heroSessionSub" class="bh-sub">Adult ₹499 · Child ₹299 · Kids &lt;5 Free · Tap to add guests</div>
                   </div>
                 </div>
                 <div class="bh-right">
                   <div class="bh-price">
-                    <strong id="heroRateText" class="mono">₹449.00</strong>
-                    <span>per person</span>
+                    <strong id="heroRateText" class="mono">₹499 / ₹299</strong>
+                    <span>Adult / Child</span>
                   </div>
-                  <button id="btnHeroClick" class="btn primary" type="button">+ Add Buffet Guest</button>
+                  <button class="btn primary" type="button">+ Add Buffet Guests</button>
                 </div>
               </div>
 
-              <!-- Interactive Buffet Guest Picker (opens when user clicks Buffet option) -->
+              <!-- Interactive Tiered Buffet Guest Picker -->
               <div id="buffetPicker" class="buffet-picker-panel" hidden>
                 <div class="bp-head">
-                  <h3>🍽️ Select Buffet Session &amp; Add Guests</h3>
+                  <h3>🍽️ Buffet Session &amp; Tiered Guest Entry</h3>
                   <button id="btnClosePicker" class="btn sm" type="button">Done</button>
                 </div>
 
                 <div>
                   <div class="section-label" style="margin-bottom: 7px;">
-                    <span>1. Choose Session (Per Person Rate)</span>
-                    <span id="pickerClockHint" class="mono">Clock: 01:15 PM</span>
+                    <span>1. Choose Session (Adult / Child / Group Offer)</span>
+                    <span id="pickerClockHint" class="mono">01:15 PM · Weekday</span>
                   </div>
                   <div id="pickerSessions" class="bp-sessions"></div>
                 </div>
 
-                <div class="guest-calc-box">
-                  <div class="guest-controls">
-                    <div class="section-label">2. Add Guests (Number of Persons)</div>
-                    <div class="guest-stepper-row">
-                      <div class="big-stepper">
-                        <button id="btnGuestMinus" type="button" aria-label="Decrease guests">−</button>
-                        <input id="guestCountInput" class="mono" type="number" min="1" max="99" value="2" />
-                        <button id="btnGuestPlus" type="button" aria-label="Increase guests">+</button>
-                      </div>
-                      <button id="btnAddOneGuest" class="btn primary sm" type="button">+1 Add Guest</button>
-                    </div>
-                    <div class="quick-pax">
-                      <button class="pax-pill" data-pax="1" type="button">1 Guest</button>
-                      <button class="pax-pill active" data-pax="2" type="button">2 Guests</button>
-                      <button class="pax-pill" data-pax="3" type="button">3 Guests</button>
-                      <button class="pax-pill" data-pax="4" type="button">4 Guests</button>
-                      <button class="pax-pill" data-pax="6" type="button">6 Guests</button>
-                      <button class="pax-pill" data-pax="8" type="button">8 Guests</button>
-                    </div>
+                <div>
+                  <div class="section-label" style="margin-bottom: 7px;">
+                    <span>2. Enter Guest Covers by Category</span>
+                    <span id="pickerCoverTotalHint" class="mono">Total Covers: 6 Guests</span>
                   </div>
 
-                  <div class="calc-preview-box">
-                    <div class="cp-formula mono" id="pickerFormula">2 Guests × ₹449.00</div>
-                    <div class="cp-total mono" id="pickerSubtotal">₹898.00</div>
-                    <div class="cp-tax mono" id="pickerTaxHint">+ 5% GST (₹44.90) = ₹942.90</div>
-                    <button id="btnApplyBuffet" class="btn primary" style="width:100%; margin-top:10px;" type="button">
-                      Add Buffet to Order
+                  <div class="guest-tier-grid">
+                    <!-- Adult Tier -->
+                    <div id="adultTierCard" class="guest-tier-card">
+                      <div class="gtc-top">
+                        <div>
+                          <div class="gtc-title">Adults (13+ yrs)</div>
+                          <div class="gtc-sub" id="adultOfferHint">Standard flat rate</div>
+                        </div>
+                        <span id="adultRateChip" class="gtc-rate mono">₹499</span>
+                      </div>
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div class="stepper">
+                          <button id="btnAdultMinus" type="button">−</button>
+                          <span id="adultVal" class="mono">6</span>
+                          <button id="btnAdultPlus" type="button">+</button>
+                        </div>
+                        <div class="quick-pax">
+                          <button class="pax-pill" data-adult="2" type="button">2</button>
+                          <button class="pax-pill" data-adult="4" type="button">4</button>
+                          <button class="pax-pill" data-adult="5" type="button">5</button>
+                          <button class="pax-pill" data-adult="6" type="button">6</button>
+                          <button class="pax-pill" data-adult="12" type="button">12</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Child Tier -->
+                    <div class="guest-tier-card">
+                      <div class="gtc-top">
+                        <div>
+                          <div class="gtc-title">Children (5–12 yrs)</div>
+                          <div class="gtc-sub">Separate child buffet rate</div>
+                        </div>
+                        <span id="childRateChip" class="gtc-rate mono" style="color:var(--info);">₹299</span>
+                      </div>
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div class="stepper">
+                          <button id="btnChildMinus" type="button">−</button>
+                          <span id="childVal" class="mono">1</span>
+                          <button id="btnChildPlus" type="button">+</button>
+                        </div>
+                        <div class="quick-pax">
+                          <button class="pax-pill" data-child="0" type="button">0</button>
+                          <button class="pax-pill" data-child="1" type="button">1</button>
+                          <button class="pax-pill" data-child="2" type="button">2</button>
+                          <button class="pax-pill" data-child="3" type="button">3</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Kids Under 5 Free -->
+                    <div id="infantTierCard" class="guest-tier-card">
+                      <div class="gtc-top">
+                        <div>
+                          <div class="gtc-title">Kids Under 5 (Free)</div>
+                          <div class="gtc-sub">Tracked in covers · ₹0 charge</div>
+                        </div>
+                        <span class="badge ok">₹0 FREE</span>
+                      </div>
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div class="stepper">
+                          <button id="btnInfantMinus" type="button">−</button>
+                          <span id="infantVal" class="mono">1</span>
+                          <button id="btnInfantPlus" type="button">+</button>
+                        </div>
+                        <span style="font-size:11px; color:var(--ink-muted);">Kitchen &amp; seat count</span>
+                      </div>
+                    </div>
+
+                    <!-- Complimentary / Manager Free -->
+                    <div class="guest-tier-card">
+                      <div class="gtc-top">
+                        <div>
+                          <div class="gtc-title">Complimentary (Comp)</div>
+                          <div class="gtc-sub">Manager PIN · Free adult cover</div>
+                        </div>
+                        <span class="badge purple">COMP</span>
+                      </div>
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div class="stepper">
+                          <button id="btnCompMinus" type="button">−</button>
+                          <span id="compVal" class="mono">0</span>
+                          <button id="btnCompPlus" type="button">+</button>
+                        </div>
+                        <select id="compReasonSel" class="input" style="height:30px; font-size:11.5px; flex:1;">
+                          <option value="Birthday Special">Birthday Special</option>
+                          <option value="Manager Comp">Manager Comp</option>
+                          <option value="VIP / Influencer">VIP / Influencer</option>
+                          <option value="Service Recovery">Service Recovery</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Live 5+1 / Group Offer Nudge Banner -->
+                <div id="promoNudge" class="promo-nudge unlocked" hidden>
+                  <span id="promoNudgeText">🎉 5+1 Group Offer Applied!</span>
+                  <button id="btnUnlockPromo" class="btn sm primary" type="button" hidden>+1 Adult to Unlock</button>
+                </div>
+
+                <!-- Live Calculation Box -->
+                <div class="calc-summary-strip">
+                  <div class="cs-lines" id="pickerFormulaLines"></div>
+                  <div class="cs-total-col">
+                    <div class="cs-total mono" id="pickerSubtotal">₹2,794.00</div>
+                    <div class="cs-tax mono" id="pickerTaxHint">+ 5% GST = ₹2,933.70</div>
+                    <button id="btnApplyBuffet" class="btn primary" style="margin-top:8px;" type="button">
+                      Update Buffet in Order
                     </button>
                   </div>
                 </div>
               </div>
 
-              <!-- Regular Menu Items -->
+              <!-- Regular À la Carte Add-ons (Beverages / Extras) -->
               <div class="section-label">
-                <span id="menuSectionLabel">Regular Menu Items (Add-ons / À la Carte)</span>
+                <span id="menuSectionLabel">À la Carte Add-ons (Drinks, Starters &amp; Extras)</span>
                 <span id="menuCountLabel" class="mono">8 items</span>
               </div>
               <div id="menuGrid" class="menu-grid"></div>
@@ -1203,19 +1124,19 @@
             <!-- Mobile Sticky Cart Bar -->
             <div id="mobileCartBar" class="mobile-cart-bar">
               <div>
-                <div style="font-size:12px; font-weight:800;" id="mobCartSummary">0 items · ₹0.00</div>
+                <div style="font-size:12px; font-weight:800;" id="mobCartSummary">0 covers · ₹0.00</div>
                 <div style="font-size:11px; color:var(--ink-muted);" id="mobBuffetHint">Tap to view calculation</div>
               </div>
               <button id="btnOpenMobileCart" class="btn primary sm" type="button">View Bill →</button>
             </div>
           </div>
 
-          <!-- Right: Order Cart & Buffet Calculation Panel -->
+          <!-- Right: Order Cart & Calculation Panel -->
           <aside id="posCart" class="pos-cart">
             <div class="cart-head">
               <div class="ch-row">
                 <div class="ch-title">
-                  <span>🧾 Order &amp; Calculation</span>
+                  <span>🧾 Order &amp; Buffet Calculation</span>
                   <span id="cartItemCount" class="badge brand mono">0</span>
                 </div>
                 <div style="display:flex; gap:6px;">
@@ -1235,7 +1156,7 @@
 
             <div class="cart-foot">
               <div class="tax-toggle-row">
-                <span style="font-weight:700; color:var(--ink-muted);">GST Mode:</span>
+                <span style="font-weight:700; color:var(--ink-muted);">GST:</span>
                 <div style="display:flex; gap:4px;">
                   <button id="taxExclBtn" class="mini-chip active" type="button">Excl. GST</button>
                   <button id="taxInclBtn" class="mini-chip" type="button">Incl. GST</button>
@@ -1250,8 +1171,8 @@
               <div id="totalsBox" class="totals-box"></div>
 
               <div id="perHeadNote" class="per-head-note" hidden>
-                <span id="perHeadLeft">Buffet Guests: 0</span>
-                <span id="perHeadRight" class="mono">₹0.00 / guest</span>
+                <span id="perHeadLeft">Total Covers: 0</span>
+                <span id="perHeadRight" class="mono">Saved ₹0</span>
               </div>
 
               <div class="cta-row">
@@ -1283,11 +1204,11 @@
   </div>
 
   <script>
-    // ── Seed State ───────────────────────────────────────────────────────────
     const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     const state = {
       companyBuffetEnabled: true,
+      isWeekend: false,
       activeTab: 'order', // 'master' | 'order'
       simTime: '13:15',
       viewport: 'desktop',
@@ -1297,7 +1218,11 @@
       searchQuery: '',
       pickerOpen: false,
       pickerSessionId: null,
-      pickerGuests: 2,
+      pickerAdults: 6,
+      pickerChildren: 1,
+      pickerInfants: 1,
+      pickerComp: 0,
+      pickerCompReason: 'Birthday Special',
       pricesIncludeGst: false,
       discountPct: 0,
       editingSessionId: null,
@@ -1308,7 +1233,13 @@
           name: 'Morning Breakfast Buffet',
           start: '07:30',
           end: '11:00',
-          rate: 249,
+          adultRate: 249,
+          weekendAdultRate: 299,
+          childRate: 149,
+          weekendChildRate: 179,
+          kidsUnder5Free: true,
+          groupBuyPaid: 5,
+          groupFreeCount: 1,
           gst: 5,
           days: [true, true, true, true, true, true, true],
           color: '#D97706',
@@ -1319,21 +1250,16 @@
           name: 'Afternoon Lunch Buffet',
           start: '12:00',
           end: '15:30',
-          rate: 449,
+          adultRate: 499,
+          weekendAdultRate: 599,
+          childRate: 299,
+          weekendChildRate: 349,
+          kidsUnder5Free: true,
+          groupBuyPaid: 5,
+          groupFreeCount: 1,
           gst: 5,
           days: [true, true, true, true, true, true, true],
           color: '#0D9488',
-          active: true,
-        },
-        {
-          id: 'buf-evening',
-          name: 'Evening High Tea Buffet',
-          start: '16:00',
-          end: '18:30',
-          rate: 199,
-          gst: 5,
-          days: [true, true, true, true, true, true, true],
-          color: '#DB2777',
           active: true,
         },
         {
@@ -1341,7 +1267,13 @@
           name: 'Night Dinner Buffet',
           start: '19:00',
           end: '23:00',
-          rate: 599,
+          adultRate: 649,
+          weekendAdultRate: 749,
+          childRate: 399,
+          weekendChildRate: 449,
+          kidsUnder5Free: true,
+          groupBuyPaid: 5,
+          groupFreeCount: 1,
           gst: 5,
           days: [true, true, true, true, true, true, true],
           color: '#4338CA',
@@ -1350,26 +1282,34 @@
       ],
 
       menuItems: [
-        { id: 'm1', name: 'Filter Coffee', cat: 'Beverages', price: 45, gst: 5, veg: true },
-        { id: 'm2', name: 'Masala Chai', cat: 'Beverages', price: 40, gst: 5, veg: true },
-        { id: 'm3', name: 'Fresh Lime Soda', cat: 'Beverages', price: 70, gst: 5, veg: true },
-        { id: 'm4', name: 'Mineral Water 1L', cat: 'Beverages', price: 30, gst: 5, veg: true },
-        { id: 'm5', name: 'Masala Dosa', cat: 'South Indian', price: 110, gst: 5, veg: true },
-        { id: 'm6', name: 'Paneer Tikka', cat: 'Starters', price: 240, gst: 5, veg: true },
-        { id: 'm7', name: 'Chicken Lollipop', cat: 'Starters', price: 260, gst: 5, veg: false },
-        { id: 'm8', name: 'Warm Brownie', cat: 'Desserts', price: 120, gst: 5, veg: true },
+        { id: 'm1', name: 'Fresh Lime Soda', cat: 'Beverages', price: 70, gst: 5, veg: true },
+        { id: 'm2', name: 'Virgin Mojito', cat: 'Beverages', price: 140, gst: 5, veg: true },
+        { id: 'm3', name: 'Mineral Water 1L', cat: 'Beverages', price: 30, gst: 5, veg: true },
+        { id: 'm4', name: 'Filter Coffee', cat: 'Beverages', price: 45, gst: 5, veg: true },
+        { id: 'm5', name: 'Cold Coffee', cat: 'Beverages', price: 120, gst: 5, veg: true },
+        { id: 'm6', name: 'Extra Paneer Tikka', cat: 'Extras', price: 240, gst: 5, veg: true },
+        { id: 'm7', name: 'Extra Chicken Grill', cat: 'Extras', price: 290, gst: 5, veg: false },
+        { id: 'm8', name: 'Sizzling Brownie', cat: 'Desserts', price: 160, gst: 5, veg: true },
       ],
 
-      // Cart entries:
-      // { kind: 'buffet', sessionId, guests } OR { kind: 'item', itemId, qty }
+      // Default cart showcases 6 Adults (5+1 Free!) + 1 Child + 1 Kid Under 5 + 2 Lime Sodas
       cart: [
-        { kind: 'buffet', sessionId: 'buf-afternoon', guests: 3 },
-        { kind: 'item', itemId: 'm3', qty: 2 },
+        {
+          kind: 'buffet',
+          sessionId: 'buf-afternoon',
+          adults: 6,
+          children: 1,
+          infants: 1,
+          comp: 0,
+          compReason: 'Birthday Special',
+        },
+        { kind: 'item', itemId: 'm1', qty: 2 },
       ],
     };
 
     // ── Helpers ──────────────────────────────────────────────────────────────
-    const fmtRs = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtRs = (n) =>
+      '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     function toMinutes(hhmm) {
       const [h, m] = hhmm.split(':').map(Number);
@@ -1381,6 +1321,12 @@
       const suffix = h < 12 ? 'am' : 'pm';
       const h12 = h % 12 === 0 ? 12 : h % 12;
       return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+    }
+
+    function effectiveRates(sess) {
+      const adult = state.isWeekend && sess.weekendAdultRate > 0 ? sess.weekendAdultRate : sess.adultRate;
+      const child = state.isWeekend && sess.weekendChildRate > 0 ? sess.weekendChildRate : sess.childRate;
+      return { adult, child };
     }
 
     function isSessionLive(sess) {
@@ -1396,6 +1342,65 @@
       return state.sessions.find((s) => isSessionLive(s)) || state.sessions.find((s) => s.active) || state.sessions[0];
     }
 
+    /// Computes tiered Adult + Child + Free Infant + Comp + N+1 Group Free Offer math.
+    function calcBuffetBreakdown(sess, { adults, children, infants, comp }) {
+      const { adult: adultRate, child: childRate } = effectiveRates(sess);
+      const safeAdults = Math.max(0, adults);
+      const safeChildren = Math.max(0, children);
+      const safeInfants = sess.kidsUnder5Free ? Math.max(0, infants) : 0;
+      const safeComp = Math.min(safeAdults, Math.max(0, comp));
+
+      // Paid pool after manual Manager Comp
+      const eligibleAdults = Math.max(0, safeAdults - safeComp);
+
+      // Group N+M Offer (e.g., 5+1 means every block of 6 eligible adults gets 1 free!)
+      let groupFreeAdults = 0;
+      let neededForNextFree = 0;
+      const blockSize = sess.groupBuyPaid > 0 && sess.groupFreeCount > 0
+        ? sess.groupBuyPaid + sess.groupFreeCount
+        : 0;
+      if (blockSize > 0) {
+        const fullBlocks = Math.floor(eligibleAdults / blockSize);
+        groupFreeAdults = fullBlocks * sess.groupFreeCount;
+        const remainder = eligibleAdults % blockSize;
+        neededForNextFree = Math.max(1, sess.groupBuyPaid + 1 - remainder);
+        if (remainder >= sess.groupBuyPaid && remainder < blockSize) {
+          neededForNextFree = blockSize - remainder;
+        } else {
+          neededForNextFree = sess.groupBuyPaid + 1 - remainder;
+        }
+      }
+
+      const paidAdults = Math.max(0, eligibleAdults - groupFreeAdults);
+      const grossAdultAmt = safeAdults * adultRate;
+      const compSavings = safeComp * adultRate;
+      const groupSavings = groupFreeAdults * adultRate;
+      const netAdultAmt = paidAdults * adultRate;
+      const childAmt = safeChildren * childRate;
+      const netBuffetTotal = netAdultAmt + childAmt;
+      const totalCovers = safeAdults + safeChildren + safeInfants;
+
+      return {
+        adultRate,
+        childRate,
+        adults: safeAdults,
+        children: safeChildren,
+        infants: safeInfants,
+        comp: safeComp,
+        groupFreeAdults,
+        paidAdults,
+        neededForNextFree,
+        blockSize,
+        grossAdultAmt,
+        compSavings,
+        groupSavings,
+        netAdultAmt,
+        childAmt,
+        netBuffetTotal,
+        totalCovers,
+      };
+    }
+
     let toastTimer = null;
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -1405,10 +1410,14 @@
       toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
     }
 
-    // ── Calculation Engine ───────────────────────────────────────────────────
+    // ── Bill Calculation Engine ──────────────────────────────────────────────
     function computeBill() {
-      let buffetSubtotal = 0;
-      let buffetGuests = 0;
+      let buffetGross = 0;
+      let buffetOfferSaved = 0;
+      let buffetCompSaved = 0;
+      let buffetNetSubtotal = 0;
+      let totalCovers = 0;
+      let totalFreeCovers = 0;
       let itemsSubtotal = 0;
       const lines = [];
 
@@ -1417,16 +1426,21 @@
           if (!state.companyBuffetEnabled) continue;
           const sess = state.sessions.find((s) => s.id === entry.sessionId);
           if (!sess) continue;
-          const total = entry.guests * sess.rate;
-          buffetSubtotal += total;
-          buffetGuests += entry.guests;
+          const bd = calcBuffetBreakdown(sess, entry);
+          if (bd.totalCovers <= 0) continue;
+          buffetGross += bd.grossAdultAmt + bd.childAmt;
+          buffetOfferSaved += bd.groupSavings;
+          buffetCompSaved += bd.compSavings;
+          buffetNetSubtotal += bd.netBuffetTotal;
+          totalCovers += bd.totalCovers;
+          totalFreeCovers += bd.groupFreeAdults + bd.comp + bd.infants;
           lines.push({
             kind: 'buffet',
+            entry,
             session: sess,
-            guests: entry.guests,
-            rate: sess.rate,
+            bd,
             gstRate: sess.gst,
-            total,
+            total: bd.netBuffetTotal,
           });
         } else {
           const item = state.menuItems.find((m) => m.id === entry.itemId);
@@ -1444,13 +1458,11 @@
         }
       }
 
-      const rawSubtotal = buffetSubtotal + itemsSubtotal;
+      const rawSubtotal = buffetNetSubtotal + itemsSubtotal;
       const discountAmt = rawSubtotal * (state.discountPct / 100);
       const netAfterDisc = Math.max(0, rawSubtotal - discountAmt);
 
       let taxTotal = 0;
-      let taxableBase = netAfterDisc;
-
       if (rawSubtotal > 0) {
         const discountFactor = netAfterDisc / rawSubtotal;
         for (const line of lines) {
@@ -1464,22 +1476,21 @@
         }
       }
 
-      if (state.pricesIncludeGst) {
-        taxableBase = netAfterDisc - taxTotal;
-      }
-
       const preRoundTotal = state.pricesIncludeGst ? netAfterDisc : netAfterDisc + taxTotal;
       const grandTotal = Math.round(preRoundTotal);
       const roundOff = grandTotal - preRoundTotal;
 
       return {
         lines,
-        buffetSubtotal,
-        buffetGuests,
+        buffetGross,
+        buffetOfferSaved,
+        buffetCompSaved,
+        buffetNetSubtotal,
+        totalCovers,
+        totalFreeCovers,
         itemsSubtotal,
         rawSubtotal,
         discountAmt,
-        taxableBase,
         cgst: taxTotal / 2,
         sgst: taxTotal / 2,
         taxTotal,
@@ -1488,7 +1499,7 @@
       };
     }
 
-    // ── Render: Top Bar & Header ─────────────────────────────────────────────
+    // ── Render: Chrome ───────────────────────────────────────────────────────
     function renderChrome() {
       const stage = document.getElementById('stage');
       stage.classList.toggle('mobile-mode', state.viewport === 'mobile');
@@ -1498,6 +1509,8 @@
       document.getElementById('vpMobile').classList.toggle('active', state.viewport === 'mobile');
       document.getElementById('themeLight').classList.toggle('active', state.theme === 'light');
       document.getElementById('themeDark').classList.toggle('active', state.theme === 'dark');
+      document.getElementById('pvWeekday').classList.toggle('active', !state.isWeekend);
+      document.getElementById('pvWeekend').classList.toggle('active', state.isWeekend);
 
       document.getElementById('pvBuffetOn').className = 'pv-btn ' + (state.companyBuffetEnabled ? 'on' : '');
       document.getElementById('pvBuffetOff').className = 'pv-btn ' + (!state.companyBuffetEnabled ? 'off' : '');
@@ -1512,12 +1525,15 @@
       document.getElementById('viewOrder').classList.toggle('active', state.activeTab === 'order');
 
       document.getElementById('clockBadge').textContent = fmt12h(state.simTime).toUpperCase();
+      document.getElementById('dayTypeBadge').textContent = state.isWeekend ? 'Weekend Pricing' : 'Weekday Pricing';
+
       const live = getLiveSession();
       const liveTextEl = document.getElementById('liveSessionText');
       if (!state.companyBuffetEnabled) {
         liveTextEl.textContent = 'Buffet Disabled · À la Carte Mode';
       } else if (live && isSessionLive(live)) {
-        liveTextEl.textContent = `${live.name} Active (${fmtRs(live.rate)}/person)`;
+        const rates = effectiveRates(live);
+        liveTextEl.textContent = `${live.name} (Adult ${fmtRs(rates.adult)} · Child ${fmtRs(rates.child)})`;
       } else {
         liveTextEl.textContent = 'No live buffet window now';
       }
@@ -1531,14 +1547,12 @@
 
     // ── Render: View 1 (Company Settings + Buffet Master) ────────────────────
     function renderMaster() {
-      const sw = document.getElementById('companyBuffetSwitch');
-      sw.setAttribute('aria-checked', String(state.companyBuffetEnabled));
-
-      const badge = document.getElementById('companyBuffetBadge');
-      badge.textContent = state.companyBuffetEnabled ? 'ON' : 'OFF';
-      badge.className = 'badge ' + (state.companyBuffetEnabled ? 'ok' : 'off');
-
       const enabled = state.companyBuffetEnabled;
+      document.getElementById('companyBuffetSwitch').setAttribute('aria-checked', String(enabled));
+      const badge = document.getElementById('companyBuffetBadge');
+      badge.textContent = enabled ? 'ON' : 'OFF';
+      badge.className = 'badge ' + (enabled ? 'ok' : 'off');
+
       const masterCard = document.getElementById('buffetMasterCard');
       masterCard.classList.toggle('disabled-state', !enabled);
       document.getElementById('masterDisabledBanner').hidden = enabled;
@@ -1553,6 +1567,8 @@
 
       state.sessions.forEach((sess) => {
         const live = isSessionLive(sess);
+        const rates = effectiveRates(sess);
+        const hasGroupOffer = sess.groupBuyPaid > 0 && sess.groupFreeCount > 0;
         const card = document.createElement('div');
         card.className = 'session-card' + (live && enabled ? ' live-now' : '') + (!sess.active ? ' inactive' : '');
         card.innerHTML = `
@@ -1562,27 +1578,41 @@
                 <span class="sc-dot" style="background:${sess.color}"></span>
                 <span class="sc-name">${sess.name}</span>
               </div>
-              <div class="sc-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)}</div>
+              <div class="sc-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)} · GST ${sess.gst}%</div>
             </div>
             ${live && enabled
               ? '<span class="badge ok">LIVE NOW</span>'
               : (!sess.active ? '<span class="badge off">INACTIVE</span>' : '<span class="badge brand">ACTIVE</span>')}
           </div>
 
-          <div class="sc-rate-box">
-            <div>
-              <div class="sc-rate-label">Collect Per Person</div>
-              <div style="font-size:11px; color:var(--ink-muted); margin-top:2px;">GST ${sess.gst}%</div>
+          <div class="tier-rates">
+            <div class="tier-box">
+              <div class="tier-label">Adult (13+ yrs)</div>
+              <div class="tier-val mono">${fmtRs(rates.adult)}</div>
+              <div class="tier-sub mono">${state.isWeekend ? 'Weekday: ' + fmtRs(sess.adultRate) : 'Weekend: ' + fmtRs(sess.weekendAdultRate)}</div>
             </div>
-            <div class="sc-rate-val mono">${fmtRs(sess.rate)} <small>/ guest</small></div>
+            <div class="tier-box">
+              <div class="tier-label">Child (5–12 yrs)</div>
+              <div class="tier-val child mono">${fmtRs(rates.child)}</div>
+              <div class="tier-sub mono">${sess.kidsUnder5Free ? 'Under 5 yrs: Free' : 'No infant free'}</div>
+            </div>
+          </div>
+
+          <div class="offer-strip ${hasGroupOffer ? '' : 'none'}">
+            <span>${hasGroupOffer
+              ? `🎁 Group Offer: ${sess.groupBuyPaid}+${sess.groupFreeCount} Free (${sess.groupBuyPaid + sess.groupFreeCount} Guests = Pay ${sess.groupBuyPaid})`
+              : 'No Group Free Offer configured'}</span>
           </div>
 
           <div class="days-row">
-            ${DAYS.map((d, idx) => `<span class="day-pill ${sess.days[idx] ? 'on' : ''}">${d}</span>`).join('')}
+            <div style="display:flex; gap:4px;">
+              ${DAYS.map((d, idx) => `<span class="day-pill ${sess.days[idx] ? 'on' : ''}">${d}</span>`).join('')}
+            </div>
+            <span style="font-size:11px; color:var(--ink-muted); font-weight:600;">All Days</span>
           </div>
 
           <div class="sc-actions">
-            <button class="btn sm" data-edit="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>✏️ Edit Rate / Time</button>
+            <button class="btn sm" data-edit="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>✏️ Edit Rates &amp; Offer</button>
             <button class="btn sm ${sess.active ? 'danger' : ''}" data-toggle="${sess.id}" type="button" ${!enabled ? 'disabled' : ''}>
               ${sess.active ? 'Disable' : 'Enable'}
             </button>
@@ -1619,10 +1649,16 @@
       const existing = sessionId ? state.sessions.find((s) => s.id === sessionId) : null;
       document.getElementById('editorTitle').textContent = existing ? `Edit: ${existing.name}` : 'New Buffet Session';
       document.getElementById('edName').value = existing ? existing.name : '';
-      document.getElementById('edRate').value = existing ? existing.rate : 399;
       document.getElementById('edStart').value = existing ? existing.start : '12:00';
-      document.getElementById('edEnd').value = existing ? existing.end : '15:00';
+      document.getElementById('edEnd').value = existing ? existing.end : '15:30';
+      document.getElementById('edAdultRate').value = existing ? existing.adultRate : 499;
+      document.getElementById('edWeekendAdultRate').value = existing ? existing.weekendAdultRate : 599;
+      document.getElementById('edChildRate').value = existing ? existing.childRate : 299;
+      document.getElementById('edWeekendChildRate').value = existing ? existing.weekendChildRate : 349;
+      document.getElementById('edGroupPaid').value = existing ? String(existing.groupBuyPaid) : '5';
+      document.getElementById('edGroupFree').value = existing ? existing.groupFreeCount : 1;
       document.getElementById('edGst').value = existing ? existing.gst : 5;
+      document.getElementById('edKidsUnder5Free').checked = existing ? existing.kidsUnder5Free : true;
       document.getElementById('edActive').checked = existing ? existing.active : true;
 
       const daysArr = existing ? [...existing.days] : [true, true, true, true, true, true, true];
@@ -1636,14 +1672,11 @@
         b.onclick = () => {
           daysArr[idx] = !daysArr[idx];
           b.classList.toggle('on', daysArr[idx]);
+          editor.dataset.days = JSON.stringify(daysArr);
         };
         daysContainer.appendChild(b);
       });
       editor.dataset.days = JSON.stringify(daysArr);
-      daysContainer.onclick = () => {
-        const updated = [...daysContainer.querySelectorAll('.day-btn')].map((el) => el.classList.contains('on'));
-        editor.dataset.days = JSON.stringify(updated);
-      };
       editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
@@ -1652,7 +1685,6 @@
       const live = getLiveSession();
       if (!state.pickerSessionId && live) state.pickerSessionId = live.id;
 
-      // Categories strip
       const cats = ['All'];
       if (state.companyBuffetEnabled) cats.push('Buffet');
       for (const m of state.menuItems) {
@@ -1671,43 +1703,45 @@
         btn.textContent = c === 'Buffet' ? '🍽️ Buffet' : c;
         btn.onclick = () => {
           state.selectedCategory = c;
-          if (c === 'Buffet') state.pickerOpen = true;
-          renderOrderScreen();
+          if (c === 'Buffet') openBuffetPicker();
+          else renderOrderScreen();
         };
         catStrip.appendChild(btn);
       });
 
-      // Buffet Hero Banner (ONLY visible when Company Buffet Master is ON)
       const hero = document.getElementById('buffetHero');
       hero.hidden = !state.companyBuffetEnabled;
       if (state.companyBuffetEnabled && live) {
+        const rates = effectiveRates(live);
         const liveNow = isSessionLive(live);
+        document.getElementById('heroTitleText').textContent = `Buffet — ${live.name}`;
         document.getElementById('heroLiveBadge').textContent = liveNow ? 'LIVE NOW' : 'SESSION';
         document.getElementById('heroLiveBadge').className = 'badge ' + (liveNow ? 'ok' : 'brand');
-        document.getElementById('heroSessionSub').textContent = `${live.name} · ${fmt12h(live.start)} – ${fmt12h(live.end)} · Tap to add guests`;
-        document.getElementById('heroRateText').textContent = fmtRs(live.rate);
+        const hasOffer = live.groupBuyPaid > 0 && live.groupFreeCount > 0;
+        const offerEl = document.getElementById('heroOfferBadge');
+        offerEl.hidden = !hasOffer;
+        if (hasOffer) offerEl.textContent = `${live.groupBuyPaid}+${live.groupFreeCount} FREE`;
+        document.getElementById('heroSessionSub').textContent =
+          `Adult ${fmtRs(rates.adult)} · Child ${fmtRs(rates.child)} · ${live.kidsUnder5Free ? 'Kids <5 Free · ' : ''}Tap to add covers`;
+        document.getElementById('heroRateText').textContent = `${fmtRs(rates.adult)} / ${fmtRs(rates.child)}`;
       }
 
-      // Buffet Guest Picker
       const picker = document.getElementById('buffetPicker');
       picker.hidden = !(state.companyBuffetEnabled && state.pickerOpen);
-      if (!picker.hidden) {
-        renderBuffetPicker();
-      }
+      if (!picker.hidden) renderBuffetPicker();
 
-      // Menu Grid
       const grid = document.getElementById('menuGrid');
       const q = state.searchQuery.trim().toLowerCase();
-      let itemsToShow = state.menuItems.filter((item) => {
+      const itemsToShow = state.menuItems.filter((item) => {
         if (state.selectedCategory === 'Buffet') return false;
         if (state.selectedCategory !== 'All' && item.cat !== state.selectedCategory) return false;
         if (q && !item.name.toLowerCase().includes(q) && !item.cat.toLowerCase().includes(q)) return false;
         return true;
       });
 
-      const showRegularSection = state.selectedCategory !== 'Buffet';
-      document.getElementById('menuSectionLabel').parentElement.hidden = !showRegularSection;
-      grid.hidden = !showRegularSection;
+      const showRegular = state.selectedCategory !== 'Buffet';
+      document.getElementById('menuSectionLabel').parentElement.hidden = !showRegular;
+      grid.hidden = !showRegular;
       document.getElementById('menuCountLabel').textContent = `${itemsToShow.length} items`;
 
       grid.innerHTML = '';
@@ -1737,8 +1771,30 @@
       renderCart();
     }
 
+    function openBuffetPicker(targetSessionId) {
+      const live = getLiveSession();
+      const existing = state.cart.find((c) => c.kind === 'buffet' && (!targetSessionId || c.sessionId === targetSessionId));
+      state.pickerSessionId = targetSessionId || (existing ? existing.sessionId : (live ? live.id : null));
+      if (existing && existing.sessionId === state.pickerSessionId) {
+        state.pickerAdults = existing.adults;
+        state.pickerChildren = existing.children;
+        state.pickerInfants = existing.infants;
+        state.pickerComp = existing.comp;
+        state.pickerCompReason = existing.compReason || 'Birthday Special';
+      } else {
+        state.pickerAdults = 6;
+        state.pickerChildren = 1;
+        state.pickerInfants = 1;
+        state.pickerComp = 0;
+      }
+      state.pickerOpen = true;
+      renderOrderScreen();
+    }
+
     function renderBuffetPicker() {
-      document.getElementById('pickerClockHint').textContent = `Clock: ${fmt12h(state.simTime).toUpperCase()}`;
+      document.getElementById('pickerClockHint').textContent =
+        `${fmt12h(state.simTime).toUpperCase()} · ${state.isWeekend ? 'Weekend' : 'Weekday'}`;
+
       const activeSessions = state.sessions.filter((s) => s.active);
       if (!activeSessions.some((s) => s.id === state.pickerSessionId) && activeSessions.length) {
         state.pickerSessionId = activeSessions[0].id;
@@ -1749,6 +1805,7 @@
       activeSessions.forEach((sess) => {
         const selected = sess.id === state.pickerSessionId;
         const live = isSessionLive(sess);
+        const rates = effectiveRates(sess);
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'bp-sess-btn' + (selected ? ' selected' : '');
@@ -1757,8 +1814,8 @@
             <span>${sess.name}</span>
             ${live ? '<span class="badge ok">LIVE</span>' : ''}
           </div>
-          <div class="bp-sess-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)}</div>
-          <div class="bp-sess-rate mono">${fmtRs(sess.rate)} <small style="font-size:11px; color:var(--ink-muted); font-weight:600;">/ person</small></div>
+          <div class="bp-sess-time mono">${fmt12h(sess.start)} – ${fmt12h(sess.end)}${sess.groupBuyPaid > 0 ? ` · ${sess.groupBuyPaid}+${sess.groupFreeCount} Free` : ''}</div>
+          <div class="bp-sess-rates mono">Adult ${fmtRs(rates.adult)} · Child ${fmtRs(rates.child)}</div>
         `;
         b.onclick = () => {
           state.pickerSessionId = sess.id;
@@ -1768,30 +1825,102 @@
       });
 
       const chosen = activeSessions.find((s) => s.id === state.pickerSessionId) || activeSessions[0];
-      const guests = Math.max(1, state.pickerGuests);
-      document.getElementById('guestCountInput').value = guests;
-      document.querySelectorAll('.pax-pill').forEach((p) => {
-        p.classList.toggle('active', Number(p.dataset.pax) === guests);
+      if (!chosen) return;
+
+      // Clamp comp to adults
+      state.pickerComp = Math.min(state.pickerAdults, Math.max(0, state.pickerComp));
+
+      const bd = calcBuffetBreakdown(chosen, {
+        adults: state.pickerAdults,
+        children: state.pickerChildren,
+        infants: state.pickerInfants,
+        comp: state.pickerComp,
       });
 
-      if (chosen) {
-        const sub = guests * chosen.rate;
-        const gst = state.pricesIncludeGst
-          ? sub - sub / (1 + chosen.gst / 100)
-          : sub * (chosen.gst / 100);
-        const totalWithTax = state.pricesIncludeGst ? sub : sub + gst;
+      document.getElementById('pickerCoverTotalHint').textContent = `Total Covers: ${bd.totalCovers} Guests`;
+      document.getElementById('adultVal').textContent = bd.adults;
+      document.getElementById('childVal').textContent = bd.children;
+      document.getElementById('infantVal').textContent = bd.infants;
+      document.getElementById('compVal').textContent = bd.comp;
+      document.getElementById('compReasonSel').value = state.pickerCompReason;
 
-        document.getElementById('pickerFormula').textContent = `${guests} ${guests === 1 ? 'Guest' : 'Guests'} × ${fmtRs(chosen.rate)}`;
-        document.getElementById('pickerSubtotal').textContent = fmtRs(sub);
-        document.getElementById('pickerTaxHint').textContent = state.pricesIncludeGst
-          ? `Incl. ${chosen.gst}% GST (${fmtRs(gst)})`
-          : `+ ${chosen.gst}% GST (${fmtRs(gst)}) = ${fmtRs(totalWithTax)}`;
+      document.getElementById('adultRateChip').textContent = fmtRs(bd.adultRate);
+      document.getElementById('childRateChip').textContent = fmtRs(bd.childRate);
+      document.getElementById('infantTierCard').hidden = !chosen.kidsUnder5Free;
 
-        const existingInCart = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === chosen.id);
-        document.getElementById('btnApplyBuffet').textContent = existingInCart
-          ? `Update Buffet (${guests} Guests)`
-          : `Add Buffet (${guests} Guests · ${fmtRs(sub)})`;
+      document.getElementById('adultOfferHint').textContent = chosen.groupBuyPaid > 0
+        ? `Offer: ${chosen.groupBuyPaid}+${chosen.groupFreeCount} Free`
+        : 'Standard flat rate';
+      document.getElementById('adultTierCard').classList.toggle('promo-hit', bd.groupFreeAdults > 0);
+
+      document.querySelectorAll('[data-adult]').forEach((p) => {
+        p.classList.toggle('active', Number(p.dataset.adult) === bd.adults);
+      });
+      document.querySelectorAll('[data-child]').forEach((p) => {
+        p.classList.toggle('active', Number(p.dataset.child) === bd.children);
+      });
+
+      // Promo Nudge
+      const nudge = document.getElementById('promoNudge');
+      const nudgeTxt = document.getElementById('promoNudgeText');
+      const unlockBtn = document.getElementById('btnUnlockPromo');
+      if (chosen.groupBuyPaid > 0 && chosen.groupFreeCount > 0) {
+        nudge.hidden = false;
+        if (bd.groupFreeAdults > 0) {
+          nudge.className = 'promo-nudge unlocked';
+          nudgeTxt.textContent = `🎉 ${chosen.groupBuyPaid}+${chosen.groupFreeCount} Group Offer Applied: ${bd.groupFreeAdults} Adult${bd.groupFreeAdults > 1 ? 's' : ''} FREE (Saved ${fmtRs(bd.groupSavings)})`;
+          unlockBtn.hidden = true;
+        } else {
+          nudge.className = 'promo-nudge near';
+          const rem = bd.neededForNextFree;
+          nudgeTxt.textContent = `💡 Add ${rem} more Adult${rem > 1 ? 's' : ''} to unlock ${chosen.groupFreeCount} FREE Guest (${chosen.groupBuyPaid}+${chosen.groupFreeCount} Offer)`;
+          unlockBtn.hidden = rem > 2;
+          unlockBtn.textContent = `+${rem} Adult to Unlock Free`;
+          unlockBtn.onclick = () => {
+            state.pickerAdults += rem;
+            renderBuffetPicker();
+          };
+        }
+      } else {
+        nudge.hidden = true;
       }
+
+      // Formula lines
+      const linesHtml = [];
+      if (bd.adults > 0) {
+        linesHtml.push(
+          `<div><strong>Adults:</strong> ${bd.paidAdults} paid × ${fmtRs(bd.adultRate)} = <strong>${fmtRs(bd.netAdultAmt)}</strong>` +
+          (bd.groupFreeAdults > 0 ? ` <span style="color:var(--success);font-weight:700;">(+${bd.groupFreeAdults} free)</span>` : '') +
+          (bd.comp > 0 ? ` <span style="color:var(--purple);font-weight:700;">(+${bd.comp} comp)</span>` : '') +
+          `</div>`
+        );
+      }
+      if (bd.children > 0) {
+        linesHtml.push(`<div><strong>Children (5–12y):</strong> ${bd.children} × ${fmtRs(bd.childRate)} = <strong>${fmtRs(bd.childAmt)}</strong></div>`);
+      }
+      if (bd.infants > 0) {
+        linesHtml.push(`<div><strong>Kids Under 5:</strong> ${bd.infants} × ₹0.00 = <strong>FREE</strong></div>`);
+      }
+      if (!linesHtml.length) linesHtml.push('<div>Add at least 1 guest cover above</div>');
+
+      document.getElementById('pickerFormulaLines').innerHTML = linesHtml.join('');
+
+      const gst = state.pricesIncludeGst
+        ? bd.netBuffetTotal - bd.netBuffetTotal / (1 + chosen.gst / 100)
+        : bd.netBuffetTotal * (chosen.gst / 100);
+      const totalWithTax = state.pricesIncludeGst ? bd.netBuffetTotal : bd.netBuffetTotal + gst;
+
+      document.getElementById('pickerSubtotal').textContent = fmtRs(bd.netBuffetTotal);
+      document.getElementById('pickerTaxHint').textContent = state.pricesIncludeGst
+        ? `Incl. ${chosen.gst}% GST (${fmtRs(gst)})`
+        : `+ ${chosen.gst}% GST (${fmtRs(gst)}) = ${fmtRs(totalWithTax)}`;
+
+      const existingInCart = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === chosen.id);
+      const applyBtn = document.getElementById('btnApplyBuffet');
+      applyBtn.disabled = bd.totalCovers <= 0;
+      applyBtn.textContent = existingInCart
+        ? `Update Buffet (${bd.totalCovers} Covers · ${fmtRs(bd.netBuffetTotal)})`
+        : `Add Buffet (${bd.totalCovers} Covers · ${fmtRs(bd.netBuffetTotal)})`;
     }
 
     function renderCart() {
@@ -1799,42 +1928,89 @@
       const cartEl = document.getElementById('cartItems');
       cartEl.innerHTML = '';
 
-      const totalCount = bill.lines.reduce((acc, l) => acc + (l.kind === 'buffet' ? l.guests : l.qty), 0);
-      document.getElementById('cartItemCount').textContent = totalCount;
+      const itemQty = bill.lines.reduce((acc, l) => acc + (l.kind === 'buffet' ? l.bd.totalCovers : l.qty), 0);
+      document.getElementById('cartItemCount').textContent = itemQty;
 
       if (bill.lines.length === 0) {
         cartEl.innerHTML = `
           <div class="cart-empty">
             <div style="font-size:28px; margin-bottom:6px; opacity:0.5;">🍽️</div>
             <strong>Order is empty</strong>
-            <p style="margin-top:4px;">${state.companyBuffetEnabled ? 'Click Buffet above to add guests, or tap menu items.' : 'Tap menu items to add them to the order.'}</p>
+            <p style="margin-top:4px;">${state.companyBuffetEnabled ? 'Click Buffet above to add Adult/Child/Free covers, or tap add-on items.' : 'Tap menu items to add them to the order.'}</p>
           </div>
         `;
       } else {
         bill.lines.forEach((line) => {
           const row = document.createElement('div');
           if (line.kind === 'buffet') {
+            const { session, bd, entry } = line;
             row.className = 'cart-row is-buffet';
             row.innerHTML = `
               <div class="cr-main">
                 <div class="cr-info">
                   <div class="cr-title">
-                    <span>${line.session.name}</span>
+                    <span>${session.name}</span>
                     <span class="badge brand">BUFFET</span>
+                    ${bd.groupFreeAdults > 0 ? `<span class="badge ok">${session.groupBuyPaid}+${session.groupFreeCount} FREE</span>` : ''}
                   </div>
-                  <div class="cr-sub mono">${fmtRs(line.rate)} / person · GST ${line.gstRate}%</div>
+                  <div class="cr-sub mono">${bd.totalCovers} Covers (${bd.paidAdults + bd.children} Paid · ${bd.groupFreeAdults + bd.comp + bd.infants} Free)</div>
                 </div>
-                <div class="qty-box" title="Guest count">
-                  <button data-bminus="${line.session.id}" type="button">−</button>
-                  <span class="mono">${line.guests}</span>
-                  <button data-bplus="${line.session.id}" type="button">+</button>
-                </div>
-                <div class="cr-amt mono">${fmtRs(line.total)}</div>
-                <button class="cr-del" data-bdel="${line.session.id}" type="button" title="Remove">✕</button>
+                <div class="cr-amt mono">${fmtRs(bd.netBuffetTotal)}</div>
+                <button class="cr-del" data-bdel="${session.id}" type="button" title="Remove">✕</button>
               </div>
-              <div class="buffet-guest-strip">
-                <span>👥 ${line.guests} ${line.guests === 1 ? 'Guest' : 'Guests'} × ${fmtRs(line.rate)}</span>
-                <button class="btn sm" data-bedit="${line.session.id}" type="button" style="padding:2px 8px; font-size:11px;">Change / Add Guest</button>
+
+              <div class="buffet-tier-mini">
+                <div class="btm-row">
+                  <span class="btm-label">Adults (${fmtRs(bd.adultRate)}) ${bd.groupFreeAdults > 0 ? `<span class="badge ok">-${bd.groupFreeAdults} free</span>` : ''}</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <div class="qty-box">
+                      <button data-tminus="${session.id}:adults" type="button">−</button>
+                      <span class="mono">${bd.adults}</span>
+                      <button data-tplus="${session.id}:adults" type="button">+</button>
+                    </div>
+                    <span class="btm-amt mono">${fmtRs(bd.netAdultAmt)}</span>
+                  </div>
+                </div>
+
+                <div class="btm-row">
+                  <span class="btm-label">Child 5–12y (${fmtRs(bd.childRate)})</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <div class="qty-box">
+                      <button data-tminus="${session.id}:children" type="button">−</button>
+                      <span class="mono">${bd.children}</span>
+                      <button data-tplus="${session.id}:children" type="button">+</button>
+                    </div>
+                    <span class="btm-amt mono">${fmtRs(bd.childAmt)}</span>
+                  </div>
+                </div>
+
+                ${session.kidsUnder5Free ? `
+                <div class="btm-row">
+                  <span class="btm-label">Kids &lt;5y <span class="badge ok">FREE</span></span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <div class="qty-box">
+                      <button data-tminus="${session.id}:infants" type="button">−</button>
+                      <span class="mono">${bd.infants}</span>
+                      <button data-tplus="${session.id}:infants" type="button">+</button>
+                    </div>
+                    <span class="btm-amt mono">₹0.00</span>
+                  </div>
+                </div>` : ''}
+
+                ${bd.comp > 0 ? `
+                <div class="btm-row">
+                  <span class="btm-label">Comp (${entry.compReason}) <span class="badge purple">COMP</span></span>
+                  <span class="btm-amt mono" style="color:var(--purple);">−${fmtRs(bd.compSavings)}</span>
+                </div>` : ''}
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
+                  <span style="font-size:11px; color:var(--ink-muted);">
+                    ${bd.groupFreeAdults > 0
+                      ? `Group Promo Saved ${fmtRs(bd.groupSavings)}`
+                      : (session.groupBuyPaid > 0 ? `Add ${bd.neededForNextFree} Adult for 1 Free` : '')}
+                  </span>
+                  <button class="btn sm" data-bedit="${session.id}" type="button" style="padding:2px 8px; font-size:11px;">Edit All Covers</button>
+                </div>
               </div>
             `;
           } else {
@@ -1859,19 +2035,26 @@
         });
       }
 
-      // Wire cart buttons
-      cartEl.querySelectorAll('[data-bplus]').forEach((b) => {
+      // Wire cart controls
+      cartEl.querySelectorAll('[data-tplus]').forEach((b) => {
         b.onclick = () => {
-          const entry = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === b.dataset.bplus);
-          if (entry) { entry.guests += 1; renderOrderScreen(); }
+          const [sid, field] = b.dataset.tplus.split(':');
+          const entry = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === sid);
+          if (entry) {
+            entry[field] = Math.min(99, (entry[field] || 0) + 1);
+            renderOrderScreen();
+          }
         };
       });
-      cartEl.querySelectorAll('[data-bminus]').forEach((b) => {
+      cartEl.querySelectorAll('[data-tminus]').forEach((b) => {
         b.onclick = () => {
-          const idx = state.cart.findIndex((c) => c.kind === 'buffet' && c.sessionId === b.dataset.bminus);
+          const [sid, field] = b.dataset.tminus.split(':');
+          const idx = state.cart.findIndex((c) => c.kind === 'buffet' && c.sessionId === sid);
           if (idx >= 0) {
-            if (state.cart[idx].guests > 1) state.cart[idx].guests -= 1;
-            else state.cart.splice(idx, 1);
+            const entry = state.cart[idx];
+            entry[field] = Math.max(0, (entry[field] || 0) - 1);
+            if (field === 'adults') entry.comp = Math.min(entry.comp, entry.adults);
+            if (entry.adults + entry.children + entry.infants <= 0) state.cart.splice(idx, 1);
             renderOrderScreen();
           }
         };
@@ -1884,12 +2067,8 @@
       });
       cartEl.querySelectorAll('[data-bedit]').forEach((b) => {
         b.onclick = () => {
-          const entry = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === b.dataset.bedit);
-          state.pickerSessionId = b.dataset.bedit;
-          state.pickerGuests = entry ? entry.guests : 2;
-          state.pickerOpen = true;
           document.getElementById('posCart').classList.remove('open');
-          renderOrderScreen();
+          openBuffetPicker(b.dataset.bedit);
         };
       });
 
@@ -1919,23 +2098,33 @@
       // Totals breakdown
       const totalsBox = document.getElementById('totalsBox');
       totalsBox.innerHTML = `
-        ${bill.buffetGuests > 0 ? `
-          <div class="t-line buffet-hi">
-            <span>Buffet (${bill.buffetGuests} ${bill.buffetGuests === 1 ? 'Guest' : 'Guests'})</span>
-            <span class="mono">${fmtRs(bill.buffetSubtotal)}</span>
+        ${bill.totalCovers > 0 ? `
+          <div class="t-line">
+            <span>Buffet Gross (${bill.totalCovers} Covers)</span>
+            <span class="mono">${fmtRs(bill.buffetGross)}</span>
+          </div>` : ''}
+        ${bill.buffetOfferSaved > 0 ? `
+          <div class="t-line disc">
+            <span>Group Offer (Free Guest)</span>
+            <span class="mono">−${fmtRs(bill.buffetOfferSaved)}</span>
+          </div>` : ''}
+        ${bill.buffetCompSaved > 0 ? `
+          <div class="t-line disc">
+            <span>Complimentary Guest</span>
+            <span class="mono">−${fmtRs(bill.buffetCompSaved)}</span>
           </div>` : ''}
         ${bill.itemsSubtotal > 0 ? `
           <div class="t-line">
             <span>À la Carte Add-ons</span>
             <span class="mono">${fmtRs(bill.itemsSubtotal)}</span>
           </div>` : ''}
-        <div class="t-line">
-          <span>Subtotal</span>
+        <div class="t-line buffet-hi">
+          <span>Net Subtotal</span>
           <span class="mono">${fmtRs(bill.rawSubtotal)}</span>
         </div>
         ${bill.discountAmt > 0 ? `
           <div class="t-line disc">
-            <span>Discount (${state.discountPct}%)</span>
+            <span>Extra Discount (${state.discountPct}%)</span>
             <span class="mono">−${fmtRs(bill.discountAmt)}</span>
           </div>` : ''}
         <div class="t-line">
@@ -1954,16 +2143,18 @@
       `;
 
       const perHead = document.getElementById('perHeadNote');
-      if (bill.buffetGuests > 0) {
+      if (bill.totalCovers > 0) {
         perHead.hidden = false;
-        document.getElementById('perHeadLeft').textContent = `Buffet Guests: ${bill.buffetGuests}`;
-        document.getElementById('perHeadRight').textContent = `${fmtRs(bill.grandTotal / bill.buffetGuests)} / guest total`;
+        const totalSaved = bill.buffetOfferSaved + bill.buffetCompSaved;
+        document.getElementById('perHeadLeft').textContent = `Covers: ${bill.totalCovers} (${bill.totalFreeCovers} Free)`;
+        document.getElementById('perHeadRight').textContent = totalSaved > 0
+          ? `Offer Saved ${fmtRs(totalSaved)}`
+          : `${fmtRs(bill.grandTotal / bill.totalCovers)} / head`;
       } else {
         perHead.hidden = true;
       }
 
-      // Mobile bar summary
-      document.getElementById('mobCartSummary').textContent = `${bill.buffetGuests > 0 ? bill.buffetGuests + ' Guests · ' : ''}${fmtRs(bill.grandTotal)}`;
+      document.getElementById('mobCartSummary').textContent = `${bill.totalCovers > 0 ? bill.totalCovers + ' Covers · ' : ''}${fmtRs(bill.grandTotal)}`;
       document.getElementById('mobBuffetHint').textContent = bill.lines.length ? `${bill.lines.length} line(s) · Tap to review bill` : 'Cart is empty';
       document.getElementById('btnCloseMobileCart').hidden = state.viewport !== 'mobile';
 
@@ -1977,34 +2168,40 @@
     function openBillModal() {
       const bill = computeBill();
       if (bill.lines.length === 0) {
-        showToast('Add Buffet guests or items first');
+        showToast('Add Buffet covers or items first');
         return;
       }
       const paper = document.getElementById('receiptPaper');
       paper.innerHTML = `
-        <div class="c b" style="font-size:14px;">RASABHOJAN CAFE &amp; KITCHEN</div>
+        <div class="c b" style="font-size:13.5px;">RASABHOJAN CAFE &amp; KITCHEN</div>
         <div class="c">MG Road, Bengaluru · GSTIN 29AABCR1234F1Z5</div>
         <div class="hr"></div>
-        <div class="row"><span>Order: ${state.orderType}</span><span>${fmt12h(state.simTime).toUpperCase()}</span></div>
-        <div class="row"><span>Bill: RB/26-27/001042</span><span>Guests: ${bill.buffetGuests || '-'}</span></div>
+        <div class="row"><span>${state.orderType}</span><span>${fmt12h(state.simTime).toUpperCase()}</span></div>
+        <div class="row"><span>Bill: RB/26-27/001089</span><span>Covers: ${bill.totalCovers || '-'} Pax</span></div>
         <div class="hr"></div>
         ${bill.lines.map((l) => {
           if (l.kind === 'buffet') {
+            const { session, bd, entry } = l;
             return `
-              <div class="b">${l.session.name.toUpperCase()}</div>
-              <div class="row"><span>${l.guests} Guest(s) x ${l.rate.toFixed(2)}</span><span>${l.total.toFixed(2)}</span></div>
+              <div class="b">${session.name.toUpperCase()}</div>
+              ${bd.adults > 0 ? `<div class="row"><span>  Adult ${bd.adults} x ${bd.adultRate.toFixed(2)}</span><span>${bd.grossAdultAmt.toFixed(2)}</span></div>` : ''}
+              ${bd.groupFreeAdults > 0 ? `<div class="row"><span>  Offer ${session.groupBuyPaid}+${session.groupFreeCount} (${bd.groupFreeAdults} Free)</span><span>-${bd.groupSavings.toFixed(2)}</span></div>` : ''}
+              ${bd.comp > 0 ? `<div class="row"><span>  Comp (${entry.compReason})</span><span>-${bd.compSavings.toFixed(2)}</span></div>` : ''}
+              ${bd.children > 0 ? `<div class="row"><span>  Child ${bd.children} x ${bd.childRate.toFixed(2)}</span><span>${bd.childAmt.toFixed(2)}</span></div>` : ''}
+              ${bd.infants > 0 ? `<div class="row"><span>  Kids &lt;5y ${bd.infants} x 0.00 (Free)</span><span>0.00</span></div>` : ''}
             `;
           }
           return `<div class="row"><span>${l.qty}x ${l.item.name}</span><span>${l.total.toFixed(2)}</span></div>`;
         }).join('')}
         <div class="hr"></div>
-        <div class="row"><span>Subtotal</span><span>${bill.rawSubtotal.toFixed(2)}</span></div>
-        ${bill.discountAmt > 0 ? `<div class="row"><span>Discount (${state.discountPct}%)</span><span>-${bill.discountAmt.toFixed(2)}</span></div>` : ''}
+        <div class="row"><span>Net Subtotal</span><span>${bill.rawSubtotal.toFixed(2)}</span></div>
+        ${bill.discountAmt > 0 ? `<div class="row"><span>Extra Disc (${state.discountPct}%)</span><span>-${bill.discountAmt.toFixed(2)}</span></div>` : ''}
         <div class="row"><span>CGST 2.5%</span><span>${bill.cgst.toFixed(2)}</span></div>
         <div class="row"><span>SGST 2.5%</span><span>${bill.sgst.toFixed(2)}</span></div>
         <div class="row"><span>Round Off</span><span>${bill.roundOff.toFixed(2)}</span></div>
         <div class="hr"></div>
-        <div class="row b" style="font-size:14px;"><span>GRAND TOTAL</span><span>${fmtRs(bill.grandTotal)}</span></div>
+        <div class="row b" style="font-size:13.5px;"><span>GRAND TOTAL</span><span>${fmtRs(bill.grandTotal)}</span></div>
+        ${bill.buffetOfferSaved + bill.buffetCompSaved > 0 ? `<div class="c" style="margin-top:4px; font-weight:700;">You Saved ${fmtRs(bill.buffetOfferSaved + bill.buffetCompSaved)} on Buffet Offers!</div>` : ''}
         <div class="hr"></div>
         <div class="c">Thank you for dining with us!</div>
       `;
@@ -2019,7 +2216,10 @@
     }
 
     document.getElementById('pvBuffetOn').onclick = () => { state.companyBuffetEnabled = true; renderAll(); showToast('Company Buffet Master Enabled'); };
-    document.getElementById('pvBuffetOff').onclick = () => { state.companyBuffetEnabled = false; state.pickerOpen = false; renderAll(); showToast('Company Buffet Master Disabled — Buffet hidden in Item Add'); };
+    document.getElementById('pvBuffetOff').onclick = () => { state.companyBuffetEnabled = false; state.pickerOpen = false; renderAll(); showToast('Company Buffet Master Disabled'); };
+    document.getElementById('pvWeekday').onclick = () => { state.isWeekend = false; renderAll(); showToast('Weekday Buffet Rates'); };
+    document.getElementById('pvWeekend').onclick = () => { state.isWeekend = true; renderAll(); showToast('Weekend Buffet Rates'); };
+
     document.getElementById('companyBuffetSwitch').onclick = () => {
       state.companyBuffetEnabled = !state.companyBuffetEnabled;
       if (!state.companyBuffetEnabled) state.pickerOpen = false;
@@ -2055,32 +2255,43 @@
     document.getElementById('btnSaveSession').onclick = () => {
       if (!state.companyBuffetEnabled) return;
       const name = document.getElementById('edName').value.trim();
-      const rate = Number(document.getElementById('edRate').value);
+      const adultRate = Number(document.getElementById('edAdultRate').value);
+      const weekendAdultRate = Number(document.getElementById('edWeekendAdultRate').value || 0);
+      const childRate = Number(document.getElementById('edChildRate').value || 0);
+      const weekendChildRate = Number(document.getElementById('edWeekendChildRate').value || 0);
       const start = document.getElementById('edStart').value || '12:00';
-      const end = document.getElementById('edEnd').value || '15:00';
+      const end = document.getElementById('edEnd').value || '15:30';
+      const groupBuyPaid = Number(document.getElementById('edGroupPaid').value || 0);
+      const groupFreeCount = Number(document.getElementById('edGroupFree').value || 0);
       const gst = Number(document.getElementById('edGst').value || 0);
+      const kidsUnder5Free = document.getElementById('edKidsUnder5Free').checked;
       const active = document.getElementById('edActive').checked;
       const days = JSON.parse(document.getElementById('sessionEditor').dataset.days || '[true,true,true,true,true,true,true]');
 
-      if (!name || rate <= 0) {
-        showToast('Enter session name and valid per-person amount');
+      if (!name || adultRate <= 0) {
+        showToast('Enter session name and valid Adult rate');
         return;
       }
       if (state.editingSessionId) {
         const s = state.sessions.find((x) => x.id === state.editingSessionId);
-        if (s) Object.assign(s, { name, rate, start, end, gst, active, days });
+        if (s) {
+          Object.assign(s, {
+            name, adultRate, weekendAdultRate, childRate, weekendChildRate,
+            start, end, groupBuyPaid, groupFreeCount, gst, kidsUnder5Free, active, days,
+          });
+        }
       } else {
-        const colors = ['#D97706', '#0D9488', '#DB2777', '#4338CA', '#15803D', '#2563EB'];
+        const colors = ['#D97706', '#0D9488', '#DB2777', '#4338CA', '#15803D'];
         state.sessions.push({
           id: 'buf-' + Date.now(),
-          name, start, end, rate, gst, days,
+          name, adultRate, weekendAdultRate, childRate, weekendChildRate,
+          start, end, groupBuyPaid, groupFreeCount, gst, kidsUnder5Free, active, days,
           color: colors[state.sessions.length % colors.length],
-          active,
         });
       }
       document.getElementById('sessionEditor').hidden = true;
       renderAll();
-      showToast(`Saved "${name}" (${fmtRs(rate)}/person)`);
+      showToast(`Saved "${name}"`);
     };
 
     document.getElementById('itemSearch').oninput = (e) => {
@@ -2089,56 +2300,54 @@
     };
 
     document.getElementById('buffetHero').onclick = () => {
-      const live = getLiveSession();
-      if (live) state.pickerSessionId = live.id;
-      const existing = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === state.pickerSessionId);
-      state.pickerGuests = existing ? existing.guests : 2;
-      state.pickerOpen = !state.pickerOpen;
-      renderOrderScreen();
+      if (state.pickerOpen) {
+        state.pickerOpen = false;
+        renderOrderScreen();
+      } else {
+        openBuffetPicker();
+      }
     };
-
     document.getElementById('btnClosePicker').onclick = () => {
       state.pickerOpen = false;
       if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
       renderOrderScreen();
     };
 
-    document.getElementById('btnGuestMinus').onclick = () => {
-      state.pickerGuests = Math.max(1, state.pickerGuests - 1);
-      renderBuffetPicker();
-    };
-    document.getElementById('btnGuestPlus').onclick = () => {
-      state.pickerGuests = Math.min(99, state.pickerGuests + 1);
-      renderBuffetPicker();
-    };
-    document.getElementById('btnAddOneGuest').onclick = () => {
-      state.pickerGuests = Math.min(99, state.pickerGuests + 1);
-      renderBuffetPicker();
-    };
-    document.getElementById('guestCountInput').oninput = (e) => {
-      state.pickerGuests = Math.max(1, Math.min(99, Number(e.target.value) || 1));
-      renderBuffetPicker();
-    };
-    document.querySelectorAll('.pax-pill').forEach((p) => {
-      p.onclick = () => {
-        state.pickerGuests = Number(p.dataset.pax);
-        renderBuffetPicker();
-      };
+    document.getElementById('btnAdultMinus').onclick = () => { state.pickerAdults = Math.max(0, state.pickerAdults - 1); renderBuffetPicker(); };
+    document.getElementById('btnAdultPlus').onclick = () => { state.pickerAdults = Math.min(99, state.pickerAdults + 1); renderBuffetPicker(); };
+    document.getElementById('btnChildMinus').onclick = () => { state.pickerChildren = Math.max(0, state.pickerChildren - 1); renderBuffetPicker(); };
+    document.getElementById('btnChildPlus').onclick = () => { state.pickerChildren = Math.min(99, state.pickerChildren + 1); renderBuffetPicker(); };
+    document.getElementById('btnInfantMinus').onclick = () => { state.pickerInfants = Math.max(0, state.pickerInfants - 1); renderBuffetPicker(); };
+    document.getElementById('btnInfantPlus').onclick = () => { state.pickerInfants = Math.min(99, state.pickerInfants + 1); renderBuffetPicker(); };
+    document.getElementById('btnCompMinus').onclick = () => { state.pickerComp = Math.max(0, state.pickerComp - 1); renderBuffetPicker(); };
+    document.getElementById('btnCompPlus').onclick = () => { state.pickerComp = Math.min(state.pickerAdults, state.pickerComp + 1); renderBuffetPicker(); };
+    document.getElementById('compReasonSel').onchange = (e) => { state.pickerCompReason = e.target.value; };
+
+    document.querySelectorAll('[data-adult]').forEach((p) => {
+      p.onclick = () => { state.pickerAdults = Number(p.dataset.adult); renderBuffetPicker(); };
+    });
+    document.querySelectorAll('[data-child]').forEach((p) => {
+      p.onclick = () => { state.pickerChildren = Number(p.dataset.child); renderBuffetPicker(); };
     });
 
     document.getElementById('btnApplyBuffet').onclick = () => {
       if (!state.pickerSessionId) return;
+      const payload = {
+        kind: 'buffet',
+        sessionId: state.pickerSessionId,
+        adults: state.pickerAdults,
+        children: state.pickerChildren,
+        infants: state.pickerInfants,
+        comp: state.pickerComp,
+        compReason: state.pickerCompReason,
+      };
       const existing = state.cart.find((c) => c.kind === 'buffet' && c.sessionId === state.pickerSessionId);
-      if (existing) {
-        existing.guests = state.pickerGuests;
-      } else {
-        state.cart.unshift({ kind: 'buffet', sessionId: state.pickerSessionId, guests: state.pickerGuests });
-      }
-      const sess = state.sessions.find((s) => s.id === state.pickerSessionId);
+      if (existing) Object.assign(existing, payload);
+      else state.cart.unshift(payload);
       state.pickerOpen = false;
       if (state.selectedCategory === 'Buffet') state.selectedCategory = 'All';
       renderOrderScreen();
-      showToast(`Added ${state.pickerGuests} guest(s) · ${sess ? sess.name : 'Buffet'}`);
+      showToast(`Updated Buffet covers (${state.pickerAdults + state.pickerChildren + state.pickerInfants} Guests)`);
     };
 
     document.querySelectorAll('.ot-btn').forEach((btn) => {
@@ -2162,7 +2371,7 @@
     document.getElementById('btnSendKot').onclick = () => {
       const bill = computeBill();
       if (!bill.lines.length) return showToast('Nothing to send to kitchen');
-      showToast(`KOT sent for ${bill.buffetGuests ? bill.buffetGuests + ' Buffet Guests + ' : ''}${bill.lines.length} line(s)`);
+      showToast(`KOT sent (${bill.totalCovers} Buffet Covers)`);
     };
     document.getElementById('btnPreviewBill').onclick = openBillModal;
     document.getElementById('btnPayNow').onclick = openBillModal;
@@ -2175,7 +2384,6 @@
       showToast(`Bill settled (${fmtRs(bill.grandTotal)})`);
     };
 
-    // Init
     renderAll();
   </script>
 </body>

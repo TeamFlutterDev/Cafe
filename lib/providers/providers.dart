@@ -561,11 +561,19 @@ class CartNotifier extends Notifier<List<CartItem>> {
     }
   }
 
-  /// Adds or updates a buffet session line with [guests] guests.
-  void setBuffetSession(BuffetSession session, int guests) {
-    final safeGuests = guests < 1 ? 1 : guests;
-    final entry = session.toCartItem(guests: safeGuests);
-    final idx = state.indexWhere((ci) => ci.buffetSessionId == session.id);
+  /// Adds or updates a buffet session line from a tiered [selection] or flat [guests].
+  void setBuffetSelection(BuffetCoverSelection selection) {
+    final bd = selection.breakdown;
+    if (bd.totalCovers <= 0) {
+      state = state
+          .where((ci) => ci.buffetSessionId != selection.session.id)
+          .toList();
+      return;
+    }
+    final entry = selection.toCartItem();
+    final idx = state.indexWhere(
+      (ci) => ci.buffetSessionId == selection.session.id,
+    );
     if (idx >= 0) {
       state = [
         for (int i = 0; i < state.length; i++)
@@ -577,6 +585,72 @@ class CartNotifier extends Notifier<List<CartItem>> {
     } else {
       state = [entry, ...state];
     }
+  }
+
+  /// Adds or updates a buffet session line with flat [guests] adults.
+  void setBuffetSession(
+    BuffetSession session,
+    int guests, {
+    int children = 0,
+    int infants = 0,
+    int comp = 0,
+    String? compReason,
+    DateTime? now,
+    bool? isWeekend,
+  }) {
+    final safeGuests = guests < 1 && children <= 0 && infants <= 0 ? 1 : guests;
+    setBuffetSelection(
+      BuffetCoverSelection(
+        session: session,
+        adults: safeGuests,
+        children: children,
+        infants: infants,
+        comp: comp,
+        compReason: compReason,
+        isWeekend: isWeekend ?? BuffetSession.isWeekendDate(now ?? DateTime.now()),
+      ),
+    );
+  }
+
+  /// Adjusts one cover tier (`adults`, `children`, `infants`, `comp`) on an
+  /// existing buffet line inside the cart and removes it when total covers drop to 0.
+  void adjustBuffetCovers(
+    String sessionId, {
+    int? adults,
+    int? children,
+    int? infants,
+    int? comp,
+    String? compReason,
+  }) {
+    final idx = state.indexWhere((ci) => ci.buffetSessionId == sessionId);
+    if (idx < 0) return;
+    final ci = state[idx];
+    final sel = ci.buffetSelection;
+    if (sel == null) return;
+    final nextAdults = (adults ?? sel.adults).clamp(0, 99);
+    final nextChildren = (children ?? sel.children).clamp(0, 99);
+    final nextInfants = sel.session.kidsUnder5Free
+        ? (infants ?? sel.infants).clamp(0, 99)
+        : 0;
+    final nextComp = (comp ?? sel.comp).clamp(0, nextAdults);
+    if (nextAdults + nextChildren + nextInfants <= 0) {
+      removeItem(ci.item.id, ci.variant?.id);
+      return;
+    }
+    final nextSel = sel.copyWith(
+      adults: nextAdults,
+      children: nextChildren,
+      infants: nextInfants,
+      comp: nextComp,
+      compReason: compReason ?? sel.compReason,
+    );
+    state = [
+      for (int i = 0; i < state.length; i++)
+        if (i == idx)
+          nextSel.toCartItem(notes: ci.notes)
+        else
+          state[i],
+    ];
   }
 
   void removeItem(String itemId, [String? variantId]) {
@@ -593,7 +667,9 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          ci.copyWith(qty: qty)
+          (ci.buffetSelection != null
+              ? ci.buffetSelection!.copyWith(adults: qty).toCartItem(notes: ci.notes)
+              : ci.copyWith(qty: qty))
         else
           ci,
     ];
@@ -603,7 +679,11 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          ci.copyWith(qty: ci.qty + 1)
+          (ci.buffetSelection != null
+              ? ci.buffetSelection!
+                    .copyWith(adults: (ci.buffetSelection!.adults + 1).clamp(1, 99))
+                    .toCartItem(notes: ci.notes)
+              : ci.copyWith(qty: ci.qty + 1))
         else
           ci,
     ];
@@ -613,6 +693,11 @@ class CartNotifier extends Notifier<List<CartItem>> {
     final ci = state.firstWhere(
       (c) => c.item.id == itemId && c.variant?.id == variantId,
     );
+    if (ci.buffetSelection != null) {
+      final sel = ci.buffetSelection!;
+      adjustBuffetCovers(sel.session.id, adults: sel.adults - 1);
+      return;
+    }
     if (ci.qty <= 1) {
       removeItem(itemId, variantId);
     } else {

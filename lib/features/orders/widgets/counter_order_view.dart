@@ -612,29 +612,53 @@ class CounterTicket extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(ci.itemName, style: s.body(14, weight: FontWeight.w600)),
-              if (ci.isBuffet)
+              if (ci.isBuffet) ...[
                 CounterBadge(
                   'BUFFET',
                   background: s.brandSoft,
                   color: CounterStyle.brand,
                 ),
+                if (ci.buffetSelection != null &&
+                    ci.buffetSelection!.breakdown.groupFreeAdults > 0)
+                  CounterBadge(
+                    ci.buffetSelection!.session.groupOfferLabel.toUpperCase(),
+                    background: s.successBg,
+                    color: s.success,
+                  ),
+              ],
               if (outOfTimeItemIds.contains(ci.item.id))
                 const OutOfTimeBadge(compact: true),
             ],
           ),
           if (ci.isBuffet)
             Text(
-              '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}',
+              ci.buffetSelection != null &&
+                      !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                  ? '${ci.buffetTotalCovers} covers · ${ci.buffetSelection!.breakdown.receiptSummary(session: ci.buffetSelection!.session, compReason: ci.buffetSelection!.compReason)}'
+                  : '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}',
               style: s.body(11.5, color: s.muted),
             ),
         ],
       ),
     ),
     _Stepper(
-      value: ci.qty,
+      value: ci.buffetSelection != null &&
+              !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+          ? ci.buffetSelection!.adults
+          : ci.qty,
       label: ci.itemName,
-      onLess: saving ? null : () => onChangeQty(ci, ci.qty - 1),
-      onMore: saving ? null : () => onChangeQty(ci, ci.qty + 1),
+      onLess: saving
+          ? null
+          : () => onChangeQty(
+              ci,
+              (ci.buffetSelection?.adults ?? ci.qty) - 1,
+            ),
+      onMore: saving
+          ? null
+          : () => onChangeQty(
+              ci,
+              (ci.buffetSelection?.adults ?? ci.qty) + 1,
+            ),
     ),
     _amount(s, ci.total),
   ]);

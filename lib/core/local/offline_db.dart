@@ -21,6 +21,7 @@ const Set<String> kOfflineBoolColumns = {
   'is_verified',
   'show_item_images',
   'has_buffet_master',
+  'kids_under_5_free',
   'bill_include_fy',
   'takeaway_separate_series',
   'ask_pax',
@@ -517,6 +518,21 @@ class OfflineDb implements OfflineSqlRunner {
     if (!outboxNames.contains('synced_at')) {
       await db.execute('ALTER TABLE sync_outbox ADD COLUMN synced_at TEXT');
     }
+    final buffetCols = await db.rawQuery('PRAGMA table_info("buffet_session")');
+    final buffetNames = {for (final r in buffetCols) r['name'] as String};
+    const buffetAdd = [
+      ('weekend_adult_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('child_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('weekend_child_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('kids_under_5_free', 'INTEGER NOT NULL DEFAULT 1'),
+      ('group_buy_paid', 'INTEGER NOT NULL DEFAULT 0'),
+      ('group_free_count', 'INTEGER NOT NULL DEFAULT 0'),
+    ];
+    for (final (col, ddl) in buffetAdd) {
+      if (!buffetNames.contains(col)) {
+        await db.execute('ALTER TABLE buffet_session ADD COLUMN $col $ddl');
+      }
+    }
   }
 }
 
@@ -810,6 +826,12 @@ const List<String> _mirrorStatements = [
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
     rate_per_person REAL NOT NULL DEFAULT 0,
+    weekend_adult_rate REAL NOT NULL DEFAULT 0,
+    child_rate REAL NOT NULL DEFAULT 0,
+    weekend_child_rate REAL NOT NULL DEFAULT 0,
+    kids_under_5_free INTEGER NOT NULL DEFAULT 1,
+    group_buy_paid INTEGER NOT NULL DEFAULT 0,
+    group_free_count INTEGER NOT NULL DEFAULT 0,
     gst_rate REAL NOT NULL DEFAULT 5,
     days_mask INTEGER NOT NULL DEFAULT 127,
     color TEXT,

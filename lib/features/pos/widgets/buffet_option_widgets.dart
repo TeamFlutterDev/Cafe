@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -38,11 +37,16 @@ class BuffetOptionBanner extends StatelessWidget {
     final live = pickDefaultBuffetSession(active, now);
 
     final buffetCartLines = cart.where((c) => c.isBuffet).toList();
-    final cartGuests = buffetCartLines.fold<int>(0, (s, c) => s + c.qty);
+    final cartCovers = buffetCartLines.fold<int>(
+      0,
+      (s, c) => s + c.buffetTotalCovers,
+    );
     final cartAmount = buffetCartLines.fold<double>(0, (s, c) => s + c.total);
 
     final hasActive = live != null;
     final isLiveNow = live != null && live.isActiveAt(now);
+    final adultRate = live?.effectiveAdultRate(now: now) ?? 0;
+    final childRate = live?.effectiveChildRate(now: now) ?? 0;
 
     return Material(
       color: Colors.transparent,
@@ -108,24 +112,11 @@ class BuffetOptionBanner extends StatelessWidget {
                         ),
                         if (isLiveNow) ...[
                           const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.success.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              'LIVE',
-                              style: GoogleFonts.inter(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.success,
-                              ),
-                            ),
-                          ),
+                          _pill('LIVE', AppColors.success),
+                        ],
+                        if (hasActive && live.hasGroupOffer) ...[
+                          const SizedBox(width: 5),
+                          _pill(live.groupOfferLabel.toUpperCase(), accent),
                         ],
                       ],
                     ),
@@ -133,9 +124,12 @@ class BuffetOptionBanner extends StatelessWidget {
                     Text(
                       !hasActive
                           ? 'No active buffet sessions configured yet'
-                          : cartGuests > 0
-                          ? '$cartGuests guest${cartGuests == 1 ? '' : 's'} added · ${_fmtRs(cartAmount)} (${_fmtRs(live.ratePerPerson)}/person)'
-                          : '${_fmtRs(live.ratePerPerson)} / person · ${formatTimeOfDay12h(live.startMinute)}–${formatTimeOfDay12h(live.endMinute)}',
+                          : cartCovers > 0
+                          ? '$cartCovers cover${cartCovers == 1 ? '' : 's'} added · ${_fmtRs(cartAmount)}'
+                          : 'Adult ${_fmtRs(adultRate)}'
+                                '${childRate > 0 ? ' · Child ${_fmtRs(childRate)}' : ''}'
+                                '${live.kidsUnder5Free ? ' · <5y Free' : ''}'
+                                ' · ${formatTimeOfDay12h(live.startMinute)}–${formatTimeOfDay12h(live.endMinute)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
@@ -161,7 +155,7 @@ class BuffetOptionBanner extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    cartGuests > 0 ? 'Guests ($cartGuests)' : '+ Add Guest',
+                    cartCovers > 0 ? 'Covers ($cartCovers)' : '+ Add Guest',
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
@@ -176,11 +170,27 @@ class BuffetOptionBanner extends StatelessWidget {
       ),
     );
   }
+
+  static Widget _pill(String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      label,
+      style: GoogleFonts.inter(
+        fontSize: 9.5,
+        fontWeight: FontWeight.w800,
+        color: color,
+      ),
+    ),
+  );
 }
 
-/// Opens the Buffet Session & Add Guest picker dialog and returns the chosen
-/// session and guest count, or null if dismissed.
-Future<({BuffetSession session, int guests})?> showBuffetGuestPicker(
+/// Opens the tiered Buffet Session & Guest Cover picker dialog (Adult, Child,
+/// Kids <5 Free, Manager Comp, and N+1 Group Free Offers).
+Future<BuffetCoverSelection?> showBuffetGuestPicker(
   BuildContext context, {
   required List<BuffetSession> sessions,
   required DateTime now,
@@ -191,7 +201,7 @@ Future<({BuffetSession session, int guests})?> showBuffetGuestPicker(
   final active = sessions.where((s) => s.isActive).toList();
   if (active.isEmpty) return Future.value(null);
 
-  return showDialog<({BuffetSession session, int guests})>(
+  return showDialog<BuffetCoverSelection>(
     context: context,
     builder: (_) => _BuffetGuestPickerDialog(
       sessions: active,
@@ -225,8 +235,12 @@ class _BuffetGuestPickerDialog extends StatefulWidget {
 
 class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
   late BuffetSession _selected;
-  late int _guests;
-  late final TextEditingController _guestCtrl;
+  late int _adults;
+  late int _children;
+  late int _infants;
+  late int _comp;
+  late String _compReason;
+  late bool _isWeekend;
 
   @override
   void initState() {
@@ -241,30 +255,54 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
               .firstOrNull ??
           pickDefaultBuffetSession(widget.sessions, widget.now) ??
           widget.sessions.first;
-      _guests = existingCartBuffet.qty;
+      final sel = existingCartBuffet.buffetSelection;
+      if (sel != null) {
+        _adults = sel.adults;
+        _children = sel.children;
+        _infants = sel.infants;
+        _comp = sel.comp;
+        _compReason = sel.compReason ?? kBuffetCompReasons.first;
+        _isWeekend = sel.isWeekend;
+      } else {
+        _adults = existingCartBuffet.qty;
+        _children = 0;
+        _infants = 0;
+        _comp = 0;
+        _compReason = kBuffetCompReasons.first;
+        _isWeekend = BuffetSession.isWeekendDate(widget.now);
+      }
     } else {
       _selected =
           pickDefaultBuffetSession(widget.sessions, widget.now) ??
           widget.sessions.first;
-      _guests = widget.initialGuests < 1 ? 1 : widget.initialGuests;
+      _adults = widget.initialGuests < 1 ? 2 : widget.initialGuests;
+      _children = 0;
+      _infants = 0;
+      _comp = 0;
+      _compReason = kBuffetCompReasons.first;
+      _isWeekend = BuffetSession.isWeekendDate(widget.now);
     }
-    _guestCtrl = TextEditingController(text: '$_guests');
   }
 
-  @override
-  void dispose() {
-    _guestCtrl.dispose();
-    super.dispose();
-  }
-
-  void _setGuests(int next) {
-    final safe = next.clamp(1, 99);
+  void _selectSession(BuffetSession s) {
+    final match = widget.currentCart
+        .where((c) => c.buffetSessionId == s.id)
+        .firstOrNull;
     setState(() {
-      _guests = safe;
-      _guestCtrl.text = '$safe';
-      _guestCtrl.selection = TextSelection.collapsed(
-        offset: _guestCtrl.text.length,
-      );
+      _selected = s;
+      if (match?.buffetSelection != null) {
+        final sel = match!.buffetSelection!;
+        _adults = sel.adults;
+        _children = sel.children;
+        _infants = sel.infants;
+        _comp = sel.comp;
+        _compReason = sel.compReason ?? kBuffetCompReasons.first;
+        _isWeekend = sel.isWeekend;
+      } else if (match != null) {
+        _adults = match.qty;
+      }
+      if (!_selected.kidsUnder5Free) _infants = 0;
+      _comp = _comp.clamp(0, _adults);
     });
   }
 
@@ -281,18 +319,28 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
       (c) => c.buffetSessionId == _selected.id,
     );
 
-    final subtotal = _guests * _selected.ratePerPerson;
+    final bd = _selected.calculateBreakdown(
+      adults: _adults,
+      children: _children,
+      infants: _infants,
+      comp: _comp,
+      isWeekend: _isWeekend,
+    );
+
     final gstRate = widget.settings.gstType == GstType.regular
         ? _selected.gstRate
         : 0.0;
     final gstAmt = gstRate <= 0
         ? 0.0
         : widget.settings.pricesIncludeGst
-        ? subtotal - (subtotal / (1 + gstRate / 100))
-        : subtotal * (gstRate / 100);
+        ? bd.netBuffetTotal - (bd.netBuffetTotal / (1 + gstRate / 100))
+        : bd.netBuffetTotal * (gstRate / 100);
     final totalWithTax = widget.settings.pricesIncludeGst
-        ? subtotal
-        : subtotal + gstAmt;
+        ? bd.netBuffetTotal
+        : bd.netBuffetTotal + gstAmt;
+
+    final hasWeekendRates =
+        _selected.weekendAdultRate > 0 || _selected.weekendChildRate > 0;
 
     return AlertDialog(
       backgroundColor: surface,
@@ -326,6 +374,22 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
               ),
             ),
           ),
+          if (hasWeekendRates)
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                textStyle: WidgetStatePropertyAll(
+                  GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+              segments: const [
+                ButtonSegment(value: false, label: Text('Wkday')),
+                ButtonSegment(value: true, label: Text('Wkend')),
+              ],
+              selected: {_isWeekend},
+              onSelectionChanged: (s) => setState(() => _isWeekend = s.first),
+            ),
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close_rounded, size: 20),
@@ -333,14 +397,14 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
         ],
       ),
       content: SizedBox(
-        width: 480,
+        width: 540,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '1. CHOOSE SESSION (PER PERSON RATE)',
+                '1. CHOOSE SESSION',
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -356,24 +420,19 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                   for (final s in widget.sessions)
                     _SessionChoiceCard(
                       session: s,
+                      isWeekend: _isWeekend,
                       selected: s.id == _selected.id,
                       isLiveNow: s.isActiveAt(widget.now),
                       isDark: isDark,
                       accent: accent,
                       border: border,
-                      onTap: () {
-                        final match = widget.currentCart
-                            .where((c) => c.buffetSessionId == s.id)
-                            .firstOrNull;
-                        setState(() => _selected = s);
-                        if (match != null) _setGuests(match.qty);
-                      },
+                      onTap: () => _selectSession(s),
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
                   color: soft,
                   borderRadius: BorderRadius.circular(14),
@@ -382,104 +441,148 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      '2. ADD GUESTS (NUMBER OF PERSONS)',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: muted,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: border),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                onPressed: _guests > 1
-                                    ? () => _setGuests(_guests - 1)
-                                    : null,
-                                icon: const Icon(Icons.remove_rounded),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: soft,
-                                  minimumSize: const Size(36, 36),
-                                ),
-                              ),
-                              SizedBox(
-                                width: 52,
-                                child: TextField(
-                                  controller: _guestCtrl,
-                                  textAlign: TextAlign.center,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                  decoration: const InputDecoration(
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  onChanged: (v) {
-                                    final parsed = int.tryParse(v);
-                                    if (parsed != null && parsed >= 1) {
-                                      setState(
-                                        () => _guests = parsed.clamp(1, 99),
-                                      );
-                                    }
-                                  },
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () => _setGuests(_guests + 1),
-                                icon: const Icon(Icons.add_rounded),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: soft,
-                                  minimumSize: const Size(36, 36),
-                                ),
-                              ),
-                            ],
+                        Text(
+                          '2. GUEST COVERS BY CATEGORY',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: muted,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        FilledButton.icon(
-                          onPressed: () => _setGuests(_guests + 1),
-                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
-                          label: const Text('+1 Guest'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: Colors.white,
+                        Text(
+                          'Total: ${bd.totalCovers} Cover${bd.totalCovers == 1 ? '' : 's'}',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final pax in const [1, 2, 3, 4, 6, 8])
-                          ChoiceChip(
-                            label: Text('$pax ${pax == 1 ? 'Guest' : 'Guests'}'),
-                            selected: _guests == pax,
-                            onSelected: (_) => _setGuests(pax),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                      ],
+                    // Adult Tier Card
+                    _TierCounterCard(
+                      title: 'Adults (13+ yrs)',
+                      subtitle: _selected.hasGroupOffer
+                          ? 'Offer: ${_selected.groupOfferLabel}'
+                          : 'Standard per-person rate',
+                      rateText: _fmtRs(bd.adultRate),
+                      rateColor: accent,
+                      count: _adults,
+                      minCount: 0,
+                      highlightSuccess: bd.groupFreeAdults > 0,
+                      quickPaxs: const [1, 2, 4, 6, 8],
+                      quickLabelFn: (p) => p == 4 ? '4 Guests' : '$p',
+                      surface: surface,
+                      border: border,
+                      muted: muted,
+                      onChanged: (v) => setState(() {
+                        _adults = v.clamp(0, 99);
+                        _comp = _comp.clamp(0, _adults);
+                      }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    // Child Tier Card (5-12 yrs)
+                    _TierCounterCard(
+                      title: 'Children (5–12 yrs)',
+                      subtitle: bd.childRate > 0
+                          ? 'Separate child rate'
+                          : 'Same / No child rate set',
+                      rateText: bd.childRate > 0
+                          ? _fmtRs(bd.childRate)
+                          : 'Free',
+                      rateColor: AppColors.info,
+                      count: _children,
+                      minCount: 0,
+                      quickPaxs: const [0, 1, 2, 3],
+                      quickLabelFn: (p) => '$p',
+                      surface: surface,
+                      border: border,
+                      muted: muted,
+                      onChanged: (v) => setState(() => _children = v.clamp(0, 99)),
+                    ),
+                    if (_selected.kidsUnder5Free || _adults > 0) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          if (_selected.kidsUnder5Free)
+                            Expanded(
+                              child: _CompactCoverTile(
+                                title: 'Kids <5 yrs',
+                                badgeText: '₹0 FREE',
+                                badgeColor: AppColors.success,
+                                count: _infants,
+                                surface: surface,
+                                border: border,
+                                muted: muted,
+                                onChanged: (v) => setState(
+                                  () => _infants = v.clamp(0, 99),
+                                ),
+                              ),
+                            ),
+                          if (_selected.kidsUnder5Free)
+                            const SizedBox(width: 8),
+                          Expanded(
+                            child: _CompactCoverTile(
+                              title: 'Complimentary',
+                              badgeText: 'COMP',
+                              badgeColor: const Color(0xFF7C3AED),
+                              count: _comp,
+                              maxCount: _adults,
+                              surface: surface,
+                              border: border,
+                              muted: muted,
+                              extra: _comp > 0
+                                  ? DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        value: _compReason,
+                                        isDense: true,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white
+                                              : AppColors.textDark,
+                                        ),
+                                        items: [
+                                          for (final r in kBuffetCompReasons)
+                                            DropdownMenuItem(
+                                              value: r,
+                                              child: Text(r),
+                                            ),
+                                        ],
+                                        onChanged: (v) {
+                                          if (v != null) {
+                                            setState(() => _compReason = v);
+                                          }
+                                        },
+                                      ),
+                                    )
+                                  : null,
+                              onChanged: (v) => setState(
+                                () => _comp = v.clamp(0, _adults),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (_selected.hasGroupOffer) ...[
+                      const SizedBox(height: 10),
+                      _PromoNudgeBanner(
+                        session: _selected,
+                        bd: bd,
+                        onUnlock: bd.neededForNextFree > 0 && bd.neededForNextFree <= 2
+                            ? () => setState(() => _adults += bd.neededForNextFree)
+                            : null,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    // Live Calculation Summary Box
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -488,20 +591,53 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                         border: Border.all(color: border),
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  '$_guests ${_guests == 1 ? 'Guest' : 'Guests'} × ${_fmtRs(_selected.ratePerPerson)}',
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: muted,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
+                                if (bd.isSimpleAdultOnly)
+                                  Text(
+                                    '${bd.adults} ${bd.adults == 1 ? 'Guest' : 'Guests'} × ${_fmtRs(bd.adultRate)}',
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: muted,
+                                    ),
+                                  )
+                                else ...[
+                                  if (bd.adults > 0)
+                                    Text(
+                                      'Adults: ${bd.paidAdults} paid × ${_fmtRs(bd.adultRate)} = ${_fmtRs(bd.netAdultAmt)}'
+                                      '${bd.groupFreeAdults > 0 ? ' (+${bd.groupFreeAdults} free)' : ''}'
+                                      '${bd.comp > 0 ? ' (+${bd.comp} comp)' : ''}',
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  if (bd.children > 0)
+                                    Text(
+                                      'Child 5–12y: ${bd.children} × ${_fmtRs(bd.childRate)} = ${_fmtRs(bd.childAmt)}',
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  if (bd.infants > 0)
+                                    Text(
+                                      'Kids <5y: ${bd.infants} × ₹0 = FREE',
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.success,
+                                      ),
+                                    ),
+                                ],
+                                const SizedBox(height: 3),
                                 Text(
                                   gstRate <= 0
                                       ? 'No GST'
@@ -516,8 +652,9 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 10),
                           Text(
-                            _fmtRs(subtotal),
+                            _fmtRs(bd.netBuffetTotal),
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
@@ -544,13 +681,23 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
             backgroundColor: accent,
             foregroundColor: Colors.white,
           ),
-          onPressed: () => Navigator.of(
-            context,
-          ).pop((session: _selected, guests: _guests)),
+          onPressed: bd.totalCovers <= 0
+              ? null
+              : () => Navigator.of(context).pop(
+                  BuffetCoverSelection(
+                    session: _selected,
+                    adults: _adults,
+                    children: _children,
+                    infants: _infants,
+                    comp: _comp,
+                    compReason: _comp > 0 ? _compReason : null,
+                    isWeekend: _isWeekend,
+                  ),
+                ),
           child: Text(
-            existingInCart
-                ? 'Update Buffet ($_guests Guests · ${_fmtRs(subtotal)})'
-                : 'Add Buffet ($_guests Guests · ${_fmtRs(subtotal)})',
+            bd.isSimpleAdultOnly
+                ? '${existingInCart ? 'Update' : 'Add'} Buffet (${bd.adults} ${bd.adults == 1 ? 'Guest' : 'Guests'} · ${_fmtRs(bd.netBuffetTotal)})'
+                : '${existingInCart ? 'Update' : 'Add'} Buffet (${bd.totalCovers} Covers · ${_fmtRs(bd.netBuffetTotal)})',
           ),
         ),
       ],
@@ -558,9 +705,338 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
   }
 }
 
+class _TierCounterCard extends StatelessWidget {
+  const _TierCounterCard({
+    required this.title,
+    required this.subtitle,
+    required this.rateText,
+    required this.rateColor,
+    required this.count,
+    required this.minCount,
+    required this.quickPaxs,
+    required this.quickLabelFn,
+    required this.surface,
+    required this.border,
+    required this.muted,
+    required this.onChanged,
+    this.highlightSuccess = false,
+  });
+
+  final String title;
+  final String subtitle;
+  final String rateText;
+  final Color rateColor;
+  final int count;
+  final int minCount;
+  final List<int> quickPaxs;
+  final String Function(int) quickLabelFn;
+  final Color surface;
+  final Color border;
+  final Color muted;
+  final ValueChanged<int> onChanged;
+  final bool highlightSuccess;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: highlightSuccess
+            ? AppColors.success.withValues(alpha: 0.08)
+            : surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: highlightSuccess
+              ? AppColors.success.withValues(alpha: 0.5)
+              : border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.inter(fontSize: 10.5, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                rateText,
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: rateColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _StepperBox(
+                count: count,
+                minCount: minCount,
+                onChanged: onChanged,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    for (final pax in quickPaxs)
+                      ChoiceChip(
+                        label: Text(quickLabelFn(pax)),
+                        selected: count == pax,
+                        onSelected: (_) => onChanged(pax),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactCoverTile extends StatelessWidget {
+  const _CompactCoverTile({
+    required this.title,
+    required this.badgeText,
+    required this.badgeColor,
+    required this.count,
+    required this.surface,
+    required this.border,
+    required this.muted,
+    required this.onChanged,
+    this.maxCount = 99,
+    this.extra,
+  });
+
+  final String title;
+  final String badgeText;
+  final Color badgeColor;
+  final int count;
+  final int maxCount;
+  final Color surface;
+  final Color border;
+  final Color muted;
+  final Widget? extra;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  badgeText,
+                  style: GoogleFonts.inter(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: badgeColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _StepperBox(
+                count: count,
+                minCount: 0,
+                maxCount: maxCount,
+                onChanged: onChanged,
+              ),
+              if (extra != null) ...[
+                const SizedBox(width: 6),
+                Expanded(child: extra!),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepperBox extends StatelessWidget {
+  const _StepperBox({
+    required this.count,
+    required this.minCount,
+    this.maxCount = 99,
+    required this.onChanged,
+  });
+
+  final int count;
+  final int minCount;
+  final int maxCount;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final btnBg = isDark ? AppColors.darkElevated : const Color(0xFFF2EEE8);
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBg : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFD4C8B8),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: count > minCount ? () => onChanged(count - 1) : null,
+            icon: const Icon(Icons.remove_rounded, size: 16),
+            style: IconButton.styleFrom(
+              backgroundColor: btnBg,
+              minimumSize: const Size(28, 28),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '$count',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: count < maxCount ? () => onChanged(count + 1) : null,
+            icon: const Icon(Icons.add_rounded, size: 16),
+            style: IconButton.styleFrom(
+              backgroundColor: btnBg,
+              minimumSize: const Size(28, 28),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromoNudgeBanner extends StatelessWidget {
+  const _PromoNudgeBanner({
+    required this.session,
+    required this.bd,
+    this.onUnlock,
+  });
+
+  final BuffetSession session;
+  final BuffetCoverBreakdown bd;
+  final VoidCallback? onUnlock;
+
+  @override
+  Widget build(BuildContext context) {
+    final unlocked = bd.groupFreeAdults > 0;
+    final color = unlocked ? AppColors.success : const Color(0xFFD97706);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            unlocked ? Icons.celebration_rounded : Icons.lightbulb_outline_rounded,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              unlocked
+                  ? '${session.groupOfferLabel} Applied: ${bd.groupFreeAdults} Adult${bd.groupFreeAdults > 1 ? 's' : ''} FREE (Saved ${_fmtRs(bd.groupSavings)})'
+                  : 'Add ${bd.neededForNextFree} more Adult${bd.neededForNextFree > 1 ? 's' : ''} to unlock ${session.groupFreeCount} FREE Guest (${session.groupOfferLabel})',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ),
+          if (!unlocked && onUnlock != null) ...[
+            const SizedBox(width: 6),
+            FilledButton(
+              onPressed: onUnlock,
+              style: FilledButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                '+${bd.neededForNextFree} Adult',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _SessionChoiceCard extends StatelessWidget {
   const _SessionChoiceCard({
     required this.session,
+    required this.isWeekend,
     required this.selected,
     required this.isLiveNow,
     required this.isDark,
@@ -570,6 +1046,7 @@ class _SessionChoiceCard extends StatelessWidget {
   });
 
   final BuffetSession session;
+  final bool isWeekend;
   final bool selected;
   final bool isLiveNow;
   final bool isDark;
@@ -580,11 +1057,13 @@ class _SessionChoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dotColor = hexColor(session.color) ?? accent;
+    final adultRate = session.effectiveAdultRate(isWeekend: isWeekend);
+    final childRate = session.effectiveChildRate(isWeekend: isWeekend);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 220,
+        width: 245,
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: selected
@@ -645,9 +1124,10 @@ class _SessionChoiceCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              '${formatTimeOfDay12h(session.startMinute)} – ${formatTimeOfDay12h(session.endMinute)}',
+              '${formatTimeOfDay12h(session.startMinute)} – ${formatTimeOfDay12h(session.endMinute)}'
+              '${session.hasGroupOffer ? ' · ${session.groupOfferLabel}' : ''}',
               style: GoogleFonts.jetBrainsMono(
-                fontSize: 10.5,
+                fontSize: 10,
                 color: isDark
                     ? AppColors.textWhiteMuted
                     : AppColors.textDarkMuted,
@@ -655,9 +1135,10 @@ class _SessionChoiceCard extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             Text(
-              '${_fmtRs(session.ratePerPerson)} / person',
+              'Adult ${_fmtRs(adultRate)}'
+              '${childRate > 0 ? ' · Child ${_fmtRs(childRate)}' : ''}',
               style: GoogleFonts.jetBrainsMono(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: accent,
               ),
