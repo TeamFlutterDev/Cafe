@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../models/company_settings.dart';
 import '../models/master_lists.dart';
 import '../models/menu_timing.dart';
+import '../models/session_item_closure.dart';
 import '../models/waiter.dart';
 import '../features/pos/models/pos_terminal_state.dart';
 import '../core/backend/backend.dart';
@@ -428,6 +429,26 @@ final menuClockProvider = StreamProvider<DateTime>((ref) async* {
   yield DateTime.now();
   yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
 });
+
+// ─── SESSION-WISE ITEM CLOSURES ──────────────────────────
+/// Items closed by Cash Counter / managers for a specific session today.
+final sessionItemClosuresProvider =
+    FutureProvider.family<List<SessionItemClosure>, String>((
+      ref,
+      companyId,
+    ) async {
+      try {
+        final rows = await Backend.getSessionItemClosures(
+          companyId,
+        ).timeout(const Duration(seconds: 20));
+        return rows.map(SessionItemClosure.fromJson).toList();
+      } on Exception catch (e) {
+        if (isMissingTableError(e)) return const [];
+        rethrow;
+      } on NoSuchMethodError {
+        return const [];
+      }
+    });
 
 // ─── BUFFET MASTER SESSIONS ──────────────────────────────
 final buffetSessionsProvider =

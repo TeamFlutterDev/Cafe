@@ -181,5 +181,29 @@ class LocalSchema {
         await db.exec('ALTER TABLE buffet_session ADD COLUMN `$colName` $ddl');
       }
     }
+    await db.exec('''
+      CREATE TABLE IF NOT EXISTS item_session_closure (
+        id                CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        company_id        CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        item_id           CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        menu_session_id   CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+        business_date     VARCHAR(10)  NOT NULL,
+        is_closed         TINYINT(1)   NOT NULL DEFAULT 1,
+        reason            VARCHAR(200) NULL,
+        closed_by         CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+        closed_by_name    VARCHAR(100) NULL,
+        closed_at         DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        reopened_at       DATETIME(3)  NULL,
+        reopened_by_name  VARCHAR(100) NULL,
+        updated_at        DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_isc_day (company_id, item_id, menu_session_id, business_date),
+        KEY ix_isc_company_date (company_id, business_date, is_closed),
+        CONSTRAINT fk_isc_company FOREIGN KEY (company_id)      REFERENCES company_master (id) ON DELETE CASCADE,
+        CONSTRAINT fk_isc_item    FOREIGN KEY (item_id)         REFERENCES item_master (id) ON DELETE CASCADE,
+        CONSTRAINT fk_isc_session FOREIGN KEY (menu_session_id) REFERENCES menu_session (id) ON DELETE CASCADE,
+        CONSTRAINT fk_isc_user    FOREIGN KEY (closed_by)       REFERENCES user_profiles (id) ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+    ''');
   }
 }

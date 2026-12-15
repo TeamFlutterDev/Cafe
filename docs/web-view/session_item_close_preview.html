@@ -1,0 +1,2442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Session-Wise Item Close (POS, Table Order, Cash Counter &amp; RBAC/UBAC)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F3EE;
+      --surface: #FFFFFF;
+      --surface-soft: #F1EDE8;
+      --surface-card: #FFFDF9;
+      --surface-tint: #FFF8F0;
+      --surface-elevated: #FFF3E0;
+      --border: #E5DDD2;
+      --border-strong: #D4C8B8;
+
+      --ink: #1C1917;
+      --ink-muted: #6E6A64;
+      --ink-subtle: #9A948C;
+
+      --brand: #EA580C;
+      --brand-2: #FF8F00;
+      --brand-hover: #C2410C;
+      --brand-soft: #FFF1E6;
+      --brand-ink: #9A3412;
+
+      --morning: #D97706;
+      --afternoon: #0D9488;
+      --dinner: #4338CA;
+
+      --allow: #15803D;
+      --allow-bg: #DCFCE7;
+      --allow-border: #86EFAC;
+      --ask: #B45309;
+      --ask-bg: #FEF3C7;
+      --ask-border: #FCD34D;
+      --deny: #DC2626;
+      --deny-bg: #FEE2E2;
+      --deny-border: #FCA5A5;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+
+      --veg: #1B873F;
+      --egg: #B7791F;
+      --nonveg: #C62828;
+
+      --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.05);
+      --shadow-sm: 0 4px 12px -2px rgba(28, 25, 23, 0.08);
+      --shadow-md: 0 12px 28px -6px rgba(28, 25, 23, 0.14);
+      --shadow-lg: 0 22px 48px -12px rgba(28, 25, 23, 0.22);
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #191922;
+      --surface-soft: #222230;
+      --surface-card: #20202C;
+      --surface-tint: #28211A;
+      --surface-elevated: #2A2A3B;
+      --border: #2E2E42;
+      --border-strong: #41415C;
+
+      --ink: #F5F5F7;
+      --ink-muted: #ACACC0;
+      --ink-subtle: #787890;
+
+      --brand: #FF8F00;
+      --brand-2: #F97316;
+      --brand-hover: #FFA726;
+      --brand-soft: rgba(255, 143, 0, 0.15);
+      --brand-ink: #FFCC80;
+
+      --morning: #FBBF24;
+      --afternoon: #2DD4BF;
+      --dinner: #818CF8;
+
+      --allow: #4ADE80;
+      --allow-bg: rgba(74, 222, 128, 0.14);
+      --allow-border: rgba(74, 222, 128, 0.35);
+      --ask: #FBBF24;
+      --ask-bg: rgba(251, 191, 36, 0.15);
+      --ask-border: rgba(251, 191, 36, 0.38);
+      --deny: #F87171;
+      --deny-bg: rgba(248, 113, 113, 0.15);
+      --deny-border: rgba(248, 113, 113, 0.38);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+
+      --veg: #4ADE80;
+      --egg: #FBBF24;
+      --nonveg: #F87171;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
+      --shadow-md: 0 14px 30px -6px rgba(0, 0, 0, 0.55);
+      --shadow-lg: 0 26px 52px -12px rgba(0, 0, 0, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    button, input, select { font-family: inherit; color: inherit; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .heading-font { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.02em; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    /* ── Top Simulator Bar ── */
+    .preview-bar {
+      height: 46px;
+      background: #121110;
+      color: #F5F5F4;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #292524;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .preview-bar::-webkit-scrollbar { display: none; }
+    .pv-left { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .pv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+    .pv-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .pv-group {
+      display: inline-flex; align-items: center;
+      background: #1E1C1A; border: 1px solid #302C28;
+      border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .pv-label { font-size: 10.5px; color: #A8A29E; font-weight: 600; padding: 0 6px; white-space: nowrap; }
+    .pv-btn {
+      border: 0; background: transparent; color: #D6D3D1;
+      padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: all 140ms ease;
+    }
+    .pv-btn:hover { background: #292524; color: #FFF; }
+    .pv-btn.active { background: #EA580C; color: #FFF; }
+    .pv-btn.perm-allow.active { background: #15803D; }
+    .pv-btn.perm-ask.active { background: #B45309; }
+    .pv-btn.perm-deny.active { background: #B91C1C; }
+
+    /* ── Stage & App Shell ── */
+    .stage {
+      height: calc(100vh - 46px);
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-shell {
+      flex: 1;
+      min-height: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Left Navigation Rail ── */
+    .left-nav {
+      width: 214px;
+      flex-shrink: 0;
+      background: var(--surface-soft);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      gap: 6px;
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 9px;
+      padding: 4px 6px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #FFF; display: grid; place-items: center;
+      font-weight: 800; font-size: 15px; flex-shrink: 0;
+      box-shadow: 0 4px 10px -2px rgba(234, 88, 12, 0.4);
+    }
+    .nav-brand-name { font-size: 15px; font-weight: 800; }
+    .nav-brand-sub { font-size: 10.5px; color: var(--ink-muted); font-weight: 600; }
+
+    .nav-user-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 4px 0 6px;
+    }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 9px;
+      background: var(--brand-soft); color: var(--brand);
+      display: grid; place-items: center; font-weight: 800; font-size: 12px;
+      flex-shrink: 0;
+    }
+    .nav-user-meta { min-width: 0; flex: 1; }
+    .nav-user-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-user-role { font-size: 10.5px; color: var(--ink-muted); font-weight: 600; }
+
+    .nav-sec { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: var(--ink-subtle); padding: 6px 8px 2px; text-transform: uppercase; }
+    .nav-item {
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex; align-items: center; gap: 9px;
+      font-size: 12.5px; font-weight: 600; color: var(--ink-muted);
+      cursor: pointer; text-align: left; width: 100%;
+      transition: all 140ms ease;
+    }
+    .nav-item:hover { background: var(--surface); color: var(--ink); }
+    .nav-item.active {
+      background: var(--surface);
+      border-color: var(--brand);
+      color: var(--brand);
+      font-weight: 700;
+      box-shadow: var(--shadow-xs);
+    }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10.5px; font-weight: 800;
+      padding: 2px 7px; border-radius: 999px;
+      background: var(--deny-bg); color: var(--deny);
+    }
+    .nav-badge.ok { background: var(--allow-bg); color: var(--allow); }
+
+    .nav-session-box {
+      margin-top: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 11.5px;
+    }
+    .nav-session-title { font-weight: 800; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #16A34A; display: inline-block; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2); }
+    .nav-session-sub { color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
+
+    /* ── Main Screen Container ── */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+    .screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    .screen.on { display: flex; }
+
+    /* ── Common Top Bar ── */
+    .top-bar {
+      height: 56px;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .top-title { font-size: 16px; font-weight: 800; white-space: nowrap; }
+    .top-sub { font-size: 11.5px; color: var(--ink-muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* ── Pills & Buttons ── */
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px; font-weight: 700;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: all 140ms ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .btn.primary:hover:not(:disabled) { background: var(--brand-hover); color: #FFF; }
+    .btn.danger { background: var(--deny); border-color: var(--deny); color: #FFF; }
+    .btn.danger-soft { background: var(--deny-bg); border-color: var(--deny-border); color: var(--deny); }
+    .btn.allow-soft { background: var(--allow-bg); border-color: var(--allow-border); color: var(--allow); }
+    .btn.ask-soft { background: var(--ask-bg); border-color: var(--ask-border); color: var(--ask); }
+    .btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.allow { background: var(--allow-bg); color: var(--allow); }
+    .badge.ask { background: var(--ask-bg); color: var(--ask); }
+    .badge.deny { background: var(--deny-bg); color: var(--deny); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.soft { background: var(--surface-soft); color: var(--ink-muted); border: 1px solid var(--border); }
+
+    /* ── Timing Segmented Switcher ── */
+    .timing-bar {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+    }
+    .t-pill {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px; font-weight: 700;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: all 140ms ease;
+    }
+    .t-pill:hover { color: var(--ink); }
+    .t-pill.active { background: var(--brand); color: #FFF; box-shadow: var(--shadow-xs); }
+    .t-pill.is-morning.active { background: var(--morning); }
+    .t-pill.is-afternoon.active { background: var(--afternoon); }
+    .t-pill.is-dinner.active { background: var(--dinner); }
+    .t-pill.is-all.active { background: var(--ink); color: var(--surface); }
+    .live-tag { width: 6px; height: 6px; border-radius: 50%; background: #22C55E; display: inline-block; }
+
+    /* ── Toolbar (Categories + Search) ── */
+    .menu-toolbar {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .group-strip {
+      display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 240px;
+    }
+    .group-strip::-webkit-scrollbar { display: none; }
+    .g-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .g-chip.active { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+    .g-chip .cnt { font-size: 10px; opacity: 0.75; }
+
+    .search-pill {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      min-width: 240px;
+    }
+    .search-pill:focus-within { border-color: var(--brand); background: var(--surface); }
+    .search-pill input {
+      border: 0; background: transparent; outline: none;
+      font-size: 12.5px; width: 100%;
+    }
+    .kbd-hint {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; font-weight: 700;
+      color: var(--ink-subtle);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 5px;
+      white-space: nowrap;
+    }
+
+    .grid-meta-bar {
+      padding: 7px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      font-size: 12px; color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-tint);
+    }
+
+    /* ── Menu Workspace (Grid + Cart/Ticket) ── */
+    .split-workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+    }
+    .grid-scroll {
+      overflow-y: auto;
+      padding: 14px 16px 24px;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 11px;
+      align-content: start;
+    }
+    .menu-grid.text-only {
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 9px;
+    }
+
+    /* ── Item Card (Open vs Session-Closed) ── */
+    .item-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease;
+      box-shadow: var(--shadow-xs);
+      user-select: none;
+    }
+    .item-card:hover:not(.is-closed) {
+      transform: translateY(-2px);
+      border-color: var(--brand);
+      box-shadow: var(--shadow-sm);
+    }
+    .item-card.in-cart {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px var(--brand-soft);
+    }
+    .item-card.enter-target:not(.is-closed) {
+      border-color: var(--info);
+      box-shadow: 0 0 0 2px var(--info-bg);
+    }
+
+    /* CLOSED ITEM VISUAL TREATMENT */
+    .item-card.is-closed {
+      cursor: not-allowed;
+      border-color: var(--deny-border);
+      background: var(--surface-soft);
+      opacity: 0.78;
+    }
+    .item-card.is-closed .item-photo {
+      filter: grayscale(100%) contrast(0.85) brightness(0.75);
+    }
+    .item-card.is-closed .item-name {
+      color: var(--ink-muted);
+      text-decoration: line-through;
+      text-decoration-color: rgba(220, 38, 38, 0.55);
+    }
+    .item-card.is-closed .item-price {
+      color: var(--ink-subtle);
+    }
+    .closed-overlay {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(220, 38, 38, 0.06),
+        rgba(220, 38, 38, 0.06) 8px,
+        transparent 8px,
+        transparent 16px
+      );
+      pointer-events: none;
+    }
+    .closed-pill {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-4deg);
+      background: rgba(185, 28, 28, 0.94);
+      color: #FFF;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255,255,255,0.6);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.32);
+      white-space: nowrap;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+    .closed-session-note {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--deny);
+      background: var(--deny-bg);
+      border-radius: 6px;
+      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+      width: fit-content;
+    }
+
+    @keyframes shakeCard {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .shake { animation: shakeCard 320ms ease; }
+
+    .item-photo-wrap {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+    .item-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .food-mark {
+      position: absolute; top: 7px; left: 7px;
+      width: 15px; height: 15px; border-radius: 4px;
+      background: rgba(255,255,255,0.92);
+      border: 1.5px solid var(--veg);
+      display: grid; place-items: center;
+    }
+    .food-mark-box { width: 7px; height: 7px; border-radius: 50%; background: var(--veg); }
+    .food-mark.egg { border-color: var(--egg); }
+    .food-mark.egg .food-mark-box { background: var(--egg); }
+    .food-mark.nonveg { border-color: var(--nonveg); }
+    .food-mark.nonveg .food-mark-box { background: var(--nonveg); }
+
+    .qty-badge {
+      position: absolute; top: 7px; right: 7px;
+      min-width: 24px; height: 24px; border-radius: 999px;
+      background: var(--brand); color: #FFF;
+      font-size: 12px; font-weight: 800;
+      display: grid; place-items: center; padding: 0 6px;
+      box-shadow: var(--shadow-sm);
+    }
+    .oot-badge {
+      position: absolute; bottom: 6px; left: 7px;
+      background: rgba(28, 25, 23, 0.82); color: #FCD34D;
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+    }
+    .allday-badge {
+      position: absolute; bottom: 6px; left: 7px;
+      background: rgba(28, 25, 23, 0.72); color: #FFF;
+      font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+    }
+
+    .item-info {
+      padding: 8px 10px 9px;
+      display: flex; flex-direction: column; gap: 5px; flex: 1;
+    }
+    .item-name {
+      font-size: 12.5px; font-weight: 700; line-height: 1.25;
+      min-height: 31px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .item-foot {
+      margin-top: auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .item-price { font-size: 13px; font-weight: 800; color: var(--brand); }
+    .add-btn {
+      width: 28px; height: 28px; border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-soft); color: var(--ink);
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .item-card:hover:not(.is-closed) .add-btn { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .add-btn.locked {
+      background: var(--deny-bg); border-color: var(--deny-border); color: var(--deny);
+      font-size: 12px; cursor: not-allowed;
+    }
+
+    .tile-stepper {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--brand); color: #FFF;
+      border-radius: 8px; padding: 2px 4px; font-size: 12px; font-weight: 800;
+    }
+    .tile-stepper button {
+      border: 0; background: rgba(255,255,255,0.2); color: #FFF;
+      width: 20px; height: 22px; border-radius: 6px; cursor: pointer; font-weight: 800;
+    }
+
+    /* Text-only compact tile */
+    .compact-tile {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex; align-items: center; gap: 9px;
+      cursor: pointer; position: relative; overflow: hidden;
+    }
+    .compact-tile.in-cart { border-color: var(--brand); background: var(--surface-tint); }
+    .compact-tile.is-closed {
+      cursor: not-allowed;
+      background: var(--surface-soft);
+      border-color: var(--deny-border);
+      opacity: 0.78;
+    }
+    .compact-tile.is-closed .compact-name { text-decoration: line-through; color: var(--ink-muted); }
+    .compact-tile .food-mark { position: static; flex-shrink: 0; }
+    .compact-meta { flex: 1; min-width: 0; }
+    .compact-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .compact-sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; }
+    .compact-count {
+      min-width: 26px; height: 26px; border-radius: 8px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    }
+    .compact-tile.in-cart .compact-count { background: var(--brand); border-color: var(--brand); color: #FFF; }
+    .compact-tile.is-closed .compact-count { background: var(--deny-bg); border-color: var(--deny-border); color: var(--deny); font-size: 11px; }
+
+    /* ── Right Cart / Ticket Drawer ── */
+    .right-pane {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .rp-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .rp-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rp-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+    .rp-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; }
+    .rp-body { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .rp-foot {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-tint);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .cart-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-card);
+    }
+    .cart-row.closed-warn { border-color: var(--deny-border); background: var(--deny-bg); }
+    .cart-row-info { flex: 1; min-width: 0; }
+    .cart-row-name { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cart-row-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+    .stepper-sm {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px; padding: 2px 4px; background: var(--surface);
+    }
+    .stepper-sm button {
+      border: 0; background: var(--surface-soft);
+      width: 22px; height: 22px; border-radius: 6px;
+      font-weight: 800; cursor: pointer;
+    }
+    .stepper-sm button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .stepper-sm span { font-size: 12px; font-weight: 800; min-width: 14px; text-align: center; }
+
+    /* ── Table Order Take Specifics ── */
+    .table-strip {
+      padding: 8px 16px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; overflow-x: auto;
+    }
+    .tbl-pill {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      border-radius: 11px;
+      padding: 6px 11px;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
+      font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .tbl-pill.active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+    .tbl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--allow); }
+    .tbl-dot.busy { background: var(--brand); }
+    .tbl-dot.printed { background: var(--ask); }
+
+    .sent-section-label {
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--ink-subtle);
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 4px;
+    }
+    .sent-row {
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px;
+    }
+
+    /* ── Cash Counter Layout ── */
+    .cc-subbar {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .cc-tabs {
+      display: inline-flex; background: var(--surface-soft);
+      border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 3px;
+    }
+    .cc-tab {
+      border: 0; background: transparent; color: var(--ink-muted);
+      padding: 6px 13px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .cc-tab.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); }
+    .cc-tab.close-tab.active { background: var(--deny); color: #FFF; }
+
+    .cc-tables-layout {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 1fr 360px;
+    }
+    .cc-cards-grid {
+      padding: 16px; overflow-y: auto;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+      gap: 12px; align-content: start;
+    }
+    .bill-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px; padding: 12px;
+      cursor: pointer; display: flex; flex-direction: column; gap: 8px;
+      box-shadow: var(--shadow-xs);
+    }
+    .bill-card.selected { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+    .bill-card-top { display: flex; align-items: center; justify-content: space-between; }
+
+    /* Session Item Close Workspace inside Cash Counter */
+    .close-mgr-layout {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 1fr 330px;
+    }
+    .close-mgr-main {
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .session-selector-bar {
+      padding: 12px 16px;
+      background: var(--surface-tint);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .sess-card-btn {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 7px 13px;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 700;
+    }
+    .sess-card-btn.active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+    .sess-cnt {
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      background: var(--surface-soft); color: var(--ink-muted);
+    }
+    .sess-cnt.has-closed { background: var(--deny-bg); color: var(--deny); }
+
+    .close-item-list {
+      flex: 1; overflow-y: auto; padding: 12px 16px 24px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 10px; align-content: start;
+    }
+    .ci-row {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex; align-items: center; gap: 11px;
+      transition: border-color 140ms ease;
+    }
+    .ci-row.is-closed {
+      border-color: var(--deny-border);
+      background: var(--deny-bg);
+    }
+    body.dark .ci-row.is-closed {
+      background: rgba(248, 113, 113, 0.09);
+    }
+    .ci-thumb {
+      width: 48px; height: 48px; border-radius: 10px; object-fit: cover;
+      background: var(--surface-soft); flex-shrink: 0;
+    }
+    .ci-row.is-closed .ci-thumb { filter: grayscale(100%) brightness(0.8); }
+    .ci-meta { flex: 1; min-width: 0; }
+    .ci-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ci-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ci-reason { font-size: 11px; font-weight: 700; color: var(--deny); margin-top: 4px; }
+
+    /* ── RBAC / UBAC View ── */
+    .rbac-layout {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 16px 18px 28px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .rbac-grid {
+      display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: start;
+    }
+    .card-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-xs);
+    }
+    .card-box h3 { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+    .card-box p.desc { font-size: 12px; color: var(--ink-muted); margin-bottom: 12px; line-height: 1.45; }
+
+    .perm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .perm-table th, .perm-table td {
+      text-align: left; padding: 9px 8px;
+      border-bottom: 1px solid var(--border); vertical-align: middle;
+    }
+    .perm-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-subtle); }
+    .perm-row-highlight { background: var(--surface-tint); }
+    .seg-mini {
+      display: inline-flex; background: var(--surface-soft);
+      border: 1px solid var(--border); border-radius: 999px; padding: 2px; gap: 2px;
+    }
+    .seg-mini button {
+      border: 0; background: transparent; color: var(--ink-muted);
+      padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .seg-mini button.on-allow { background: var(--allow-bg); color: var(--allow); }
+    .seg-mini button.on-ask { background: var(--ask-bg); color: var(--ask); }
+    .seg-mini button.on-deny { background: var(--deny-bg); color: var(--deny); }
+    .seg-mini button.on-role { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); }
+
+    /* ── Modals & Toast ── */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(15, 15, 20, 0.55);
+      backdrop-filter: blur(4px);
+      display: grid; place-items: center;
+      z-index: 100; padding: 16px;
+    }
+    .modal-card {
+      width: min(440px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .reason-chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .reason-chip {
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: 10px; padding: 9px 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer; text-align: left;
+    }
+    .reason-chip.active { border-color: var(--deny); background: var(--deny-bg); color: var(--deny); }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%;
+      transform: translate(-50%, 80px);
+      background: #1C1917; color: #FFF;
+      padding: 10px 16px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 700;
+      display: flex; align-items: center; gap: 9px;
+      box-shadow: var(--shadow-lg);
+      transition: transform 220ms var(--ease);
+      z-index: 150; pointer-events: none;
+    }
+    .toast.on { transform: translate(-50%, 0); }
+
+    @media (max-width: 1080px) {
+      .left-nav { width: 68px; padding: 10px 6px; }
+      .nav-brand-text, .nav-user-meta, .nav-sec, .nav-item .lbl, .nav-badge, .nav-session-box { display: none; }
+      .nav-item { justify-content: center; padding: 10px; }
+      .split-workspace, .cc-tables-layout, .close-mgr-layout { grid-template-columns: 1fr 300px; }
+      .rbac-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══ TOP SIMULATOR BAR ═══ -->
+  <div class="preview-bar">
+    <div class="pv-left">
+      <span class="pv-dot"></span>
+      <span>RasaBhojan · Session-Wise Item Close Preview</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-group" id="pvClockGroup" role="group" aria-label="Simulated session clock">
+        <span class="pv-label">Session Clock</span>
+        <button class="pv-btn" data-clock="555">09:15 AM · Morning</button>
+        <button class="pv-btn active" data-clock="825">01:45 PM · Afternoon</button>
+        <button class="pv-btn" data-clock="1230">08:30 PM · Dinner</button>
+      </div>
+      <div class="pv-group" id="pvUserGroup" role="group" aria-label="Active RBAC/UBAC user">
+        <span class="pv-label">User (RBAC/UBAC)</span>
+        <button class="pv-btn perm-allow active" data-user="meena">Meena · Cashier</button>
+        <button class="pv-btn perm-ask" data-user="suresh">Suresh · Captain</button>
+        <button class="pv-btn perm-deny" data-user="ravi">Ravi · Waiter</button>
+        <button class="pv-btn perm-allow" data-user="arun">Arun · Manager</button>
+      </div>
+      <div class="pv-group">
+        <button class="pv-btn active" id="pvLight">Light</button>
+        <button class="pv-btn" id="pvDark">Dark</button>
+      </div>
+      <button class="pv-btn" id="pvReset" title="Reset demo data">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- ═══ APP SHELL ═══ -->
+  <div class="stage">
+    <div class="app-shell">
+
+      <!-- Left Navigation -->
+      <aside class="left-nav">
+        <div class="nav-brand">
+          <div class="brand-mark">R</div>
+          <div class="nav-brand-text">
+            <div class="nav-brand-name heading-font">Rasabhojan</div>
+            <div class="nav-brand-sub">Main System</div>
+          </div>
+        </div>
+
+        <div class="nav-user-card" id="navUserCard"></div>
+
+        <div class="nav-sec">Operations</div>
+        <button class="nav-item active" data-screen="pos">
+          <span>🧾</span><span class="lbl">POS Terminal</span>
+          <span class="nav-badge" id="navClosedBadgePos">2</span>
+        </button>
+        <button class="nav-item" data-screen="tables">
+          <span>🍽️</span><span class="lbl">Table Order Take</span>
+          <span class="nav-badge" id="navClosedBadgeTbl">2</span>
+        </button>
+        <button class="nav-item" data-screen="counter">
+          <span>💵</span><span class="lbl">Cash Counter</span>
+          <span class="nav-badge ok" id="navCounterBadge">Close</span>
+        </button>
+
+        <div class="nav-sec">Access Control</div>
+        <button class="nav-item" data-screen="rbac">
+          <span>🛡️</span><span class="lbl">RBAC &amp; UBAC</span>
+        </button>
+
+        <div class="nav-session-box" id="navSessionBox"></div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="main-area">
+
+        <!-- ══════════════════════════════════════════════
+             SCREEN 1: MAIN POS TERMINAL
+             ══════════════════════════════════════════════ -->
+        <section class="screen on" id="scr-pos">
+          <header class="top-bar">
+            <div class="top-left">
+              <div>
+                <div class="top-title heading-font">POS Terminal — Item Choose</div>
+                <div class="top-sub">
+                  <span class="live-dot"></span>
+                  <span class="mono" id="posClockText">01:45 PM</span>
+                  <span id="posSessionText">· Afternoon Session</span>
+                </div>
+              </div>
+              <div class="timing-bar" id="posTimingBar"></div>
+            </div>
+            <div class="top-actions">
+              <div class="timing-bar" id="posDensityBar">
+                <button class="t-pill active" data-density="photo">Photo</button>
+                <button class="t-pill" data-density="text">Text</button>
+              </div>
+              <button class="btn danger-soft" id="posClosedQuickBtn">
+                🚫 <span id="posClosedBtnText">2 Closed in Afternoon</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="menu-toolbar">
+            <div class="group-strip" id="posGroups"></div>
+            <div class="search-pill">
+              <span>🔍</span>
+              <input id="posSearch" type="search" placeholder="Search item ( / ) · Enter = add available" autocomplete="off" />
+              <span class="kbd-hint">/ · ↵</span>
+            </div>
+          </div>
+
+          <div class="grid-meta-bar">
+            <div id="posMetaLeft"></div>
+            <div id="posMetaRight" class="mono"></div>
+          </div>
+
+          <div class="split-workspace">
+            <div class="grid-scroll">
+              <div class="menu-grid" id="posMenuGrid"></div>
+            </div>
+
+            <aside class="right-pane">
+              <div class="rp-head">
+                <div class="rp-title-row">
+                  <div class="rp-title">⚡ Quick Order <span class="badge brand mono">#Q-109</span></div>
+                  <button class="btn sm" id="posClearBtn" hidden>Clear</button>
+                </div>
+                <div class="rp-sub">Closed items cannot be selected or incremented</div>
+              </div>
+              <div class="rp-body" id="posCartList"></div>
+              <div class="rp-foot" id="posCartFoot">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+                  <span style="color:var(--ink-muted);font-weight:600">Payable (incl. GST)</span>
+                  <span class="mono" style="font-size:18px;font-weight:800" id="posTotalAmt">₹0</span>
+                </div>
+                <button class="btn primary" style="justify-content:center;padding:10px" id="posPayBtn">Settle &amp; Print Bill</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════
+             SCREEN 2: TABLE-WISE ORDER TAKE (KOT)
+             ══════════════════════════════════════════════ -->
+        <section class="screen" id="scr-tables">
+          <header class="top-bar">
+            <div class="top-left">
+              <div>
+                <div class="top-title heading-font">Tables &amp; KOT — Table-Wise Order Take</div>
+                <div class="top-sub">
+                  <span class="live-dot"></span>
+                  <span id="tblSessionLabel">Afternoon Session · Closed items show locked in Item Choose</span>
+                </div>
+              </div>
+            </div>
+            <div class="top-actions">
+              <span class="badge soft" id="tblRoleBadge">Waiter View</span>
+              <button class="btn danger-soft" id="tblManageBtn">🚫 Session Closures</button>
+            </div>
+          </header>
+
+          <div class="table-strip" id="tblStrip"></div>
+
+          <div class="menu-toolbar">
+            <div class="group-strip" id="tblGroups"></div>
+            <div class="search-pill">
+              <span>🔍</span>
+              <input id="tblSearch" type="search" placeholder="Search dish for table… Enter = add" autocomplete="off" />
+              <span class="kbd-hint">↵</span>
+            </div>
+          </div>
+
+          <div class="grid-meta-bar">
+            <div id="tblMetaLeft"></div>
+            <div id="tblMetaRight" class="mono"></div>
+          </div>
+
+          <div class="split-workspace">
+            <div class="grid-scroll">
+              <div class="menu-grid" id="tblMenuGrid"></div>
+            </div>
+
+            <aside class="right-pane">
+              <div class="rp-head" id="tblTicketHead"></div>
+              <div class="rp-body" id="tblTicketBody"></div>
+              <div class="rp-foot">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px">
+                  <span style="color:var(--ink-muted);font-weight:600">New KOT Total</span>
+                  <span class="mono" style="font-size:17px;font-weight:800" id="tblNewTotal">₹0</span>
+                </div>
+                <button class="btn primary" style="justify-content:center;padding:10px" id="tblSendKotBtn">Send KOT to Kitchen</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════
+             SCREEN 3: CASH COUNTER (ITEM CLOSE + BILLS)
+             ══════════════════════════════════════════════ -->
+        <section class="screen" id="scr-counter">
+          <header class="top-bar">
+            <div class="top-left">
+              <div>
+                <div class="top-title heading-font">Cash Counter</div>
+                <div class="top-sub">
+                  <span class="live-dot"></span>
+                  <span id="ccClockSub">01:45 PM · Afternoon Session</span>
+                </div>
+              </div>
+            </div>
+            <div class="top-actions" id="ccPermIndicator"></div>
+          </header>
+
+          <div class="cc-subbar">
+            <div class="cc-tabs" id="ccSubTabs">
+              <button class="cc-tab active" data-cctab="close">🚫 Session Item Close <span class="badge deny" id="ccClosedCountPill">2</span></button>
+              <button class="cc-tab" data-cctab="tables">🍽️ Running Tables <span class="badge soft">4</span></button>
+            </div>
+            <div style="font-size:12px;color:var(--ink-muted);display:flex;align-items:center;gap:8px">
+              <span>Closures apply to <b>selected session only</b> today — next session auto-opens.</span>
+            </div>
+          </div>
+
+          <!-- Sub-view A: Session Item Close Manager -->
+          <div class="close-mgr-layout" id="ccViewClose">
+            <div class="close-mgr-main">
+              <div class="session-selector-bar">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" id="ccSessionPills"></div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <div class="search-pill" style="min-width:200px">
+                    <span>🔍</span>
+                    <input id="ccItemSearch" type="search" placeholder="Filter menu items…" autocomplete="off" />
+                  </div>
+                  <div class="cc-tabs" id="ccFilterPills">
+                    <button class="cc-tab active" data-cfilter="all">All</button>
+                    <button class="cc-tab" data-cfilter="open">Open</button>
+                    <button class="cc-tab" data-cfilter="closed">Closed Only</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="menu-toolbar" style="padding:8px 16px">
+                <div class="group-strip" id="ccGroups"></div>
+              </div>
+
+              <div class="close-item-list" id="ccItemList"></div>
+            </div>
+
+            <aside class="right-pane">
+              <div class="rp-head">
+                <div class="rp-title-row">
+                  <div class="rp-title">📋 Session Closure Log</div>
+                  <button class="btn sm allow-soft" id="ccReopenAllBtn">Reopen All</button>
+                </div>
+                <div class="rp-sub" id="ccLogSub">Changes sync instantly to POS &amp; Table Order</div>
+              </div>
+              <div class="rp-body" id="ccLogBody"></div>
+              <div class="rp-foot" style="font-size:11.5px;color:var(--ink-muted);line-height:1.45">
+                <div><b>How session-only close works:</b></div>
+                <div>• Closing an item in <b>Afternoon</b> blocks selection in POS Terminal &amp; Table Order Take during Afternoon only.</div>
+                <div>• <b>Dinner</b> &amp; tomorrow's Afternoon remain unaffected unless closed separately.</div>
+                <div>• Existing KOTs already sent before closing stay intact on the table bill.</div>
+              </div>
+            </aside>
+          </div>
+
+          <!-- Sub-view B: Running Tables Settlement (showing quick banner back to Item Close) -->
+          <div class="cc-tables-layout" id="ccViewTables" hidden>
+            <div style="display:flex;flex-direction:column;min-height:0">
+              <div style="margin:12px 16px 0;padding:10px 14px;border-radius:12px;background:var(--deny-bg);border:1px solid var(--deny-border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap" id="ccTablesBanner"></div>
+              <div class="cc-cards-grid" id="ccTablesGrid"></div>
+            </div>
+            <aside class="right-pane" id="ccTableInspector"></aside>
+          </div>
+        </section>
+
+        <!-- ══════════════════════════════════════════════
+             SCREEN 4: RBAC & UBAC ACCESS CONTROL
+             ══════════════════════════════════════════════ -->
+        <section class="screen" id="scr-rbac">
+          <header class="top-bar">
+            <div class="top-left">
+              <div>
+                <div class="top-title heading-font">Roles &amp; User Access (RBAC &amp; UBAC)</div>
+                <div class="top-sub">Toggle permissions below — changes take effect live across Cash Counter, POS &amp; Table Order</div>
+              </div>
+            </div>
+            <div class="top-actions">
+              <span class="badge info">Effective Access = Admin → User UBAC Override → Role RBAC → No</span>
+            </div>
+          </header>
+
+          <div class="rbac-layout">
+            <div class="rbac-grid">
+              <!-- RBAC Role Defaults -->
+              <div class="card-box">
+                <h3>1. Role Access (RBAC)</h3>
+                <p class="desc">Default rules per role. <b>Cashier (Cash Counter)</b> &amp; <b>Manager</b> have <code>cc.itemClose</code> allowed by default; <b>Waiter</b> has <code>No</code>.</p>
+                <table class="perm-table" id="rbacRoleTable"></table>
+              </div>
+
+              <!-- UBAC User Overrides -->
+              <div class="card-box">
+                <h3>2. Per-User Overrides (UBAC)</h3>
+                <p class="desc">Override a specific staff member (e.g., Captain Suresh gets <b>Ask manager</b> PIN approval; Waiter Ravi stays <b>No</b>).</p>
+                <table class="perm-table" id="ubacUserTable"></table>
+              </div>
+            </div>
+
+            <!-- Live Effective Matrix + Architecture Summary -->
+            <div class="card-box">
+              <h3>3. Live Behavior Preview for Active User &amp; Recommended Schema</h3>
+              <p class="desc">Switch the active user in the top simulator bar or adjust any RBAC/UBAC toggle above to test live enforcement.</p>
+              <div id="rbacLiveSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"></div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ CLOSE REASON MODAL ═══ -->
+  <div class="modal-backdrop" id="closeModal" hidden>
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h3 class="heading-font" style="font-size:16px">Close Item for Session</h3>
+        <button class="btn sm" id="cmCancel">✕</button>
+      </div>
+      <div id="cmItemSummary" style="font-size:13px;padding:10px;border-radius:11px;background:var(--surface-soft)"></div>
+      <div style="font-size:12px;font-weight:700;color:var(--ink-muted)">Select quick reason (optional)</div>
+      <div class="reason-chip-grid" id="cmReasonChips">
+        <button class="reason-chip active" data-reason="Sold out / Finished">🍲 Sold out / Finished</button>
+        <button class="reason-chip" data-reason="Raw material over">🥬 Raw material over</button>
+        <button class="reason-chip" data-reason="Chef stopped batch">👨‍🍳 Chef stopped batch</button>
+        <button class="reason-chip" data-reason="Equipment issue">⚙️ Equipment issue</button>
+      </div>
+      <input id="cmCustomReason" type="text" placeholder="Or type custom reason…" style="padding:8px 11px;border-radius:10px;border:1.5px solid var(--border-strong);background:var(--surface-soft);font-size:12.5px" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
+        <button class="btn" id="cmCancel2">Cancel</button>
+        <button class="btn danger" id="cmConfirm">Mark Closed for Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MANAGER PIN MODAL (FOR 'ASK MANAGER' RBAC/UBAC) ═══ -->
+  <div class="modal-backdrop" id="pinModal" hidden>
+    <div class="modal-card" style="width:min(360px,100%)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h3 class="heading-font" style="font-size:16px">🔐 Manager Approval Required</h3>
+        <button class="btn sm" id="pinCancel">✕</button>
+      </div>
+      <p id="pinPromptText" style="font-size:12.5px;color:var(--ink-muted);line-height:1.45"></p>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter Manager PIN (demo: 1234)" style="padding:10px 12px;border-radius:10px;border:1.5px solid var(--border-strong);background:var(--surface-soft);font-size:14px;font-weight:700;letter-spacing:0.15em" />
+      <div style="font-size:11px;color:var(--ink-subtle)">Demo Manager PIN: <b class="mono">1234</b></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn" id="pinCancel2">Cancel</button>
+        <button class="btn primary" id="pinConfirm">Approve Action</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const IMG_BASE = "../../assets/images/menu/";
+
+    const SESSIONS = [
+      { id: "m", name: "Morning",   icon: "🌅", range: "07:00 – 11:30 AM", start: 420,  end: 690,  cls: "is-morning",   color: "#D97706" },
+      { id: "a", name: "Afternoon", icon: "☀️", range: "12:00 – 04:00 PM", start: 720,  end: 960,  cls: "is-afternoon", color: "#0D9488" },
+      { id: "d", name: "Dinner",    icon: "🌙", range: "06:30 – 11:30 PM", start: 1110, end: 1410, cls: "is-dinner",    color: "#4338CA" },
+    ];
+
+    const GROUPS = [
+      { id: "g1", name: "Dosa", sessions: ["m"] },
+      { id: "g2", name: "Idli & Vada", sessions: ["m"] },
+      { id: "g4", name: "Biryani & Rice", sessions: ["a", "d"] },
+      { id: "g5", name: "Sandwiches", sessions: ["a"] },
+      { id: "g6", name: "Meals & Thali", sessions: ["a"] },
+      { id: "g7", name: "Chinese", sessions: ["d"] },
+      { id: "g8", name: "Tandoor", sessions: ["d"] },
+      { id: "g9", name: "Hot Beverages", sessions: [] },
+      { id: "g10", name: "Cold & Desserts", sessions: [] },
+    ];
+
+    const ITEMS = [
+      { id: "v101", gid: "g1", name: "Plain Dosa", price: 70, food: "veg", img: "dosa_plain.jpg" },
+      { id: "v102", gid: "g1", name: "Masala Dosa", price: 95, food: "veg", img: "dosa_masala.jpg" },
+      { id: "v103", gid: "g1", name: "Ghee Roast Dosa", price: 115, food: "veg", img: "dosa_ghee.jpg" },
+      { id: "v201", gid: "g2", name: "Steamed Idli (2 pcs)", price: 50, food: "veg", img: "idli_plate.jpg" },
+      { id: "v202", gid: "g2", name: "Medu Vada (2 pcs)", price: 60, food: "veg", img: "medu_vada.jpg" },
+      { id: "v203", gid: "g2", name: "Idli Vada Combo", price: 85, food: "veg", img: "idli_vada_combo.jpg" },
+
+      { id: "v401", gid: "g4", name: "Veg Dum Biryani", price: 220, food: "veg", img: "veg_biryani.jpg" },
+      { id: "v402", gid: "g4", name: "Hyderabadi Chicken Biryani", price: 280, food: "non-veg", img: "chicken_biryani.jpg" },
+      { id: "v403", gid: "g4", name: "Egg Roast Biryani", price: 250, food: "egg", img: "egg_biryani.jpg" },
+
+      { id: "v501", gid: "g5", name: "Triple Cheese Grilled Melt", price: 180, food: "veg", img: "cheese_sandwich.jpg" },
+      { id: "v502", gid: "g5", name: "Peri Peri Chicken Club", price: 230, food: "non-veg", img: "chicken_club.jpg" },
+
+      { id: "v601", gid: "g6", name: "Mini Veg Thali", price: 170, food: "veg", img: "mini_thali.jpg" },
+      { id: "v602", gid: "g6", name: "Executive Banana Leaf Meal", price: 240, food: "veg", img: "full_meals.jpg" },
+
+      { id: "v701", gid: "g7", name: "Crispy Chilli Paneer", price: 210, food: "veg", img: "chilli_paneer.jpg" },
+      { id: "v702", gid: "g7", name: "Chicken Lollipop (6 pcs)", price: 260, food: "non-veg", img: "chicken_lollipop.jpg" },
+      { id: "v703", gid: "g7", name: "Veg Hakka Noodles", price: 190, food: "veg", img: "hakka_noodles.jpg" },
+
+      { id: "v801", gid: "g8", name: "Paneer Butter Masala + Naan", price: 270, food: "veg", img: "paneer_naan.jpg" },
+      { id: "v802", gid: "g8", name: "Butter Chicken + Garlic Naan", price: 320, food: "non-veg", img: "butter_chicken_naan.jpg" },
+
+      { id: "v901", gid: "g9", name: "Madras Filter Coffee", price: 60, food: "veg", img: "filter_coffee.jpg" },
+      { id: "v902", gid: "g9", name: "Artisan Cappuccino", price: 150, food: "veg", img: "cappuccino.jpg" },
+      { id: "v903", gid: "g9", name: "Ginger Masala Chai", price: 50, food: "veg", img: "masala_chai.jpg" },
+
+      { id: "v1002", gid: "g10", name: "Classic Cold Coffee Frappe", price: 175, food: "veg", img: "cold_coffee.jpg" },
+      { id: "v1003", gid: "g10", name: "Warm Chocolate Brownie", price: 160, food: "egg", img: "brownie.jpg" },
+    ];
+
+    function initialState() {
+      return {
+        screen: "pos",
+        clockMinutes: 825, // 01:45 PM Afternoon
+        activeUserId: "meena",
+        dark: false,
+
+        // POS Terminal
+        posTimingPick: "auto",
+        posDensity: "photo",
+        posGroup: "all",
+        posSearch: "",
+        posCart: [
+          { id: "v401", qty: 1 },
+          { id: "v901", qty: 2 },
+        ],
+
+        // Table-Wise Order Take
+        selectedTableId: "T5",
+        tblGroup: "all",
+        tblSearch: "",
+        tables: [
+          { id: "T1", status: "free", waiter: "Ravi", pax: 2, cover: "Cover 1", sent: [], cart: [] },
+          { id: "T2", status: "busy", waiter: "Suresh", pax: 4, cover: "Cover 1", sent: [{ id: "v601", qty: 2, time: "1:18 PM" }, { id: "v901", qty: 2, time: "1:20 PM" }], cart: [] },
+          { id: "T4", status: "free", waiter: "Ravi", pax: 2, cover: "Cover 1", sent: [], cart: [] },
+          {
+            id: "T5", status: "busy", waiter: "Ravi", pax: 3, cover: "Cover 2",
+            sent: [
+              { id: "v402", qty: 1, time: "1:15 PM" }, // Ordered BEFORE Chicken Biryani closed!
+              { id: "v501", qty: 1, time: "1:15 PM" },
+            ],
+            cart: [{ id: "v901", qty: 1 }]
+          },
+          { id: "T6", status: "printed", waiter: "Suresh", pax: 2, cover: "Cover 1", sent: [{ id: "v403", qty: 1, time: "1:02 PM" }], cart: [] },
+        ],
+
+        // Cash Counter
+        ccSubTab: "close", // close | tables
+        ccManageSessionId: "a",
+        ccFilter: "all",
+        ccGroup: "all",
+        ccSearch: "",
+        ccSelectedTableId: "T2",
+
+        // Per-Session Closures (sessionId -> itemId -> details)
+        closures: {
+          m: {
+            v103: { reason: "Ghee batter finished", by: "Arun (Manager)", at: "10:55 AM" }
+          },
+          a: {
+            v402: { reason: "Sold out / Handi finished", by: "Meena (Cashier)", at: "1:32 PM" },
+            v602: { reason: "Sold out / Finished", by: "Meena (Cashier)", at: "1:40 PM" }
+          },
+          d: {}
+        },
+        closureLog: [
+          { time: "1:40 PM", session: "Afternoon", item: "Executive Banana Leaf Meal", action: "CLOSED", by: "Meena (Cashier)", reason: "Sold out / Finished" },
+          { time: "1:32 PM", session: "Afternoon", item: "Hyderabadi Chicken Biryani", action: "CLOSED", by: "Meena (Cashier)", reason: "Sold out / Handi finished" },
+          { time: "10:55 AM", session: "Morning", item: "Ghee Roast Dosa", action: "CLOSED", by: "Arun (Manager)", reason: "Ghee batter finished" },
+        ],
+
+        // RBAC & UBAC state
+        roles: {
+          Admin:   { ccItemClose: "allow", posItemClose: "allow", locked: true },
+          Manager: { ccItemClose: "allow", posItemClose: "allow", locked: false },
+          Cashier: { ccItemClose: "allow", posItemClose: "ask",   locked: false },
+          Captain: { ccItemClose: "deny",  posItemClose: "deny",  locked: false },
+          Waiter:  { ccItemClose: "deny",  posItemClose: "deny",  locked: false },
+        },
+        users: [
+          { id: "meena",  name: "Meena",  initials: "MK", role: "Cashier", over: {} },
+          { id: "suresh", name: "Suresh", initials: "SR", role: "Captain", over: { ccItemClose: "ask", posItemClose: "ask" } },
+          { id: "ravi",   name: "Ravi",   initials: "RV", role: "Waiter",  over: {} },
+          { id: "arun",   name: "Arun",   initials: "AM", role: "Manager", over: {} },
+        ],
+      };
+    }
+
+    let state = initialState();
+    let pendingCloseModal = null;
+    let pendingPinCallback = null;
+    let toastTimer = null;
+
+    const $ = id => document.getElementById(id);
+    const groupById = gid => GROUPS.find(g => g.id === gid);
+    const itemById = id => ITEMS.find(i => i.id === id);
+    const sessionById = id => SESSIONS.find(s => s.id === id);
+    const activeUser = () => state.users.find(u => u.id === state.activeUserId);
+
+    function liveSession() {
+      return SESSIONS.find(s => state.clockMinutes >= s.start && state.clockMinutes < s.end) || SESSIONS[1];
+    }
+
+    function effectivePerm(user, permKey) {
+      if (user.role === "Admin") return "allow";
+      return user.over[permKey] || state.roles[user.role][permKey] || "deny";
+    }
+
+    function formatTime12(mins) {
+      const h = Math.floor(mins / 60);
+      const m = String(mins % 60).padStart(2, "0");
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${String(h12).padStart(2, "0")}:${m} ${h < 12 ? "AM" : "PM"}`;
+    }
+
+    function posEffectiveSession() {
+      if (state.posTimingPick === "auto") return liveSession();
+      if (state.posTimingPick === "all") return "all";
+      return sessionById(state.posTimingPick);
+    }
+
+    function isGroupVisibleInPos(gid) {
+      const eff = posEffectiveSession();
+      if (eff === "all") return true;
+      const g = groupById(gid);
+      if (!g || g.sessions.length === 0) return true;
+      return g.sessions.includes(eff.id);
+    }
+
+    function isOutOfTimeForPos(gid) {
+      const live = liveSession();
+      const g = groupById(gid);
+      if (!g || g.sessions.length === 0) return false;
+      return !g.sessions.includes(live.id);
+    }
+
+    // Which session governs item closure in POS Terminal right now?
+    function posClosureSessionId() {
+      const eff = posEffectiveSession();
+      if (eff === "all") return liveSession().id;
+      return eff.id;
+    }
+
+    function getClosure(sessionId, itemId) {
+      return (state.closures[sessionId] && state.closures[sessionId][itemId]) || null;
+    }
+
+    function showToast(msg, icon = "ℹ️") {
+      const t = $("toast");
+      t.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+      t.classList.add("on");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("on"), 2600);
+    }
+
+    function triggerShake(el) {
+      if (!el) return;
+      el.classList.remove("shake");
+      void el.offsetWidth;
+      el.classList.add("shake");
+    }
+
+    // ── Permission Gate (Allow / Ask Manager PIN / Deny) ──
+    function runWithPermission(permKey, actionDesc, onAllowed) {
+      const u = activeUser();
+      const lvl = effectivePerm(u, permKey);
+      if (lvl === "allow") {
+        onAllowed();
+        return;
+      }
+      if (lvl === "ask") {
+        pendingPinCallback = onAllowed;
+        $("pinPromptText").innerHTML = `<b>${u.name}</b> (${u.role}) has <b>Ask manager</b> access for <i>${actionDesc}</i>. Enter Manager PIN to continue.`;
+        $("pinInput").value = "";
+        $("pinModal").hidden = false;
+        setTimeout(() => $("pinInput").focus(), 40);
+        return;
+      }
+      showToast(`Blocked by RBAC/UBAC: ${u.name} (${u.role}) does not have permission to ${actionDesc}.`, "🔒");
+    }
+
+    // ── Open Close Reason Modal ──
+    function openCloseItemModal(sessionId, itemId) {
+      const sess = sessionById(sessionId);
+      const it = itemById(itemId);
+      pendingCloseModal = { sessionId, itemId, reason: "Sold out / Finished" };
+      $("cmItemSummary").innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <b>${it.name}</b>
+          <span class="badge brand">${sess.icon} ${sess.name} Only</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-muted);margin-top:4px">
+          Marks this item unavailable in POS Terminal &amp; Table Order Take for today's <b>${sess.name}</b> session only.
+        </div>`;
+      $("cmCustomReason").value = "";
+      document.querySelectorAll("#cmReasonChips .reason-chip").forEach((b, i) => {
+        b.classList.toggle("active", i === 0);
+      });
+      $("closeModal").hidden = false;
+    }
+
+    function commitCloseItem(sessionId, itemId, reason) {
+      const u = activeUser();
+      const sess = sessionById(sessionId);
+      const it = itemById(itemId);
+      const timeStr = formatTime12(state.clockMinutes);
+      state.closures[sessionId][itemId] = {
+        reason: reason || "Closed by counter",
+        by: `${u.name} (${u.role})`,
+        at: timeStr,
+      };
+      state.closureLog.unshift({
+        time: timeStr,
+        session: sess.name,
+        item: it.name,
+        action: "CLOSED",
+        by: `${u.name} (${u.role})`,
+        reason: reason || "Closed by counter",
+      });
+      showToast(`${it.name} marked CLOSED for ${sess.name}`, "🚫");
+      renderAll();
+    }
+
+    function reopenItem(sessionId, itemId) {
+      const u = activeUser();
+      const sess = sessionById(sessionId);
+      const it = itemById(itemId);
+      delete state.closures[sessionId][itemId];
+      state.closureLog.unshift({
+        time: formatTime12(state.clockMinutes),
+        session: sess.name,
+        item: it.name,
+        action: "REOPENED",
+        by: `${u.name} (${u.role})`,
+        reason: "Restored to menu",
+      });
+      showToast(`${it.name} reopened for ${sess.name}`, "✅");
+      renderAll();
+    }
+
+    // ══════════════════════════════════════════════
+    // RENDER NAV & CHROME
+    // ══════════════════════════════════════════════
+    function renderChrome() {
+      const u = activeUser();
+      const live = liveSession();
+      const closedCount = Object.keys(state.closures[live.id] || {}).length;
+      const ccLvl = effectivePerm(u, "ccItemClose");
+
+      $("navUserCard").innerHTML = `
+        <div class="avatar">${u.initials}</div>
+        <div class="nav-user-meta">
+          <div class="nav-user-name">${u.name}</div>
+          <div class="nav-user-role">${u.role} · cc.itemClose: <b>${ccLvl.toUpperCase()}</b></div>
+        </div>
+      `;
+
+      $("navClosedBadgePos").textContent = closedCount;
+      $("navClosedBadgeTbl").textContent = closedCount;
+      $("navClosedBadgePos").hidden = closedCount === 0;
+      $("navClosedBadgeTbl").hidden = closedCount === 0;
+
+      const badgeMap = {
+        allow: ["Allow", "allow"],
+        ask: ["PIN", "ask"],
+        deny: ["Locked", "deny"],
+      };
+      const [bTxt, bCls] = badgeMap[ccLvl];
+      $("navCounterBadge").textContent = bTxt;
+      $("navCounterBadge").className = `nav-badge ${bCls === "allow" ? "ok" : ""}`;
+      if (bCls === "ask") {
+        $("navCounterBadge").style.background = "var(--ask-bg)";
+        $("navCounterBadge").style.color = "var(--ask)";
+      } else if (bCls === "deny") {
+        $("navCounterBadge").style.background = "var(--deny-bg)";
+        $("navCounterBadge").style.color = "var(--deny)";
+      } else {
+        $("navCounterBadge").style.background = "";
+        $("navCounterBadge").style.color = "";
+      }
+
+      $("navSessionBox").innerHTML = `
+        <div class="nav-session-title"><span class="live-dot"></span> ${live.icon} ${live.name} Live</div>
+        <div class="nav-session-sub">
+          Clock: <b class="mono">${formatTime12(state.clockMinutes)}</b><br/>
+          Closed in ${live.name}: <b>${closedCount}</b> item${closedCount === 1 ? "" : "s"}
+        </div>
+      `;
+
+      document.querySelectorAll(".left-nav .nav-item").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.screen === state.screen);
+      });
+      document.querySelectorAll(".screen").forEach(sec => {
+        sec.classList.toggle("on", sec.id === "scr-" + state.screen);
+      });
+    }
+
+    // ══════════════════════════════════════════════
+    // SCREEN 1: MAIN POS TERMINAL
+    // ══════════════════════════════════════════════
+    function renderPosScreen() {
+      const live = liveSession();
+      const eff = posEffectiveSession();
+      const closureSid = posClosureSessionId();
+      const closureSess = sessionById(closureSid);
+      const closedInShown = Object.keys(state.closures[closureSid] || {}).length;
+
+      $("posClockText").textContent = formatTime12(state.clockMinutes);
+      $("posSessionText").textContent = `· ${live.name} (${live.range})`;
+
+      // Timing switcher
+      const tbar = $("posTimingBar");
+      tbar.replaceChildren();
+      const mkPill = (id, label, cls = "") => {
+        const b = document.createElement("button");
+        b.className = `t-pill ${cls} ${state.posTimingPick === id ? "active" : ""}`;
+        b.innerHTML = label;
+        b.onclick = () => { state.posTimingPick = id; state.posGroup = "all"; renderPosScreen(); };
+        return b;
+      };
+      tbar.appendChild(mkPill("auto", `<span class="live-tag"></span> Auto`));
+      SESSIONS.forEach(s => {
+        const isLive = live.id === s.id;
+        tbar.appendChild(mkPill(s.id, `${s.icon} ${s.name}${isLive ? ` <span class="live-tag"></span>` : ""}`, s.cls));
+      });
+      tbar.appendChild(mkPill("all", "✨ All", "is-all"));
+
+      document.querySelectorAll("#posDensityBar .t-pill").forEach(b => {
+        b.classList.toggle("active", b.dataset.density === state.posDensity);
+      });
+
+      $("posClosedBtnText").textContent = `${closedInShown} Closed in ${closureSess.name}`;
+      const posPerm = effectivePerm(activeUser(), "posItemClose");
+      $("posClosedQuickBtn").className = `btn ${closedInShown > 0 ? "danger-soft" : ""}`;
+      $("posClosedQuickBtn").title = `POS permission (pos.itemClose): ${posPerm.toUpperCase()}`;
+
+      // Category chips
+      const strip = $("posGroups");
+      strip.replaceChildren();
+      const visibleGroups = GROUPS.filter(g => isGroupVisibleInPos(g.id));
+      if (state.posGroup !== "all" && !visibleGroups.some(g => g.id === state.posGroup)) state.posGroup = "all";
+      const allChip = document.createElement("button");
+      allChip.className = `g-chip ${state.posGroup === "all" ? "active" : ""}`;
+      allChip.textContent = "All Items";
+      allChip.onclick = () => { state.posGroup = "all"; renderPosScreen(); };
+      strip.appendChild(allChip);
+      visibleGroups.forEach(g => {
+        const chip = document.createElement("button");
+        chip.className = `g-chip ${state.posGroup === g.id ? "active" : ""}`;
+        chip.textContent = (g.sessions.length === 0 ? "☀︎ " : "") + g.name;
+        chip.onclick = () => { state.posGroup = g.id; renderPosScreen(); };
+        strip.appendChild(chip);
+      });
+
+      // Filter items
+      const q = state.posSearch.trim().toLowerCase();
+      const items = ITEMS.filter(it => {
+        if (q) return it.name.toLowerCase().includes(q) || groupById(it.gid).name.toLowerCase().includes(q);
+        if (!isGroupVisibleInPos(it.gid)) return false;
+        if (state.posGroup !== "all" && it.gid !== state.posGroup) return false;
+        return true;
+      });
+
+      $("posMetaLeft").innerHTML = q
+        ? `Search: <b>“${q}”</b> · Closed items shown disabled (cannot select)`
+        : eff === "all"
+          ? `Showing <b>Full Menu</b> · Closures checked against live <b>${live.name}</b>`
+          : `Showing <b>${eff.name}</b> + <b>All-Day</b> · Switch to Dinner to verify per-session isolation`;
+      $("posMetaRight").textContent = `${items.length} items · ${closedInShown} closed`;
+
+      const grid = $("posMenuGrid");
+      grid.className = `menu-grid ${state.posDensity === "text" ? "text-only" : ""}`;
+      grid.replaceChildren();
+
+      items.forEach((it, idx) => {
+        const closure = getClosure(closureSid, it.id);
+        const ci = state.posCart.find(c => c.id === it.id);
+        const qty = ci ? ci.qty : 0;
+        const oot = isOutOfTimeForPos(it.gid);
+        const grp = groupById(it.gid);
+        const foodCls = it.food === "egg" ? "egg" : it.food === "non-veg" ? "nonveg" : "";
+
+        if (state.posDensity === "text") {
+          const tile = document.createElement("div");
+          tile.className = `compact-tile ${qty > 0 ? "in-cart" : ""} ${closure ? "is-closed" : ""}`;
+          tile.innerHTML = `
+            <div class="food-mark ${foodCls}"><div class="food-mark-box"></div></div>
+            <div class="compact-meta">
+              <div class="compact-name">${it.name}</div>
+              <div class="compact-sub">
+                <span class="mono" style="font-weight:800;color:${closure ? "var(--ink-subtle)" : "var(--brand)"}">₹${it.price}</span>
+                ${closure ? `<span class="badge deny" style="padding:1px 6px;font-size:9.5px">CLOSED · ${closureSess.name}</span>` : ""}
+              </div>
+            </div>
+            <div class="compact-count">${closure ? "🔒" : (qty > 0 ? qty : "+")}</div>
+          `;
+          tile.onclick = () => handlePosItemTap(it, closure, closureSess, tile);
+          grid.appendChild(tile);
+          return;
+        }
+
+        const card = document.createElement("div");
+        card.className = `item-card ${qty > 0 ? "in-cart" : ""} ${closure ? "is-closed" : ""}`;
+        card.innerHTML = `
+          <div class="item-photo-wrap">
+            <img class="item-photo" src="${IMG_BASE}${it.img}" alt="${it.name}" loading="lazy"
+                 onerror="this.style.display='none';this.parentElement.style.background='linear-gradient(135deg,#FFE4C4,#FFD0A0)'" />
+            <div class="food-mark ${foodCls}"><div class="food-mark-box"></div></div>
+            ${qty > 0 && !closure ? `<div class="qty-badge">${qty}</div>` : ""}
+            ${oot && !closure ? `<div class="oot-badge">🕒 Out of timing</div>` : ""}
+            ${!oot && !closure && grp.sessions.length === 0 ? `<div class="allday-badge">All-Day</div>` : ""}
+            ${closure ? `<div class="closed-overlay"></div><div class="closed-pill">⛔ CLOSED · ${closureSess.name}</div>` : ""}
+          </div>
+          <div class="item-info">
+            <div class="item-name">${it.name}</div>
+            ${closure ? `<div class="closed-session-note">⛔ ${closure.reason}</div>` : ""}
+            <div class="item-foot">
+              <span class="item-price mono">₹${it.price}</span>
+              ${closure
+                ? `<button class="add-btn locked" title="Closed for ${closureSess.name}">🔒</button>`
+                : qty > 0
+                  ? `<div class="tile-stepper">
+                       <button data-act="dec">−</button>
+                       <span>${qty}</span>
+                       <button data-act="inc">+</button>
+                     </div>`
+                  : `<button class="add-btn">+</button>`
+              }
+            </div>
+          </div>
+        `;
+        card.onclick = e => {
+          const act = e.target.closest("button")?.dataset.act;
+          if (!closure && act === "dec") { e.stopPropagation(); decPosCart(it.id); return; }
+          if (!closure && act === "inc") { e.stopPropagation(); addPosCart(it.id); return; }
+          handlePosItemTap(it, closure, closureSess, card);
+        };
+        grid.appendChild(card);
+      });
+
+      // Right Cart
+      const cartList = $("posCartList");
+      cartList.replaceChildren();
+      $("posClearBtn").hidden = state.posCart.length === 0;
+      if (state.posCart.length === 0) {
+        cartList.innerHTML = `<div style="text-align:center;padding:40px 14px;color:var(--ink-muted);font-size:12.5px">Tap any <b>available</b> item to add.<br/>Items marked <b>CLOSED</b> cannot be selected.</div>`;
+      } else {
+        state.posCart.forEach(line => {
+          const it = itemById(line.id);
+          const closure = getClosure(live.id, it.id);
+          const row = document.createElement("div");
+          row.className = `cart-row ${closure ? "closed-warn" : ""}`;
+          row.innerHTML = `
+            <div class="cart-row-info">
+              <div class="cart-row-name">${it.name}</div>
+              <div class="cart-row-sub">
+                <span class="mono">₹${it.price} × ${line.qty} = ₹${it.price * line.qty}</span>
+                ${closure ? `<span class="badge deny" style="padding:1px 6px;font-size:9.5px">Closed after adding</span>` : ""}
+              </div>
+            </div>
+            <div class="stepper-sm">
+              <button data-act="dec">−</button>
+              <span>${line.qty}</span>
+              <button data-act="inc" ${closure ? "disabled title='Item closed in session'" : ""}>+</button>
+            </div>
+          `;
+          row.querySelector('[data-act="dec"]').onclick = () => decPosCart(it.id);
+          row.querySelector('[data-act="inc"]').onclick = () => {
+            if (closure) return;
+            addPosCart(it.id);
+          };
+          cartList.appendChild(row);
+        });
+      }
+      const total = state.posCart.reduce((s, l) => s + itemById(l.id).price * l.qty, 0);
+      $("posTotalAmt").textContent = `₹${total}`;
+    }
+
+    function handlePosItemTap(it, closure, closureSess, el) {
+      if (closure) {
+        triggerShake(el);
+        showToast(`${it.name} is CLOSED for ${closureSess.name} (${closure.reason}) — not selectable`, "⛔");
+        return;
+      }
+      addPosCart(it.id);
+    }
+    function addPosCart(id) {
+      const found = state.posCart.find(c => c.id === id);
+      if (found) found.qty++;
+      else state.posCart.push({ id, qty: 1 });
+      renderPosScreen();
+    }
+    function decPosCart(id) {
+      const idx = state.posCart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      if (state.posCart[idx].qty > 1) state.posCart[idx].qty--;
+      else state.posCart.splice(idx, 1);
+      renderPosScreen();
+    }
+
+    // ══════════════════════════════════════════════
+    // SCREEN 2: TABLE-WISE ORDER TAKE
+    // ══════════════════════════════════════════════
+    function renderTableScreen() {
+      const live = liveSession();
+      const closedCount = Object.keys(state.closures[live.id] || {}).length;
+      const u = activeUser();
+      const tbl = state.tables.find(t => t.id === state.selectedTableId);
+
+      $("tblSessionLabel").textContent = `${live.icon} ${live.name} Session (${live.range}) · ${closedCount} closed item${closedCount === 1 ? "" : "s"} locked in Item Choose`;
+      $("tblRoleBadge").textContent = `${u.name} (${u.role}) · Order Take`;
+
+      // Table strip
+      const tstrip = $("tblStrip");
+      tstrip.replaceChildren();
+      state.tables.forEach(t => {
+        const b = document.createElement("button");
+        b.className = `tbl-pill ${t.id === state.selectedTableId ? "active" : ""}`;
+        const dotCls = t.status === "busy" ? "busy" : t.status === "printed" ? "printed" : "";
+        const lbl = t.status === "free" ? "Free" : t.status === "printed" ? "Bill Printed" : `${t.sent.length} sent`;
+        b.innerHTML = `<span class="tbl-dot ${dotCls}"></span><b>${t.id}</b><span style="color:var(--ink-muted);font-weight:600">${t.waiter} · ${lbl}</span>`;
+        b.onclick = () => { state.selectedTableId = t.id; renderTableScreen(); };
+        tstrip.appendChild(b);
+      });
+
+      // Category chips
+      const gstrip = $("tblGroups");
+      gstrip.replaceChildren();
+      const visGroups = GROUPS.filter(g => g.sessions.length === 0 || g.sessions.includes(live.id));
+      if (state.tblGroup !== "all" && !visGroups.some(g => g.id === state.tblGroup)) state.tblGroup = "all";
+      const allBtn = document.createElement("button");
+      allBtn.className = `g-chip ${state.tblGroup === "all" ? "active" : ""}`;
+      allBtn.textContent = "All Items";
+      allBtn.onclick = () => { state.tblGroup = "all"; renderTableScreen(); };
+      gstrip.appendChild(allBtn);
+      visGroups.forEach(g => {
+        const c = document.createElement("button");
+        c.className = `g-chip ${state.tblGroup === g.id ? "active" : ""}`;
+        c.textContent = (g.sessions.length === 0 ? "☀︎ " : "") + g.name;
+        c.onclick = () => { state.tblGroup = g.id; renderTableScreen(); };
+        gstrip.appendChild(c);
+      });
+
+      const q = state.tblSearch.trim().toLowerCase();
+      const items = ITEMS.filter(it => {
+        const g = groupById(it.gid);
+        if (q) return it.name.toLowerCase().includes(q) || g.name.toLowerCase().includes(q);
+        if (g.sessions.length > 0 && !g.sessions.includes(live.id)) return false;
+        if (state.tblGroup !== "all" && it.gid !== state.tblGroup) return false;
+        return true;
+      });
+
+      $("tblMetaLeft").innerHTML = `Taking order for <b>${tbl.id} · ${tbl.cover}</b> (${tbl.waiter}) · Closed items for <b>${live.name}</b> cannot be selected`;
+      $("tblMetaRight").textContent = `${items.length} items · ${closedCount} closed`;
+
+      const grid = $("tblMenuGrid");
+      grid.replaceChildren();
+      items.forEach(it => {
+        const closure = getClosure(live.id, it.id);
+        const ci = tbl.cart.find(c => c.id === it.id);
+        const qty = ci ? ci.qty : 0;
+        const foodCls = it.food === "egg" ? "egg" : it.food === "non-veg" ? "nonveg" : "";
+
+        const card = document.createElement("div");
+        card.className = `item-card ${qty > 0 ? "in-cart" : ""} ${closure ? "is-closed" : ""}`;
+        card.innerHTML = `
+          <div class="item-photo-wrap">
+            <img class="item-photo" src="${IMG_BASE}${it.img}" alt="${it.name}" loading="lazy"
+                 onerror="this.style.display='none';this.parentElement.style.background='linear-gradient(135deg,#FFE4C4,#FFD0A0)'" />
+            <div class="food-mark ${foodCls}"><div class="food-mark-box"></div></div>
+            ${qty > 0 && !closure ? `<div class="qty-badge">${qty}</div>` : ""}
+            ${closure ? `<div class="closed-overlay"></div><div class="closed-pill">⛔ ITEM CLOSED</div>` : ""}
+          </div>
+          <div class="item-info">
+            <div class="item-name">${it.name}</div>
+            ${closure ? `<div class="closed-session-note">Closed · ${live.name} (${closure.reason})</div>` : ""}
+            <div class="item-foot">
+              <span class="item-price mono">₹${it.price}</span>
+              ${closure
+                ? `<button class="add-btn locked" title="Closed for ${live.name}">🔒</button>`
+                : qty > 0
+                  ? `<div class="tile-stepper"><button data-act="dec">−</button><span>${qty}</span><button data-act="inc">+</button></div>`
+                  : `<button class="add-btn">+</button>`
+              }
+            </div>
+          </div>
+        `;
+        card.onclick = e => {
+          const act = e.target.closest("button")?.dataset.act;
+          if (closure) {
+            triggerShake(card);
+            showToast(`Cannot add to ${tbl.id}: ${it.name} is CLOSED for ${live.name} session`, "⛔");
+            return;
+          }
+          if (act === "dec") { e.stopPropagation(); decTblCart(it.id); return; }
+          if (act === "inc") { e.stopPropagation(); addTblCart(it.id); return; }
+          addTblCart(it.id);
+        };
+        grid.appendChild(card);
+      });
+
+      // Right Ticket
+      $("tblTicketHead").innerHTML = `
+        <div class="rp-title-row">
+          <div class="rp-title">🍽️ ${tbl.id} · ${tbl.cover}</div>
+          <span class="badge ${tbl.status === "free" ? "allow" : "brand"}">${tbl.status.toUpperCase()}</span>
+        </div>
+        <div class="rp-sub">Waiter: <b>${tbl.waiter}</b> · ${tbl.pax} Guests</div>
+      `;
+
+      const body = $("tblTicketBody");
+      body.replaceChildren();
+
+      if (tbl.sent.length > 0) {
+        const lbl = document.createElement("div");
+        lbl.className = "sent-section-label";
+        lbl.innerHTML = `<span>Already Sent to Kitchen (KOT)</span><span>${tbl.sent.length} lines</span>`;
+        body.appendChild(lbl);
+        tbl.sent.forEach(s => {
+          const it = itemById(s.id);
+          const closedLater = getClosure(live.id, s.id);
+          const row = document.createElement("div");
+          row.className = "sent-row";
+          row.innerHTML = `
+            <div>
+              <div style="font-weight:700">${s.qty}× ${it.name}</div>
+              <div style="font-size:10.5px;color:var(--ink-muted)">Sent at ${s.time}${closedLater ? ` · <span style="color:var(--ask);font-weight:700">Closed later (${closedLater.at})</span>` : ""}</div>
+            </div>
+            <span class="mono" style="font-weight:700">₹${it.price * s.qty}</span>
+          `;
+          body.appendChild(row);
+        });
+      }
+
+      const newLbl = document.createElement("div");
+      newLbl.className = "sent-section-label";
+      newLbl.innerHTML = `<span>New Items (To Send)</span><span>${tbl.cart.reduce((s, c) => s + c.qty, 0)} qty</span>`;
+      body.appendChild(newLbl);
+
+      if (tbl.cart.length === 0) {
+        const emp = document.createElement("div");
+        emp.style.cssText = "padding:22px 10px;text-align:center;color:var(--ink-muted);font-size:12px;border:1px dashed var(--border-strong);border-radius:11px";
+        emp.textContent = "Tap open dishes on the left to add to new KOT.";
+        body.appendChild(emp);
+      } else {
+        tbl.cart.forEach(line => {
+          const it = itemById(line.id);
+          const closure = getClosure(live.id, it.id);
+          const row = document.createElement("div");
+          row.className = `cart-row ${closure ? "closed-warn" : ""}`;
+          row.innerHTML = `
+            <div class="cart-row-info">
+              <div class="cart-row-name">${it.name}</div>
+              <div class="cart-row-sub"><span class="mono">₹${it.price * line.qty}</span>${closure ? `<span class="badge deny" style="padding:1px 5px;font-size:9.5px">Closed now</span>` : ""}</div>
+            </div>
+            <div class="stepper-sm">
+              <button data-act="dec">−</button>
+              <span>${line.qty}</span>
+              <button data-act="inc" ${closure ? "disabled" : ""}>+</button>
+            </div>
+          `;
+          row.querySelector('[data-act="dec"]').onclick = () => decTblCart(it.id);
+          row.querySelector('[data-act="inc"]').onclick = () => { if (!closure) addTblCart(it.id); };
+          body.appendChild(row);
+        });
+      }
+
+      const newTot = tbl.cart.reduce((s, l) => s + itemById(l.id).price * l.qty, 0);
+      $("tblNewTotal").textContent = `₹${newTot}`;
+      $("tblSendKotBtn").disabled = tbl.cart.length === 0;
+    }
+
+    function addTblCart(id) {
+      const tbl = state.tables.find(t => t.id === state.selectedTableId);
+      const f = tbl.cart.find(c => c.id === id);
+      if (f) f.qty++;
+      else tbl.cart.push({ id, qty: 1 });
+      renderTableScreen();
+    }
+    function decTblCart(id) {
+      const tbl = state.tables.find(t => t.id === state.selectedTableId);
+      const idx = tbl.cart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      if (tbl.cart[idx].qty > 1) tbl.cart[idx].qty--;
+      else tbl.cart.splice(idx, 1);
+      renderTableScreen();
+    }
+
+    // ══════════════════════════════════════════════
+    // SCREEN 3: CASH COUNTER (SESSION ITEM CLOSE)
+    // ══════════════════════════════════════════════
+    function renderCashCounterScreen() {
+      const live = liveSession();
+      const u = activeUser();
+      const ccLvl = effectivePerm(u, "ccItemClose");
+      const sess = sessionById(state.ccManageSessionId);
+      const liveClosedCount = Object.keys(state.closures[live.id] || {}).length;
+
+      $("ccClockSub").textContent = `${formatTime12(state.clockMinutes)} · ${live.name} Session (${live.range})`;
+      $("ccClosedCountPill").textContent = liveClosedCount;
+
+      const permTag = {
+        allow: `<span class="badge allow">✓ ${u.name}: cc.itemClose = Allow</span>`,
+        ask:   `<span class="badge ask">🔐 ${u.name}: cc.itemClose = Ask Manager PIN</span>`,
+        deny:  `<span class="badge deny">🔒 ${u.name}: cc.itemClose = No (Read-only)</span>`,
+      }[ccLvl];
+      $("ccPermIndicator").innerHTML = permTag;
+
+      document.querySelectorAll("#ccSubTabs .cc-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.cctab === state.ccSubTab);
+      });
+      $("ccViewClose").hidden = state.ccSubTab !== "close";
+      $("ccViewTables").hidden = state.ccSubTab !== "tables";
+
+      if (state.ccSubTab === "close") {
+        // Session pills
+        const sp = $("ccSessionPills");
+        sp.replaceChildren();
+        SESSIONS.forEach(s => {
+          const cnt = Object.keys(state.closures[s.id] || {}).length;
+          const isLive = s.id === live.id;
+          const btn = document.createElement("button");
+          btn.className = `sess-card-btn ${state.ccManageSessionId === s.id ? "active" : ""}`;
+          btn.innerHTML = `
+            <span>${s.icon} ${s.name}</span>
+            ${isLive ? `<span class="live-tag" title="Running now"></span>` : ""}
+            <span class="sess-cnt ${cnt > 0 ? "has-closed" : ""}">${cnt} closed</span>
+          `;
+          btn.onclick = () => { state.ccManageSessionId = s.id; renderCashCounterScreen(); };
+          sp.appendChild(btn);
+        });
+
+        document.querySelectorAll("#ccFilterPills .cc-tab").forEach(b => {
+          b.classList.toggle("active", b.dataset.cfilter === state.ccFilter);
+        });
+
+        // Groups
+        const gs = $("ccGroups");
+        gs.replaceChildren();
+        const relGroups = GROUPS.filter(g => g.sessions.length === 0 || g.sessions.includes(sess.id));
+        if (state.ccGroup !== "all" && !relGroups.some(g => g.id === state.ccGroup)) state.ccGroup = "all";
+        const allG = document.createElement("button");
+        allG.className = `g-chip ${state.ccGroup === "all" ? "active" : ""}`;
+        allG.textContent = "All Categories";
+        allG.onclick = () => { state.ccGroup = "all"; renderCashCounterScreen(); };
+        gs.appendChild(allG);
+        relGroups.forEach(g => {
+          const c = document.createElement("button");
+          c.className = `g-chip ${state.ccGroup === g.id ? "active" : ""}`;
+          c.textContent = (g.sessions.length === 0 ? "☀︎ " : "") + g.name;
+          c.onclick = () => { state.ccGroup = g.id; renderCashCounterScreen(); };
+          gs.appendChild(c);
+        });
+
+        // Item List
+        const q = state.ccSearch.trim().toLowerCase();
+        const list = $("ccItemList");
+        list.replaceChildren();
+        const filtered = ITEMS.filter(it => {
+          const g = groupById(it.gid);
+          if (g.sessions.length > 0 && !g.sessions.includes(sess.id)) return false;
+          if (state.ccGroup !== "all" && it.gid !== state.ccGroup) return false;
+          if (q && !it.name.toLowerCase().includes(q) && !g.name.toLowerCase().includes(q)) return false;
+          const isClosed = !!getClosure(sess.id, it.id);
+          if (state.ccFilter === "open" && isClosed) return false;
+          if (state.ccFilter === "closed" && !isClosed) return false;
+          return true;
+        });
+
+        filtered.forEach(it => {
+          const g = groupById(it.gid);
+          const closure = getClosure(sess.id, it.id);
+          const row = document.createElement("div");
+          row.className = `ci-row ${closure ? "is-closed" : ""}`;
+          const sessTag = g.sessions.length === 0 ? "All-Day" : g.sessions.map(id => sessionById(id).name).join(" · ");
+          row.innerHTML = `
+            <img class="ci-thumb" src="${IMG_BASE}${it.img}" alt="${it.name}" onerror="this.style.display='none'" />
+            <div class="ci-meta">
+              <div class="ci-name">${it.name}</div>
+              <div class="ci-sub">
+                <span class="mono" style="font-weight:700">₹${it.price}</span>
+                <span>· ${g.name}</span>
+                <span class="badge soft" style="padding:1px 6px;font-size:9.5px">${sessTag}</span>
+              </div>
+              ${closure ? `<div class="ci-reason">⛔ Closed in ${sess.name}: ${closure.reason} · ${closure.at}</div>` : ""}
+            </div>
+            <div>
+              ${closure
+                ? `<button class="btn sm allow-soft" data-act="reopen">${ccLvl === "ask" ? "🔐 " : ""}Reopen</button>`
+                : `<button class="btn sm danger-soft" data-act="close">${ccLvl === "ask" ? "🔐 " : ""}Close for ${sess.name}</button>`
+              }
+            </div>
+          `;
+          const btn = row.querySelector("button");
+          if (ccLvl === "deny") {
+            btn.disabled = true;
+            btn.title = "Locked by RBAC/UBAC (cc.itemClose = No)";
+          }
+          btn.onclick = () => {
+            if (closure) {
+              runWithPermission("ccItemClose", `reopen ${it.name} for ${sess.name}`, () => reopenItem(sess.id, it.id));
+            } else {
+              runWithPermission("ccItemClose", `close ${it.name} for ${sess.name}`, () => openCloseItemModal(sess.id, it.id));
+            }
+          };
+          list.appendChild(row);
+        });
+
+        // Reopen All btn
+        const sessClosedCount = Object.keys(state.closures[sess.id] || {}).length;
+        $("ccReopenAllBtn").disabled = sessClosedCount === 0 || ccLvl === "deny";
+        $("ccReopenAllBtn").onclick = () => {
+          runWithPermission("ccItemClose", `reopen all items for ${sess.name}`, () => {
+            state.closures[sess.id] = {};
+            state.closureLog.unshift({
+              time: formatTime12(state.clockMinutes),
+              session: sess.name,
+              item: "All closed items",
+              action: "REOPENED",
+              by: `${u.name} (${u.role})`,
+              reason: "Bulk reopen",
+            });
+            showToast(`All items reopened for ${sess.name}`, "✅");
+            renderAll();
+          });
+        };
+
+        // Activity log
+        const logBody = $("ccLogBody");
+        logBody.replaceChildren();
+        state.closureLog.forEach(entry => {
+          const d = document.createElement("div");
+          d.className = "sent-row";
+          d.innerHTML = `
+            <div>
+              <div style="font-weight:700;font-size:12px">
+                <span class="badge ${entry.action === "CLOSED" ? "deny" : "allow"}" style="padding:1px 6px;font-size:9.5px">${entry.action}</span>
+                ${entry.item}
+              </div>
+              <div style="font-size:10.5px;color:var(--ink-muted);margin-top:3px">
+                ${entry.session} · ${entry.reason} · by ${entry.by}
+              </div>
+            </div>
+            <span class="mono" style="font-size:10.5px;color:var(--ink-subtle)">${entry.time}</span>
+          `;
+          logBody.appendChild(d);
+        });
+      } else {
+        // Running Tables sub-view
+        $("ccTablesBanner").innerHTML = `
+          <div><b>${liveClosedCount} item${liveClosedCount === 1 ? "" : "s"}</b> closed in <b>${live.name}</b> — waiters &amp; POS terminal cannot add them to new orders.</div>
+          <button class="btn sm danger" id="ccJumpToCloseBtn">Manage Session Closures →</button>
+        `;
+        $("ccJumpToCloseBtn").onclick = () => { state.ccSubTab = "close"; renderCashCounterScreen(); };
+
+        const grid = $("ccTablesGrid");
+        grid.replaceChildren();
+        state.tables.filter(t => t.sent.length > 0 || t.status !== "free").forEach(t => {
+          const total = t.sent.reduce((s, l) => s + itemById(l.id).price * l.qty, 0);
+          const card = document.createElement("div");
+          card.className = `bill-card ${t.id === state.ccSelectedTableId ? "selected" : ""}`;
+          card.innerHTML = `
+            <div class="bill-card-top">
+              <strong style="font-size:15px">${t.id} · ${t.cover}</strong>
+              <span class="badge ${t.status === "printed" ? "ask" : "brand"}">${t.status === "printed" ? "Bill Printed" : "Running"}</span>
+            </div>
+            <div style="font-size:12px;color:var(--ink-muted)">Waiter: <b>${t.waiter}</b> · ${t.sent.length} sent items</div>
+            <div class="mono" style="font-size:16px;font-weight:800;color:var(--brand)">₹${total}</div>
+          `;
+          card.onclick = () => { state.ccSelectedTableId = t.id; renderCashCounterScreen(); };
+          grid.appendChild(card);
+        });
+
+        const sel = state.tables.find(t => t.id === state.ccSelectedTableId) || state.tables[1];
+        const selTot = sel.sent.reduce((s, l) => s + itemById(l.id).price * l.qty, 0);
+        $("ccTableInspector").innerHTML = `
+          <div class="rp-head">
+            <div class="rp-title-row"><div class="rp-title">💵 Settle ${sel.id} · ${sel.cover}</div></div>
+            <div class="rp-sub">Waiter: ${sel.waiter}</div>
+          </div>
+          <div class="rp-body">
+            ${sel.sent.map(l => `<div class="sent-row"><span>${l.qty}× ${itemById(l.id).name}</span><span class="mono">₹${itemById(l.id).price * l.qty}</span></div>`).join("")}
+          </div>
+          <div class="rp-foot">
+            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:15px"><span>Bill Total</span><span class="mono">₹${selTot}</span></div>
+            <button class="btn primary" style="justify-content:center" onclick="showToast('Bill settled for ${sel.id} (₹${selTot})','✅')">Settle &amp; Print</button>
+          </div>
+        `;
+      }
+    }
+
+    // ══════════════════════════════════════════════
+    // SCREEN 4: RBAC & UBAC MATRIX
+    // ══════════════════════════════════════════════
+    function renderRbacScreen() {
+      const rt = $("rbacRoleTable");
+      rt.innerHTML = `<thead><tr><th>Role</th><th>Cash Counter (<code>cc.itemClose</code>)</th><th>POS Quick Close (<code>pos.itemClose</code>)</th></tr></thead><tbody></tbody>`;
+      const rbody = rt.querySelector("tbody");
+      Object.entries(state.roles).forEach(([rName, rObj]) => {
+        const tr = document.createElement("tr");
+        if (rName === "Cashier") tr.className = "perm-row-highlight";
+        tr.innerHTML = `<td><b>${rName}</b>${rObj.locked ? ` <span class="badge soft">Locked</span>` : ""}</td><td></td><td></td>`;
+        const mkSeg = (key, td) => {
+          const seg = document.createElement("div");
+          seg.className = "seg-mini";
+          [["allow", "Allow"], ["ask", "Ask PIN"], ["deny", "No"]].forEach(([lvl, lbl]) => {
+            const b = document.createElement("button");
+            b.textContent = lbl;
+            b.disabled = rObj.locked;
+            if (rObj[key] === lvl) b.className = `on-${lvl}`;
+            b.onclick = () => { rObj[key] = lvl; renderAll(); };
+            seg.appendChild(b);
+          });
+          td.appendChild(seg);
+        };
+        mkSeg("ccItemClose", tr.children[1]);
+        mkSeg("posItemClose", tr.children[2]);
+        rbody.appendChild(tr);
+      });
+
+      const ut = $("ubacUserTable");
+      ut.innerHTML = `<thead><tr><th>User (Role)</th><th>Override <code>cc.itemClose</code></th><th>Effective</th></tr></thead><tbody></tbody>`;
+      const ubody = ut.querySelector("tbody");
+      state.users.forEach(u => {
+        const eff = effectivePerm(u, "ccItemClose");
+        const tr = document.createElement("tr");
+        if (u.id === state.activeUserId) tr.className = "perm-row-highlight";
+        tr.innerHTML = `<td><b>${u.name}</b> <span style="color:var(--ink-muted)">(${u.role})</span></td><td></td><td><span class="badge ${eff}">${eff === "ask" ? "Ask PIN" : eff.toUpperCase()}</span></td>`;
+        const seg = document.createElement("div");
+        seg.className = "seg-mini";
+        [["role", "Role"], ["allow", "Allow"], ["ask", "Ask PIN"], ["deny", "No"]].forEach(([val, lbl]) => {
+          const b = document.createElement("button");
+          b.textContent = lbl;
+          const cur = u.over.ccItemClose || "role";
+          if (cur === val) b.className = val === "role" ? "on-role" : `on-${val}`;
+          b.onclick = () => {
+            if (val === "role") delete u.over.ccItemClose;
+            else u.over.ccItemClose = val;
+            renderAll();
+          };
+          seg.appendChild(b);
+        });
+        tr.children[1].appendChild(seg);
+        ubody.appendChild(tr);
+      });
+
+      const u = activeUser();
+      const ccEff = effectivePerm(u, "ccItemClose");
+      const posEff = effectivePerm(u, "posItemClose");
+      $("rbacLiveSummary").innerHTML = `
+        <div style="padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border)">
+          <div style="font-weight:800;margin-bottom:5px">Active User: ${u.name} (${u.role})</div>
+          <div style="font-size:12px;color:var(--ink-muted);line-height:1.5">
+            • <b>Cash Counter (<code>cc.itemClose</code>)</b>: <span class="badge ${ccEff}">${ccEff.toUpperCase()}</span><br/>
+            • <b>POS Quick Close (<code>pos.itemClose</code>)</b>: <span class="badge ${posEff}">${posEff.toUpperCase()}</span><br/>
+            • <b>POS &amp; Table Order Take</b>: Closed items always show as <b>ITEM CLOSED</b> and cannot be selected by any role.
+          </div>
+        </div>
+        <div style="padding:12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border)">
+          <div style="font-weight:800;margin-bottom:5px">Session-Scoped Data Model (Proposed)</div>
+          <div style="font-size:12px;color:var(--ink-muted);line-height:1.5">
+            • New table: <code>item_session_closures(company_id, item_id, session_id, business_date, reason, closed_by, closed_at, reopened_at)</code><br/>
+            • Does <b>not</b> mutate <code>items.is_active</code> — automatically expires when the next session or next day begins.
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      document.body.classList.toggle("dark", state.dark);
+      renderChrome();
+      renderPosScreen();
+      renderTableScreen();
+      renderCashCounterScreen();
+      renderRbacScreen();
+    }
+
+    // ── Event Wiring ──
+    document.querySelectorAll(".left-nav .nav-item").forEach(btn => {
+      btn.onclick = () => { state.screen = btn.dataset.screen; renderAll(); };
+    });
+
+    document.querySelectorAll("#pvClockGroup .pv-btn").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#pvClockGroup .pv-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        state.clockMinutes = Number(b.dataset.clock);
+        state.ccManageSessionId = liveSession().id;
+        renderAll();
+      };
+    });
+
+    document.querySelectorAll("#pvUserGroup .pv-btn").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#pvUserGroup .pv-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        state.activeUserId = b.dataset.user;
+        renderAll();
+      };
+    });
+
+    $("pvLight").onclick = () => { state.dark = false; $("pvLight").classList.add("active"); $("pvDark").classList.remove("active"); renderAll(); };
+    $("pvDark").onclick = () => { state.dark = true; $("pvDark").classList.add("active"); $("pvLight").classList.remove("active"); renderAll(); };
+    $("pvReset").onclick = () => {
+      const dark = state.dark;
+      state = initialState();
+      state.dark = dark;
+      document.querySelectorAll("#pvClockGroup .pv-btn").forEach(x => x.classList.toggle("active", x.dataset.clock === "825"));
+      document.querySelectorAll("#pvUserGroup .pv-btn").forEach(x => x.classList.toggle("active", x.dataset.user === "meena"));
+      showToast("Demo reset to Afternoon session", "↺");
+      renderAll();
+    };
+
+    // POS events
+    document.querySelectorAll("#posDensityBar .t-pill").forEach(b => {
+      b.onclick = () => { state.posDensity = b.dataset.density; renderPosScreen(); };
+    });
+    $("posSearch").oninput = e => { state.posSearch = e.target.value; renderPosScreen(); };
+    $("posSearch").onkeydown = e => {
+      if (e.key === "Enter") {
+        const q = state.posSearch.trim().toLowerCase();
+        const sid = posClosureSessionId();
+        const hit = ITEMS.find(it => it.name.toLowerCase().includes(q) && !getClosure(sid, it.id));
+        if (hit) { addPosCart(hit.id); showToast(`Added ${hit.name}`, "✓"); }
+        else { showToast("Matching item is closed or not found", "⛔"); }
+      }
+    };
+    $("posClearBtn").onclick = () => { state.posCart = []; renderPosScreen(); };
+    $("posPayBtn").onclick = () => {
+      if (state.posCart.length === 0) { showToast("Add at least one item", "🧾"); return; }
+      const total = state.posCart.reduce((s, l) => s + itemById(l.id).price * l.qty, 0);
+      state.posCart = [];
+      showToast(`Quick Bill settled · ₹${total}`, "✅");
+      renderPosScreen();
+    };
+    $("posClosedQuickBtn").onclick = () => {
+      runWithPermission("posItemClose", "manage session item closures from POS", () => {
+        state.screen = "counter";
+        state.ccSubTab = "close";
+        state.ccManageSessionId = posClosureSessionId();
+        renderAll();
+      });
+    };
+
+    // Table Order events
+    $("tblSearch").oninput = e => { state.tblSearch = e.target.value; renderTableScreen(); };
+    $("tblSearch").onkeydown = e => {
+      if (e.key === "Enter") {
+        const q = state.tblSearch.trim().toLowerCase();
+        const sid = liveSession().id;
+        const hit = ITEMS.find(it => it.name.toLowerCase().includes(q) && !getClosure(sid, it.id));
+        if (hit) { addTblCart(hit.id); showToast(`Added ${hit.name} to ${state.selectedTableId}`, "✓"); }
+        else { showToast("Matching item is closed or unavailable", "⛔"); }
+      }
+    };
+    $("tblSendKotBtn").onclick = () => {
+      const tbl = state.tables.find(t => t.id === state.selectedTableId);
+      if (!tbl || tbl.cart.length === 0) return;
+      const tStr = formatTime12(state.clockMinutes).replace(/^0/, "");
+      tbl.cart.forEach(c => tbl.sent.push({ id: c.id, qty: c.qty, time: tStr }));
+      tbl.cart = [];
+      tbl.status = "busy";
+      showToast(`KOT sent for ${tbl.id} (${tbl.cover})`, "🍳");
+      renderAll();
+    };
+    $("tblManageBtn").onclick = () => {
+      runWithPermission("ccItemClose", "manage session item closures", () => {
+        state.screen = "counter";
+        state.ccSubTab = "close";
+        state.ccManageSessionId = liveSession().id;
+        renderAll();
+      });
+    };
+
+    // Cash Counter events
+    document.querySelectorAll("#ccSubTabs .cc-tab").forEach(b => {
+      b.onclick = () => { state.ccSubTab = b.dataset.cctab; renderCashCounterScreen(); };
+    });
+    document.querySelectorAll("#ccFilterPills .cc-tab").forEach(b => {
+      b.onclick = () => { state.ccFilter = b.dataset.cfilter; renderCashCounterScreen(); };
+    });
+    $("ccItemSearch").oninput = e => { state.ccSearch = e.target.value; renderCashCounterScreen(); };
+
+    // Close Modal events
+    document.querySelectorAll("#cmReasonChips .reason-chip").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#cmReasonChips .reason-chip").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        if (pendingCloseModal) pendingCloseModal.reason = b.dataset.reason;
+      };
+    });
+    const hideCloseModal = () => { $("closeModal").hidden = true; pendingCloseModal = null; };
+    $("cmCancel").onclick = hideCloseModal;
+    $("cmCancel2").onclick = hideCloseModal;
+    $("cmConfirm").onclick = () => {
+      if (!pendingCloseModal) return;
+      const custom = $("cmCustomReason").value.trim();
+      const { sessionId, itemId, reason } = pendingCloseModal;
+      hideCloseModal();
+      commitCloseItem(sessionId, itemId, custom || reason);
+    };
+
+    // PIN Modal events
+    const hidePinModal = () => { $("pinModal").hidden = true; pendingPinCallback = null; };
+    $("pinCancel").onclick = hidePinModal;
+    $("pinCancel2").onclick = hidePinModal;
+    $("pinConfirm").onclick = () => {
+      if ($("pinInput").value.trim() === "1234") {
+        const cb = pendingPinCallback;
+        hidePinModal();
+        if (cb) cb();
+      } else {
+        showToast("Invalid Manager PIN (demo PIN is 1234)", "⚠️");
+      }
+    };
+    $("pinInput").onkeydown = e => { if (e.key === "Enter") $("pinConfirm").click(); };
+
+    // Keyboard shortcut `/` to focus search
+    window.addEventListener("keydown", e => {
+      if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        if (state.screen === "pos") $("posSearch").focus();
+        else if (state.screen === "tables") $("tblSearch").focus();
+        else if (state.screen === "counter") $("ccItemSearch").focus();
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

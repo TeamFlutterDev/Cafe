@@ -14,6 +14,7 @@ import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/master_lists.dart';
 import 'package:cafe/models/models.dart';
+import 'package:cafe/models/session_item_closure.dart';
 import 'package:cafe/features/pos/widgets/buffet_option_widgets.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/features/printing/kot_routing.dart';
@@ -797,6 +798,18 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     );
   }
 
+  void _showClosedToast(Item item, SessionClosureIndex closures) {
+    final c = closures.closureForItem(item.id);
+    final sess = closures.closedSessionNameFor(item.id);
+    final reason = c?.reason;
+    final msg = [
+      '${item.itemName} is closed',
+      if (sess != null && sess.isNotEmpty) 'for $sess session',
+      if (reason != null && reason.isNotEmpty) '($reason)',
+    ].join(' ');
+    AppFeedback.toastError(context, msg);
+  }
+
   Widget _counterLayout(
     double width,
     List<String> categories,
@@ -810,9 +823,15 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     final notifier = ref.read(cartProvider(_tableId).notifier);
     final waiter = _waiter;
     final timing = watchMenuTiming(ref, widget.companyId);
+    final closures = watchSessionClosures(ref, widget.companyId);
+    _highlight.isClosed = (item) => closures.isItemClosed(item.id);
     final outOfTimeIds = {
       for (final ci in cart)
         if (timing.isOutOfTime(ci.item.id)) ci.item.id,
+    };
+    final closedItemIds = {
+      for (final ci in cart)
+        if (!ci.isBuffet && closures.isItemClosed(ci.item.id)) ci.item.id,
     };
     final cartQtyByKey = <String, int>{};
     for (final ci in cart) {
@@ -833,7 +852,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   searchController: _search,
                   searchFocus: _searchFocus,
                   onSearchChanged: () => setState(_highlight.reset),
-                  onSearchSubmitted: () => _addHighlighted(visible),
+                  onSearchSubmitted: () => _addHighlighted(visible, closures),
                   highlight: _highlight,
                   onSearchKey: (_, event) => _onSearchKey(event, visible),
                   onBack: _leave,
@@ -848,8 +867,16 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                   quantityOf: (item, variant) =>
                       cartQtyByKey['${item.id}_${variant?.id ?? ''}'] ?? 0,
                   onAdd: (item, variant) {
-                    if (!_saving) notifier.addItem(item, variant);
+                    if (_saving) return;
+                    if (closures.isItemClosed(item.id)) {
+                      _showClosedToast(item, closures);
+                      return;
+                    }
+                    notifier.addItem(item, variant);
                   },
+                  isItemClosed: (item) => closures.isItemClosed(item.id),
+                  closedLabelOf: (item) => closures.closedSessionNameFor(item.id),
+                  onClosedTap: (item, _) => _showClosedToast(item, closures),
                   tileWrapper: (item, tile) => OutOfTimeMark(
                     outOfTime: timing.isOutOfTime(item.id),
                     child: tile,
@@ -882,6 +909,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                       : null,
                   cart: cart,
                   outOfTimeItemIds: outOfTimeIds,
+                  closedItemIds: closedItemIds,
                   sent: widget.sent,
                   sentTotal: widget.sentTotal,
                   editingSent: _editingSent,
@@ -950,9 +978,14 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
   Widget _cartPane(List<CartItem> cart, {VoidCallback? onClose}) {
     final notifier = ref.read(cartProvider(_tableId).notifier);
     final timing = watchMenuTiming(ref, widget.companyId);
+    final closures = watchSessionClosures(ref, widget.companyId);
     final outOfTimeIds = {
       for (final ci in cart)
         if (timing.isOutOfTime(ci.item.id)) ci.item.id,
+    };
+    final closedItemIds = {
+      for (final ci in cart)
+        if (!ci.isBuffet && closures.isItemClosed(ci.item.id)) ci.item.id,
     };
     final waiter = _waiter;
     final waiterColor = waiter != null
@@ -966,6 +999,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           '${widget.coverId == null ? ' (new)' : ''}',
       cart: cart,
       outOfTimeItemIds: outOfTimeIds,
+      closedItemIds: closedItemIds,
       sent: widget.sent,
       sentTotal: widget.sentTotal,
       saving: _saving || _leaving,
@@ -1073,17 +1107,24 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     return KeyEventResult.handled;
   }
 
-  /// Enter in the search box adds the highlighted match (the first one until
+  /// Enter in the search box adds the highlighted match (the first open one until
   /// the arrow keys move it) and selects the text, so the next item can be
   /// typed over it (Enter again adds one more).
-  void _addHighlighted(List<(Item, ItemVariant?)> visible) {
+  void _addHighlighted(
+    List<(Item, ItemVariant?)> visible,
+    SessionClosureIndex closures,
+  ) {
     final keys = HardwareKeyboard.instance;
     // Ctrl/Cmd+Enter sends the KOT instead.
     if (keys.isControlPressed || keys.isMetaPressed) return;
     final index = _highlight.indexIn(visible);
     if (_saving || index < 0) return;
     final (item, variant) = visible[index];
-    ref.read(cartProvider(_tableId).notifier).addItem(item, variant);
+    if (closures.isItemClosed(item.id)) {
+      _showClosedToast(item, closures);
+    } else {
+      ref.read(cartProvider(_tableId).notifier).addItem(item, variant);
+    }
     _search.selection = TextSelection(
       baseOffset: 0,
       extentOffset: _search.text.length,
@@ -1096,6 +1137,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
     List<CartItem> cart,
     MenuTimingView timing,
   ) {
+    final closures = watchSessionClosures(ref, widget.companyId);
+    _highlight.isClosed = (item) => closures.isItemClosed(item.id);
     final showImages =
         ref.watch(companyProvider(widget.companyId)).value?.showItemImages ??
         true;
@@ -1126,7 +1169,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     onChanged: (_) => setState(_highlight.reset),
                     // Keeps the cursor in the box after Enter.
                     onEditingComplete: () {},
-                    onSubmitted: (_) => _addHighlighted(visible),
+                    onSubmitted: (_) => _addHighlighted(visible, closures),
                     style: s.text(15),
                     decoration: InputDecoration(
                       hintText:
@@ -1221,17 +1264,29 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                         itemBuilder: (context, i) {
                           final (item, variant) = visible[i];
                           final key = '${item.id}_${variant?.id ?? ''}';
+                          final closed = closures.isItemClosed(item.id);
+                          final closedLabel = closed
+                              ? closures.closedSessionNameFor(item.id)
+                              : null;
                           return OutOfTimeMark(
                             key: ValueKey(key),
-                            outOfTime: timing.isOutOfTime(item.id),
+                            outOfTime: !closed && timing.isOutOfTime(item.id),
                             child: MenuTile(
                               item: item,
                               variant: variant,
                               showImage: showImages,
                               quantity: cartQtyByKey[key] ?? 0,
                               highlighted: i == highlighted,
+                              isClosed: closed,
+                              closedLabel: closedLabel,
+                              onClosedTap: () =>
+                                  _showClosedToast(item, closures),
                               onTap: () {
                                 if (_saving) return;
+                                if (closed) {
+                                  _showClosedToast(item, closures);
+                                  return;
+                                }
                                 ref
                                     .read(cartProvider(_tableId).notifier)
                                     .addItem(item, variant);

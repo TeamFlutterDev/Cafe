@@ -178,6 +178,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     ref.invalidate(allItemsProvider(cid));
     ref.invalidate(itemCategoriesProvider(cid));
     ref.invalidate(menuTimingProvider(cid));
+    ref.invalidate(sessionItemClosuresProvider(cid));
     ref.invalidate(companySettingsProvider(cid));
     ref.invalidate(companyProvider(cid));
     ref.invalidate(companyUsersProvider(cid));
@@ -209,6 +210,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     ref.invalidate(itemGroupsProvider(cid));
     ref.invalidate(itemCategoriesProvider(cid));
     ref.invalidate(menuTimingProvider(cid));
+    ref.invalidate(sessionItemClosuresProvider(cid));
     ref.invalidate(companySettingsProvider(cid));
     ref.invalidate(companyProvider(cid));
     ref.invalidate(companyUsersProvider(cid));

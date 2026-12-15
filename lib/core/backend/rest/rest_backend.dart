@@ -545,6 +545,39 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) async {
+    final query = businessDate == null
+        ? ''
+        : '?business_date=${Uri.encodeQueryComponent(businessDate)}';
+    return _list(await _api.get('/session-item-closures$query'));
+  }
+
+  @override
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data) async {
+    await _api.put('/session-item-closures/${data['id']}', body: data);
+  }
+
+  @override
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) async {
+    await _api.post(
+      '/session-item-closures/reopen-all',
+      body: {
+        'menu_session_id': menuSessionId,
+        'business_date': businessDate,
+        'reopened_by_name': reopenedByName,
+      },
+    );
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) async {
     return _list(await _api.get('/buffet-sessions'));
   }

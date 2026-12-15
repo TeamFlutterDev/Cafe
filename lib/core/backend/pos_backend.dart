@@ -249,6 +249,24 @@ abstract interface class PosBackend {
     required List<String> sessionIds,
   });
 
+  // ─── SESSION-WISE ITEM CLOSURES ────────────────────────
+  /// Per-session item closures (Morning / Afternoon / Dinner) for [companyId].
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  });
+
+  /// Marks an item closed or reopened for a single session + business date.
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data);
+
+  /// Reopens every closed item for [menuSessionId] on [businessDate].
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  });
+
   // ─── BUFFET MASTER (session-wise per-person rates) ─────
   /// All buffet sessions of the company (active and inactive).
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId);

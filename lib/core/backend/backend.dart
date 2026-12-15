@@ -315,6 +315,26 @@ class Backend {
     sessionIds: sessionIds,
   );
 
+  static Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) => _i.getSessionItemClosures(companyId, businessDate: businessDate);
+
+  static Future<void> saveSessionItemClosure(Map<String, dynamic> data) =>
+      _i.saveSessionItemClosure(data);
+
+  static Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) => _i.reopenAllSessionItems(
+    companyId: companyId,
+    menuSessionId: menuSessionId,
+    businessDate: businessDate,
+    reopenedByName: reopenedByName,
+  );
+
   static Future<List<Map<String, dynamic>>> getBuffetSessions(
     String companyId,
   ) => _i.getBuffetSessions(companyId);

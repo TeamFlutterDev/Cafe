@@ -995,6 +995,23 @@ const List<String> _mirrorStatements = [
   )
   ''',
   '''
+  CREATE TABLE IF NOT EXISTS item_session_closure (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    menu_session_id TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    is_closed INTEGER NOT NULL DEFAULT 1,
+    reason TEXT,
+    closed_by TEXT,
+    closed_by_name TEXT,
+    closed_at TEXT NOT NULL,
+    reopened_at TEXT,
+    reopened_by_name TEXT,
+    updated_at TEXT
+  )
+  ''',
+  '''
   CREATE TABLE IF NOT EXISTS bill_master (
     id TEXT PRIMARY KEY,
     company_id TEXT NOT NULL,
@@ -1222,6 +1239,8 @@ const List<String> _mirrorStatements = [
   'CREATE INDEX IF NOT EXISTS ix_menu_sess_company ON menu_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_buffet_sess_company ON buffet_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_ims_company ON item_menu_session (company_id, item_id)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_day ON item_session_closure (company_id, item_id, menu_session_id, business_date)',
+  'CREATE INDEX IF NOT EXISTS ix_isc_company_date ON item_session_closure (company_id, business_date, is_closed)',
   'CREATE INDEX IF NOT EXISTS ix_table_company ON table_master (company_id, table_number)',
   'CREATE INDEX IF NOT EXISTS ix_ts_company_status ON table_session (company_id, status)',
   'CREATE INDEX IF NOT EXISTS ix_ts_table_status ON table_session (table_id, status)',

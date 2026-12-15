@@ -656,6 +656,37 @@ class SyncedLocalBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) => _txRead(
+    () => remote.getSessionItemClosures(companyId, businessDate: businessDate),
+    () => store.getSessionItemClosures(companyId, businessDate: businessDate),
+  );
+
+  @override
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data) async {
+    await store.saveSessionItemClosureOffline(data);
+    await _pushAfterWrite();
+  }
+
+  @override
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) async {
+    await store.reopenAllSessionItemsOffline(
+      cid: companyId,
+      menuSessionId: menuSessionId,
+      businessDate: businessDate,
+      reopenedByName: reopenedByName,
+    );
+    await _pushAfterWrite();
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
       _masterRead(
         () => remote.getBuffetSessions(companyId),

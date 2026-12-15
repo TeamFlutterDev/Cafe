@@ -14,6 +14,7 @@ import '../../models/models.dart';
 import '../../models/split_payment.dart';
 import '../../providers/cash_register_provider.dart';
 import '../../providers/providers.dart';
+import '../pos/widgets/menu_timing_chip.dart';
 import '../printing/bill_printing.dart';
 import '../printing/print_coordinator.dart';
 import '../printing/print_models.dart';
@@ -23,6 +24,7 @@ import 'cash_counter_models.dart';
 import 'cash_counter_store.dart';
 import 'cash_counter_style.dart';
 import 'widgets/cash_counter_dialogs.dart';
+import 'widgets/session_item_closure_pane.dart';
 import 'widgets/settled_ledger_pane.dart';
 import 'widgets/settlement_inspector_pane.dart';
 import 'widgets/table_bills_pane.dart';
@@ -138,6 +140,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     ref.invalidate(tablesProvider(widget.companyId));
     ref.invalidate(activeKotsProvider(widget.companyId));
     ref.invalidate(billsProvider(widget.companyId));
+    ref.invalidate(sessionItemClosuresProvider(widget.companyId));
     await ref
         .read(cashRegisterProvider(widget.companyId).notifier)
         .refreshBills();
@@ -1426,6 +1429,8 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     }).length;
     final settledCount =
         bills.where((b) => b.status == 'paid' || b.status == 'cancelled').length;
+    final sessionClosedCount =
+        watchSessionClosures(ref, widget.companyId).liveClosedCount;
 
     final openReg = regState.liveOpenSession;
     final todayPaid = bills.where((b) => b.status == 'paid').toList();
@@ -1471,6 +1476,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                 waitingCount: built.waiting.length,
                 takeawayCount: activeTakeawayCount,
                 settledCount: settledCount,
+                sessionClosedCount: sessionClosedCount,
                 settings: settings,
                 staffName: user?.fullName ?? 'Cashier',
                 todayBills: bills,
@@ -1520,6 +1526,10 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                           setState(() => _settledTimeFilter = tf),
                       onReprintBill: (b) => _reprintSettledBill(b, settings),
                     ),
+                  CounterMainTab.sessionClose => SessionItemClosurePane(
+                      companyId: widget.companyId,
+                      permissionKey: 'cc.itemClose',
+                    ),
                 },
               ),
             ],
@@ -1541,6 +1551,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     required int waitingCount,
     required int takeawayCount,
     required int settledCount,
+    required int sessionClosedCount,
     required CompanySettings settings,
     required String staffName,
     required List<Bill> todayBills,
@@ -1711,6 +1722,15 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                   label: '✅ Settled',
                   count: settledCount,
                 ),
+                if (access.can('cc.itemClose') || sessionClosedCount > 0) ...[
+                  const SizedBox(width: 8),
+                  _mainNavTab(
+                    s,
+                    tab: CounterMainTab.sessionClose,
+                    label: '🚫 Session Close',
+                    count: sessionClosedCount,
+                  ),
+                ],
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(

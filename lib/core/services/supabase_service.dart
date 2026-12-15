@@ -1223,6 +1223,58 @@ class SupabaseService {
     _menuTimingCache.remove(companyId);
   }
 
+  // ─── SESSION-WISE ITEM CLOSURES ────────────────────────
+  static Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) async {
+    try {
+      var q = client
+          .from('item_session_closure')
+          .select()
+          .eq('company_id', companyId);
+      if (businessDate != null) {
+        q = q.eq('business_date', businessDate);
+      }
+      final res = await q.order('updated_at', ascending: false);
+      return List<Map<String, dynamic>>.from(res);
+    } on Exception catch (e) {
+      if (isMissingTableError(e)) return const [];
+      rethrow;
+    }
+  }
+
+  static Future<void> saveSessionItemClosure(Map<String, dynamic> data) async {
+    await client.from('item_session_closure').upsert(
+      {
+        ...data,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'company_id,item_id,menu_session_id,business_date',
+    );
+  }
+
+  static Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await client
+        .from('item_session_closure')
+        .update({
+          'is_closed': false,
+          'reopened_at': now,
+          'reopened_by_name': reopenedByName,
+          'updated_at': now,
+        })
+        .eq('company_id', companyId)
+        .eq('menu_session_id', menuSessionId)
+        .eq('business_date', businessDate)
+        .eq('is_closed', true);
+  }
+
   // Timings rarely change, so a sale looks them up at most once a minute.
   static final Map<Object?, ({DateTime at, MenuTimingData data})>
   _menuTimingCache = {};
