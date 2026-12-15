@@ -1,4 +1,6 @@
 import 'package:cafe/core/widgets/app_image.dart';
+import 'package:cafe/core/widgets/window_class.dart';
+import 'package:cafe/features/orders/widgets/counter_style.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ class MenuTile extends StatelessWidget {
     required this.showImage,
     required this.quantity,
     required this.onTap,
+    this.highlighted = false,
     this.isClosed = false,
     this.closedLabel,
     this.onClosedTap,
@@ -25,6 +28,9 @@ class MenuTile extends StatelessWidget {
   final bool isClosed;
   final String? closedLabel;
   final VoidCallback? onClosedTap;
+
+  /// Enter in the search box adds this one.
+  final bool highlighted;
 
   static String nameOf(Item item, ItemVariant? variant) =>
       variant == null || variant.variantName.toLowerCase() == 'default'
@@ -62,15 +68,23 @@ class MenuTile extends StatelessWidget {
     return Opacity(
       opacity: isClosed ? 0.78 : 1.0,
       child: Material(
-        color: isClosed ? s.soft : s.panel,
+        color: isClosed
+            ? s.soft
+            : (highlighted ? s.brandSoft : s.panel),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: isClosed
+            color: highlighted
+                ? TablesStyle.brand
+                : isClosed
                 ? s.occupied.withValues(alpha: 0.55)
                 : (quantity > 0 ? TablesStyle.brand : s.line),
-            width: isClosed ? 1.4 : (quantity > 0 ? 2 : 1),
+            width: highlighted
+                ? 3
+                : isClosed
+                ? 1.4
+                : (quantity > 0 ? 2 : 1),
           ),
         ),
         child: InkWell(
@@ -153,15 +167,28 @@ class MenuTile extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                rupees(item.effectiveRateFor(variant)),
-                                style: s.text(
-                                  13,
-                                  weight: FontWeight.w700,
-                                  color: isClosed ? s.mute : TablesStyle.brand,
+                              // One line, also beside the key label.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  rupees(item.effectiveRateFor(variant)),
+                                  style: s.text(
+                                    13,
+                                    weight: FontWeight.w700,
+                                    color: isClosed
+                                        ? s.mute
+                                        : TablesStyle.brand,
+                                  ),
                                 ),
                               ),
                             ),
+                            if (highlighted &&
+                                !isClosed &&
+                                context.isWideWindow) ...[
+                              const KeyCap('Enter'),
+                              const SizedBox(width: 4),
+                            ],
                             if (isClosed) ...[
                               if (!showImage)
                                 Container(

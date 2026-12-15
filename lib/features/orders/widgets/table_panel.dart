@@ -1,7 +1,9 @@
+import 'package:cafe/features/orders/widgets/cover_kot_view.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
 import 'package:cafe/models/counter_billing.dart';
+import 'package:cafe/models/cover_kot.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
@@ -26,15 +28,21 @@ class TablePanel extends StatefulWidget {
     this.onReprintCover,
     this.canEditSent = true,
     this.canReprint = true,
+    this.canBill = true,
+    this.billPrintsOnly = false,
     this.showWaiterControls = false,
     this.waiterName,
     this.waiterColor = kNoWaiterColor,
     this.canChangeWaiter = true,
     this.onChangeWaiter,
+    this.kotsByCover = const {},
   });
 
   final CafeTable table;
   final List<CoverSummary> covers;
+
+  /// KOTs per cover id; a cover without an entry shows its plain item list.
+  final Map<String, List<CoverKotTicket>> kotsByCover;
 
   /// Unpaid amount for the whole table.
   final double total;
@@ -49,6 +57,12 @@ class TablePanel extends StatefulWidget {
   final ValueChanged<CoverSummary>? onReprintCover;
   final bool canEditSent;
   final bool canReprint;
+
+  /// False hides every Bill button.
+  final bool canBill;
+
+  /// The user cannot settle, so the Bill buttons say Print.
+  final bool billPrintsOnly;
   final bool showWaiterControls;
   final String? waiterName;
   final Color waiterColor;
@@ -190,7 +204,10 @@ class _TablePanelState extends State<TablePanel> {
                     ],
                   ),
           ),
-          if (!widget.loading && widget.total > 0)
+          // A single cover is billed from its own card.
+          if (widget.canBill &&
+              !widget.loading &&
+              covers.where((c) => c.isBillable).length > 1)
             SafeArea(
               top: false,
               child: Container(
@@ -199,7 +216,7 @@ class _TablePanelState extends State<TablePanel> {
                   border: Border(top: BorderSide(color: s.line)),
                 ),
                 child: TablesButton(
-                  label: 'Bill whole table · ${rupees(widget.total)}',
+                  label: '${widget.billPrintsOnly ? 'Print' : 'Bill'} whole table · ${rupees(widget.total)}',
                   onPressed: widget.onBillTable,
                   busy: widget.busy,
                   background: TablesStyle.brand,
@@ -220,6 +237,7 @@ class _TablePanelState extends State<TablePanel> {
         : TablesStyle.cover(c.cover.coverNumber);
     final open = _expandedId == c.cover.id;
     final more = c.lines.length - 2;
+    final kots = widget.kotsByCover[c.cover.id] ?? const <CoverKotTicket>[];
     final preview = c.lines
         .take(2)
         .map((l) => '${l.qty}× ${l.name}')
@@ -355,16 +373,17 @@ class _TablePanelState extends State<TablePanel> {
                     foreground: s.ink,
                     border: s.line,
                   ),
-                TablesButton(
-                  label: 'Bill',
-                  height: 36,
-                  onPressed: widget.busy || c.total <= 0
-                      ? null
-                      : () => widget.onBillCover(c),
-                  background: s.panel,
-                  foreground: color,
-                  border: color.withValues(alpha: 0.35),
-                ),
+                if (widget.canBill)
+                  TablesButton(
+                    label: widget.billPrintsOnly ? 'Print' : 'Bill',
+                    height: 36,
+                    onPressed: widget.busy || c.total <= 0
+                        ? null
+                        : () => widget.onBillCover(c),
+                    background: s.panel,
+                    foreground: color,
+                    border: color.withValues(alpha: 0.35),
+                  ),
               ],
             ),
           ],
@@ -377,14 +396,21 @@ class _TablePanelState extends State<TablePanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.text(13, color: s.mute),
-                    ),
+                    child: kots.isNotEmpty
+                        ? CoverKotSummary(tickets: kots)
+                        : Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.text(13, color: s.mute),
+                          ),
                   ),
-                  if (more > 0)
+                  if (kots.isNotEmpty)
+                    Text(
+                      open ? 'Hide' : 'Items',
+                      style: s.text(13, weight: FontWeight.w700, color: color),
+                    )
+                  else if (more > 0)
                     Text(
                       ' +$more more',
                       style: s.text(13, weight: FontWeight.w700, color: color),
@@ -400,7 +426,9 @@ class _TablePanelState extends State<TablePanel> {
               ),
             ),
           ),
-          if (open)
+          if (open && kots.isNotEmpty)
+            CoverKotList(tickets: kots, accent: color)
+          else if (open)
             Container(
               constraints: const BoxConstraints(maxHeight: 176),
               decoration: BoxDecoration(

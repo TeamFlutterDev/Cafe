@@ -4,6 +4,7 @@
 /// runs directly against the restaurant's MySQL.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/company_settings.dart';
@@ -545,8 +546,12 @@ class LocalSetup {
       .then((_) {});
 
   /// Checks the active database's installed schema version and whether the
-  /// current MySQL user can alter tables in place. Updates [db.schemaOutdated].
+  /// current MySQL user can alter tables in place. Updates [db.schemaOutdated]
+  /// and [db.missingSchema].
   static Future<LocalSchemaStatus> inspectSchema(LocalDb db) async {
+    // First, because it throws when the server can't be reached, while
+    // installedVersion() would report 0 and look like an outdated database.
+    final missing = await LocalSchema.missingIn(db);
     final installed = await LocalSchema.installedVersion(db);
     var canAlter = false;
     try {
@@ -561,11 +566,14 @@ class LocalSetup {
       canAlter = false;
     }
     db.schemaOutdated.value = installed < kLocalSchemaVersion;
+    if (!setEquals(db.missingSchema.value, missing)) {
+      db.missingSchema.value = Set.unmodifiable(missing);
+    }
     return LocalSchemaStatus(
       installedVersion: installed,
       requiredVersion: kLocalSchemaVersion,
       canAlterInPlace: canAlter,
-      unknownColumns: db.unknownColumns.value,
+      unknownColumns: {...db.unknownColumns.value, ...missing},
     );
   }
 

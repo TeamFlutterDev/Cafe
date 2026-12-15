@@ -26,6 +26,7 @@ import 'core/widgets/window_class.dart';
 import 'core/widgets/schema_warning_banner.dart';
 import 'features/sync/sync_screen.dart';
 import 'features/sync/sync_widgets.dart';
+import 'core/access/no_access_view.dart';
 import 'models/access.dart';
 import 'models/models.dart';
 import 'providers/cash_register_provider.dart';
@@ -51,6 +52,8 @@ import 'features/admin/presentation/item_variant_screen.dart';
 import 'features/admin/presentation/table_master_screen.dart';
 import 'features/admin/presentation/category_section_master_screen.dart';
 import 'features/admin/presentation/buffet_master_screen.dart';
+import 'features/admin/presentation/widgets/database_update_button.dart';
+import 'features/admin/presentation/widgets/local_schema_update_dialog.dart';
 import 'features/printing/ui/printing_screen.dart';
 import 'features/printing/ui/print_queue_banner.dart';
 import 'features/kitchen/kitchen_screen.dart';
@@ -141,6 +144,16 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
         await ref.read(authStateProvider.notifier).signOut(clearRemote: false);
       }
     }());
+  }
+
+  void _updateDatabase() {
+    final db = activeLocalDb;
+    if (db == null) return;
+    if (!ref.read(currentAccessProvider).can('set.view')) {
+      AppFeedback.warn(context, 'Ask an admin to update the local database.');
+      return;
+    }
+    unawaited(LocalSchemaUpdateDialog.updateActive(context, db));
   }
 
   void _bindServerMonitor() {
@@ -463,10 +476,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                           resolved.groupId,
                           groups,
                         )
-                      : LocalSyncShellBar(
-                          child: PrintQueueBanner(
-                            child: SchemaWarningBanner(
-                              child: _wrapMasterOfflineBanner(resolved.item),
+                      : DatabaseUpdateBar(
+                          onPressed: _updateDatabase,
+                          child: LocalSyncShellBar(
+                            child: PrintQueueBanner(
+                              child: SchemaWarningBanner(
+                                child: _wrapMasterOfflineBanner(resolved.item),
+                              ),
                             ),
                           ),
                         ),
@@ -502,10 +518,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       children: [
         Positioned.fill(
           left: target,
-          child: LocalSyncShellBar(
-            child: PrintQueueBanner(
-              child: SchemaWarningBanner(
-                child: _wrapMasterOfflineBanner(activeItem),
+          child: DatabaseUpdateBar(
+            onPressed: _updateDatabase,
+            child: LocalSyncShellBar(
+              child: PrintQueueBanner(
+                child: SchemaWarningBanner(
+                  child: _wrapMasterOfflineBanner(activeItem),
+                ),
               ),
             ),
           ),
@@ -619,7 +638,15 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     if (groups.isNotEmpty) {
       return (item: groups.first.items.first, groupId: groups.first.id);
     }
-    return (item: profileItem, groupId: null);
+    return (
+      item: const _NavItem(
+        id: 'no-access',
+        icon: Icons.lock_outline_rounded,
+        label: 'No access',
+        screen: NoAccessView(),
+      ),
+      groupId: null,
+    );
   }
 
   /// Four domain-grouped navigation modules filtered by user permissions.
@@ -1514,6 +1541,10 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   }) {
     final user = widget.user;
     final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
+    final roleLabel = ref
+        .watch(currentAccessProvider)
+        .roleLabel(user.role)
+        .toUpperCase();
     final isProfileActive = selectedId == 'profile';
     final dividerColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
@@ -1593,8 +1624,8 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                             const SizedBox(height: 1),
                             Text(
                               user.lastLogin != null
-                                  ? '${user.role.toUpperCase()} • ${_formatDateTime(user.lastLogin!)}'
-                                  : user.role.toUpperCase(),
+                                  ? '$roleLabel • ${_formatDateTime(user.lastLogin!)}'
+                                  : roleLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(

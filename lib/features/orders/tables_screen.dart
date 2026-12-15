@@ -19,6 +19,7 @@ import 'package:cafe/features/printing/bill_printing.dart';
 import 'package:cafe/features/printing/print_coordinator.dart';
 import 'package:cafe/features/printing/printing_providers.dart';
 import 'package:cafe/models/company_settings.dart';
+import 'package:cafe/models/cover_kot.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
@@ -69,6 +70,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   late final Timer _ticker;
   Timer? _localPollTimer;
 
+  /// Keeps the kitchen status in the open table panel current.
+  late final Timer _kotTimer;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +87,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       final sid = _sessionId;
       if (sid != null && !_busy && _covers.any((c) => c.isBilled)) {
         _load(sid, quiet: true);
+      }
+    });
+    _kotTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted && _sessionId != null) {
+        ref.invalidate(activeKotsProvider(widget.companyId));
       }
     });
     if (AppBootstrap.isLocalMode) {
@@ -115,6 +124,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   void dispose() {
     _ticker.cancel();
     _localPollTimer?.cancel();
+    _kotTimer.cancel();
     _jumpCtrl.dispose();
     _jumpFocus.dispose();
     _keys.dispose();
@@ -189,6 +199,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   Future<void> _load(String sessionId, {bool quiet = false}) async {
     if (!quiet) setState(() => _loading = true);
+    ref.invalidate(activeKotsProvider(widget.companyId));
     try {
       final results = await safeApiCall(
         () => Future.wait([
@@ -493,6 +504,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             otherSeatedGuests: otherSeatedGuests,
             startInEditSent: editSent,
             canEditSent: canEditSent,
+            canBill: access.canBillTable(mainSystem: isMainSystem),
+            billPrintsOnly: !access.can('tab.settle'),
             askPax: settings?.askPax ?? true,
             cancelReasons: settings?.cancelReasons ?? kDefaultCancelReasons,
             gst: settings == null ? const GstRule() : GstRule.of(settings),
@@ -951,6 +964,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final canEditSent =
         access.can('tab.cancelItem') || access.can('tab.cancelPrinted');
     final canReprint = access.can('tab.reprint');
+    final canBill = access.canBillTable(mainSystem: isMainSystem);
 
     final selected = _table;
     // Prefer the freshly fetched row so seated time and status stay current.
@@ -1112,6 +1126,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                       canChangeWaiter: canChangeWaiter,
                       canEditSent: canEditSent,
                       canReprint: canReprint,
+                      canBill: canBill,
+                      billPrintsOnly: !access.can('tab.settle'),
                     ),
                 ],
               ),
@@ -1131,10 +1147,25 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     required bool canChangeWaiter,
     required bool canEditSent,
     required bool canReprint,
+    required bool canBill,
+    required bool billPrintsOnly,
   }) {
     final covers = _summaries;
-    final open = covers.where((c) => !c.paid && c.total > 0).toList();
+    final open = covers.where((c) => c.isBillable).toList();
     final total = open.fold<double>(0, (a, c) => a + c.total);
+    // Without kitchen tickets (still loading, or failed) the panel falls back
+    // to the plain item list.
+    final kots =
+        ref.watch(activeKotsProvider(widget.companyId)).value ??
+        const <KotMaster>[];
+    final kotsByCover = {
+      for (final c in covers)
+        c.cover.id: buildCoverKots(
+          coverId: c.cover.id,
+          kots: kots,
+          lines: c.editableSourceLines,
+        ),
+    };
     final resolved = resolveTableWaiter(table, waiters);
     void changeWaiter() => _pickAndAssignWaiter(
       table,
@@ -1148,6 +1179,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             key: ValueKey(table.id),
             table: table,
             covers: covers,
+            kotsByCover: kotsByCover,
             total: total,
             loading: _loading,
             busy: _busy,
@@ -1157,6 +1189,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             onReprintCover: _reprintPaidCover,
             canEditSent: canEditSent,
             canReprint: canReprint,
+            canBill: canBill,
+            billPrintsOnly: billPrintsOnly,
             onBillCover: _billCover,
             onNewCover: _openOrder,
             onBillTable: () => _billTable(open, total),
@@ -1170,6 +1204,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             key: ValueKey(table.id),
             table: table,
             covers: covers,
+            kotsByCover: kotsByCover,
             total: total,
             loading: _loading,
             busy: _busy,
@@ -1179,6 +1214,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             onReprintCover: _reprintPaidCover,
             canEditSent: canEditSent,
             canReprint: canReprint,
+            canBill: canBill,
+            billPrintsOnly: billPrintsOnly,
             onBillCover: _billCover,
             onNewCover: _openOrder,
             onBillTable: () => _billTable(open, total),

@@ -29,9 +29,7 @@ class _PrintQueueBannerState extends ConsumerState<PrintQueueBanner> {
       final sent = await service.retryPending().timeout(const Duration(seconds: 25));
       if (!mounted) return;
       if (sent > 0) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text('$sent waiting slip(s) printed')),
-        );
+        AppFeedback.success(context, '$sent waiting slip(s) printed');
       }
     } catch (e) {
       if (mounted) AppFeedback.error(context, e);

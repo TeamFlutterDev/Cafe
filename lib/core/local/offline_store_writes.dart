@@ -376,6 +376,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
     OnlineSeriesAllocator? onlineCommon,
   }) async {
     if (covers.isEmpty) {
@@ -395,6 +396,14 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         pricesIncludeGst: settings.pricesIncludeGst,
       );
       final mutations = <SyncMutation>[];
+      final splitByCover = <String, SplitPayment>{};
+      if (split != null && !printOnly) {
+        final shares = [for (final g in groups) ...g.coverShares];
+        final parts = split.allocate([for (final s in shares) s.total]);
+        for (var i = 0; i < shares.length; i++) {
+          splitByCover[shares[i].cover.cover.id] = parts[i];
+        }
+      }
       final coverIds = covers.map((c) => c.cover.id).toList();
       final open = await rowsIn(
         "SELECT * FROM bill_master WHERE status = 'open' AND cover_id IN ({in})",
@@ -469,6 +478,8 @@ mixin OfflineStoreWrites on OfflineStoreBase {
             'bill_number': assignedBillNo,
             if (!printOnly) 'status': 'paid',
             if (!printOnly) 'payment_mode': paymentMode.toLowerCase(),
+            if (!printOnly)
+              'payment_ref': splitByCover[share.cover.cover.id]?.toRef(),
             if (!printOnly) 'billed_by': billedBy,
             if (!printOnly) 'bill_date': now,
             'subtotal': share.subtotal,

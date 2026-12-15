@@ -24,6 +24,9 @@ import '../../../models/access.dart';
 
 const _roles = ['admin', 'manager', 'cashier', 'waiter', 'kitchen'];
 
+/// Palette key shared by every role the restaurant made.
+const _customPalette = 'custom';
+
 /// (background, foreground) for a role pill/avatar; readable in both themes.
 (Color, Color) _rolePalette(String role, bool isDark) {
   final (Color light, Color dark) = switch (role.toLowerCase()) {
@@ -32,6 +35,7 @@ const _roles = ['admin', 'manager', 'cashier', 'waiter', 'kitchen'];
     'cashier' => (const Color(0xFF0D47A1), const Color(0xFF90CAF9)),
     'waiter' => (const Color(0xFF00695C), const Color(0xFF80CBC4)),
     'kitchen' => (const Color(0xFF8A3000), const Color(0xFFFFCC80)),
+    _customPalette => (const Color(0xFF6D28D9), const Color(0xFFC4B5FD)),
     _ => (const Color(0xFF4A4540), const Color(0xFFD9CFC4)),
   };
   return isDark
@@ -51,7 +55,10 @@ IconData _roleIcon(String role) => switch (role.toLowerCase()) {
 // ─── Screen ──────────────────────────────────────────────────────────────────
 
 class UserMasterScreen extends ConsumerStatefulWidget {
-  const UserMasterScreen({super.key});
+  const UserMasterScreen({super.key, this.hasNetworkCheck});
+
+  /// Replaces the real network check in tests.
+  final Future<bool> Function()? hasNetworkCheck;
 
   @override
   ConsumerState<UserMasterScreen> createState() => _UserMasterScreenState();
@@ -66,8 +73,33 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   /// A custom role (see Roles & Access); null = the built-in role picked.
   String? _customRoleKey;
   String? _savedRoleKey;
+
+  /// The role picked when the editor opened, as in [_pickedRoleKey].
+  String? _openedRoleKey;
+
+  /// Assigned roles by user id (see Roles & Access).
+  Map<String, String> _roleKeys = const {};
   Map<String, AccessLevel> _savedOverrides = const {};
-  List<AccessRole> _customRoles = const [];
+  List<AccessRole> _savedRoles = const [];
+
+  List<AccessRole> get _customRoles => [
+    for (final r in _savedRoles)
+      if (r.isCustom) r,
+  ];
+
+  String get _pickedRoleKey => _customRoleKey ?? _selectedRole.toLowerCase();
+
+  String _roleKeyOf(UserProfile u) =>
+      effectiveRoleKey(u.role, _roleKeys[u.id]);
+
+  String _roleNameOf(UserProfile u) => roleNameFor(
+    userRole: u.role,
+    roleKey: _roleKeys[u.id],
+    roles: _savedRoles,
+  );
+
+  static String _paletteKey(String roleKey) =>
+      _roles.contains(roleKey) ? roleKey : _customPalette;
 
   // Form
   final _formKey = GlobalKey<FormState>();
@@ -120,7 +152,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   // ─── Network ───────────────────────────────────────────────────────────────
 
-  Future<bool> _hasNetwork() => net.hasNetwork();
+  Future<bool> _hasNetwork() =>
+      (widget.hasNetworkCheck ?? net.hasNetwork)();
 
   Future<bool> _checkNetworkAndWarn() async {
     if (!await _hasNetwork()) {
@@ -137,12 +170,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     try {
       final saved = await ref.read(accessStoreProvider).roles(companyId);
       if (!mounted) return;
-      final builtIn = {for (final r in kBuiltInRoles) r.key};
       setState(() {
-        _customRoles = [
-          for (final r in saved)
-            if (!builtIn.contains(r.key)) r,
-        ];
+        _savedRoles = saved;
       });
     } catch (e) {
       debugPrint('Custom roles unavailable: $e');
@@ -159,10 +188,16 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       final data = await Backend.getUsersForCompany(
         user.companyId,
       ).timeout(const Duration(seconds: 15));
+      final users = data.map((e) => UserProfile.fromJson(e)).toList();
+      final roleKeys = await ref
+          .read(accessStoreProvider)
+          .roleKeys([for (final u in users) u.id])
+          .timeout(const Duration(seconds: 15));
       if (mounted) {
-        setState(
-          () => _users = data.map((e) => UserProfile.fromJson(e)).toList(),
-        );
+        setState(() {
+          _users = users;
+          _roleKeys = roleKeys;
+        });
       }
     } on TimeoutException {
       _showError(
@@ -185,6 +220,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       _draftUserId = const Uuid().v4();
       _customRoleKey = null;
       _savedRoleKey = null;
+      _openedRoleKey = null;
       _savedOverrides = const {};
       _clearForm();
     });
@@ -205,7 +241,9 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
             .userAccess(user.id)
             .timeout(const Duration(seconds: 15));
       } catch (e) {
-        // Before the roles database update there is nothing to read.
+        // Before the roles database update there is nothing to read. Any other
+        // failure would hide the user's real role, so it stops here.
+        if (!isRolesNotSetUp(e)) rethrow;
         debugPrint('User access unavailable: $e');
       }
       if (!mounted) return;
@@ -215,18 +253,23 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         _draftUserId = null;
         _savedRoleKey = access.roleKey;
         _savedOverrides = access.overrides;
-        _customRoleKey = _customRoles.any((r) => r.key == access.roleKey)
-            ? access.roleKey
-            : null;
+        final roleKey = access.roleKey;
+        // Kept even if the role is gone, so saving never turns it into another.
+        _customRoleKey = roleKey == null || isBuiltInRole(roleKey)
+            ? null
+            : roleKey;
         _nameController.text = user.fullName;
         _codeController.text = user.employeeCode;
         _usernameController.text = user.username ?? '';
         _passwordController.text = '';
         _phoneController.text = user.phone ?? '';
         _emailController.text = user.email ?? '';
-        _selectedRole = user.role;
+        _selectedRole = _customRoleKey != null
+            ? kCustomRolePlaceholder
+            : roleKey ?? user.role;
+        _openedRoleKey = _pickedRoleKey;
         _isActive = user.isActive;
-        _isWaiterEligible = user.isWaiterEligible;
+        _isWaiterEligible = user.canBeAllocatedAsWaiter;
         _colorSlot = user.colorSlot;
         _avatarUrl = user.avatarUrl;
         _pickedImage = null;
@@ -298,8 +341,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     try {
       if (!await ensureAccess(context, 'usr.edit') || !mounted) return;
       // Choosing or changing a role changes what the user can do.
-      final roleChanged =
-          _selectedUser?.role != _selectedRole || _customRoleKey != _savedRoleKey;
+      final roleChanged = _openedRoleKey != _pickedRoleKey;
       if (roleChanged && (_selectedUser != null || _customRoleKey != null)) {
         if (!await ensureAccess(context, 'usr.access') || !mounted) return;
       }
@@ -329,7 +371,9 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         'user_name': _nameController.text.trim(),
         'employee_code': _codeController.text.trim(),
         'username': _usernameController.text.trim(),
-        'user_role': _selectedRole,
+        'user_role': roleChanged || _customRoleKey != null
+            ? _selectedRole
+            : _selectedUser?.role ?? _selectedRole,
         'mob_number': _phoneController.text.trim(),
         'user_email': _emailController.text.trim(),
         'user_active': _isActive,
@@ -344,17 +388,24 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         throw 'Password is required for new users';
       }
 
+      Future<void> saveRole() => ref
+          .read(accessStoreProvider)
+          .saveUserAccess(userId, _customRoleKey, _savedOverrides)
+          .timeout(const Duration(seconds: 15));
+      final saveRoleNeeded = roleChanged && _customRoleKey != _savedRoleKey;
+      // An existing user gets a custom role before their stored role becomes
+      // its placeholder, and leaves one after, so a failure in between never
+      // gives them the placeholder's access.
+      final roleFirst =
+          saveRoleNeeded && _selectedUser != null && _customRoleKey != null;
+      if (roleFirst) await saveRole();
+
       await Backend.upsertUserWithPermissions(
         userData: userData,
         permissionData: {'user_id': userId},
         isNew: _selectedUser == null,
       ).timeout(const Duration(seconds: 20));
-      if (_customRoleKey != _savedRoleKey) {
-        await ref
-            .read(accessStoreProvider)
-            .saveUserAccess(userId, _customRoleKey, _savedOverrides)
-            .timeout(const Duration(seconds: 15));
-      }
+      if (saveRoleNeeded && !roleFirst) await saveRole();
 
       if (mounted) {
         _showSuccess(
@@ -514,7 +565,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
   List<UserProfile> get _visibleUsers {
     final q = _query.trim().toLowerCase();
     return _users.where((u) {
-      if (_roleFilter != null && u.role.toLowerCase() != _roleFilter) {
+      if (_roleFilter != null && _roleKeyOf(u) != _roleFilter) {
         return false;
       }
       if (q.isEmpty) return true;
@@ -657,7 +708,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
     final counts = <String, int>{};
     for (final u in _users) {
-      counts.update(u.role.toLowerCase(), (n) => n + 1, ifAbsent: () => 1);
+      counts.update(_roleKeyOf(u), (n) => n + 1, ifAbsent: () => 1);
     }
     return Wrap(
       spacing: 8,
@@ -667,6 +718,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         chip('All · ${_users.length}', null),
         for (final r in _roles)
           if (counts.containsKey(r)) chip('${_cap(r)} · ${counts[r]}', r),
+        for (final r in _customRoles)
+          if (counts.containsKey(r.key)) chip('${r.name} · ${counts[r.key]}', r.key),
         SizedBox(
           width: 260,
           child: TextField(
@@ -970,7 +1023,10 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
 
   Widget _avatar(UserProfile u, {double size = 38}) {
-    final (bg, fg) = _rolePalette(u.role, AdminTokens.of(context).isDark);
+    final (bg, fg) = _rolePalette(
+      _paletteKey(_roleKeyOf(u)),
+      AdminTokens.of(context).isDark,
+    );
     final provider = appImageProvider(u.avatarUrl);
     if (provider != null) {
       return CircleAvatar(
@@ -1009,7 +1065,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _rolePill(u.role),
+        _rolePill(_roleNameOf(u), _paletteKey(_roleKeyOf(u))),
         if (waiterColor != null)
           Container(
             width: 10,
@@ -1023,8 +1079,8 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     );
   }
 
-  Widget _rolePill(String role) {
-    final (bg, fg) = _rolePalette(role, AdminTokens.of(context).isDark);
+  Widget _rolePill(String name, String palette) {
+    final (bg, fg) = _rolePalette(palette, AdminTokens.of(context).isDark);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -1032,7 +1088,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        _cap(role),
+        name,
         style: GoogleFonts.inter(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
@@ -1119,7 +1175,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
 
   Widget _editorHeader() {
     final t = AdminTokens.of(context);
-    final (bg, fg) = _rolePalette(_selectedRole, t.isDark);
+    final (bg, fg) = _rolePalette(_paletteKey(_pickedRoleKey), t.isDark);
     final name = _nameController.text.trim();
     ImageProvider? image = _pickedImageBytes != null
         ? MemoryImage(_pickedImageBytes!)
@@ -1297,7 +1353,7 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Text('ROLE', style: adminLabelStyle(t)),
+        Text('BUILT-IN ROLES', style: adminLabelStyle(t)),
         const SizedBox(height: 6),
         Wrap(
           spacing: 6,
@@ -1306,17 +1362,18 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
             for (final r in _roles)
               if (r != 'admin' || ref.watch(currentAccessProvider).isAdmin)
                 _roleOption(r),
-            for (final r in _customRoles)
-              ChoiceChip(
-                label: Text(r.name),
-                selected: _customRoleKey == r.key,
-                onSelected: (_) => setState(() {
-                  _customRoleKey = r.key;
-                  _selectedRole = r.baseRole;
-                }),
-              ),
           ],
         ),
+        if (_customRoles.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('YOUR ROLES', style: adminLabelStyle(t)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [for (final r in _customRoles) _customRoleOption(r)],
+          ),
+        ],
         const SizedBox(height: 6),
         Text(
           'What a role or a person can do is set in Admin → Roles & Access.',
@@ -1325,8 +1382,9 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         const SizedBox(height: 16),
         AdminSwitchTile(
           title: 'Is waiter',
-          subtitle:
-              'Shows in waiter lists, table allocation and waiter reports',
+          subtitle: _selectedRole == 'waiter'
+              ? 'Always on for the Waiter role'
+              : 'Shows in waiter lists, table allocation and waiter reports',
           value: _isWaiterEligible || _selectedRole == 'waiter',
           onChanged: (v) {
             if (_selectedRole == 'waiter' && !v) return;
@@ -1425,14 +1483,22 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
     );
   }
 
-  Widget _roleOption(String role) {
-    final t = AdminTokens.of(context);
-    final selected =
-        _customRoleKey == null && _selectedRole.toLowerCase() == role;
-    final (bg, fg) = _rolePalette(role, t.isDark);
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () => setState(() {
+  /// Nothing about the user but their role changes: "Is waiter" stays as it is.
+  Widget _customRoleOption(AccessRole role) => _roleButton(
+    name: role.name,
+    palette: _customPalette,
+    selected: _customRoleKey == role.key,
+    onTap: () => setState(() {
+      _customRoleKey = role.key;
+      _selectedRole = kCustomRolePlaceholder;
+    }),
+  );
+
+  Widget _roleOption(String role) => _roleButton(
+    name: _cap(role),
+    palette: role,
+    selected: _customRoleKey == null && _selectedRole.toLowerCase() == role,
+    onTap: () => setState(() {
         _selectedRole = role;
         _customRoleKey = null;
         if (role == 'waiter') {
@@ -1443,6 +1509,19 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
           );
         }
       }),
+  );
+
+  Widget _roleButton({
+    required String name,
+    required String palette,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final t = AdminTokens.of(context);
+    final (bg, fg) = _rolePalette(palette, t.isDark);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
@@ -1456,10 +1535,10 @@ class _UserMasterScreenState extends ConsumerState<UserMasterScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(_roleIcon(role), size: 15, color: selected ? fg : t.muted),
+            Icon(_roleIcon(palette), size: 15, color: selected ? fg : t.muted),
             const SizedBox(width: 6),
             Text(
-              _cap(role),
+              name,
               style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

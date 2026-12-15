@@ -10,6 +10,7 @@ import '../models/session_item_closure.dart';
 import '../models/waiter.dart';
 import '../features/pos/models/pos_terminal_state.dart';
 import '../core/backend/backend.dart';
+import '../core/access/access_store.dart' show isRolesNotSetUp;
 import '../core/constants/app_constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
@@ -46,14 +47,15 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
   }
 
   /// Refreshes what the signed-in user may do. If the server can't be asked,
-  /// the last known access is kept (so being offline changes nothing).
+  /// the last known access is kept (so being offline changes nothing). With
+  /// none known, the role can't be told, so nothing is allowed until it can.
   Future<void> _syncPermissions(UserProfile profile) async {
     final notifier = ref.read(accessProvider.notifier);
     try {
       await notifier.set(await loadAccess(profile));
     } catch (_) {
       if (ref.read(accessProvider) == null) {
-        await notifier.set(resolveAccess(userRole: profile.role));
+        await notifier.set(Access.unavailable);
       }
     }
   }
@@ -177,7 +179,9 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
       // Role or access changes made by an admin apply without a new sign-in,
       // throttled so we don't re-fetch roles + overrides every 20 seconds.
       final now = DateTime.now();
+      // Someone without a readable role can do nothing, so keep trying.
       if (_lastPermissionSyncAt == null ||
+          (ref.read(accessProvider)?.roleMissing ?? true) ||
           now.difference(_lastPermissionSyncAt!) >= _permissionSyncInterval) {
         _lastPermissionSyncAt = now;
         await _syncPermissions(user);
@@ -219,6 +223,7 @@ class SessionKickNotifier extends Notifier<String?> {
 /// is run, everyone gets the built-in access of their role.
 Future<Access> loadAccess(UserProfile user) async {
   if (user.isAdmin) return Access.admin;
+  if (user.isOwner) return const Access({});
   try {
     final roles = await Backend.getAccessRoles(
       user.companyId,
@@ -233,7 +238,7 @@ Future<Access> loadAccess(UserProfile user) async {
       roles: roles.map(AccessRole.fromRow),
     );
   } catch (e) {
-    if (isMissingTableError(e) || '$e'.contains("doesn't exist")) {
+    if (isRolesNotSetUp(e)) {
       return resolveAccess(userRole: user.role);
     }
     rethrow;
@@ -250,7 +255,9 @@ final currentAccessProvider = Provider<Access>((ref) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return const Access({});
   if (user.isAdmin) return Access.admin;
-  return ref.watch(accessProvider) ?? resolveAccess(userRole: user.role);
+  // Null only until the saved access is read. The stored role is not used in
+  // the meantime: it may be a custom role's placeholder.
+  return ref.watch(accessProvider) ?? const Access({});
 });
 
 class AccessNotifier extends Notifier<Access?> {
@@ -265,14 +272,18 @@ class AccessNotifier extends Notifier<Access?> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final j = prefs.getString(_key);
-    if (j == null) return;
+    if (!ref.mounted || state != null) return;
+    state = _fromCache(prefs.getString(_key)) ?? Access.unavailable;
+  }
+
+  static Access? _fromCache(String? stored) {
+    if (stored == null) return null;
     try {
-      final json = jsonDecode(j) as Map<String, dynamic>;
+      final json = jsonDecode(stored) as Map<String, dynamic>;
       // An old-format cache has no `levels`; ignore it.
-      if (json['levels'] != null) state = Access.fromJson(json);
+      return json['levels'] == null ? null : Access.fromJson(json);
     } catch (_) {
-      state = null;
+      return null;
     }
   }
 

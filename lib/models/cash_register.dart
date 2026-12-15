@@ -364,15 +364,17 @@ WindowBillTotals computeWindowBillTotals(
       if (to != null && at.isAfter(to)) continue;
     }
     count++;
-    switch (b.paymentMode.toUpperCase()) {
-      case 'CASH':
-        cash += b.totalAmount;
-      case 'UPI':
-        upi += b.totalAmount;
-      case 'CARD':
-        card += b.totalAmount;
-      default:
-        split += b.totalAmount;
+    for (final e in b.amountsByMode.entries) {
+      switch (e.key) {
+        case 'cash':
+          cash += e.value;
+        case 'upi':
+          upi += e.value;
+        case 'card':
+          card += e.value;
+        default:
+          split += e.value;
+      }
     }
   }
 

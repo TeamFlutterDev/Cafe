@@ -75,8 +75,9 @@ class AccessPalette {
     AccessLevel.deny => (denyFg, denyBg, denyBorder),
   };
 
-  static (Color fg, Color bg) roleBadge(String baseRole, bool isDark) {
-    final (Color light, Color dark) = switch (baseRole.toLowerCase()) {
+  /// Colours for the role with this key; custom roles share one.
+  static (Color fg, Color bg) roleBadge(String roleKey, bool isDark) {
+    final (Color light, Color dark) = switch (roleKey.toLowerCase()) {
       'admin' => (const Color(0xFF4527A0), const Color(0xFFB39DDB)),
       'manager' => (const Color(0xFF283593), const Color(0xFF9FA8DA)),
       'cashier' => (const Color(0xFF0D47A1), const Color(0xFF90CAF9)),
@@ -957,17 +958,20 @@ class _AccessLivePreviewPanelState extends State<AccessLivePreviewPanel> {
   }
 }
 
-typedef NewRoleResult = ({String name, String sourceKey, String note});
+/// [sourceKey] is the role to copy switches from; null starts with no access.
+typedef NewRoleResult = ({String name, String? sourceKey, String note});
 
 class NewRoleDialog extends StatefulWidget {
   const NewRoleDialog({
     super.key,
     required this.roles,
     required this.initialSourceKey,
+    this.startWithCopy = false,
   });
 
   final List<AccessRole> roles;
   final String initialSourceKey;
+  final bool startWithCopy;
 
   @override
   State<NewRoleDialog> createState() => _NewRoleDialogState();
@@ -977,11 +981,13 @@ class _NewRoleDialogState extends State<NewRoleDialog> {
   final _name = TextEditingController();
   final _note = TextEditingController();
   late String _sourceKey;
+  late bool _copy;
 
   @override
   void initState() {
     super.initState();
     _sourceKey = widget.initialSourceKey;
+    _copy = widget.startWithCopy;
   }
 
   @override
@@ -996,9 +1002,69 @@ class _NewRoleDialogState extends State<NewRoleDialog> {
     if (name.isEmpty) return;
     Navigator.of(context).pop<NewRoleResult>((
       name: name,
-      sourceKey: _sourceKey,
+      sourceKey: _copy ? _sourceKey : null,
       note: _note.text.trim(),
     ));
+  }
+
+  Widget _startOption(
+    AdminTokens t, {
+    required bool copy,
+    required String title,
+    required String detail,
+  }) {
+    final selected = _copy == copy;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: InkWell(
+        key: ValueKey(copy ? 'start-copy' : 'start-blank'),
+        borderRadius: BorderRadius.circular(11),
+        onTap: () => setState(() => _copy = copy),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? t.selectedTint : t.surface,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: selected ? AdminTokens.primary : t.inputBorder,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                size: 18,
+                color: selected ? AdminTokens.primary : t.muted,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: GoogleFonts.inter(fontSize: 12, color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1038,33 +1104,53 @@ class _NewRoleDialogState extends State<NewRoleDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            AdminField(
-              label: 'Copy initial permissions from',
-              child: DropdownButtonFormField<String>(
-                initialValue: _sourceKey,
-                isExpanded: true,
-                decoration: adminInputDecoration(t, compact: true),
-                items: [
-                  for (final r in widget.roles)
-                    DropdownMenuItem(
-                      value: r.key,
-                      child: Text(
-                        r.note.isEmpty ? r.name : '${r.name} (${r.note})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => _sourceKey = v);
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
             AdminTextField(
               label: 'Short description (optional)',
               controller: _note,
               hint: 'e.g. Senior waiter with discount & reprint access',
               maxLength: 60,
+            ),
+            const SizedBox(height: 12),
+            AdminField(
+              label: 'Start with',
+              child: Column(
+                children: [
+                  _startOption(
+                    t,
+                    copy: false,
+                    title: 'No access',
+                    detail: 'Everything is No. You turn on what is needed.',
+                  ),
+                  const SizedBox(height: 6),
+                  _startOption(
+                    t,
+                    copy: true,
+                    title: 'Copy switches from a role',
+                    detail: 'Copied once. The two roles are not linked.',
+                  ),
+                  if (_copy) ...[
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      initialValue: _sourceKey,
+                      isExpanded: true,
+                      decoration: adminInputDecoration(t, compact: true),
+                      items: [
+                        for (final r in widget.roles)
+                          DropdownMenuItem(
+                            value: r.key,
+                            child: Text(
+                              r.note.isEmpty ? r.name : '${r.name} (${r.note})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _sourceKey = v);
+                      },
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
@@ -1075,7 +1161,7 @@ class _NewRoleDialogState extends State<NewRoleDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Create')),
+        FilledButton(onPressed: _submit, child: const Text('Create role')),
       ],
     );
   }

@@ -92,7 +92,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
 
   final Map<String, TakeawayCartDraftLine> _cart = {};
   String _selectedCatId = 'all';
-  String _paymentMode = 'cash';
+  String? _paymentMode; // picked by the cashier, never preselected
   bool _includePacking = false;
   double _packingRate = 20;
 
@@ -200,6 +200,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
     final itemsAsync = ref.watch(allItemsProvider(widget.companyId));
     final catsAsync = ref.watch(itemCategoriesProvider(widget.companyId));
     final totals = _calcTotals();
+    final paymentMode = _paymentMode;
     final tendered = double.tryParse(_cashCtrl.text.trim()) ?? totals.total;
     final change =
         (_paymentMode == 'cash' && tendered > totals.total) ? tendered - totals.total : 0.0;
@@ -574,8 +575,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                     keyboardType: TextInputType.number,
                                     onChanged: (_) => setState(() {}),
                                     decoration: InputDecoration(
-                                      hintText:
-                                          'Cash Received (${formatCounterRs(totals.total)})',
+                                      hintText: 'Cash received',
                                       isDense: true,
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8),
@@ -623,7 +623,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                           ),
                           const SizedBox(height: 10),
                           FilledButton.icon(
-                            onPressed: _cart.isEmpty
+                            onPressed: _cart.isEmpty || paymentMode == null
                                 ? null
                                 : () {
                                     Navigator.of(context).pop(
@@ -632,7 +632,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                         customerName: _nameCtrl.text.trim(),
                                         customerPhone: _phoneCtrl.text.trim(),
                                         note: _noteCtrl.text.trim(),
-                                        paymentMode: _paymentMode,
+                                        paymentMode: paymentMode,
                                         packingCharge: totals.packing,
                                         subtotal: totals.subtotal,
                                         taxAmount: totals.tax,
@@ -653,8 +653,16 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                             ),
                             icon: const Icon(Icons.check_circle_rounded, size: 18),
                             label: Text(
-                              'Collect ${formatCounterRs(totals.total)}, Print Bill & Fire KOT',
-                              style: s.body(13, weight: FontWeight.w800, color: Colors.white),
+                              paymentMode == null
+                                  ? 'Select payment mode'
+                                  : 'Collect ${formatCounterRs(totals.total)}, Print Bill & Fire KOT',
+                              style: s.body(
+                                13,
+                                weight: FontWeight.w800,
+                                color: _cart.isEmpty || paymentMode == null
+                                    ? s.muted
+                                    : Colors.white,
+                              ),
                             ),
                           ),
                         ],
@@ -1065,19 +1073,14 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
     final paidBills = todayBills.where((b) => b.status == 'paid').toList();
 
     final cashSum = live?.cashSales ??
-        paidBills
-            .where((b) => b.paymentMode.toLowerCase() == 'cash')
-            .fold<double>(0, (sum, b) => sum + b.totalAmount);
+        paidBills.fold<double>(0, (sum, b) => sum + b.paidBy('cash'));
     final upiSum = live?.upiSales ??
-        paidBills
-            .where((b) => b.paymentMode.toLowerCase() == 'upi')
-            .fold<double>(0, (sum, b) => sum + b.totalAmount);
+        paidBills.fold<double>(0, (sum, b) => sum + b.paidBy('upi'));
     final cardSum = live?.cardSales ??
-        paidBills
-            .where((b) =>
-                b.paymentMode.toLowerCase() == 'card' ||
-                b.paymentMode.toLowerCase() == 'split')
-            .fold<double>(0, (sum, b) => sum + b.totalAmount);
+        paidBills.fold<double>(
+          0,
+          (sum, b) => sum + b.paidBy('card') + b.paidBy('split'),
+        );
     final expectedDrawer = live?.expectedDrawerCash ?? cashSum;
 
     return AlertDialog(

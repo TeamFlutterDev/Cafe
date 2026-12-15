@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 import '../services/supabase_service.dart';
 import 'pos_backend.dart';
 
@@ -95,6 +96,10 @@ class SupabaseBackend implements PosBackend {
   @override
   Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       _timed(SupabaseService.getUserAccess(userId));
+
+  @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds) =>
+      _timed(SupabaseService.getUserAccessRows(userIds));
 
   @override
   Future<void> saveUserAccess({
@@ -529,6 +534,7 @@ class SupabaseBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _timedLong(
     SupabaseService.settleOrPreBillCovers(
       companyId: companyId,
@@ -547,6 +553,7 @@ class SupabaseBackend implements PosBackend {
       serviceChargePercent: serviceChargePercent,
       waiterId: waiterId,
       waiterName: waiterName,
+      split: split,
     ),
   );
 

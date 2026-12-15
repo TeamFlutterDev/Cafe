@@ -20,6 +20,7 @@ import 'local_db.dart';
 import 'local_setup.dart';
 import 'offline_db.dart';
 import 'offline_store.dart';
+import 'schema_watcher.dart';
 import 'sync_engine.dart';
 
 /// The running Local database (null in Cloud mode).
@@ -39,6 +40,7 @@ class AppBootstrap {
   AppBootstrap._();
 
   static bool _supabaseInitialized = false;
+  static SchemaWatcher? _schemaWatcher;
 
   /// Incremented when an admin chooses "Change server" so [AppRoot] re-opens
   /// the setup wizard immediately.
@@ -59,7 +61,13 @@ class AppBootstrap {
   /// (not the Main Server PC itself) and must enforce live connectivity.
   static bool get isRemoteClient => activeLocalServerMonitor != null;
 
+  static Future<void> _checkSchema(LocalDb db) async {
+    if (!db.isClosed) await LocalSetup.inspectSchema(db);
+  }
+
   static Future<void> _closeLocalResources() async {
+    _schemaWatcher?.dispose();
+    _schemaWatcher = null;
     activeLocalServerMonitor?.dispose();
     activeLocalServerMonitor = null;
     serverMonitorNotifier.value = null;
@@ -130,23 +138,17 @@ class AppBootstrap {
           final serverReachable = await monitor.checkNow();
           monitor.start();
 
-          if (serverReachable) {
-            if (deviceId.isNotEmpty) {
-              unawaited(
-                LocalSetup.touchDevice(db, deviceId).catchError((Object e) {
-                  debugPrint('Could not touch remote device at startup: $e');
-                }),
-              );
-            }
+          if (serverReachable && deviceId.isNotEmpty) {
             unawaited(
-              Future<void>(() async {
-                if (db.isClosed) return;
-                await LocalSetup.inspectSchema(db);
-              }).catchError((Object e) {
-                debugPrint('Could not inspect local schema at startup: $e');
+              LocalSetup.touchDevice(db, deviceId).catchError((Object e) {
+                debugPrint('Could not touch remote device at startup: $e');
               }),
             );
           }
+          _schemaWatcher = SchemaWatcher(
+            check: () => _checkSchema(db),
+            reconnected: monitor.reconnectVersion,
+          )..start();
           return true;
         }
 
@@ -179,26 +181,18 @@ class AppBootstrap {
         await Backend.init();
         engine.startPeriodic();
 
-        var serverReachable = true;
         if (deviceId.isNotEmpty) {
           // Best effort: a server that is down is handled offline gracefully.
           try {
             await LocalSetup.touchDevice(db, deviceId);
           } on Object catch (e) {
-            serverReachable = false;
             debugPrint('Could not reach the local server at startup: $e');
           }
         }
-        if (serverReachable) {
-          unawaited(
-            Future<void>(() async {
-              if (db.isClosed) return;
-              await LocalSetup.inspectSchema(db);
-            }).catchError((Object e) {
-              debugPrint('Could not inspect local schema at startup: $e');
-            }),
-          );
-        }
+        _schemaWatcher = SchemaWatcher(
+          check: () => _checkSchema(db),
+          syncStatus: engine.status,
+        )..start();
         return true;
     }
   }

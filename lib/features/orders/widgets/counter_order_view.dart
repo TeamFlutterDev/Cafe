@@ -9,6 +9,7 @@ import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import '../../pos/widgets/menu_timing_chip.dart';
 import 'counter_style.dart';
+import 'menu_highlight.dart';
 import 'menu_tile.dart';
 import 'table_panel.dart' show TableSeatBanner;
 import 'tables_style.dart';
@@ -30,9 +31,10 @@ class CounterMenu extends StatelessWidget {
     required this.quantityOf,
     required this.onAdd,
     required this.tileWrapper,
-    this.timingChip,
     this.buffetBanner,
     this.categoryColors = const {},
+    this.highlight,
+    this.onSearchKey,
     this.isItemClosed,
     this.closedLabelOf,
     this.onClosedTap,
@@ -52,17 +54,23 @@ class CounterMenu extends StatelessWidget {
 
   /// Lets the screen mark items outside their menu timing.
   final Widget Function(Item item, Widget tile) tileWrapper;
-  final Widget? timingChip;
   final Widget? buffetBanner;
   final Map<String, Color> categoryColors;
   final bool Function(Item item)? isItemClosed;
   final String? Function(Item item)? closedLabelOf;
   final void Function(Item item, ItemVariant? variant)? onClosedTap;
 
+  /// Marks the dish Enter will add.
+  final MenuHighlight? highlight;
+
+  /// Sees the keys of the search box first (arrows choose a dish).
+  final FocusOnKeyEventCallback? onSearchKey;
+
   @override
   Widget build(BuildContext context) {
     final s = CounterStyle(context);
     final searching = searchController.text.trim().isNotEmpty;
+    final highlighted = highlight?.indexIn(items) ?? -1;
     final line = Border(bottom: BorderSide(color: s.border));
     OutlineInputBorder field(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -107,26 +115,32 @@ class CounterMenu extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    focusNode: searchFocus,
-                    textCapitalization: TextCapitalization.sentences,
-                    inputFormatters: const [FirstLetterCapsFormatter()],
-                    onChanged: (_) => onSearchChanged(),
-                    // Keeps the cursor in the box after Enter.
-                    onEditingComplete: () {},
-                    onSubmitted: (_) => onSearchSubmitted(),
-                    style: s.body(14),
-                    decoration: InputDecoration(
-                      hintText: 'Search item…  ( / )   Enter = add first match',
-                      hintStyle: s.body(14, color: s.subtle),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: onSearchKey,
+                    child: TextField(
+                      controller: searchController,
+                      focusNode: searchFocus,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [FirstLetterCapsFormatter()],
+                      onChanged: (_) => onSearchChanged(),
+                      // Keeps the cursor in the box after Enter.
+                      onEditingComplete: () {},
+                      onSubmitted: (_) => onSearchSubmitted(),
+                      style: s.body(14),
+                      decoration: InputDecoration(
+                        hintText:
+                            'Search item…  ( / )   Arrows = choose, Enter = add',
+                        hintStyle: s.body(14, color: s.subtle),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        enabledBorder: field(s.borderStrong),
+                        focusedBorder: field(CounterStyle.brand),
                       ),
-                      enabledBorder: field(s.borderStrong),
-                      focusedBorder: field(CounterStyle.brand),
                     ),
                   ),
                 ),
@@ -166,7 +180,6 @@ class CounterMenu extends StatelessWidget {
                     ),
                   ),
                 ),
-                ?timingChip,
               ],
             ),
           ),
@@ -184,29 +197,39 @@ class CounterMenu extends StatelessWidget {
                     ),
                   )
                 : LayoutBuilder(
-                    builder: (context, box) => GridView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: (box.maxWidth / 200).floor().clamp(
-                          2,
-                          6,
+                    builder: (context, box) {
+                      final columns = (box.maxWidth / 200).floor().clamp(2, 6);
+                      highlight?.setGrid(
+                        columns: columns,
+                        tileHeight: 86,
+                        spacing: 10,
+                        topPadding: 14,
+                      );
+                      return GridView.builder(
+                        controller: highlight?.scroll,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
                         ),
-                        mainAxisExtent: 86,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) {
-                        final (item, variant) = items[i];
-                        return KeyedSubtree(
-                          key: ValueKey('${item.id}_${variant?.id ?? ''}'),
-                          child: tileWrapper(item, _tile(s, item, variant)),
-                        );
-                      },
-                    ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          mainAxisExtent: 86,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
+                        itemCount: items.length,
+                        itemBuilder: (context, i) {
+                          final (item, variant) = items[i];
+                          return KeyedSubtree(
+                            key: ValueKey('${item.id}_${variant?.id ?? ''}'),
+                            child: tileWrapper(
+                              item,
+                              _tile(s, item, variant, i == highlighted),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
           ),
         ],
@@ -214,7 +237,12 @@ class CounterMenu extends StatelessWidget {
     );
   }
 
-  Widget _tile(CounterStyle s, Item item, ItemVariant? variant) {
+  Widget _tile(
+    CounterStyle s,
+    Item item,
+    ItemVariant? variant,
+    bool highlighted,
+  ) {
     final quantity = quantityOf(item, variant);
     final closed = isItemClosed?.call(item) ?? false;
     final closedLabel = closed ? closedLabelOf?.call(item) : null;
@@ -227,13 +255,17 @@ class CounterMenu extends StatelessWidget {
     return Opacity(
       opacity: closed ? 0.78 : 1.0,
       child: Material(
-        color: closed ? s.danger.withValues(alpha: 0.08) : s.surface,
+        color: closed
+            ? s.danger.withValues(alpha: 0.08)
+            : (highlighted ? s.brandSoft : s.surface),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: closed ? s.danger.withValues(alpha: 0.55) : s.border,
-            width: 1.5,
-          ),
+          side: highlighted
+              ? const BorderSide(color: CounterStyle.brand, width: 3)
+              : BorderSide(
+                  color: closed ? s.danger.withValues(alpha: 0.55) : s.border,
+                  width: 1.5,
+                ),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -312,9 +344,15 @@ class CounterMenu extends StatelessWidget {
                         Expanded(
                           child: Text(
                             rupees(item.effectiveRateFor(variant)),
-                            style: s.mono(13, color: s.muted),
+                            style: s.mono(
+                              13,
+                              color: highlighted && !closed
+                                  ? s.brandInk
+                                  : s.muted,
+                            ),
                           ),
                         ),
+                        if (highlighted && !closed) const KeyCap('Enter'),
                         if (closed)
                           Icon(
                             Icons.lock_outline_rounded,
@@ -381,6 +419,7 @@ class CounterTicket extends StatelessWidget {
     required this.onChangeSentQty,
     required this.onSend,
     required this.onBill,
+    this.billPrintsOnly = false,
     this.seatingCapacity,
     this.otherSeatedGuests = 0,
     this.hasPaxChange = false,
@@ -414,7 +453,12 @@ class CounterTicket extends StatelessWidget {
   final VoidCallback? onEditSent;
   final void Function(CoverLine line, int qty) onChangeSentQty;
   final VoidCallback onSend;
-  final VoidCallback onBill;
+
+  /// Null hides the Bill button.
+  final VoidCallback? onBill;
+
+  /// The user cannot settle, so the Bill button says Print.
+  final bool billPrintsOnly;
   final int? seatingCapacity;
   final int otherSeatedGuests;
   final bool hasPaxChange;
@@ -448,7 +492,8 @@ class CounterTicket extends StatelessWidget {
     final hasEdits = diff.hasChanges;
     final hasNew = cart.isNotEmpty;
     final canSave = hasEdits || hasNew || hasPaxChange;
-    final showBill = !isNewCover && sent.isNotEmpty && !canSave;
+    final showBill =
+        onBill != null && !isNewCover && sent.isNotEmpty && !canSave;
     final sendLabel = hasEdits && hasNew
         ? 'Save & send KOT'
         : (hasEdits || hasPaxChange)
@@ -612,7 +657,9 @@ class CounterTicket extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: TablesButton(
-                          label: 'Bill this cover',
+                          label: billPrintsOnly
+                              ? 'Print this cover'
+                              : 'Bill this cover',
                           height: 52,
                           onPressed: saving ? null : onBill,
                           background: s.surface,

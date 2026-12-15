@@ -1,4 +1,5 @@
 import 'buffet_session.dart';
+import 'split_payment.dart';
 
 /// Data model for a Company/Café
 // 1. COMPANY_MASTER
@@ -1240,6 +1241,9 @@ class Bill {
   final double discountAmount;
   final double totalAmount;
   final String paymentMode;
+
+  /// Breakdown of a Multi payment, see [SplitPayment].
+  final String? paymentRef;
   final bool isVoided;
   final String status;
   final String? tableName;
@@ -1261,6 +1265,7 @@ class Bill {
     this.discountAmount = 0,
     required this.totalAmount,
     this.paymentMode = 'CASH',
+    this.paymentRef,
     this.isVoided = false,
     this.status = 'paid',
     this.items = const [],
@@ -1273,6 +1278,15 @@ class Bill {
     final s = status.toLowerCase();
     return isVoided || s == 'cancelled' || s == 'void' || s == 'cancel';
   }
+
+  /// Paid amount per lower-case mode; a Multi bill counts under each part.
+  Map<String, double> get amountsByMode => SplitPayment.amountsByMode(
+    mode: paymentMode,
+    ref: paymentRef,
+    total: totalAmount,
+  );
+
+  double paidBy(String mode) => amountsByMode[mode] ?? 0;
 
   String get coverDisplayName {
     if (coverNumber == null) return '';
@@ -1300,6 +1314,7 @@ class Bill {
       discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
       totalAmount: (json['total_amount'] as num?)?.toDouble() ?? 0,
       paymentMode: json['payment_mode'] as String? ?? 'CASH',
+      paymentRef: json['payment_ref'] as String?,
       status: json['status'] as String? ?? 'paid',
       tableName:
           json['table_session'] != null &&

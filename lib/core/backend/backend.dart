@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 import 'app_config.dart';
 import 'pos_backend.dart';
 import 'rest/rest_backend.dart';
@@ -78,6 +79,10 @@ class Backend {
 
   static Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       _i.getUserAccess(userId);
+
+  static Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) => _i.getUserAccessRows(userIds);
 
   static Future<void> saveUserAccess({
     required String userId,
@@ -411,6 +416,7 @@ class Backend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _i.settleOrPreBillCovers(
     companyId: companyId,
     sessionId: sessionId,
@@ -428,6 +434,7 @@ class Backend {
     serviceChargePercent: serviceChargePercent,
     waiterId: waiterId,
     waiterName: waiterName,
+    split: split,
   );
 
   static Future<void> reprintBill(String billId) => _i.reprintBill(billId);

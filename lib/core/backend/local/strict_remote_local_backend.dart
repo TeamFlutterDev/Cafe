@@ -10,6 +10,7 @@ library;
 
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/split_payment.dart';
 import '../../local/local_connectivity.dart';
 import '../../local/local_db.dart';
 import '../../local/offline_sync_models.dart';
@@ -121,6 +122,10 @@ class StrictRemoteLocalBackend implements PosBackend {
   @override
   Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       _online(() => remote.getUserAccess(userId));
+
+  @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds) =>
+      _online(() => remote.getUserAccessRows(userIds));
 
   @override
   Future<void> saveUserAccess({
@@ -561,6 +566,7 @@ class StrictRemoteLocalBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _online(
     () => remote.settleOrPreBillCovers(
       companyId: companyId,
@@ -579,6 +585,7 @@ class StrictRemoteLocalBackend implements PosBackend {
       serviceChargePercent: serviceChargePercent,
       waiterId: waiterId,
       waiterName: waiterName,
+      split: split,
     ),
   );
 

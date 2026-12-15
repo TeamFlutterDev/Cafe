@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/counter_billing.dart';
+import '../../../models/cover_kot.dart';
 import '../../../models/models.dart';
 import 'counter_style.dart';
+import 'cover_kot_view.dart';
 import 'table_panel.dart' show TableSeatSummary;
 import 'tables_floor.dart' show seatedFor;
 import 'tables_style.dart';
 import 'waiter_picker_dialog.dart';
 
 /// The busy-table side panel from the preview: expandable cover cards, then
-/// "Bill whole table" and "New cover". New cover has the focus, so Enter
-/// starts one.
+/// "Bill whole table" (two or more covers to bill) and "New cover". New cover
+/// has the focus, so Enter starts one.
 class CounterTablePanel extends StatefulWidget {
   const CounterTablePanel({
     super.key,
@@ -28,15 +30,21 @@ class CounterTablePanel extends StatefulWidget {
     required this.onReprintCover,
     this.canEditSent = true,
     this.canReprint = true,
+    this.canBill = true,
+    this.billPrintsOnly = false,
     this.waiterName,
     required this.waiterColor,
     this.canChangeWaiter = true,
     this.onChangeWaiter,
     this.focusTrigger = 0,
+    this.kotsByCover = const {},
   });
 
   final CafeTable table;
   final List<CoverSummary> covers;
+
+  /// KOTs per cover id; a cover without an entry shows its plain item list.
+  final Map<String, List<CoverKotTicket>> kotsByCover;
 
   /// Unpaid amount for the whole table.
   final double total;
@@ -51,6 +59,12 @@ class CounterTablePanel extends StatefulWidget {
   final ValueChanged<CoverSummary> onReprintCover;
   final bool canEditSent;
   final bool canReprint;
+
+  /// False hides every Bill button.
+  final bool canBill;
+
+  /// The user cannot settle, so the Bill buttons say Print.
+  final bool billPrintsOnly;
   final String? waiterName;
   final Color waiterColor;
   final bool canChangeWaiter;
@@ -72,6 +86,12 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
     if (widget.focusTrigger != oldWidget.focusTrigger) {
       _needsFocus = true;
     }
+    // The last cover to bill opens, so its Bill button is in view.
+    final billable = widget.covers.where((c) => c.isBillable).toList();
+    if (billable.length == 1 &&
+        oldWidget.covers.where((c) => c.isBillable).length != 1) {
+      _expanded = {...?_expanded, billable.first.cover.id};
+    }
   }
 
   @override
@@ -84,10 +104,14 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
   Widget build(BuildContext context) {
     final s = CounterStyle(context);
     final open = widget.covers.where((c) => !c.paid).toList();
+    final billable = open.where((c) => c.isBillable).toList();
     final ordered = [...open, ...widget.covers.where((c) => c.paid)];
     if (!widget.loading) {
-      // A single running cover starts opened.
-      _expanded ??= {if (open.length == 1) open.first.cover.id};
+      // A single cover to bill starts opened.
+      _expanded ??= {
+        if (open.length == 1) open.first.cover.id,
+        if (billable.length == 1) billable.first.cover.id,
+      };
       if (_needsFocus && !widget.busy) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || widget.loading || widget.busy || !_needsFocus) return;
@@ -210,19 +234,18 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
             ),
             child: Row(
               children: [
-                Expanded(
-                  child: _button(
-                    s,
-                    open.length > 1
-                        ? 'Bill whole table · ${rupees(widget.total)}'
-                        : 'Bill whole table',
-                    widget.busy || widget.total <= 0
-                        ? null
-                        : widget.onBillTable,
-                    busy: widget.busy,
+                // A single cover is billed from its own card.
+                if (widget.canBill && billable.length > 1) ...[
+                  Expanded(
+                    child: _button(
+                      s,
+                      '${widget.billPrintsOnly ? 'Print' : 'Bill'} whole table · ${rupees(widget.total)}',
+                      widget.busy ? null : widget.onBillTable,
+                      busy: widget.busy,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: _button(
                     s,
@@ -298,6 +321,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
     final id = c.cover.id;
     final expanded = _expanded?.contains(id) ?? false;
     final since = c.cover.createdAt;
+    final kots = widget.kotsByCover[id] ?? const <CoverKotTicket>[];
     final subtitle = c.paid
         ? 'Bill ${c.settlementNo ?? c.billNumber ?? ''}'
         : [
@@ -374,6 +398,10 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                           ],
                         ),
                         Text(subtitle, style: s.body(12, color: s.muted)),
+                        if (kots.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          CoverKotSummary(tickets: kots),
+                        ],
                       ],
                     ),
                   ),
@@ -396,7 +424,10 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Divider(height: 12, color: s.borderStrong),
-                  for (final l in c.lines)
+                  if (kots.isNotEmpty)
+                    CoverKotList(tickets: kots, accent: CounterStyle.brand)
+                  else
+                    for (final l in c.lines)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
@@ -447,18 +478,20 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                                 : () => widget.onEditSent(c),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          flex: 13,
-                          child: _button(
-                            s,
-                            'Bill ${rupees(c.total)}',
-                            widget.busy || c.total <= 0
-                                ? null
-                                : () => widget.onBillCover(c),
-                            background: const Color(0xFF15803D),
+                        if (widget.canBill) ...[
+                          const SizedBox(width: 6),
+                          Expanded(
+                            flex: 13,
+                            child: _button(
+                              s,
+                              '${widget.billPrintsOnly ? 'Print' : 'Bill'} ${rupees(c.total)}',
+                              widget.busy || c.total <= 0
+                                  ? null
+                                  : () => widget.onBillCover(c),
+                              background: const Color(0xFF15803D),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                 ],

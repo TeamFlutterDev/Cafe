@@ -23,6 +23,7 @@ class CartPane extends StatelessWidget {
     required this.onClear,
     required this.onSend,
     required this.onSendAndBill,
+    this.billPrintsOnly = false,
     this.onClose,
     this.showWaiterControls = false,
     this.waiterName,
@@ -55,7 +56,12 @@ class CartPane extends StatelessWidget {
   final void Function(CartItem item, int qty) onChangeQty;
   final VoidCallback onClear;
   final VoidCallback onSend;
-  final VoidCallback onSendAndBill;
+
+  /// Null hides the Bill button.
+  final VoidCallback? onSendAndBill;
+
+  /// The user cannot settle, so the Bill button says Print.
+  final bool billPrintsOnly;
 
   /// Set when shown as a bottom sheet on narrow screens.
   final VoidCallback? onClose;
@@ -295,22 +301,26 @@ class CartPane extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _primaryActionButton(s, count),
-                  const SizedBox(height: 8),
-                  TablesButton(
-                    label: cart.isEmpty &&
-                            !(sentDiff?.hasChanges ?? false) &&
-                            !hasPaxChange
-                        ? 'Bill this cover'
-                        : 'Save & go to bill',
-                    onPressed: saving ||
-                            (cart.isEmpty &&
-                                sent.isEmpty &&
-                                !(sentDiff?.hasChanges ?? false))
-                        ? null
-                        : onSendAndBill,
-                    background: s.soft,
-                    foreground: s.ink,
-                  ),
+                  if (onSendAndBill != null) ...[
+                    const SizedBox(height: 8),
+                    TablesButton(
+                      label: cart.isEmpty &&
+                              !(sentDiff?.hasChanges ?? false) &&
+                              !hasPaxChange
+                          ? (billPrintsOnly ? 'Print this cover' : 'Bill this cover')
+                          : (billPrintsOnly
+                                ? 'Save & go to print'
+                                : 'Save & go to bill'),
+                      onPressed: saving ||
+                              (cart.isEmpty &&
+                                  sent.isEmpty &&
+                                  !(sentDiff?.hasChanges ?? false))
+                          ? null
+                          : onSendAndBill,
+                      background: s.soft,
+                      foreground: s.ink,
+                    ),
+                  ],
                 ],
               ),
             ),
