@@ -1245,4 +1245,74 @@ mixin OfflineStoreWrites on OfflineStoreBase {
       operations: [SyncMutation.upsert(table: 'stock_ledger', data: row)],
     );
   });
+
+  Future<void> saveSessionItemClosureOffline(Map<String, dynamic> data) =>
+      db.transaction((tx) async {
+        final cid = (data['company_id'] as String?) ?? companyId;
+        final existing = await tx.one(
+          'SELECT id FROM item_session_closure '
+          'WHERE company_id = :c AND item_id = :i AND menu_session_id = :s AND business_date = :d '
+          'LIMIT 1',
+          {
+            'c': cid,
+            'i': data['item_id'],
+            's': data['menu_session_id'],
+            'd': data['business_date'],
+          },
+        );
+        final now = DateTime.now().toUtc().toIso8601String();
+        final isClosed = data['is_closed'] == true || data['is_closed'] == 1;
+        final row = <String, dynamic>{
+          ...data,
+          'id': (existing?['id'] as String?) ?? (data['id'] as String?) ?? newId(),
+          'company_id': cid,
+          'is_closed': isClosed ? 1 : 0,
+          'closed_at': (data['closed_at'] as String?) ?? now,
+          'updated_at': now,
+        };
+        await db.save('item_session_closure', row, via: tx, upsert: true);
+        await enqueue(
+          tx,
+          cid: cid,
+          entityType: 'MenuClosure',
+          displayNumber: (data['business_date'] as String?) ?? '',
+          details: isClosed ? 'Closed item for session' : 'Reopened item for session',
+          operations: [SyncMutation.upsert(table: 'item_session_closure', data: row)],
+        );
+      });
+
+  Future<void> reopenAllSessionItemsOffline({
+    required String cid,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) => db.transaction((tx) async {
+    final rows = await tx.rows(
+      'SELECT * FROM item_session_closure '
+      'WHERE company_id = :c AND menu_session_id = :s AND business_date = :d AND is_closed = 1',
+      {'c': cid, 's': menuSessionId, 'd': businessDate},
+    );
+    if (rows.isEmpty) return;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final ops = <SyncMutation>[];
+    for (final r in rows) {
+      final updated = <String, dynamic>{
+        ...r,
+        'is_closed': 0,
+        'reopened_at': now,
+        'reopened_by_name': reopenedByName,
+        'updated_at': now,
+      };
+      await db.save('item_session_closure', updated, via: tx, upsert: true);
+      ops.add(SyncMutation.upsert(table: 'item_session_closure', data: updated));
+    }
+    await enqueue(
+      tx,
+      cid: cid,
+      entityType: 'MenuClosure',
+      displayNumber: businessDate,
+      details: 'Reopened ${rows.length} item(s) for session',
+      operations: ops,
+    );
+  });
 }

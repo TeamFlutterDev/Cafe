@@ -170,6 +170,69 @@ mixin LocalCompanyApi on LocalBackendBase {
     {'id': sessionId},
   );
 
+  // ─── Session-Wise Item Closures ────────────────────────────────────────────
+
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) => db.rows(
+    businessDate == null
+        ? 'SELECT * FROM item_session_closure WHERE company_id = :c ORDER BY updated_at DESC'
+        : 'SELECT * FROM item_session_closure WHERE company_id = :c AND business_date = :d ORDER BY updated_at DESC',
+    {'c': companyId, if (businessDate != null) 'd': businessDate},
+  );
+
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data) =>
+      db.transaction((tx) async {
+        final existing = await tx.one(
+          'SELECT id FROM item_session_closure '
+          'WHERE company_id = :c AND item_id = :i AND menu_session_id = :s AND business_date = :d '
+          'LIMIT 1',
+          {
+            'c': data['company_id'],
+            'i': data['item_id'],
+            's': data['menu_session_id'],
+            'd': data['business_date'],
+          },
+        );
+        DateTime? dt(Object? v) => v is DateTime
+            ? v.toUtc()
+            : (v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null);
+
+        final row = <String, dynamic>{
+          ...data,
+          if (existing != null) 'id': existing['id'],
+          'is_closed': (data['is_closed'] == true || data['is_closed'] == 1)
+              ? 1
+              : 0,
+          'closed_at': dt(data['closed_at']) ?? DateTime.now().toUtc(),
+          'reopened_at': dt(data['reopened_at']),
+          'updated_at': DateTime.now().toUtc(),
+        };
+        await db.save('item_session_closure', row, via: tx, upsert: true);
+      });
+
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) async {
+    final now = DateTime.now().toUtc();
+    await db.exec(
+      'UPDATE item_session_closure '
+      'SET is_closed = 0, reopened_at = :now, reopened_by_name = :by, updated_at = :now '
+      'WHERE company_id = :c AND menu_session_id = :s AND business_date = :d AND is_closed = 1',
+      {
+        'now': now,
+        'by': reopenedByName,
+        'c': companyId,
+        's': menuSessionId,
+        'd': businessDate,
+      },
+    );
+  }
+
   // ─── Printing ──────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getPrinters(String companyId) => db.rows(

@@ -52,6 +52,11 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('pos.view', 'Open screen'),
     AccessAction('pos.bill', 'Create & print bill'),
     AccessAction('pos.discount', 'Give discount', canAsk: true),
+    AccessAction(
+      'pos.itemClose',
+      'Close / reopen items for session',
+      canAsk: true,
+    ),
   ]),
   AccessScreen('BILLING', 'Tables & KOT', [
     AccessAction('tab.view', 'Open screen'),
@@ -82,6 +87,11 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('cc.compVoid', 'Mark Complimentary or Void bill', canAsk: true),
     AccessAction('cc.reprint', 'Reprint bill / takeaway slip', canAsk: true),
     AccessAction('cc.cashMovement', 'Cash In/Out & Shift summary', canAsk: true),
+    AccessAction(
+      'cc.itemClose',
+      'Close / reopen items for session',
+      canAsk: true,
+    ),
   ]),
   AccessScreen('BILLING', 'Kitchen Monitor', [
     AccessAction('kit.view', 'Open screen'),
@@ -282,6 +292,7 @@ final List<AccessRole> kBuiltInRoles = [
         'cc.discount',
         'cc.reprint',
         'cc.cashMovement',
+        'cc.itemClose',
         'kit.view',
         'bill.view',
         'bill.print',

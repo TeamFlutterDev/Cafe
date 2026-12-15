@@ -42,6 +42,7 @@ class CartPane extends StatelessWidget {
     this.onChangeSentQty,
     this.sentDiff,
     this.outOfTimeItemIds = const {},
+    this.closedItemIds = const {},
   });
 
   final String title;
@@ -76,6 +77,7 @@ class CartPane extends StatelessWidget {
   final void Function(CoverLine line, int qty)? onChangeSentQty;
   final SentItemDiff? sentDiff;
   final Set<String> outOfTimeItemIds;
+  final Set<String> closedItemIds;
   final GstRule gst;
 
   /// Same tax rule the backend applies when saving the order.
@@ -339,12 +341,14 @@ class CartPane extends StatelessWidget {
   }
 
   Widget _cartLine(TablesStyle s, CartItem ci) {
-    Widget step(IconData icon, String tip, int qty) => IconButton(
-      onPressed: saving ? null : () => onChangeQty(ci, qty),
-      tooltip: tip,
-      icon: Icon(icon, size: 18),
-      visualDensity: VisualDensity.compact,
-    );
+    final isClosed = !ci.isBuffet && closedItemIds.contains(ci.item.id);
+    Widget step(IconData icon, String tip, int qty, {bool disabled = false}) =>
+        IconButton(
+          onPressed: saving || disabled ? null : () => onChangeQty(ci, qty),
+          tooltip: tip,
+          icon: Icon(icon, size: 18),
+          visualDensity: VisualDensity.compact,
+        );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -402,6 +406,25 @@ class CartPane extends StatelessWidget {
                     ],
                     if (outOfTimeItemIds.contains(ci.item.id))
                       const OutOfTimeBadge(compact: true),
+                    if (isClosed)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: s.occupied.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'CLOSED',
+                          style: s.text(
+                            10,
+                            weight: FontWeight.w800,
+                            color: s.occupied,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 Text(
@@ -437,8 +460,9 @@ class CartPane extends StatelessWidget {
                 ),
                 step(
                   Icons.add_rounded,
-                  'More',
+                  isClosed ? 'Closed in session' : 'More',
                   (ci.buffetSelection?.primaryStepAdults ?? ci.qty) + 1,
+                  disabled: isClosed,
                 ),
               ],
             ),

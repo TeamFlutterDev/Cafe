@@ -12,11 +12,13 @@ import '../../../core/widgets/web_panel_controls.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/master_lists.dart';
 import '../../../models/models.dart';
+import '../../../models/session_item_closure.dart';
 import '../../../providers/providers.dart';
 import '../../../core/access/access_guard.dart';
 import '../../printing/bill_printing.dart';
 import '../../../models/counter_billing.dart';
 import '../models/pos_terminal_state.dart';
+import '../widgets/menu_timing_chip.dart';
 
 /// Classic POS Screen — Traditional list-based UI
 /// Left: Scrollable item list with groups | Right: Cart & bill
@@ -356,6 +358,10 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     for (final ci in cart) {
       cartQtyByItem[ci.item.id] = (cartQtyByItem[ci.item.id] ?? 0) + ci.qty;
     }
+    final user = ref.watch(authStateProvider).value;
+    final closures = user != null
+        ? watchSessionClosures(ref, user.companyId)
+        : SessionClosureIndex.empty;
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),
@@ -419,6 +425,11 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
 
         final item = entry as Item;
         final cartQty = cartQtyByItem[item.id] ?? 0;
+        final closure = closures.closureForItem(item.id);
+        final isClosed = closure != null;
+        final closedSess = isClosed
+            ? closures.closedSessionNameFor(item.id)
+            : null;
 
         return ListTile(
           key: ValueKey(item.id),
@@ -426,12 +437,46 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
             horizontal: 16,
             vertical: 2,
           ),
-          title: Text(
-            item.itemName,
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.itemName,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    decoration: isClosed ? TextDecoration.lineThrough : null,
+                    color: isClosed
+                        ? (isDark
+                              ? AppColors.textWhiteMuted
+                              : AppColors.textDarkMuted)
+                        : null,
+                  ),
+                ),
+              ),
+              if (isClosed)
+                Container(
+                  margin: const EdgeInsets.only(left: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    closedSess == null
+                        ? 'CLOSED'
+                        : 'CLOSED · ${closedSess.toUpperCase()}',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.error,
+                    ),
+                  ),
+                ),
+            ],
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -441,13 +486,17 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: isDark
-                      ? AppColors.primaryAmber
-                      : AppColors.primaryOrange,
+                  color: isClosed
+                      ? (isDark
+                            ? AppColors.textWhiteMuted
+                            : AppColors.textDarkMuted)
+                      : (isDark
+                            ? AppColors.primaryAmber
+                            : AppColors.primaryOrange),
                 ),
               ),
               const SizedBox(width: 12),
-              if (cartQty > 0)
+              if (cartQty > 0 && !isClosed)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -473,12 +522,25 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
               const SizedBox(width: 8),
               IconButton(
                 icon: Icon(
-                  Icons.add_circle_rounded,
-                  color: isDark
-                      ? AppColors.primaryAmber
-                      : AppColors.primaryOrange,
+                  isClosed
+                      ? Icons.lock_outline_rounded
+                      : Icons.add_circle_rounded,
+                  color: isClosed
+                      ? AppColors.error
+                      : (isDark
+                            ? AppColors.primaryAmber
+                            : AppColors.primaryOrange),
                 ),
-                onPressed: () => _handleItemTap(item, cartNotifier),
+                onPressed: () {
+                  if (isClosed) {
+                    AppFeedback.toastError(
+                      context,
+                      '${item.itemName} is closed${closedSess != null ? ' for $closedSess session' : ''}',
+                    );
+                    return;
+                  }
+                  _handleItemTap(item, cartNotifier);
+                },
               ),
             ],
           ),

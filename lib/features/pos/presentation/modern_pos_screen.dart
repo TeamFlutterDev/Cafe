@@ -25,7 +25,9 @@ import '../../../models/counter_billing.dart';
 import '../../../models/master_lists.dart';
 import '../../../models/menu_timing.dart';
 import '../../../models/models.dart';
+import '../../../models/session_item_closure.dart';
 import '../../../providers/providers.dart';
+import '../../cash_counter/widgets/session_item_closure_pane.dart';
 import '../../printing/bill_printing.dart';
 import '../../printing/kot_routing.dart';
 import '../../printing/print_coordinator.dart';
@@ -298,9 +300,17 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     PosDietFilter.nonVeg => foodType == 'non-veg',
   };
 
-  List<PosSellableEntry> _entriesForGroup(Item group, MenuTimingView timing) {
+  List<PosSellableEntry> _entriesForGroup(
+    Item group,
+    MenuTimingView timing,
+    SessionClosureIndex closures,
+  ) {
     final outOfTime = timing.isOutOfTime(group.id);
     final isAllDay = timing.isConfigured && timing.timing.isAllDay(group.id);
+    final closure = closures.closureForItem(group.id);
+    final closedLabel = closure != null
+        ? closures.closedSessionNameFor(group.id)
+        : null;
     final variants = group.sellableVariants;
     if (variants.isNotEmpty) {
       return [
@@ -310,6 +320,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             variant: v,
             isOutOfTime: outOfTime,
             isAllDay: isAllDay,
+            isSessionClosed: closure != null,
+            closedSessionLabel: closedLabel,
+            closedReason: closure?.reason,
           ),
       ];
     }
@@ -319,6 +332,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
           item: group,
           isOutOfTime: outOfTime,
           isAllDay: isAllDay,
+          isSessionClosed: closure != null,
+          closedSessionLabel: closedLabel,
+          closedReason: closure?.reason,
         ),
       ];
     }
@@ -329,6 +345,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     List<Item> timingGroups,
     List<Item> allGroups,
     MenuTimingView timing,
+    SessionClosureIndex closures,
   ) {
     final q = _searchQuery.trim().toLowerCase();
     final searching = q.isNotEmpty;
@@ -342,7 +359,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
           g.id != _selectedGroupId) {
         continue;
       }
-      for (final entry in _entriesForGroup(g, timing)) {
+      for (final entry in _entriesForGroup(g, timing, closures)) {
         if (!_matchesDiet(entry.foodType)) continue;
         if (searching) {
           final hit =
@@ -362,7 +379,22 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     const CollapseLeftNavNotification().dispatch(context);
   }
 
+  void _showClosedEntryMessage(PosSellableEntry entry) {
+    final sess = entry.closedSessionLabel;
+    final reason = entry.closedReason;
+    final msg = [
+      '${entry.displayName} is closed',
+      if (sess != null && sess.isNotEmpty) 'for $sess session',
+      if (reason != null && reason.isNotEmpty) '($reason)',
+    ].join(' ');
+    AppFeedback.toastError(context, msg);
+  }
+
   void _addEntry(PosSellableEntry entry) {
+    if (entry.isSessionClosed) {
+      _showClosedEntryMessage(entry);
+      return;
+    }
     if (!entry.isAvailable) return;
     ref.read(cartProvider(null).notifier).addItem(entry.item, entry.variant);
     if (_cartPanelCollapsed) {
@@ -373,7 +405,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
 
   void _addFirstSearchMatch(List<PosSellableEntry> visible) {
     if (_searchQuery.trim().isEmpty || visible.isEmpty) return;
-    _addEntry(visible.first);
+    final openMatch = visible.where((e) => e.isAvailable).firstOrNull;
+    if (openMatch != null) {
+      _addEntry(openMatch);
+    } else {
+      _showClosedEntryMessage(visible.first);
+    }
     _searchFocusNode.requestFocus();
     _searchController.selection = TextSelection(
       baseOffset: 0,
@@ -453,6 +490,11 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     final heldOrders = ref.watch(heldOrdersProvider);
     final tokenNumber = ref.watch(quickOrderTokenProvider);
     final timing = watchMenuTiming(ref, user.companyId);
+    final closures = watchSessionClosures(ref, user.companyId);
+    final closedItemIds = {
+      for (final ci in cart)
+        if (!ci.isBuffet && closures.isItemClosed(ci.item.id)) ci.item.id,
+    };
     final buffetEnabled = company?.hasBuffetMaster ?? false;
     final buffetSessions = buffetEnabled
         ? (ref.watch(buffetSessionsProvider(user.companyId)).value ??
@@ -509,9 +551,13 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             final activeTimingIds = timing.isConfigured
                 ? timing.timing.activeAt(timing.now).map((s) => s.id).join(',')
                 : '';
+            final closedSig = [
+              for (final c in closures.closures)
+                if (c.isClosed) '${c.itemId}:${c.menuSessionId}:${c.businessDate}',
+            ].join(',');
             final filterKey =
                 '${_searchQuery.trim()}|$_groupView|$_selectedGroupId|$_dietFilter|'
-                '${timing.isConfigured}|${timing.isShowingAll}|${timing.pickedSessionId}|$activeTimingIds';
+                '${timing.isConfigured}|${timing.isShowingAll}|${timing.pickedSessionId}|$activeTimingIds|$closedSig';
             final List<Item> timingGroups;
             final Map<String, Color> groupColors;
             final List<PosSellableEntry> visibleEntries;
@@ -537,6 +583,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 timingGroups,
                 allGroups,
                 timing,
+                closures,
               );
               final counts = <String, int>{};
               var dietTotal = 0;
@@ -544,6 +591,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 final count = _entriesForGroup(
                   g,
                   timing,
+                  closures,
                 ).where((e) => _matchesDiet(e.foodType)).length;
                 counts[g.id] = count;
                 dietTotal += count;
@@ -584,6 +632,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                         canDiscount: canDiscount,
                         user: user,
                         companyName: company?.companyName ?? 'Rasabhojan',
+                        closedItemIds: closedItemIds,
                         onCollapse: () => Navigator.of(context).maybePop(),
                       ),
                     ),
@@ -603,6 +652,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   totalDietCount: totalDietCount,
                   visibleEntries: visibleEntries,
                   timing: timing,
+                  closures: closures,
+                  canManageClosures: access.can('pos.itemClose'),
                   settings: settings,
                   buffetEnabled: buffetEnabled,
                   buffetSessions: buffetSessions,
@@ -623,6 +674,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 isDark: isDark,
                 user: user,
                 companyName: company?.companyName ?? 'Rasabhojan',
+                closedItemIds: closedItemIds,
               ),
               bottomSheet: !isTablet && !desktopCart && cart.isNotEmpty
                   ? _buildMobileOrderPanel(
@@ -660,6 +712,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required int totalDietCount,
     required List<PosSellableEntry> visibleEntries,
     required MenuTimingView timing,
+    required SessionClosureIndex closures,
+    required bool canManageClosures,
     required CompanySettings settings,
     required bool buffetEnabled,
     required List<BuffetSession> buffetSessions,
@@ -806,7 +860,14 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                     ),
                   ),
                 if (!isCompactMobile || _searchQuery.trim().isNotEmpty)
-                  _buildGridMetaBar(isDark, timing, visibleEntries.length),
+                  _buildGridMetaBar(
+                    isDark,
+                    timing,
+                    visibleEntries.length,
+                    closures: closures,
+                    canManageClosures: canManageClosures,
+                    companyId: user.companyId,
+                  ),
                 Expanded(
                   child: itemGroupsAsync.when(
                     data: (_) => visibleEntries.isEmpty
@@ -907,7 +968,14 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     );
   }
 
-  Widget _buildGridMetaBar(bool isDark, MenuTimingView timing, int count) {
+  Widget _buildGridMetaBar(
+    bool isDark,
+    MenuTimingView timing,
+    int count, {
+    required SessionClosureIndex closures,
+    required bool canManageClosures,
+    required String companyId,
+  }) {
     final muted = isDark ? AppColors.textWhiteMuted : AppColors.textDarkMuted;
     final active = timing.isConfigured
         ? timing.timing.activeAt(timing.now)
@@ -917,6 +985,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
         : timing.timing.sessions
               .where((s) => s.id == timing.pickedSessionId)
               .firstOrNull;
+    final closedCount = closures.targetSessions().fold<int>(
+      0,
+      (sum, s) => sum + closures.activeClosuresForSession(s).length,
+    );
 
     final String label;
     if (_searchQuery.trim().isNotEmpty) {
@@ -951,6 +1023,44 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               ),
             ),
           ),
+          if (timing.isConfigured && (closedCount > 0 || canManageClosures)) ...[
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: canManageClosures
+                  ? () => SessionItemClosurePane.showModal(
+                      context,
+                      companyId: companyId,
+                      permissionKey: 'pos.itemClose',
+                      initialSessionId: pickedSession?.id ?? active.firstOrNull?.id,
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: closedCount > 0
+                      ? AppColors.error.withValues(alpha: 0.12)
+                      : (isDark ? AppColors.darkElevated : const Color(0xFFF2EEE8)),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: closedCount > 0
+                        ? AppColors.error.withValues(alpha: 0.4)
+                        : (isDark ? AppColors.darkBorder : const Color(0xFFE5DDD2)),
+                  ),
+                ),
+                child: Text(
+                  closedCount > 0
+                      ? '⛔ $closedCount Closed${canManageClosures ? ' · Manage' : ''}'
+                      : 'Session Close',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: closedCount > 0 ? AppColors.error : muted,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           Text(
             '$count item${count == 1 ? '' : 's'}',
@@ -1007,7 +1117,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       itemBuilder: (context, index) {
         final entry = entries[index];
         final qty = cartQtyByKey[entry.key] ?? 0;
-        final isEnterTarget = searching && index == 0;
+        final isEnterTarget = searching && index == 0 && !entry.isSessionClosed;
 
         if (density == PosGridDensity.textOnly) {
           return CompactVariantTile(
@@ -1017,9 +1127,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
             foodType: entry.foodType,
             cartCount: qty,
             isAvailable: entry.isAvailable,
+            isSessionClosed: entry.isSessionClosed,
+            closedSessionLabel: entry.closedSessionLabel,
             isOutOfTime: entry.isOutOfTime,
             isEnterTarget: isEnterTarget,
             onTap: () => _addEntry(entry),
+            onClosedTap: () => _showClosedEntryMessage(entry),
           );
         }
 
@@ -1031,11 +1144,14 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
           imageUrl: entry.imageUrl,
           cartCount: qty,
           isAvailable: entry.isAvailable,
+          isSessionClosed: entry.isSessionClosed,
+          closedSessionLabel: entry.closedSessionLabel,
           isOutOfTime: entry.isOutOfTime,
           showAllDayTag: entry.isAllDay && !entry.isOutOfTime,
           isEnterTarget: isEnterTarget,
           dense: density == PosGridDensity.densePhoto,
           onTap: () => _addEntry(entry),
+          onClosedTap: () => _showClosedEntryMessage(entry),
           onRemove: () => ref
               .read(cartProvider(null).notifier)
               .decrementQty(entry.item.id, entry.variant?.id),
@@ -1066,6 +1182,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required bool isDark,
     required UserProfile user,
     required String companyName,
+    required Set<String> closedItemIds,
   }) {
     if (!desktopCart) return menu;
     final visible = (cart.isNotEmpty || _pinDrawer) && !_cartPanelCollapsed;
@@ -1134,6 +1251,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       canDiscount: canDiscount,
                       user: user,
                       companyName: companyName,
+                      closedItemIds: closedItemIds,
                       onCollapse: () => setState(() {
                         _cartPanelCollapsed = true;
                         _pinDrawer = false;
@@ -1237,6 +1355,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required bool canDiscount,
     required UserProfile user,
     required String companyName,
+    required Set<String> closedItemIds,
     VoidCallback? onCollapse,
   }) {
     final notifier = ref.read(cartProvider(null).notifier);
@@ -1246,6 +1365,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       settings: settings,
       timing: timing,
       tables: tables,
+      closedItemIds: closedItemIds,
       tokenNumber: tokenNumber,
       orderType: _orderType,
       selectedTable: resolvedTable,
@@ -2321,6 +2441,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required bool canDiscount,
     required UserProfile user,
     required String companyName,
+    Set<String> closedItemIds = const {},
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -2329,6 +2450,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final liveCart = ref.watch(cartProvider(null));
+          final liveClosures = watchSessionClosures(ref, user.companyId);
+          final liveClosedIds = {
+            for (final ci in liveCart)
+              if (!ci.isBuffet && liveClosures.isItemClosed(ci.item.id))
+                ci.item.id,
+          };
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final mq = MediaQuery.of(context);
           final liveTotals = computePosTotals(
@@ -2363,6 +2490,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 canDiscount: canDiscount,
                 user: user,
                 companyName: companyName,
+                closedItemIds: liveClosedIds.isNotEmpty
+                    ? liveClosedIds
+                    : closedItemIds,
                 onCollapse: () => Navigator.of(context).pop(),
               ),
             ),
