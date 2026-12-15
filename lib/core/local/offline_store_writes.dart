@@ -1599,7 +1599,16 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         SyncMutation.deleteById(table: 'table_cover', id: c['id'] as String),
       );
     }
-    if (removeTableId == null) {
+    final remainingAfterRemove = removeTableId == null
+        ? const <String>[]
+        : [
+            for (final id in groupIds)
+              if (id != removeTableId) id,
+          ];
+    // Splitting everything, or removing a member leaves a single empty table:
+    // close the (item-less) session so that table goes back to Free instead of
+    // staying Busy with no covers.
+    if (removeTableId == null || remainingAfterRemove.length == 1) {
       final closed = {
         ...session,
         'status': 'closed',

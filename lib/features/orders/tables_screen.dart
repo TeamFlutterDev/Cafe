@@ -266,7 +266,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       if (openOrder) {
         // A fresh merge has no ordered cover yet, so this opens the item
         // screen as the merged table's Cover 1.
-        await _openOrder(existing: _summaries.firstOrNull);
+        await _openOrder(
+          existing: _summaries.firstOrNull ?? _freshMergeCover(),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -274,6 +276,21 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         AppFeedback.error(context, e);
       }
     }
+  }
+
+  /// The empty Cover 1 created by a fresh merge (carrying the guest count picked
+  /// on the merge bar). Reused so the item screen opens as that cover instead of
+  /// a new 1-guest Cover 2. Null unless the session holds exactly one active,
+  /// order-less cover.
+  CoverSummary? _freshMergeCover() {
+    final active = _covers.where((c) => c.isActive).toList();
+    if (active.length != 1) return null;
+    return CoverSummary(
+      cover: active.first,
+      lines: const [],
+      total: 0,
+      paid: false,
+    );
   }
 
   Future<void> _mergeFromPanel(
@@ -678,6 +695,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (_openingOrder) return;
     final table = forTable ?? _table;
     if (table == null) return;
+    // Merged but not ordered yet ("Merge Only"): start on the merge's own empty
+    // Cover 1 (with the guests picked at merge time), not a new 1-guest cover.
+    if (existing == null &&
+        forTable == null &&
+        table.isMerged &&
+        _summaries.isEmpty) {
+      existing = _freshMergeCover();
+    }
     _openingOrder = true;
     OrderResult? result;
     final sid = forTable != null ? null : _sessionId;

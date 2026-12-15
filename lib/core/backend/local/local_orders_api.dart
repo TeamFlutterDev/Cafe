@@ -574,18 +574,22 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       'DELETE FROM table_cover WHERE table_session_id = :s',
       {'s': sessionId},
     );
-    if (removeTableId == null) {
+    final remaining = removeTableId == null
+        ? const <String>[]
+        : [
+            for (final id in groupIds)
+              if (id != removeTableId) id,
+          ];
+    // Splitting everything, or removing a member leaves a single empty table:
+    // close the (item-less) session so that table goes back to Free instead of
+    // staying Busy with no covers.
+    if (removeTableId == null || remaining.length == 1) {
       await tx.exec(
         "UPDATE table_session SET status = 'closed', closed_at = :n, merged_table_ids = NULL WHERE id = :s",
         {'n': DateTime.now().toUtc(), 's': sessionId},
       );
       return;
     }
-
-    final remaining = [
-      for (final id in groupIds)
-        if (id != removeTableId) id,
-    ];
     if (remaining.isEmpty) return;
     await db.updateWhere(
       'table_session',

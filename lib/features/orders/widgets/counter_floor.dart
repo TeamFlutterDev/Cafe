@@ -394,6 +394,8 @@ class CounterFloor extends StatelessWidget {
     final busy = t.isOccupied;
     final merged = t.isMerged;
     final printed = busy && t.hasPrintedBill;
+    // Merged but nothing ordered yet: shown in red until the first order.
+    final mergedPending = merged && !printed && t.activeOrderTotal <= 0;
     final since = t.occupiedSince;
     final stripe = waiter.id == null && waiter.name == null
         ? Colors.transparent
@@ -417,6 +419,8 @@ class CounterFloor extends StatelessWidget {
           ? mergeBg(s.dark)
           : printed
           ? s.printedBg
+          : mergedPending
+          ? kMergePendingColor.withValues(alpha: 0.08)
           : merged
           ? mergeBg(s.dark).withValues(alpha: 0.45)
           : busy
@@ -431,6 +435,8 @@ class CounterFloor extends StatelessWidget {
               ? CounterStyle.brand
               : printed
               ? s.printedBorder
+              : mergedPending
+              ? kMergePendingColor
               : merged
               ? kMergeColor
               : busy
@@ -494,7 +500,11 @@ class CounterFloor extends StatelessWidget {
                           printed
                               ? (xs ? 'Bill' : '🖨 Bill printed')
                               : merged
-                              ? (xs ? '🔗' : '🔗 Merged')
+                              ? (xs
+                                    ? '🔗'
+                                    : (mergedPending
+                                          ? '🔗 Merged · not ordered'
+                                          : '🔗 Merged'))
                               : busy
                               ? '● Busy'
                               : 'Free',
@@ -503,6 +513,8 @@ class CounterFloor extends StatelessWidget {
                             weight: FontWeight.w700,
                             color: printed
                                 ? s.warning
+                                : mergedPending
+                                ? kMergePendingColor
                                 : merged
                                 ? kMergeColor
                                 : busy

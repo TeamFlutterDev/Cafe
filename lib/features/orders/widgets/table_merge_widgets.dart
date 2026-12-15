@@ -3,6 +3,9 @@ import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
 
 const Color kMergeColor = Color(0xFF7C3AED);
+
+/// Merged table with no order yet.
+const Color kMergePendingColor = Color(0xFFDC2626);
 const Color kMergeBgLight = Color(0xFFF3E8FF);
 const Color kMergeBgDark = Color(0xFF2B1D47);
 const Color kMergeBorderLight = Color(0xFFC4B5FD);

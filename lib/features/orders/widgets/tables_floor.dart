@@ -1284,9 +1284,13 @@ class _TableCard extends StatelessWidget {
     final busy = table.isOccupied;
     final merged = table.isMerged;
     final printed = busy && table.hasPrintedBill;
+    // Merged but nothing ordered yet: shown in red until the first order.
+    final mergedPending = merged && !printed && table.activeOrderTotal <= 0;
     final status = printed
         ? const Color(0xFFD97706)
-        : (merged ? kMergeColor : (busy ? s.occupied : s.free));
+        : (mergedPending
+              ? kMergePendingColor
+              : (merged ? kMergeColor : (busy ? s.occupied : s.free)));
     final since = table.occupiedSince;
     final late =
         since != null && DateTime.now().difference(since).inMinutes >= 90;
@@ -1300,6 +1304,8 @@ class _TableCard extends StatelessWidget {
         ? mergeBg(s.dark)
         : printed
         ? (s.dark ? const Color(0xFF3A2D10) : const Color(0xFFFEF3C7))
+        : mergedPending
+        ? kMergePendingColor.withValues(alpha: 0.08)
         : merged
         ? mergeBg(s.dark).withValues(alpha: 0.45)
         : (busy ? s.panel : Colors.transparent);
@@ -1307,7 +1313,11 @@ class _TableCard extends StatelessWidget {
         ? kMergeColor
         : selected
         ? TablesStyle.brand
-        : (printed ? const Color(0xFFD97706) : (merged ? kMergeColor : s.line));
+        : (printed
+              ? const Color(0xFFD97706)
+              : (mergedPending
+                    ? kMergePendingColor
+                    : (merged ? kMergeColor : s.line)));
 
     final padV = xs ? 8.0 : (compact ? 10.0 : 12.0);
     final padR = xs ? 8.0 : (compact ? 10.0 : 14.0);
@@ -1418,9 +1428,13 @@ class _TableCard extends StatelessWidget {
                                   printed
                                       ? (compact ? 'Bill' : '🖨 Bill printed')
                                       : merged
-                                      ? (compact
-                                            ? '🔗 Merged'
-                                            : '🔗 Merged (${table.mergedTableIds.length})')
+                                      ? (mergedPending
+                                            ? (compact
+                                                  ? '🔗 No order'
+                                                  : '🔗 Merged · not ordered')
+                                            : (compact
+                                                  ? '🔗 Merged'
+                                                  : '🔗 Merged (${table.mergedTableIds.length})'))
                                       : (busy
                                             ? (compact ? 'Busy' : '● Occupied')
                                             : (compact
