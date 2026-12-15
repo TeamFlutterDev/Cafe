@@ -37,6 +37,8 @@ class CounterMenu extends StatelessWidget {
     this.onSearchKey,
     this.isItemClosed,
     this.closedLabelOf,
+    this.isEntryClosed,
+    this.closedEntryLabelOf,
     this.onClosedTap,
   });
 
@@ -58,6 +60,8 @@ class CounterMenu extends StatelessWidget {
   final Map<String, Color> categoryColors;
   final bool Function(Item item)? isItemClosed;
   final String? Function(Item item)? closedLabelOf;
+  final bool Function(Item item, ItemVariant? variant)? isEntryClosed;
+  final String? Function(Item item, ItemVariant? variant)? closedEntryLabelOf;
   final void Function(Item item, ItemVariant? variant)? onClosedTap;
 
   /// Marks the dish Enter will add.
@@ -244,8 +248,11 @@ class CounterMenu extends StatelessWidget {
     bool highlighted,
   ) {
     final quantity = quantityOf(item, variant);
-    final closed = isItemClosed?.call(item) ?? false;
-    final closedLabel = closed ? closedLabelOf?.call(item) : null;
+    final closed =
+        isEntryClosed?.call(item, variant) ?? isItemClosed?.call(item) ?? false;
+    final closedLabel = closed
+        ? (closedEntryLabelOf?.call(item, variant) ?? closedLabelOf?.call(item))
+        : null;
     final type = variant?.foodType ?? item.foodType;
     final mark = switch (type) {
       'egg' => s.warning,
@@ -745,7 +752,11 @@ class CounterTicket extends StatelessWidget {
               ],
               if (outOfTimeItemIds.contains(ci.item.id))
                 const OutOfTimeBadge(compact: true),
-              if (!ci.isBuffet && closedItemIds.contains(ci.item.id))
+              if (!ci.isBuffet &&
+                  (closedItemIds.contains(ci.item.id) ||
+                      closedItemIds.contains(
+                        '${ci.item.id}|${ci.variant?.id ?? ''}',
+                      )))
                 CounterBadge(
                   'CLOSED',
                   background: s.danger.withValues(alpha: 0.14),
@@ -776,7 +787,13 @@ class CounterTicket extends StatelessWidget {
               ci,
               (ci.buffetSelection?.primaryStepAdults ?? ci.qty) - 1,
             ),
-      onMore: saving || (!ci.isBuffet && closedItemIds.contains(ci.item.id))
+      onMore:
+          saving ||
+              (!ci.isBuffet &&
+                  (closedItemIds.contains(ci.item.id) ||
+                      closedItemIds.contains(
+                        '${ci.item.id}|${ci.variant?.id ?? ''}',
+                      )))
           ? null
           : () => onChangeQty(
               ci,

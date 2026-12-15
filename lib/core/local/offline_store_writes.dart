@@ -1276,13 +1276,23 @@ mixin OfflineStoreWrites on OfflineStoreBase {
   Future<void> saveSessionItemClosureOffline(Map<String, dynamic> data) =>
       db.transaction((tx) async {
         final cid = (data['company_id'] as String?) ?? companyId;
+        final rawVar = (data['variant_id'] as String?)?.trim();
+        final variantId = (rawVar == null || rawVar.isEmpty) ? null : rawVar;
         final existing = await tx.one(
-          'SELECT id FROM item_session_closure '
-          'WHERE company_id = :c AND item_id = :i AND menu_session_id = :s AND business_date = :d '
-          'LIMIT 1',
+          variantId == null
+              ? 'SELECT id FROM item_session_closure '
+                    'WHERE company_id = :c AND item_id = :i '
+                    "AND (variant_id IS NULL OR variant_id = '') "
+                    'AND menu_session_id = :s AND business_date = :d '
+                    'LIMIT 1'
+              : 'SELECT id FROM item_session_closure '
+                    'WHERE company_id = :c AND item_id = :i AND variant_id = :v '
+                    'AND menu_session_id = :s AND business_date = :d '
+                    'LIMIT 1',
           {
             'c': cid,
             'i': data['item_id'],
+            if (variantId != null) 'v': variantId,
             's': data['menu_session_id'],
             'd': data['business_date'],
           },
@@ -1293,6 +1303,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
           ...data,
           'id': (existing?['id'] as String?) ?? (data['id'] as String?) ?? newId(),
           'company_id': cid,
+          'variant_id': variantId,
           'is_closed': isClosed ? 1 : 0,
           'closed_at': (data['closed_at'] as String?) ?? now,
           'updated_at': now,

@@ -543,6 +543,22 @@ class OfflineDb implements OfflineSqlRunner {
         await db.execute('ALTER TABLE buffet_session ADD COLUMN $col $ddl');
       }
     }
+    final iscCols = await db.rawQuery('PRAGMA table_info("item_session_closure")');
+    final iscNames = {for (final r in iscCols) r['name'] as String};
+    if (!iscNames.contains('variant_id')) {
+      await db.execute('ALTER TABLE item_session_closure ADD COLUMN variant_id TEXT');
+      await db.execute('DROP INDEX IF EXISTS uq_isc_day');
+      await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_group_day '
+        'ON item_session_closure (company_id, item_id, menu_session_id, business_date) '
+        'WHERE variant_id IS NULL',
+      );
+      await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_variant_day '
+        'ON item_session_closure (company_id, item_id, variant_id, menu_session_id, business_date) '
+        'WHERE variant_id IS NOT NULL',
+      );
+    }
   }
 }
 
@@ -1005,6 +1021,7 @@ const List<String> _mirrorStatements = [
     id TEXT PRIMARY KEY,
     company_id TEXT NOT NULL,
     item_id TEXT NOT NULL,
+    variant_id TEXT,
     menu_session_id TEXT NOT NULL,
     business_date TEXT NOT NULL,
     is_closed INTEGER NOT NULL DEFAULT 1,
@@ -1245,7 +1262,8 @@ const List<String> _mirrorStatements = [
   'CREATE INDEX IF NOT EXISTS ix_menu_sess_company ON menu_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_buffet_sess_company ON buffet_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_ims_company ON item_menu_session (company_id, item_id)',
-  'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_day ON item_session_closure (company_id, item_id, menu_session_id, business_date)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_group_day ON item_session_closure (company_id, item_id, menu_session_id, business_date) WHERE variant_id IS NULL',
+  'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_variant_day ON item_session_closure (company_id, item_id, variant_id, menu_session_id, business_date) WHERE variant_id IS NOT NULL',
   'CREATE INDEX IF NOT EXISTS ix_isc_company_date ON item_session_closure (company_id, business_date, is_closed)',
   'CREATE INDEX IF NOT EXISTS ix_table_company ON table_master (company_id, table_number)',
   'CREATE INDEX IF NOT EXISTS ix_ts_company_status ON table_session (company_id, status)',

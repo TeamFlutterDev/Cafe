@@ -20,7 +20,7 @@ class MenuHighlight {
   final scroll = ScrollController();
 
   /// Dishes closed for the session; the highlight does not start on them.
-  bool Function(Item item) isClosed = (_) => false;
+  bool Function(Item item, [ItemVariant? variant]) isClosed = (_, [__]) => false;
 
   /// Chosen dish; null means the first open match. Kept by key, so a menu refresh
   /// does not move it to another dish.
@@ -55,7 +55,7 @@ class MenuHighlight {
         : visible.indexWhere((e) => menuEntryKey(e.$1, e.$2) == _key);
     if (chosen >= 0) return chosen;
     // All closed: the first one.
-    return math.max(0, visible.indexWhere((e) => !isClosed(e.$1)));
+    return math.max(0, visible.indexWhere((e) => !isClosed(e.$1, e.$2)));
   }
 
   /// Back to the first open match, for a new search text.
