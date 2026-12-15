@@ -291,7 +291,10 @@ class CounterMenu extends StatelessWidget {
                             border: Border.all(color: mark, width: 1.5),
                             borderRadius: BorderRadius.circular(2),
                           ),
-                          child: CircleAvatar(radius: 2.5, backgroundColor: mark),
+                          child: CircleAvatar(
+                            radius: 2.5,
+                            backgroundColor: mark,
+                          ),
                         ),
                         if (closed) ...[
                           const SizedBox(width: 6),
@@ -330,13 +333,17 @@ class CounterMenu extends StatelessWidget {
                       MenuTile.nameOf(item, variant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: s.body(
-                        14,
-                        weight: FontWeight.w700,
-                        color: closed ? s.muted : null,
-                      ).copyWith(
-                        decoration: closed ? TextDecoration.lineThrough : null,
-                      ),
+                      style: s
+                          .body(
+                            14,
+                            weight: FontWeight.w700,
+                            color: closed ? s.muted : null,
+                          )
+                          .copyWith(
+                            decoration: closed
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                     ),
                     const Spacer(),
                     Row(
@@ -494,7 +501,13 @@ class CounterTicket extends StatelessWidget {
     final canSave = hasEdits || hasNew || hasPaxChange;
     final showBill =
         onBill != null && !isNewCover && sent.isNotEmpty && !canSave;
-    final sendLabel = hasEdits && hasNew
+    // Buffet-only additions are saved, never sent to the kitchen.
+    final buffetNew = hasNew && cart.every((ci) => ci.isBuffet);
+    final isBuffetCover =
+        cart.any((ci) => ci.isBuffet) || sent.any((l) => l.isBuffet);
+    final sendLabel = buffetNew
+        ? (hasEdits ? 'Save changes' : 'Save')
+        : hasEdits && hasNew
         ? 'Save & send KOT'
         : (hasEdits || hasPaxChange)
         ? 'Save changes'
@@ -530,6 +543,7 @@ class CounterTicket extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(title, style: s.head(20)),
+                    if (isBuffetCover) const BuffetTag(size: 22),
                     CounterBadge(badge, background: badgeBg, color: badgeFg),
                     if (safeSeats != null)
                       CounterBadge(
@@ -564,8 +578,7 @@ class CounterTicket extends StatelessWidget {
                             ? null
                             : () => onChangePax!(pax + 1),
                       ),
-                      if (seatingCapacity == null ||
-                          otherSeatedGuests > 0) ...[
+                      if (seatingCapacity == null || otherSeatedGuests > 0) ...[
                         const SizedBox(width: 10),
                         Flexible(
                           child: Text(
@@ -617,7 +630,13 @@ class CounterTicket extends StatelessWidget {
                         : null,
                   ),
                   for (final l in sent) _sentLine(s, l),
-                  if (hasNew) _group(s, 'New — will go in next KOT'),
+                  if (hasNew)
+                    _group(
+                      s,
+                      buffetNew
+                          ? 'New — will be saved'
+                          : 'New — will go in next KOT',
+                    ),
                 ],
                 for (final ci in cart) _cartLine(s, ci),
                 if (sent.isEmpty && cart.isEmpty)
@@ -765,7 +784,8 @@ class CounterTicket extends StatelessWidget {
       ),
     ),
     _Stepper(
-      value: ci.buffetSelection != null &&
+      value:
+          ci.buffetSelection != null &&
               !ci.buffetSelection!.breakdown.isSimpleAdultOnly
           ? ci.buffetSelection!.primaryStepAdults
           : ci.qty,
@@ -877,9 +897,7 @@ class _Stepper extends StatelessWidget {
     return Material(
       color: s.surface,
       clipBehavior: Clip.antiAlias,
-      shape: StadiumBorder(
-        side: BorderSide(color: s.borderStrong, width: 1.5),
-      ),
+      shape: StadiumBorder(side: BorderSide(color: s.borderStrong, width: 1.5)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

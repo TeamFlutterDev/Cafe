@@ -553,32 +553,32 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
         : [hostId];
     if (groupIds.length <= 1) return;
 
+    // Once a KOT (or any bill item) exists the merged order is locked.
+    final hasItems = await tx.one(
+      'SELECT 1 AS x FROM bill_master b '
+      'JOIN bill_item bi ON bi.bill_id = b.id '
+      'WHERE b.table_session_id = :s LIMIT 1',
+      {'s': sessionId},
+    );
+    final hasKots = await tx.one(
+      'SELECT 1 AS x FROM kot_master WHERE table_session_id = :s LIMIT 1',
+      {'s': sessionId},
+    );
+    if (hasItems != null || hasKots != null) {
+      throw Exception(kMergedSplitLockedMessage);
+    }
+
+    // No items yet: drop the empty merged cover so its guest count (sized for
+    // the whole group) cannot overflow the remaining tables.
+    await tx.exec(
+      'DELETE FROM table_cover WHERE table_session_id = :s',
+      {'s': sessionId},
+    );
     if (removeTableId == null) {
-      final hasItems = await tx.one(
-        'SELECT 1 AS x FROM bill_master b '
-        'JOIN bill_item bi ON bi.bill_id = b.id '
-        'WHERE b.table_session_id = :s LIMIT 1',
-        {'s': sessionId},
+      await tx.exec(
+        "UPDATE table_session SET status = 'closed', closed_at = :n, merged_table_ids = NULL WHERE id = :s",
+        {'n': DateTime.now().toUtc(), 's': sessionId},
       );
-      final hasKots = await tx.one(
-        'SELECT 1 AS x FROM kot_master WHERE table_session_id = :s LIMIT 1',
-        {'s': sessionId},
-      );
-      if (hasItems == null && hasKots == null) {
-        await tx.exec(
-          'DELETE FROM table_cover WHERE table_session_id = :s',
-          {'s': sessionId},
-        );
-        await tx.exec(
-          "UPDATE table_session SET status = 'closed', closed_at = :n, merged_table_ids = NULL WHERE id = :s",
-          {'n': DateTime.now().toUtc(), 's': sessionId},
-        );
-      } else {
-        await tx.exec(
-          'UPDATE table_session SET merged_table_ids = NULL WHERE id = :s',
-          {'s': sessionId},
-        );
-      }
       return;
     }
 
@@ -592,6 +592,7 @@ mixin LocalOrdersApi on LocalBackendBase, LocalCompanyApi {
       {
         'table_id': remaining.first,
         'merged_table_ids': encodeMergedTableIds(remaining),
+        'total_pax': 1,
       },
       'id = :s',
       {'s': sessionId},

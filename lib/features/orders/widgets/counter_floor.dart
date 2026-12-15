@@ -64,6 +64,7 @@ class CounterFloor extends StatelessWidget {
           TableFilter.occupied => t.isOccupied,
           TableFilter.free => t.isFree,
           TableFilter.seatsFree => t.hasFreeSeats,
+          TableFilter.merged => t.isMerged,
         };
     return byWaiter && byStatus;
   }
@@ -273,6 +274,11 @@ class CounterFloor extends StatelessWidget {
                             TableFilter.seatsFree,
                             'Seats free',
                             fStats.seatsFreeFilterCount,
+                          ),
+                          (
+                            TableFilter.merged,
+                            'Merged',
+                            displayTables.where((t) => t.isMerged).length,
                           ),
                         ])
                           CounterChip(

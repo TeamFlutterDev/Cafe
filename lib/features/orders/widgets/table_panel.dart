@@ -41,6 +41,7 @@ class TablePanel extends StatefulWidget {
     this.onMergeWithOther,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.splitLocked = false,
     this.kotsByCover = const {},
   });
 
@@ -79,6 +80,7 @@ class TablePanel extends StatefulWidget {
   final VoidCallback? onMergeWithOther;
   final ValueChanged<String>? onUnmergeTable;
   final VoidCallback? onSplitAll;
+  final bool splitLocked;
 
   @override
   State<TablePanel> createState() => _TablePanelState();
@@ -189,6 +191,7 @@ class _TablePanelState extends State<TablePanel> {
                       busy: widget.busy,
                       onUnmergeTable: widget.onUnmergeTable,
                       onSplitAll: widget.onSplitAll,
+                      splitLocked: widget.splitLocked,
                     ),
                   ),
                 ],

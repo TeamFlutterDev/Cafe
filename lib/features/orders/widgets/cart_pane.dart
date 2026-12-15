@@ -167,7 +167,19 @@ class CartPane extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Cart', style: s.text(18, weight: FontWeight.w800)),
+                          Row(
+                            children: [
+                              Text(
+                                'Cart',
+                                style: s.text(18, weight: FontWeight.w800),
+                              ),
+                              if (cart.any((ci) => ci.isBuffet) ||
+                                  sent.any((l) => l.isBuffet)) ...[
+                                const SizedBox(width: 8),
+                                const BuffetTag(size: 20),
+                              ],
+                            ],
+                          ),
                           Text(
                             seatingCapacity == null
                                 ? title
@@ -243,9 +255,7 @@ class CartPane extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 16, bottom: 4),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: _label(s, 'Already sent to kitchen'),
-                        ),
+                        Expanded(child: _label(s, 'Already sent to kitchen')),
                         if (onToggleEditSent != null && canEditSent)
                           TextButton.icon(
                             onPressed: saving ? null : onToggleEditSent,
@@ -304,14 +314,18 @@ class CartPane extends StatelessWidget {
                   if (onSendAndBill != null) ...[
                     const SizedBox(height: 8),
                     TablesButton(
-                      label: cart.isEmpty &&
+                      label:
+                          cart.isEmpty &&
                               !(sentDiff?.hasChanges ?? false) &&
                               !hasPaxChange
-                          ? (billPrintsOnly ? 'Print this cover' : 'Bill this cover')
+                          ? (billPrintsOnly
+                                ? 'Print this cover'
+                                : 'Bill this cover')
                           : (billPrintsOnly
                                 ? 'Save & go to print'
                                 : 'Save & go to bill'),
-                      onPressed: saving ||
+                      onPressed:
+                          saving ||
                               (cart.isEmpty &&
                                   sent.isEmpty &&
                                   !(sentDiff?.hasChanges ?? false))
@@ -372,7 +386,10 @@ class CartPane extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(ci.itemName, style: s.text(14, weight: FontWeight.w600)),
+                    Text(
+                      ci.itemName,
+                      style: s.text(14, weight: FontWeight.w600),
+                    ),
                     if (ci.isBuffet) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -440,7 +457,7 @@ class CartPane extends StatelessWidget {
                 Text(
                   ci.isBuffet
                       ? (ci.buffetSelection != null &&
-                              !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                                !ci.buffetSelection!.breakdown.isSimpleAdultOnly
                             ? '${ci.buffetTotalCovers} covers · ${ci.buffetSelection!.breakdown.receiptSummary(session: ci.buffetSelection!.session, compReason: ci.buffetSelection!.compReason)}'
                             : '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}')
                       : '${rupees(ci.rate)} each',
@@ -526,7 +543,9 @@ class CartPane extends StatelessWidget {
               ],
               const Spacer(),
               IconButton(
-                onPressed: saving || pax <= 1 ? null : () => onChangePax!(pax - 1),
+                onPressed: saving || pax <= 1
+                    ? null
+                    : () => onChangePax!(pax - 1),
                 icon: const Icon(Icons.remove_rounded, size: 16),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -541,8 +560,9 @@ class CartPane extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed:
-                    saving || pax >= 20 ? null : () => onChangePax!(pax + 1),
+                onPressed: saving || pax >= 20
+                    ? null
+                    : () => onChangePax!(pax + 1),
                 icon: const Icon(Icons.add_rounded, size: 16),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -577,18 +597,20 @@ class CartPane extends StatelessWidget {
             Expanded(
               child: Text(
                 l.name,
-                style: s.text(13, color: s.mute).copyWith(
-                  decoration: targetQty == 0 ? TextDecoration.lineThrough : null,
-                ),
+                style: s
+                    .text(13, color: s.mute)
+                    .copyWith(
+                      decoration: targetQty == 0
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
               ),
             ),
             Text(
               diff == 0 ? '× ${l.qty}' : '× $targetQty (was ${l.qty})',
               style: s.text(
                 13,
-                color: diff < 0
-                    ? s.occupied
-                    : (diff > 0 ? s.free : s.mute),
+                color: diff < 0 ? s.occupied : (diff > 0 ? s.free : s.mute),
                 weight: diff == 0 ? FontWeight.w500 : FontWeight.w700,
               ),
             ),
@@ -615,27 +637,27 @@ class CartPane extends StatelessWidget {
               children: [
                 Text(
                   l.name,
-                  style: s.text(
-                    13,
-                    weight: FontWeight.w600,
-                    color: targetQty == 0 ? s.occupied : s.ink,
-                  ).copyWith(
-                    decoration: targetQty == 0
-                        ? TextDecoration.lineThrough
-                        : null,
-                  ),
+                  style: s
+                      .text(
+                        13,
+                        weight: FontWeight.w600,
+                        color: targetQty == 0 ? s.occupied : s.ink,
+                      )
+                      .copyWith(
+                        decoration: targetQty == 0
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
                 ),
                 Text(
                   diff == 0
                       ? '${rupees(l.rate)} each'
                       : (targetQty == 0
-                          ? 'Removed (−${l.qty})'
-                          : 'Was ${l.qty} → $targetQty'),
+                            ? 'Removed (−${l.qty})'
+                            : 'Was ${l.qty} → $targetQty'),
                   style: s.text(
                     11.5,
-                    color: diff < 0
-                        ? s.occupied
-                        : (diff > 0 ? s.free : s.mute),
+                    color: diff < 0 ? s.occupied : (diff > 0 ? s.free : s.mute),
                     weight: diff == 0 ? FontWeight.w500 : FontWeight.w700,
                   ),
                 ),
@@ -701,6 +723,8 @@ class CartPane extends StatelessWidget {
           : 'Save & Send KOT · $count';
     } else if (hasSentEdits) {
       label = hasCancels ? 'Send Cancel KOT & update' : 'Save sent edits';
+    } else if (count > 0 && cart.every((ci) => ci.isBuffet)) {
+      label = 'Save';
     } else if (count > 0) {
       label = 'Send KOT · $count item${count == 1 ? '' : 's'}';
     } else if (hasPaxChange) {
@@ -715,9 +739,7 @@ class CartPane extends StatelessWidget {
           ? null
           : onSend,
       busy: saving,
-      background: hasCancels && count == 0
-          ? s.occupied
-          : TablesStyle.brand,
+      background: hasCancels && count == 0 ? s.occupied : TablesStyle.brand,
       foreground: Colors.white,
       height: 52,
     );

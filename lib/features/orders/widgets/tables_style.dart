@@ -136,3 +136,34 @@ class TablesButton extends StatelessWidget {
     );
   }
 }
+
+/// Violet "B" tag on a table that holds a buffet order.
+class BuffetTag extends StatelessWidget {
+  const BuffetTag({super.key, this.size = 20});
+
+  static const Color color = Color(0xFF7C3AED);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Buffet table',
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Text(
+        'B',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * 0.58,
+          fontWeight: FontWeight.w800,
+          height: 1,
+        ),
+      ),
+    ),
+  );
+}

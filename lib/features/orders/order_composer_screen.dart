@@ -41,6 +41,9 @@ typedef OrderResult = ({
   List<(String, int)> sent,
   String? cancelKotNumber,
 
+  /// Only buffet lines were saved: no KOT is sent for these.
+  bool buffetOnly,
+
   /// Kitchen slips to print once the order screen has closed (the Tables
   /// screen prints them and shows the result).
   List<KotPrintRequest> prints,
@@ -203,6 +206,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
             bill: bill,
             sent: const [],
             cancelKotNumber: null,
+            buffetOnly: false,
             prints: const [],
           ));
         }
@@ -233,9 +237,12 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       }
 
       final sent = [for (final ci in cart) (ci.itemName, ci.qty)];
+      // Buffet orders are saved, not sent to the kitchen: no KOT slip.
+      final buffetOnly = cart.isNotEmpty && cart.every((ci) => ci.isBuffet);
       String? cancelKotNumber;
       final prints = <KotPrintRequest>[];
-      final menu = ref.read(allItemsProvider(widget.companyId)).value ?? const [];
+      final menu =
+          ref.read(allItemsProvider(widget.companyId)).value ?? const [];
       final waiterName = widget.isMainSystem
           ? _waiter?.fullName
           : user.fullName;
@@ -269,8 +276,9 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       var coverId = widget.coverId ?? _createdCoverId;
 
       if (diff.hasChanges && coverId != null && resolvedSessionId != null) {
-        final rawSource =
-            widget.rawSent.isNotEmpty ? widget.rawSent : widget.sent;
+        final rawSource = widget.rawSent.isNotEmpty
+            ? widget.rawSent
+            : widget.sent;
         final editRes = await safeApiCall(
           () => Backend.saveSentItemEdits(
             companyId: user.companyId,
@@ -342,7 +350,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         resolvedSessionId = result.sessionId;
         coverId = result.coverId;
         _createdCoverId = null;
-        if (result.kotNumber != null) {
+        if (result.kotNumber != null && !buffetOnly) {
           prints.add(
             slip(
               result.kotNumber!,
@@ -379,6 +387,7 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
         bill: bill,
         sent: sent,
         cancelKotNumber: cancelKotNumber,
+        buffetOnly: buffetOnly,
         prints: prints,
       ));
     } catch (e, st) {
@@ -491,10 +500,10 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
           const SingleActivator(LogicalKeyboardKey.slash):
               _searchFocus.requestFocus,
           const SingleActivator(LogicalKeyboardKey.escape): _leave,
-          const SingleActivator(LogicalKeyboardKey.enter, control: true):
-              () => _send(bill: false),
-          const SingleActivator(LogicalKeyboardKey.enter, meta: true):
-              () => _send(bill: false),
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+              _send(bill: false),
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): () =>
+              _send(bill: false),
         },
         child: Focus(
           autofocus: true,
@@ -878,7 +887,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     notifier.addItem(item, variant);
                   },
                   isItemClosed: (item) => closures.isItemClosed(item.id),
-                  closedLabelOf: (item) => closures.closedSessionNameFor(item.id),
+                  closedLabelOf: (item) =>
+                      closures.closedSessionNameFor(item.id),
                   onClosedTap: (item, _) => _showClosedToast(item, closures),
                   tileWrapper: (item, tile) => OutOfTimeMark(
                     outOfTime: timing.isOutOfTime(item.id),
@@ -892,7 +902,8 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                 width: width < 1100 ? 340 : 400,
                 child: CounterTicket(
                   gst: widget.gst,
-                  title: '${widget.table.displayTableName} · ${widget.coverLabel}',
+                  title:
+                      '${widget.table.displayTableName} · ${widget.coverLabel}',
                   isNewCover: widget.coverId == null,
                   waiterName: waiter?.fullName,
                   waiterColor: waiter != null

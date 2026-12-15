@@ -34,7 +34,6 @@ import '../../printing/print_coordinator.dart';
 import '../../printing/printing_providers.dart';
 import '../../printing/receipt_layouts.dart';
 import '../models/pos_terminal_state.dart';
-import '../widgets/buffet_option_widgets.dart';
 import '../widgets/menu_timing_chip.dart';
 import '../widgets/pos_order_drawer.dart';
 import '../widgets/pos_top_bar.dart';
@@ -825,40 +824,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                   onToggleMic: _isListening ? _stopListening : _startListening,
                   onSelectDiet: (d) => setState(() => _dietFilter = d),
                 ),
-                if (buffetEnabled)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isCompactMobile ? 8 : 14,
-                      6,
-                      isCompactMobile ? 8 : 14,
-                      2,
-                    ),
-                    child: BuffetOptionBanner(
-                      sessions: buffetSessions,
-                      now: timing.now,
-                      cart: cart,
-                      compact: isCompactMobile,
-                      onTap: () async {
-                        final res = await showBuffetGuestPicker(
-                          context,
-                          sessions: buffetSessions,
-                          now: timing.now,
-                          settings: settings,
-                          currentCart: cart,
-                          initialGuests: _pax,
-                        );
-                        if (res == null || !mounted) return;
-                        ref
-                            .read(cartProvider(null).notifier)
-                            .setBuffetSelection(res);
-                        setState(() {
-                          _pax = res.breakdown.totalCovers;
-                          if (_cartPanelCollapsed) _cartPanelCollapsed = false;
-                        });
-                        _collapseLeftNav();
-                      },
-                    ),
-                  ),
                 if (!isCompactMobile || _searchQuery.trim().isNotEmpty)
                   _buildGridMetaBar(
                     isDark,

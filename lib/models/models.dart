@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'buffet_session.dart';
 import 'split_payment.dart';
 
+/// Shown when someone tries to split a merged order after a KOT was sent.
+const kMergedSplitLockedMessage =
+    'KOT already sent — merged tables can\'t be split. Settle the bill first.';
+
 /// Parses `table_session.merged_table_ids` from a JSON string, List, or null.
 List<String> parseMergedTableIds(dynamic raw) {
   if (raw == null) return const [];
@@ -57,6 +61,7 @@ List<Map<String, dynamic>> buildEnrichedTableRows({
   required Map<String, int> covers,
   required Map<String, int> paxTotals,
   String? Function(Map<String, dynamic> session)? resolveOpenedSince,
+  Set<String> buffetSessions = const {},
 }) {
   final tableById = {
     for (final t in tables)
@@ -118,6 +123,7 @@ List<Map<String, dynamic>> buildEnrichedTableRows({
           'active_session_waiter_id': s?['waiter_id'],
           'active_session_waiter_name': s?['waiter_name'],
           'has_printed_bill': open > 0 && (printed[sid] ?? 0) == open,
+          'is_buffet': sid != null && buffetSessions.contains(sid),
           'primary_table_id': s?['table_id'],
           'merged_table_ids': isMerged ? info.groupIds : const <String>[],
           'merged_table_names': isMerged ? info.groupNames : const <String>[],
@@ -1169,6 +1175,9 @@ class CafeTable {
   final String? activeSessionWaiterId;
   final String? activeSessionWaiterName;
   final bool hasPrintedBill;
+
+  /// The open session holds a buffet order (shows the B tag).
+  final bool isBuffet;
   final String? primaryTableId;
   final List<String> mergedTableIds;
   final List<String> mergedTableNames;
@@ -1196,6 +1205,7 @@ class CafeTable {
     this.activeSessionWaiterId,
     this.activeSessionWaiterName,
     this.hasPrintedBill = false,
+    this.isBuffet = false,
     this.primaryTableId,
     this.mergedTableIds = const [],
     this.mergedTableNames = const [],
@@ -1258,6 +1268,7 @@ class CafeTable {
     activeSessionWaiterId: json['active_session_waiter_id'] as String?,
     activeSessionWaiterName: json['active_session_waiter_name'] as String?,
     hasPrintedBill: json['has_printed_bill'] as bool? ?? false,
+    isBuffet: json['is_buffet'] as bool? ?? false,
     primaryTableId: json['primary_table_id'] as String?,
     mergedTableIds: parseMergedTableIds(json['merged_table_ids']),
     mergedTableNames: parseMergedTableIds(json['merged_table_names']),
@@ -1286,6 +1297,7 @@ class CafeTable {
     bool clearSessionWaiter = false,
     String? activeSessionWaiterName,
     bool? hasPrintedBill,
+    bool? isBuffet,
     String? primaryTableId,
     List<String>? mergedTableIds,
     List<String>? mergedTableNames,
@@ -1315,6 +1327,7 @@ class CafeTable {
         ? null
         : (activeSessionWaiterName ?? this.activeSessionWaiterName),
     hasPrintedBill: hasPrintedBill ?? this.hasPrintedBill,
+    isBuffet: isBuffet ?? this.isBuffet,
     primaryTableId: primaryTableId ?? this.primaryTableId,
     mergedTableIds: mergedTableIds ?? this.mergedTableIds,
     mergedTableNames: mergedTableNames ?? this.mergedTableNames,

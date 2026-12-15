@@ -264,6 +264,7 @@ mixin OfflineStoreReads on OfflineStoreBase {
     final printed = <String, int>{};
     final covers = <String, int>{};
     final paxTotals = <String, int>{};
+    final buffetSessions = <String>{};
     if (ids.isNotEmpty) {
       for (final b in await rowsIn(
         'SELECT table_session_id AS sid, '
@@ -277,6 +278,15 @@ mixin OfflineStoreReads on OfflineStoreBase {
         totals[sid] = (b['total'] as num?)?.toDouble() ?? 0;
         openBills[sid] = (b['n'] as num).toInt();
         printed[sid] = (b['printed'] as num?)?.toInt() ?? 0;
+      }
+      for (final b in await rowsIn(
+        'SELECT DISTINCT bm.table_session_id AS sid FROM bill_master bm '
+        'JOIN bill_item bi ON bi.bill_id = bm.id '
+        "WHERE bm.status = 'open' AND bi.item_id IS NULL AND bi.qty > 0 "
+        'AND bm.table_session_id IN ({in})',
+        ids,
+      )) {
+        buffetSessions.add(b['sid'] as String);
       }
       for (final c in await rowsIn(
         'SELECT table_session_id AS sid, COUNT(*) AS n, '
@@ -299,6 +309,7 @@ mixin OfflineStoreReads on OfflineStoreBase {
       printed: printed,
       covers: covers,
       paxTotals: paxTotals,
+      buffetSessions: buffetSessions,
     );
   }
 

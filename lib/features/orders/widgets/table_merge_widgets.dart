@@ -385,6 +385,7 @@ class MergedMembersBanner extends StatelessWidget {
     required this.busy,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.splitLocked = false,
   });
 
   final List<CafeTable> memberTables;
@@ -392,6 +393,9 @@ class MergedMembersBanner extends StatelessWidget {
   final bool busy;
   final ValueChanged<String>? onUnmergeTable;
   final VoidCallback? onSplitAll;
+
+  /// A KOT was already sent: members can no longer be removed or split.
+  final bool splitLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +425,7 @@ class MergedMembersBanner extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onSplitAll != null)
+              if (onSplitAll != null && !splitLocked)
                 InkWell(
                   onTap: busy ? null : onSplitAll,
                   borderRadius: BorderRadius.circular(6),
@@ -488,6 +492,21 @@ class MergedMembersBanner extends StatelessWidget {
                 ),
             ],
           ),
+          if (splitLocked) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.lock_rounded, size: 13, color: s.mute),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    "KOT sent — tables can't be split. Settle the bill first.",
+                    style: s.text(11, color: s.mute),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

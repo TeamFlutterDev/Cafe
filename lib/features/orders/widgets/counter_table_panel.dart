@@ -43,6 +43,7 @@ class CounterTablePanel extends StatefulWidget {
     this.onMergeWithOther,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.splitLocked = false,
     this.kotsByCover = const {},
   });
 
@@ -81,6 +82,7 @@ class CounterTablePanel extends StatefulWidget {
   final VoidCallback? onMergeWithOther;
   final ValueChanged<String>? onUnmergeTable;
   final VoidCallback? onSplitAll;
+  final bool splitLocked;
 
   @override
   State<CounterTablePanel> createState() => _CounterTablePanelState();
@@ -229,6 +231,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                     busy: widget.busy,
                     onUnmergeTable: widget.onUnmergeTable,
                     onSplitAll: widget.onSplitAll,
+                      splitLocked: widget.splitLocked,
                   ),
                 ],
                 if (section.isNotEmpty || open.isNotEmpty) ...[

@@ -1557,54 +1557,47 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         : [hostId];
     if (groupIds.length <= 1) return;
 
+    final hasItems = await tx.one(
+      'SELECT 1 AS x FROM bill_master b '
+      'JOIN bill_item bi ON bi.bill_id = b.id '
+      'WHERE b.table_session_id = :s LIMIT 1',
+      {'s': sessionId},
+    );
+    final hasKots = await tx.one(
+      'SELECT 1 AS x FROM kot_master WHERE table_session_id = :s LIMIT 1',
+      {'s': sessionId},
+    );
+    // Once a KOT (or any bill item) exists the merged order is locked.
+    if (hasItems != null || hasKots != null) {
+      throw Exception(kMergedSplitLockedMessage);
+    }
+
     final mutations = <SyncMutation>[];
+    // No items yet: drop the empty merged covers so their guest count (sized
+    // for the whole group) cannot overflow the remaining tables.
+    final covers = await tx.rows(
+      'SELECT id FROM table_cover WHERE table_session_id = :s',
+      {'s': sessionId},
+    );
+    await tx.exec(
+      'DELETE FROM table_cover WHERE table_session_id = :s',
+      {'s': sessionId},
+    );
+    for (final c in covers) {
+      mutations.add(
+        SyncMutation.deleteById(table: 'table_cover', id: c['id'] as String),
+      );
+    }
     if (removeTableId == null) {
-      final hasItems = await tx.one(
-        'SELECT 1 AS x FROM bill_master b '
-        'JOIN bill_item bi ON bi.bill_id = b.id '
-        'WHERE b.table_session_id = :s LIMIT 1',
-        {'s': sessionId},
-      );
-      final hasKots = await tx.one(
-        'SELECT 1 AS x FROM kot_master WHERE table_session_id = :s LIMIT 1',
-        {'s': sessionId},
-      );
-      if (hasItems == null && hasKots == null) {
-        final covers = await tx.rows(
-          'SELECT id FROM table_cover WHERE table_session_id = :s',
-          {'s': sessionId},
-        );
-        await tx.exec(
-          'DELETE FROM table_cover WHERE table_session_id = :s',
-          {'s': sessionId},
-        );
-        for (final c in covers) {
-          mutations.add(
-            SyncMutation.deleteById(table: 'table_cover', id: c['id'] as String),
-          );
-        }
-        final closed = {
-          ...session,
-          'status': 'closed',
-          'closed_at': now,
-          'merged_table_ids': null,
-          'updated_at': now,
-        };
-        await db.save('table_session', closed, via: tx, upsert: true);
-        mutations.add(
-          SyncMutation.upsert(table: 'table_session', data: closed),
-        );
-      } else {
-        final updated = {
-          ...session,
-          'merged_table_ids': null,
-          'updated_at': now,
-        };
-        await db.save('table_session', updated, via: tx, upsert: true);
-        mutations.add(
-          SyncMutation.upsert(table: 'table_session', data: updated),
-        );
-      }
+      final closed = {
+        ...session,
+        'status': 'closed',
+        'closed_at': now,
+        'merged_table_ids': null,
+        'updated_at': now,
+      };
+      await db.save('table_session', closed, via: tx, upsert: true);
+      mutations.add(SyncMutation.upsert(table: 'table_session', data: closed));
     } else {
       final remaining = [
         for (final id in groupIds)
@@ -1615,6 +1608,7 @@ mixin OfflineStoreWrites on OfflineStoreBase {
         ...session,
         'table_id': remaining.first,
         'merged_table_ids': encodeMergedTableIds(remaining),
+        'total_pax': 1,
         'updated_at': now,
       };
       await db.save('table_session', updated, via: tx, upsert: true);

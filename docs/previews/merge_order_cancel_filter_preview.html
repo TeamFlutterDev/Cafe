@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merged Tables — Merge &amp; Order, Safe Split, Merged Filter (Preview)</title>
+<style>
+:root{--bg:#F7F5F2;--panel:#fff;--soft:#F1EDE8;--line:#E8E2DA;--ink:#1C1917;--mute:#6F6862;--brand:#EA580C;--brand-soft:#FFF1E8;
+--free:#15803D;--free-bg:#DCFCE7;--busy:#DC2626;--busy-bg:#FEE2E2;--merge:#7C3AED;--merge-bg:#F3E8FF;--merge-border:#C4B5FD;--merge-ink:#5B21B6;--warn:#B45309;--warn-bg:#FEF3C7;}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:18px 24px 80px;background:var(--bg);color:var(--ink);font:500 13.5px/1.42 system-ui,Segoe UI,Inter,sans-serif}
+h1,h2,h3,p{margin:0}h1{font-size:21px}h2{font-size:15px}
+button{font:700 12.5px system-ui;color:inherit;cursor:pointer}
+.mono{font-family:Consolas,monospace}.mute{color:var(--mute)}
+.note{background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:10px 14px;margin:12px 0 16px;max-width:110ch}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 16px}
+.tab[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:1100px){.cols{grid-template-columns:1fr}}
+.col>h3{font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.col.old>h3{color:var(--busy)}.col.new>h3{color:var(--free)}
+.frame{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 6px 20px #0000000d}
+.frame.old{border-top:4px solid var(--busy)}.frame.new{border-top:4px solid var(--free)}
+.cap{padding:10px 14px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mute);background:var(--soft)}
+.cap b{color:var(--ink)}
+.btn{min-height:34px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);display:inline-flex;align-items:center;gap:6px}
+.btn.brand{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.merge{background:var(--merge);border-color:var(--merge);color:#fff}
+.btn.soft{background:var(--merge-bg);border-color:var(--merge-border);color:var(--merge-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 11px;border:1px solid var(--line);background:var(--panel);font-size:12px;font-weight:700}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.mg{background:var(--merge-bg);border-color:var(--merge-border);color:var(--merge-ink)}
+.chip.mg.on{background:var(--merge);color:#fff;border-color:var(--merge)}
+.pill{border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800}
+.pill.ok{background:var(--free-bg);color:var(--free)}.pill.bad{background:var(--busy-bg);color:var(--busy)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.mg{background:var(--merge-bg);color:var(--merge-ink)}
+/* floor */
+.floor{padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tcard{border:1.5px solid var(--line);border-radius:12px;padding:10px;background:#FFF7F0;min-height:84px}
+.tcard.free{background:var(--panel)}.tcard.mg{border:2px solid var(--merge);background:var(--merge-bg)}
+.tcard.sel{outline:3px solid var(--brand)}
+.tcard h4{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.tcard small{color:var(--mute)}
+.toolbar{padding:12px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.tag{font-size:11px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-right:2px}
+/* merge bar */
+.mbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--merge-bg);border-bottom:1px solid var(--merge-border);flex-wrap:wrap}
+/* side panel */
+.panel{padding:14px;display:grid;gap:10px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.phead h2{font-size:20px}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft)}
+.box.mg{background:var(--merge-bg);border-color:var(--merge-border)}
+.box.bad{background:var(--busy-bg);border-color:#FCA5A5}.box.ok{background:var(--free-bg);border-color:#86EFAC}.box.warn{background:var(--warn-bg);border-color:#FCD34D}
+.mchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--merge-border);background:#fff;border-radius:9px;padding:4px 9px;font-size:12px;margin:4px 6px 0 0}
+.mchip button{border:0;background:none;color:var(--busy);padding:0;font-size:14px;line-height:1}
+.mchip button:disabled{color:#bbb;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--soft);border-radius:10px;padding:8px 10px}.stat b{display:block;font-size:17px}
+.seats i{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--brand);margin-right:3px}.seats i.e{background:#E7E0D8}
+/* menu */
+.menu{display:grid;grid-template-columns:1fr 230px;min-height:300px}
+.items{padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start}
+.item{border:1px solid var(--line);border-radius:10px;padding:9px}.item b{display:block}
+.cart{border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px;background:#FCFBFA}
+.backbar{padding:10px 14px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.search{flex:1;border:1.5px solid var(--brand);border-radius:10px;padding:7px 10px;color:var(--mute)}
+.arrow{text-align:center;font-size:22px;color:var(--mute);padding:4px}
+.mgroup{border:2px solid var(--merge);border-radius:14px;background:var(--merge-bg);padding:12px;grid-column:span 2}
+.mgroup h4{margin:0 0 6px;font-size:18px;display:flex;justify-content:space-between}
+.lock{color:var(--warn);font-weight:700;font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}
+.seg button{border:0;background:none;padding:7px 12px;color:var(--mute)}.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002}
+</style>
+</head>
+<body>
+<h1>Merged tables — three fixes (Preview only, no app code written)</h1>
+<p class="mute">Nothing outside the merge flow changes: the normal table panel, normal order screen, and KOT flow stay exactly as they are today.</p>
+<div class="note"><b>What I understood from your screenshots:</b>
+<b>1)</b> “Merge &amp; Order” currently ends on the right-side table panel (R3 + R4, ₹0) instead of the item screen.
+<b>2)</b> After cancelling (removing R4 from) the merge, R3 shows <b>“Over capacity (12 of 6 seats)”</b> — the 12 merged guests stay on a 6-seat table.
+<b>3)</b> Cancel/split must be <b>blocked once a KOT is sent</b>, allowed only while <b>no item is selected / sent</b>.
+<b>4)</b> A <b>Merged</b> filter so you can see only merged tables.</div>
+
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" aria-selected="true" data-t="a">1 · Merge &amp; Order → item screen</button>
+<button class="tab" role="tab" aria-selected="false" data-t="b">2 · Safe cancel / split</button>
+<button class="tab" role="tab" aria-selected="false" data-t="c">3 · “Merged” filter</button>
+</div>
+
+<!-- ================= A ================= -->
+<section id="a">
+<div class="cols">
+ <div class="col old"><h3>Today ✗</h3>
+  <div class="frame old">
+   <div class="mbar"><b>Merge mode</b><span class="pill mg">R3 + R4 selected</span><span class="mute">12 seats</span><span style="flex:1"></span><button class="btn">Merge</button><button class="btn merge">Merge &amp; Order</button></div>
+   <div class="arrow">↓ tap “Merge &amp; Order”</div>
+   <div class="panel">
+    <div class="phead"><h2>R3 + R4</h2><span class="pill ok">All paid</span></div>
+    <div class="box mg"><b>Merged (2 tables → 1 bill)</b><br><span class="mchip">R3 · 6s Host</span><span class="mchip">R4 · 6s</span></div>
+    <div class="box"><b>Table full (0 seats free)</b><br><span class="mute">12 seated out of 12</span></div>
+    <div class="stats"><div class="stat"><b>₹0</b>Total</div><div class="stat"><b>0</b>Covers</div><div class="stat"><b>0</b>Seats free</div></div>
+    <button class="btn brand" style="justify-content:center">+ New cover 1</button>
+   </div>
+   <div class="cap"><b>Problem:</b> user must tap “+ New cover 1” again. “Order” in the button does nothing visible.</div>
+  </div>
+ </div>
+ <div class="col new"><h3>Proposed ✓</h3>
+  <div class="frame new">
+   <div class="mbar"><b>Merge mode</b><span class="pill mg">R3 + R4 selected</span><span class="mute">12 seats</span><span style="flex:1"></span><button class="btn">Merge</button><button class="btn merge">Merge &amp; Order</button></div>
+   <div class="arrow">↓ lands directly on the item screen</div>
+   <div class="backbar"><button class="btn">← Back <span class="mute">Esc</span></button><div class="search">Search item… ( / )  Arrows = choose, Enter = add</div></div>
+   <div class="menu">
+    <div class="items">
+      <div class="item"><b>Butter Croissant</b><span class="mute">₹120</span></div>
+      <div class="item"><b>Cappuccino</b><span class="mute">₹150</span></div>
+      <div class="item"><b>Masala Chai</b><span class="mute">₹30</span></div>
+      <div class="item"><b>Veg Puff</b><span class="mute">₹45</span></div>
+      <div class="item"><b>Cafe Latte</b><span class="mute">₹160</span></div>
+      <div class="item"><b>Cola 300ml</b><span class="mute">₹40</span></div>
+    </div>
+    <div class="cart">
+      <div><b style="font-size:16px">R3 + R4 · Cover 1</b><br><span class="pill mg">Merged · 1 bill</span></div>
+      <div class="box ok"><b>12 seats free</b><br><span class="mute">0 seated of 12</span></div>
+      <div class="mute" style="text-align:center;padding:14px 0">Tap items on the left.</div>
+      <button class="btn brand" disabled style="justify-content:center;margin-top:auto">Send KOT</button>
+    </div>
+   </div>
+   <div class="cap"><b>Rule:</b> plain <b>Merge</b> → stays on tables (panel opens, as today). <b>Merge &amp; Order</b> → opens the same item screen as a normal new cover, titled with the merged name. Back returns to the merged panel.</div>
+  </div>
+ </div>
+</div>
+</section>
+
+<!-- ================= B ================= -->
+<section id="b" hidden>
+ <div class="toolbar" style="border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:14px">
+  <span class="tag">Simulate merged order:</span>
+  <div class="seg"><button id="sNone" aria-pressed="true">No items yet</button><button id="sItems" aria-pressed="false">Items added, KOT not sent</button><button id="sKot" aria-pressed="false">KOT sent</button></div>
+ </div>
+ <div class="cols">
+  <div class="col old"><h3>Today ✗</h3>
+   <div class="frame old"><div class="panel">
+    <div class="phead"><h2>R3</h2><span class="pill warn">6 seats allowed</span></div>
+    <div class="box warn"><b>Over capacity (12 of 6 seats)</b><br><span class="mute">12 seated out of 6 available seats</span></div>
+    <div class="stats"><div class="stat"><b>₹0</b>Total</div><div class="stat"><b>0</b>Covers</div><div class="stat"><b>0</b>Seats free</div></div>
+   </div>
+   <div class="cap"><b>Problems:</b> (a) the 12 guests from the merge are kept after R4 is removed → R3 looks over capacity. (b) Split/✕ is always clickable, even when the kitchen already has a KOT.</div></div>
+  </div>
+  <div class="col new"><h3>Proposed ✓</h3>
+   <div class="frame new"><div class="panel">
+    <div class="phead"><h2>R3 + R4</h2><span class="pill mg">12 seats</span></div>
+    <div class="box mg">
+      <div style="display:flex;justify-content:space-between"><b>Merged (2 tables → 1 bill)</b><button class="btn soft" id="splitAll" style="min-height:28px">Split all</button></div>
+      <span class="mchip">R3 · 6s Host</span><span class="mchip">R4 · 6s <button id="rmR4" title="Remove from merge">✕</button></span>
+    </div>
+    <div class="box" id="lockBox" hidden><span class="lock">🔒 KOT already sent — tables can’t be split. Settle the bill first.</span></div>
+    <div class="box" id="itemsBox" hidden><span class="lock">Items added but no KOT yet → split allowed; those items are kept on the host table.</span></div>
+    <div class="stats"><div class="stat"><b id="tot">₹0</b>Total</div><div class="stat"><b id="cov">0</b>Covers</div><div class="stat"><b>12</b>Seats</div></div>
+   </div>
+   <div class="cap" id="capB"></div></div>
+   <div id="afterSplit" class="frame new" style="margin-top:14px" hidden>
+    <div class="panel">
+     <div class="phead"><h2>R3</h2><span class="pill ok">6 seats allowed</span></div>
+     <div class="box ok"><b>6 seats free</b><br><span class="mute">0 seated of 6 available seats</span></div>
+     <div class="seats"><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div>
+    </div>
+    <div class="cap"><b>After a split:</b> R4 becomes <b>Free</b>; host R3 is reset to its own 6 seats — the old 12 guests are dropped, so “Over capacity” can never appear.</div>
+   </div>
+  </div>
+ </div>
+ <div class="box" style="margin-top:16px;background:#fff"><h2 style="margin-bottom:6px">Rules table</h2>
+  <table style="border-collapse:collapse;width:100%;font-size:13px">
+   <tr style="text-align:left"><th style="padding:6px 8px">Merged order state</th><th>✕ on a table chip</th><th>Split all</th><th>Seats after split</th></tr>
+   <tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">No items</td><td><span class="pill ok">allowed</span></td><td><span class="pill ok">allowed</span></td><td>Reset to host’s own seats</td></tr>
+   <tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">Items added, no KOT sent</td><td><span class="pill ok">allowed</span></td><td><span class="pill ok">allowed</span></td><td>Items stay on host; guests clamped to host seats</td></tr>
+   <tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px">Any KOT sent</td><td><span class="pill bad">blocked 🔒</span></td><td><span class="pill bad">blocked 🔒</span></td><td>—</td></tr>
+  </table>
+  <p class="mute" style="margin-top:6px">Open question: after KOT, should a manager override (PIN) be possible, or fully blocked? Preview assumes fully blocked, as you said.</p>
+ </div>
+</section>
+
+<!-- ================= C ================= -->
+<section id="c" hidden>
+ <div class="frame">
+  <div class="toolbar">
+   <span class="tag">Status</span>
+   <button class="chip fc on" data-f="all">All <span class="mute fcnt"></span></button>
+   <button class="chip fc" data-f="occ">Occupied 31</button>
+   <button class="chip fc" data-f="av">Available 4</button>
+   <button class="chip fc" data-f="seats">Seats free 27</button>
+   <button class="chip fc mg" data-f="merged">🔗 Merged <span id="mcnt">2</span></button>
+   <span style="flex:1"></span><button class="btn soft">🔗 Merge Tables</button>
+  </div>
+  <div class="toolbar" id="waiterRow"><span class="tag">Waiter</span><button class="chip on">All tables</button><button class="chip">● Ravi Kumar</button><button class="chip">○ No waiter</button></div>
+  <div id="mergedHint" class="mbar" hidden><b>Showing merged tables only</b><span class="mute">Each card = one order &amp; one bill. Tap to open the merged panel.</span></div>
+  <div class="floor" id="floor"></div>
+  <div class="cap"><b>Behaviour:</b> “Merged” is one more chip next to Occupied / Available / Seats free (same style as the existing ones, purple like the Merge button). It combines with the waiter filter. Active → the floor shows one big card per merged group (members, seats, total, KOT status) instead of loose table cards; the zone headers are kept. Its count updates live; if there are no merged tables it shows an empty message. Normal view is untouched.</div>
+ </div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+$$('.tab').forEach(t=>t.onclick=()=>{$$('.tab').forEach(x=>x.setAttribute('aria-selected',x===t));['a','b','c'].forEach(k=>$('#'+k).hidden=k!==t.dataset.t)});
+
+/* B */
+let st='none';
+function renderB(){
+  $('#sNone').setAttribute('aria-pressed',st==='none');$('#sItems').setAttribute('aria-pressed',st==='items');$('#sKot').setAttribute('aria-pressed',st==='kot');
+  const locked=st==='kot';
+  $('#rmR4').disabled=locked;$('#splitAll').disabled=locked;
+  $('#lockBox').hidden=!locked;$('#itemsBox').hidden=st!=='items';
+  $('#tot').textContent=st==='none'?'₹0':st==='items'?'₹310':'₹310';$('#cov').textContent=st==='none'?0:1;
+  $('#afterSplit').hidden=true;
+  $('#capB').innerHTML=locked?'<b>Blocked:</b> ✕ and Split all are greyed out with a tooltip “KOT sent — can’t split”. Backend also rejects it, so it is safe even from another terminal.':'<b>Allowed:</b> tap ✕ on R4 (or Split all) to try it.';
+}
+$('#sNone').onclick=()=>{st='none';renderB()};$('#sItems').onclick=()=>{st='items';renderB()};$('#sKot').onclick=()=>{st='kot';renderB()};
+['#rmR4','#splitAll'].forEach(s=>$(s).onclick=()=>{if(!$(s).disabled)$('#afterSplit').hidden=false});
+renderB();
+
+/* C */
+const tables=[
+ {n:'A8',z:'Main',s:'busy',amt:767},{n:'G1',z:'Garden',s:'busy',amt:646},{n:'G2',z:'Garden',s:'busy',amt:830},
+ {n:'R1',z:'Rooftop',s:'busy',amt:1145},{n:'R2',z:'Rooftop',s:'busy',amt:0},
+ {n:'R3 + R4',z:'Rooftop',s:'merged',amt:420,m:['R3','R4'],seats:12,kot:'KOT sent'},
+ {n:'R5',z:'Rooftop',s:'busy',amt:483},{n:'R6',z:'Rooftop',s:'free',amt:0},
+ {n:'F1 + F2',z:'Family Room',s:'merged',amt:0,m:['F1','F2'],seats:16,kot:'No KOT yet'},{n:'F3',z:'Family Room',s:'busy',amt:0}];
+function renderC(f){
+  const list=f==='merged'?tables.filter(t=>t.s==='merged'):tables;
+  $('#mergedHint').hidden=f!=='merged';
+  $('#floor').innerHTML=list.map(t=>t.s==='merged'
+   ?`<div class="mgroup"><h4>${t.n}<span class="pill mg">🔗 Merged</span></h4><small class="mute">${t.z} · ${t.seats} seats · 1 bill</small><div style="margin-top:6px">${t.m.map(x=>`<span class="mchip">${x}</span>`).join('')}</div><div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center"><span class="pill ${t.kot==='KOT sent'?'warn':'ok'}">${t.kot==='KOT sent'?'🔒 '+t.kot:t.kot}</span><b class="mono">₹${t.amt}</b></div></div>`
+   :`<div class="tcard ${t.s==='free'?'free':''}"><h4>${t.n}<span class="pill ${t.s==='free'?'ok':'bad'}">${t.s==='free'?'Free':'Busy'}</span></h4><small>${t.z}</small><div class="mono" style="margin-top:6px">₹${t.amt}</div></div>`).join('')
+   +(f==='merged'&&!list.length?'<p class="mute">No merged tables right now.</p>':'');
+}
+$$('.fc').forEach(b=>b.onclick=()=>{$$('.fc').forEach(x=>x.classList.toggle('on',x===b));renderC(b.dataset.f)});
+renderC('all');
+</script>
+</body>
+</html>
