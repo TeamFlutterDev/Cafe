@@ -307,26 +307,35 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   ) {
     final outOfTime = timing.isOutOfTime(group.id);
     final isAllDay = timing.isConfigured && timing.timing.isAllDay(group.id);
-    final closure = closures.closureForItem(group.id);
-    final closedLabel = closure != null
-        ? closures.closedSessionNameFor(group.id)
-        : null;
     final variants = group.sellableVariants;
     if (variants.isNotEmpty) {
       return [
         for (final v in variants)
-          PosSellableEntry(
-            item: group,
-            variant: v,
-            isOutOfTime: outOfTime,
-            isAllDay: isAllDay,
-            isSessionClosed: closure != null,
-            closedSessionLabel: closedLabel,
-            closedReason: closure?.reason,
-          ),
+          () {
+            final closure = closures.closureForItem(
+              group.id,
+              variantId: v.id,
+            );
+            final closedLabel = closure != null
+                ? closures.closedSessionNameFor(group.id, variantId: v.id)
+                : null;
+            return PosSellableEntry(
+              item: group,
+              variant: v,
+              isOutOfTime: outOfTime,
+              isAllDay: isAllDay,
+              isSessionClosed: closure != null,
+              closedSessionLabel: closedLabel,
+              closedReason: closure?.reason,
+            );
+          }(),
       ];
     }
     if (group.variants.isEmpty) {
+      final closure = closures.closureForItem(group.id);
+      final closedLabel = closure != null
+          ? closures.closedSessionNameFor(group.id)
+          : null;
       return [
         PosSellableEntry(
           item: group,
@@ -493,7 +502,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     final closures = watchSessionClosures(ref, user.companyId);
     final closedItemIds = {
       for (final ci in cart)
-        if (!ci.isBuffet && closures.isItemClosed(ci.item.id)) ci.item.id,
+        if (!ci.isBuffet &&
+            closures.isItemClosed(ci.item.id, variantId: ci.variant?.id))
+          '${ci.item.id}|${ci.variant?.id ?? ''}',
     };
     final buffetEnabled = company?.hasBuffetMaster ?? false;
     final buffetSessions = buffetEnabled
@@ -2445,8 +2456,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
           final liveClosures = watchSessionClosures(ref, user.companyId);
           final liveClosedIds = {
             for (final ci in liveCart)
-              if (!ci.isBuffet && liveClosures.isItemClosed(ci.item.id))
-                ci.item.id,
+              if (!ci.isBuffet &&
+                  liveClosures.isItemClosed(
+                    ci.item.id,
+                    variantId: ci.variant?.id,
+                  ))
+                '${ci.item.id}|${ci.variant?.id ?? ''}',
           };
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final mq = MediaQuery.of(context);

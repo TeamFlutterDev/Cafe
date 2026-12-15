@@ -184,13 +184,23 @@ mixin LocalCompanyApi on LocalBackendBase {
 
   Future<void> saveSessionItemClosure(Map<String, dynamic> data) =>
       db.transaction((tx) async {
+        final rawVar = (data['variant_id'] as String?)?.trim();
+        final variantId = (rawVar == null || rawVar.isEmpty) ? null : rawVar;
         final existing = await tx.one(
-          'SELECT id FROM item_session_closure '
-          'WHERE company_id = :c AND item_id = :i AND menu_session_id = :s AND business_date = :d '
-          'LIMIT 1',
+          variantId == null
+              ? 'SELECT id FROM item_session_closure '
+                    'WHERE company_id = :c AND item_id = :i '
+                    "AND (variant_id IS NULL OR variant_id = '') "
+                    'AND menu_session_id = :s AND business_date = :d '
+                    'LIMIT 1'
+              : 'SELECT id FROM item_session_closure '
+                    'WHERE company_id = :c AND item_id = :i AND variant_id = :v '
+                    'AND menu_session_id = :s AND business_date = :d '
+                    'LIMIT 1',
           {
             'c': data['company_id'],
             'i': data['item_id'],
+            if (variantId != null) 'v': variantId,
             's': data['menu_session_id'],
             'd': data['business_date'],
           },
@@ -202,6 +212,7 @@ mixin LocalCompanyApi on LocalBackendBase {
         final row = <String, dynamic>{
           ...data,
           if (existing != null) 'id': existing['id'],
+          'variant_id': variantId,
           'is_closed': (data['is_closed'] == true || data['is_closed'] == 1)
               ? 1
               : 0,

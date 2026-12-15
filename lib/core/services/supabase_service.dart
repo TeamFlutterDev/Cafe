@@ -1444,13 +1444,49 @@ class SupabaseService {
   }
 
   static Future<void> saveSessionItemClosure(Map<String, dynamic> data) async {
-    await client.from('item_session_closure').upsert(
-      {
-        ...data,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
-      onConflict: 'company_id,item_id,menu_session_id,business_date',
-    );
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final rawVar = (data['variant_id'] as String?)?.trim();
+    final variantId = (rawVar == null || rawVar.isEmpty) ? null : rawVar;
+    final payload = <String, dynamic>{
+      ...data,
+      'variant_id': variantId,
+      'updated_at': nowIso,
+    };
+
+    try {
+      var q = client
+          .from('item_session_closure')
+          .select('id')
+          .eq('company_id', data['company_id'])
+          .eq('item_id', data['item_id'])
+          .eq('menu_session_id', data['menu_session_id'])
+          .eq('business_date', data['business_date']);
+      q = variantId == null
+          ? q.isFilter('variant_id', null)
+          : q.eq('variant_id', variantId);
+      final existing = await q.maybeSingle();
+      if (existing != null) {
+        final updatePayload = Map<String, dynamic>.from(payload)..remove('id');
+        await client
+            .from('item_session_closure')
+            .update(updatePayload)
+            .eq('id', existing['id']);
+      } else {
+        await client.from('item_session_closure').insert(payload);
+      }
+    } on PostgrestException catch (e) {
+      if (!_isMissingColumnError(e)) rethrow;
+      if (variantId != null) {
+        throw _needsSql(
+          'item_session_closure.variant_id (re-run supabase_session_item_closure.sql)',
+        );
+      }
+      final fallback = Map<String, dynamic>.from(payload)..remove('variant_id');
+      await client.from('item_session_closure').upsert(
+        fallback,
+        onConflict: 'company_id,item_id,menu_session_id,business_date',
+      );
+    }
   }
 
   static Future<void> reopenAllSessionItems({

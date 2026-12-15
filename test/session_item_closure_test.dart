@@ -37,17 +37,24 @@ class _FakeClosureBackend implements PosBackend {
 
   @override
   Future<void> saveSessionItemClosure(Map<String, dynamic> data) async {
+    final v = (data['variant_id'] as String?)?.trim();
+    final normVar = (v == null || v.isEmpty) ? null : v;
     final idx = rows.indexWhere(
       (r) =>
           r['company_id'] == data['company_id'] &&
           r['item_id'] == data['item_id'] &&
+          (((r['variant_id'] as String?)?.trim().isEmpty ?? true)
+                  ? null
+                  : (r['variant_id'] as String?)?.trim()) ==
+              normVar &&
           r['menu_session_id'] == data['menu_session_id'] &&
           r['business_date'] == data['business_date'],
     );
+    final saved = {...Map<String, dynamic>.from(data), 'variant_id': normVar};
     if (idx >= 0) {
-      rows[idx] = Map<String, dynamic>.from(data);
+      rows[idx] = saved;
     } else {
-      rows.add(Map<String, dynamic>.from(data));
+      rows.add(saved);
     }
   }
 
@@ -76,17 +83,24 @@ class _FakeClosureBackend implements PosBackend {
   dynamic noSuchMethod(Invocation call) => super.noSuchMethod(call);
 }
 
-Item _item(String id, String name, double rate, {String section = 'Meals'}) =>
-    Item.fromJson({
-      'id': id,
-      'company_id': 'c1',
-      'item_name': name,
-      'base_rate': rate,
-      'section_label': section,
-      'food_type': 'veg',
-      'is_taxable': true,
-      'company_hsn': {'gst_rate': 5},
-    });
+Item _item(
+  String id,
+  String name,
+  double rate, {
+  String section = 'Meals',
+  List<Map<String, dynamic>> variants = const [],
+}) => Item.fromJson({
+  'id': id,
+  'company_id': 'c1',
+  'item_name': name,
+  'base_rate': rate,
+  'has_variants': variants.isNotEmpty,
+  'section_label': section,
+  'food_type': 'veg',
+  'is_taxable': true,
+  'company_hsn': {'gst_rate': 5},
+  if (variants.isNotEmpty) 'item_variant': variants,
+});
 
 MenuTimingData _timing() => MenuTimingData(
   sessions: const [
@@ -219,6 +233,54 @@ void main() {
         now: nextAfternoon,
       );
       expect(tomorrowAfternoon.isItemClosed('i_biryani'), isFalse);
+    });
+
+    test('variant-level closure blocks only that variant while group closure blocks all variants', () {
+      final timing = _timing();
+      final morningClock = DateTime(2026, 12, 15, 9, 0);
+
+      final variantOnly = SessionClosureIndex(
+        closures: [
+          SessionItemClosure(
+            id: 'cl-v1',
+            companyId: 'c1',
+            itemId: 'i_dosa',
+            variantId: 'v_ghee',
+            menuSessionId: 'morning',
+            businessDate: '2026-12-15',
+            isClosed: true,
+            reason: 'Ghee finished',
+            closedAt: morningClock,
+          ),
+        ],
+        timing: timing,
+        now: morningClock,
+      );
+      expect(variantOnly.isItemClosed('i_dosa', variantId: 'v_ghee'), isTrue);
+      expect(variantOnly.isItemClosed('i_dosa', variantId: 'v_plain'), isFalse);
+      expect(variantOnly.isItemClosed('i_dosa'), isFalse);
+      expect(variantOnly.liveClosedCount, 1);
+
+      final wholeGroup = SessionClosureIndex(
+        closures: [
+          SessionItemClosure(
+            id: 'cl-g1',
+            companyId: 'c1',
+            itemId: 'i_dosa',
+            variantId: null,
+            menuSessionId: 'morning',
+            businessDate: '2026-12-15',
+            isClosed: true,
+            reason: 'Batter finished',
+            closedAt: morningClock,
+          ),
+        ],
+        timing: timing,
+        now: morningClock,
+      );
+      expect(wholeGroup.isItemClosed('i_dosa', variantId: 'v_ghee'), isTrue);
+      expect(wholeGroup.isItemClosed('i_dosa', variantId: 'v_plain'), isTrue);
+      expect(wholeGroup.isItemClosed('i_dosa'), isTrue);
     });
   });
 
@@ -547,5 +609,264 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'clicking an Item Group shows its variants and closes a single variant; ModernPosScreen enforces per-variant lock',
+      (tester) async {
+        final backend = _FakeClosureBackend();
+        SharedPreferences.setMockInitialValues({
+          'user_session': jsonEncode({
+            'id': 'u-cashier',
+            'company_id': 'c1',
+            'user_role': 'cashier',
+            'user_name': 'Meena',
+            'employee_code': 'C1',
+          }),
+        });
+        Backend.use(backend);
+        tester.view.physicalSize = const Size(1280, 820);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final dosaGroup = _item(
+          'i_dosa',
+          'Dosa',
+          70,
+          section: 'South Indian',
+          variants: [
+            {
+              'id': 'v_plain',
+              'item_id': 'i_dosa',
+              'variant_name': 'Plain Dosa',
+              'base_rate': 70,
+              'is_active': true,
+              'is_available': true,
+              'display_order': 1,
+            },
+            {
+              'id': 'v_ghee',
+              'item_id': 'i_dosa',
+              'variant_name': 'Ghee Roast Dosa',
+              'base_rate': 115,
+              'is_active': true,
+              'is_available': true,
+              'display_order': 2,
+            },
+          ],
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            itemGroupsProvider.overrideWith((ref, id) async => [dosaGroup]),
+            allItemsProvider.overrideWith((ref, id) async => [dosaGroup]),
+            itemCategoriesProvider.overrideWith(
+              (ref, id) async => const <ItemCategory>[],
+            ),
+            companyProvider.overrideWith(
+              (ref, id) async => Company(
+                id: 'c1',
+                companyName: 'Rasabhojan',
+                companyCode: 'RB01',
+                createdAt: DateTime(2026, 1, 1),
+              ),
+            ),
+            companySettingsProvider.overrideWith(
+              (ref, id) async => const CompanySettings(companyId: 'c1'),
+            ),
+            tablesProvider.overrideWith((ref, id) async => const []),
+            currentAccessProvider.overrideWithValue(
+              resolveAccess(userRole: 'cashier'),
+            ),
+            menuTimingProvider.overrideWith((ref, id) async => _timing()),
+            menuClockProvider.overrideWith(
+              (ref) => Stream.value(DateTime(2026, 12, 15, 9, 0)),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: Scaffold(body: SessionItemClosurePane(companyId: 'c1')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Group card shows Dosa + variant count in subtitle, variants hidden until clicked.
+        expect(find.text('Dosa'), findsOneWidget);
+        expect(find.textContaining('2 variants'), findsOneWidget);
+        expect(find.text('Ghee Roast Dosa'), findsNothing);
+
+        // Tap the Dosa group card -> drills down to Plain Dosa & Ghee Roast Dosa.
+        await tester.tap(find.text('Dosa'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('All Groups'), findsOneWidget);
+        expect(find.text('Plain Dosa'), findsOneWidget);
+        expect(find.text('Ghee Roast Dosa'), findsOneWidget);
+
+        // Close ONLY Ghee Roast Dosa (second card in the variant grid).
+        await tester.tap(find.text('Close (Morning)').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mark Closed'));
+        await tester.pumpAndSettle();
+
+        expect(backend.rows.length, 1);
+        expect(backend.rows.first['item_id'], 'i_dosa');
+        expect(backend.rows.first['variant_id'], 'v_ghee');
+        expect(backend.rows.first['menu_session_id'], 'morning');
+        expect(backend.rows.first['is_closed'], true);
+
+        // Back to All Groups -> shows partial closure status on Dosa card.
+        await tester.tap(find.text('All Groups'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('⛔ 1 of 2 variants closed · Tap to view'),
+          findsOneWidget,
+        );
+
+        // Now verify ModernPosScreen blocks ONLY Ghee Roast Dosa and allows Plain Dosa.
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: ModernPosScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('CLOSED · MORNING'), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(SimpleVariantTile),
+            matching: find.text('Ghee Roast Dosa'),
+          ),
+        );
+        await tester.pump();
+        expect(container.read(cartProvider(null)), isEmpty);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(SimpleVariantTile),
+            matching: find.text('Plain Dosa'),
+          ),
+        );
+        await tester.pump();
+        expect(container.read(cartProvider(null)).length, 1);
+        expect(container.read(cartProvider(null)).first.variant?.id, 'v_plain');
+      },
+    );
+
+    testWidgets(
+      'search surfaces variants directly; reopening one variant splits group closure',
+      (tester) async {
+        final backend = _FakeClosureBackend();
+        SharedPreferences.setMockInitialValues({
+          'user_session': jsonEncode({
+            'id': 'u-cashier',
+            'company_id': 'c1',
+            'user_role': 'cashier',
+            'user_name': 'Meena',
+            'employee_code': 'C1',
+          }),
+        });
+        Backend.use(backend);
+        tester.view.physicalSize = const Size(1280, 820);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final dosaGroup = _item(
+          'i_dosa',
+          'Dosa',
+          70,
+          section: 'South Indian',
+          variants: [
+            {
+              'id': 'v_plain',
+              'item_id': 'i_dosa',
+              'variant_name': 'Plain Dosa',
+              'base_rate': 70,
+              'is_active': true,
+              'is_available': true,
+              'display_order': 1,
+            },
+            {
+              'id': 'v_ghee',
+              'item_id': 'i_dosa',
+              'variant_name': 'Ghee Roast Dosa',
+              'base_rate': 115,
+              'is_active': true,
+              'is_available': true,
+              'display_order': 2,
+            },
+          ],
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            allItemsProvider.overrideWith((ref, id) async => [dosaGroup]),
+            itemCategoriesProvider.overrideWith(
+              (ref, id) async => const <ItemCategory>[],
+            ),
+            currentAccessProvider.overrideWithValue(
+              resolveAccess(userRole: 'cashier'),
+            ),
+            menuTimingProvider.overrideWith((ref, id) async => _timing()),
+            menuClockProvider.overrideWith(
+              (ref) => Stream.value(DateTime(2026, 12, 15, 9, 0)),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: Scaffold(body: SessionItemClosurePane(companyId: 'c1')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Typing "Ghee" surfaces Ghee Roast Dosa directly without drilling down.
+        await tester.enterText(find.byType(TextField).first, 'Ghee');
+        await tester.pumpAndSettle();
+        expect(find.text('Ghee Roast Dosa'), findsOneWidget);
+        expect(find.text('Plain Dosa'), findsNothing);
+
+        // Clear search -> back to group card, close the entire Dosa group.
+        await tester.enterText(find.byType(TextField).first, '');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Close (Morning)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mark Closed'));
+        await tester.pumpAndSettle();
+
+        expect(backend.rows.length, 1);
+        expect(backend.rows.first['item_id'], 'i_dosa');
+        expect(backend.rows.first['variant_id'], isNull);
+        expect(backend.rows.first['is_closed'], true);
+
+        // Drill into Dosa -> both variants appear closed; reopen ONLY Plain Dosa.
+        await tester.tap(find.text('Dosa'));
+        await tester.pumpAndSettle();
+        expect(find.text('Reopen'), findsNWidgets(2));
+
+        await tester.tap(find.text('Reopen').first);
+        await tester.pumpAndSettle();
+
+        // Group row reopened, and Ghee Roast Dosa kept closed via variant row.
+        final activeRows = [
+          for (final r in backend.rows)
+            if (r['is_closed'] == true) r,
+        ];
+        expect(activeRows.length, 1);
+        expect(activeRows.first['variant_id'], 'v_ghee');
+      },
+    );
   });
 }
