@@ -359,7 +359,7 @@ class CartPane extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(ci.itemName, style: s.text(14, weight: FontWeight.w600)),
-                    if (ci.isBuffet)
+                    if (ci.isBuffet) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
@@ -378,13 +378,38 @@ class CartPane extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (ci.buffetSelection != null &&
+                          ci.buffetSelection!.breakdown.groupFreeAdults > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: s.free.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            ci.buffetSelection!.session.groupOfferLabel
+                                .toUpperCase(),
+                            style: s.text(
+                              10,
+                              weight: FontWeight.w800,
+                              color: s.free,
+                            ),
+                          ),
+                        ),
+                    ],
                     if (outOfTimeItemIds.contains(ci.item.id))
                       const OutOfTimeBadge(compact: true),
                   ],
                 ),
                 Text(
                   ci.isBuffet
-                      ? '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}'
+                      ? (ci.buffetSelection != null &&
+                              !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                            ? '${ci.buffetTotalCovers} covers · ${ci.buffetSelection!.breakdown.receiptSummary(session: ci.buffetSelection!.session, compReason: ci.buffetSelection!.compReason)}'
+                            : '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}')
                       : '${rupees(ci.rate)} each',
                   style: s.text(12, color: s.mute),
                 ),
@@ -398,9 +423,23 @@ class CartPane extends StatelessWidget {
             ),
             child: Row(
               children: [
-                step(Icons.remove_rounded, 'Less', ci.qty - 1),
-                Text('${ci.qty}', style: s.text(14, weight: FontWeight.w800)),
-                step(Icons.add_rounded, 'More', ci.qty + 1),
+                step(
+                  Icons.remove_rounded,
+                  'Less',
+                  (ci.buffetSelection?.adults ?? ci.qty) - 1,
+                ),
+                Text(
+                  ci.buffetSelection != null &&
+                          !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                      ? '${ci.buffetSelection!.adults}A'
+                      : '${ci.qty}',
+                  style: s.text(14, weight: FontWeight.w800),
+                ),
+                step(
+                  Icons.add_rounded,
+                  'More',
+                  (ci.buffetSelection?.adults ?? ci.qty) + 1,
+                ),
               ],
             ),
           ),

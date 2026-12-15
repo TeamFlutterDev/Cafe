@@ -113,5 +113,23 @@ class LocalSchema {
         'ALTER TABLE company_master ADD COLUMN has_buffet_master TINYINT(1) NOT NULL DEFAULT 0 AFTER show_item_images',
       );
     }
+    const buffetTierCols = [
+      ('weekend_adult_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('child_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('weekend_child_rate', 'DECIMAL(10,2) NOT NULL DEFAULT 0'),
+      ('kids_under_5_free', 'TINYINT(1) NOT NULL DEFAULT 1'),
+      ('group_buy_paid', 'INT NOT NULL DEFAULT 0'),
+      ('group_free_count', 'INT NOT NULL DEFAULT 0'),
+    ];
+    for (final (colName, ddl) in buffetTierCols) {
+      final exists = await db.one(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'buffet_session' AND COLUMN_NAME = :col",
+        {'col': colName},
+      );
+      if (exists == null) {
+        await db.exec('ALTER TABLE buffet_session ADD COLUMN `$colName` $ddl');
+      }
+    }
   }
 }

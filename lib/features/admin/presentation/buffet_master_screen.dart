@@ -26,13 +26,37 @@ const _buffetColors = [
 ];
 
 const _buffetPresets = [
-  ('Morning Breakfast Buffet', 450, 660, 249.0),
-  ('Afternoon Lunch Buffet', 720, 930, 449.0),
-  ('Night Dinner Buffet', 1140, 1380, 599.0),
+  (
+    name: 'Morning Breakfast Buffet',
+    start: 450,
+    end: 660,
+    adult: 249.0,
+    weekendAdult: 299.0,
+    child: 149.0,
+    weekendChild: 179.0,
+  ),
+  (
+    name: 'Afternoon Lunch Buffet',
+    start: 720,
+    end: 930,
+    adult: 499.0,
+    weekendAdult: 599.0,
+    child: 299.0,
+    weekendChild: 349.0,
+  ),
+  (
+    name: 'Night Dinner Buffet',
+    start: 1140,
+    end: 1380,
+    adult: 649.0,
+    weekendAdult: 749.0,
+    child: 399.0,
+    weekendChild: 449.0,
+  ),
 ];
 
-/// Admin Master screen for Session-Wise Buffet pricing (flat amount collected
-/// per guest per session).
+/// Admin Master screen for Session-Wise Buffet pricing (Adult/Child tiers,
+/// weekday/weekend rates, Kids <5 Free, and N+1 Group Free Offers).
 ///
 /// Mirrors `docs/web-view/buffet_master_preview.html`:
 /// - When `company.hasBuffetMaster` is disabled, all add/edit/toggle controls
@@ -164,15 +188,21 @@ class _BuffetMasterScreenState extends ConsumerState<BuffetMasterScreen> {
     try {
       var ok = true;
       for (var i = 0; i < _buffetPresets.length && ok; i++) {
-        final (name, start, end, rate) = _buffetPresets[i];
+        final p = _buffetPresets[i];
         ok = await _save(
           BuffetSession(
             id: const Uuid().v4(),
             companyId: companyId,
-            name: name,
-            startMinute: start,
-            endMinute: end,
-            ratePerPerson: rate,
+            name: p.name,
+            startMinute: p.start,
+            endMinute: p.end,
+            ratePerPerson: p.adult,
+            weekendAdultRate: p.weekendAdult,
+            childRate: p.child,
+            weekendChildRate: p.weekendChild,
+            kidsUnder5Free: true,
+            groupBuyPaid: 5,
+            groupFreeCount: 1,
             gstRate: 5,
             color: _buffetColors[i % _buffetColors.length],
             sortOrder: i + 1,
@@ -334,11 +364,12 @@ class _BuffetMasterScreenState extends ConsumerState<BuffetMasterScreen> {
                                   crossAxisCount: cols,
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
-                                  mainAxisExtent: 228,
+                                  mainAxisExtent: 298,
                                 ),
                             itemCount: sessions.length,
                             itemBuilder: (context, index) => _SessionCard(
                               session: sessions[index],
+                              now: now,
                               companyEnabled: companyEnabled,
                               canEdit: canEdit,
                               isLiveNow:
@@ -468,6 +499,7 @@ class _BuffetMasterScreenState extends ConsumerState<BuffetMasterScreen> {
 class _SessionCard extends StatelessWidget {
   const _SessionCard({
     required this.session,
+    required this.now,
     required this.companyEnabled,
     required this.canEdit,
     required this.isLiveNow,
@@ -478,6 +510,7 @@ class _SessionCard extends StatelessWidget {
   });
 
   final BuffetSession session;
+  final DateTime now;
   final bool companyEnabled;
   final bool canEdit;
   final bool isLiveNow;
@@ -486,11 +519,17 @@ class _SessionCard extends StatelessWidget {
   final VoidCallback onToggleActive;
   final VoidCallback onDelete;
 
+  static String _fmtPrice(double v) =>
+      '₹${v.toStringAsFixed(v % 1 == 0 ? 0 : 2)}';
+
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
     final dotColor = hexColor(session.color) ?? AdminTokens.primary;
     final locked = !companyEnabled || saving || !canEdit;
+    final isWeekend = BuffetSession.isWeekendDate(now);
+    final adultRate = session.effectiveAdultRate(now: now, isWeekend: isWeekend);
+    final childRate = session.effectiveChildRate(now: now, isWeekend: isWeekend);
     final cardOpacity = !companyEnabled
         ? 0.56
         : session.isActive
@@ -500,7 +539,7 @@ class _SessionCard extends StatelessWidget {
     return Opacity(
       opacity: cardOpacity,
       child: Container(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isLiveNow ? t.selectedTint : t.surface,
           borderRadius: BorderRadius.circular(16),
@@ -542,9 +581,10 @@ class _SessionCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         '${formatTimeOfDay12h(session.startMinute)} – '
-                        '${formatTimeOfDay12h(session.endMinute)}',
+                        '${formatTimeOfDay12h(session.endMinute)} · '
+                        'GST ${session.gstRate.toStringAsFixed(session.gstRate % 1 == 0 ? 0 : 1)}%',
                         style: GoogleFonts.jetBrainsMono(
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: t.muted,
                         ),
@@ -584,58 +624,149 @@ class _SessionCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: t.subtle,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: t.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.subtle,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: t.border),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'COLLECT PER PERSON',
+                          'ADULT (13+)',
                           style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
                             color: t.muted,
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
-                          'GST ${session.gstRate.toStringAsFixed(session.gstRate % 1 == 0 ? 0 : 1)}%',
+                          _fmtPrice(adultRate),
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AdminTokens.primary,
+                          ),
+                        ),
+                        Text(
+                          session.weekendAdultRate > 0
+                              ? (isWeekend
+                                  ? 'Wkday: ${_fmtPrice(session.ratePerPerson)}'
+                                  : 'Wkend: ${_fmtPrice(session.weekendAdultRate)}')
+                              : 'All days',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                            fontSize: 11,
+                            fontSize: 10.5,
                             color: t.muted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Text(
-                    '₹${session.ratePerPerson.toStringAsFixed(session.ratePerPerson % 1 == 0 ? 0 : 2)}',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: AdminTokens.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.subtle,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: t.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'CHILD (5–12Y)',
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                            color: t.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          childRate > 0 ? _fmtPrice(childRate) : 'Same',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: childRate > 0
+                                ? const Color(0xFF2563EB)
+                                : t.muted,
+                          ),
+                        ),
+                        Text(
+                          session.kidsUnder5Free
+                              ? 'Under 5y: Free'
+                              : 'No infant free',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 10.5,
+                            color: t.muted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    ' / guest',
-                    style: GoogleFonts.inter(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: t.muted,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: session.hasGroupOffer
+                    ? AdminTokens.success.withValues(alpha: 0.12)
+                    : t.subtle,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    session.hasGroupOffer
+                        ? Icons.card_giftcard_rounded
+                        : Icons.group_outlined,
+                    size: 14,
+                    color: session.hasGroupOffer ? AdminTokens.success : t.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      session.hasGroupOffer
+                          ? 'Group Offer: ${session.groupOfferLabel} '
+                              '(${session.groupBuyPaid + session.groupFreeCount} Guests = Pay ${session.groupBuyPaid})'
+                          : 'No group free offer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: session.hasGroupOffer
+                            ? AdminTokens.success
+                            : t.muted,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 9),
+            const SizedBox(height: 8),
             Row(
               children: [
                 for (var i = 0; i < 7; i++) ...[
@@ -748,13 +879,22 @@ class _BuffetSessionDialog extends StatefulWidget {
 class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _rateCtrl;
+  late final TextEditingController _weekendAdultCtrl;
+  late final TextEditingController _childRateCtrl;
+  late final TextEditingController _weekendChildCtrl;
+  late final TextEditingController _groupPaidCtrl;
+  late final TextEditingController _groupFreeCtrl;
   late final TextEditingController _gstCtrl;
   late int _startMinute;
   late int _endMinute;
   late int _daysMask;
   late String _color;
+  late bool _kidsUnder5Free;
   late bool _isActive;
   String? _error;
+
+  static String _numText(double v) =>
+      v == 0 ? '0' : (v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2));
 
   @override
   void initState() {
@@ -762,11 +902,22 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _rateCtrl = TextEditingController(
-      text: e != null
-          ? (e.ratePerPerson % 1 == 0
-                ? e.ratePerPerson.toStringAsFixed(0)
-                : e.ratePerPerson.toStringAsFixed(2))
-          : '449',
+      text: e != null ? _numText(e.ratePerPerson) : '499',
+    );
+    _weekendAdultCtrl = TextEditingController(
+      text: e != null ? _numText(e.weekendAdultRate) : '599',
+    );
+    _childRateCtrl = TextEditingController(
+      text: e != null ? _numText(e.childRate) : '299',
+    );
+    _weekendChildCtrl = TextEditingController(
+      text: e != null ? _numText(e.weekendChildRate) : '349',
+    );
+    _groupPaidCtrl = TextEditingController(
+      text: e != null ? '${e.groupBuyPaid}' : '5',
+    );
+    _groupFreeCtrl = TextEditingController(
+      text: e != null ? '${e.groupFreeCount}' : '1',
     );
     _gstCtrl = TextEditingController(
       text: e != null
@@ -779,6 +930,7 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
     _endMinute = e?.endMinute ?? 15 * 60 + 30;
     _daysMask = e?.daysMask ?? kAllDays;
     _color = e?.color ?? widget.defaultColor;
+    _kidsUnder5Free = e?.kidsUnder5Free ?? true;
     _isActive = e?.isActive ?? true;
   }
 
@@ -786,6 +938,11 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
   void dispose() {
     _nameCtrl.dispose();
     _rateCtrl.dispose();
+    _weekendAdultCtrl.dispose();
+    _childRateCtrl.dispose();
+    _weekendChildCtrl.dispose();
+    _groupPaidCtrl.dispose();
+    _groupFreeCtrl.dispose();
     _gstCtrl.dispose();
     super.dispose();
   }
@@ -808,13 +965,31 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
     });
   }
 
+  void _applyGroupPreset(int paid, int free) {
+    setState(() {
+      _groupPaidCtrl.text = '$paid';
+      _groupFreeCtrl.text = '$free';
+      _error = null;
+    });
+  }
+
   void _submit() {
     final name = _nameCtrl.text.trim();
     final rate = double.tryParse(_rateCtrl.text.trim()) ?? 0;
+    final weekendAdult = double.tryParse(_weekendAdultCtrl.text.trim()) ?? 0;
+    final child = double.tryParse(_childRateCtrl.text.trim()) ?? 0;
+    final weekendChild = double.tryParse(_weekendChildCtrl.text.trim()) ?? 0;
+    final groupPaid = int.tryParse(_groupPaidCtrl.text.trim()) ?? 0;
+    final groupFree = int.tryParse(_groupFreeCtrl.text.trim()) ?? 0;
     final gst = double.tryParse(_gstCtrl.text.trim()) ?? -1;
     var err = validateBuffetSession(
       name: name,
       ratePerPerson: rate,
+      weekendAdultRate: weekendAdult,
+      childRate: child,
+      weekendChildRate: weekendChild,
+      groupBuyPaid: groupPaid,
+      groupFreeCount: groupFree,
       gstRate: gst,
       startMinute: _startMinute,
       endMinute: _endMinute,
@@ -840,6 +1015,12 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
       startMinute: _startMinute,
       endMinute: _endMinute,
       ratePerPerson: rate,
+      weekendAdultRate: weekendAdult,
+      childRate: child,
+      weekendChildRate: weekendChild,
+      kidsUnder5Free: _kidsUnder5Free,
+      groupBuyPaid: groupPaid,
+      groupFreeCount: groupFree,
       gstRate: gst,
       daysMask: _daysMask,
       color: _color,
@@ -849,16 +1030,35 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
     Navigator.of(context).pop(session);
   }
 
+  Widget _numField(TextEditingController ctrl, String label, {String? prefix, String? suffix, bool integer = false}) {
+    return TextField(
+      controller: ctrl,
+      keyboardType: TextInputType.numberWithOptions(decimal: !integer),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(integer ? r'\d' : r'[\d.]')),
+      ],
+      decoration: InputDecoration(
+        labelText: label,
+        prefixText: prefix,
+        suffixText: suffix,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
+    final curPaid = int.tryParse(_groupPaidCtrl.text.trim()) ?? 0;
+    final curFree = int.tryParse(_groupFreeCtrl.text.trim()) ?? 0;
     return AlertDialog(
       title: Text(
         widget.existing == null ? 'New Buffet Session' : 'Edit Buffet Session',
         style: adminHeadingStyle(t),
       ),
       content: SizedBox(
-        width: 440,
+        width: 480,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -878,38 +1078,80 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
               Row(
                 children: [
                   Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _rateCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'Amount / Person (₹)',
-                        prefixText: '₹ ',
-                        border: OutlineInputBorder(),
-                      ),
+                    child: _numField(_rateCtrl, 'Adult Rate (13+) ₹', prefix: '₹ '),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _numField(
+                      _weekendAdultCtrl,
+                      'Weekend Adult ₹',
+                      prefix: '₹ ',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _numField(
+                      _childRateCtrl,
+                      'Child Rate (5–12y) ₹',
+                      prefix: '₹ ',
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: TextField(
-                      controller: _gstCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'GST %',
-                        suffixText: '%',
-                        border: OutlineInputBorder(),
-                      ),
+                    child: _numField(
+                      _weekendChildCtrl,
+                      'Weekend Child ₹',
+                      prefix: '₹ ',
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text('GROUP FREE OFFER (E.G. 5+1 FREE)', style: adminLabelStyle(t)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in const [
+                    ('None', 0, 0),
+                    ('5+1 Free', 5, 1),
+                    ('9+1 Free', 9, 1),
+                    ('10+1 Free', 10, 1),
+                  ])
+                    ChoiceChip(
+                      label: Text(preset.$1),
+                      selected: curPaid == preset.$2 && curFree == preset.$3,
+                      onSelected: (_) => _applyGroupPreset(preset.$2, preset.$3),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _numField(
+                      _groupPaidCtrl,
+                      'Buy Paid Adults',
+                      integer: true,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _numField(
+                      _groupFreeCtrl,
+                      'Free Guests',
+                      integer: true,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _numField(_gstCtrl, 'GST %', suffix: '%'),
                   ),
                 ],
               ),
@@ -935,7 +1177,14 @@ class _BuffetSessionDialogState extends State<_BuffetSessionDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Kids Under 5 yrs Free (Cover Tracked)'),
+                value: _kidsUnder5Free,
+                onChanged: (v) => setState(() => _kidsUnder5Free = v),
+              ),
+              const SizedBox(height: 6),
               Text('ACTIVE DAYS', style: adminLabelStyle(t)),
               const SizedBox(height: 6),
               Wrap(
