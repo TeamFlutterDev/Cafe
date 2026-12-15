@@ -22,8 +22,9 @@ Future<Map<String, dynamic>> dashboardSummaryFromSql(
 
   final results = await Future.wait([
     rows(
-      'SELECT b.payment_mode AS mode, SUM(b.total_amount) AS total '
-      'FROM bill_master b WHERE $paidToday GROUP BY b.payment_mode',
+      'SELECT b.payment_mode AS mode, b.payment_ref AS ref, COUNT(*) AS bills, '
+      'SUM(b.total_amount) AS total FROM bill_master b '
+      'WHERE $paidToday GROUP BY b.payment_mode, b.payment_ref',
       today,
     ),
     rows(

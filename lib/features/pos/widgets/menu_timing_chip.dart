@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/hex_color.dart';
 import '../../../models/menu_timing.dart';
+import '../../../models/session_item_closure.dart';
 import '../../../providers/providers.dart';
 
 /// Sentinel pick value when the user chooses "All" timings on the POS bar.
@@ -46,6 +47,24 @@ MenuTimingView watchMenuTiming(WidgetRef ref, String companyId) {
     timing: ref.watch(menuTimingProvider(companyId)).value ?? MenuTimingData.empty,
     now: ref.watch(menuClockProvider).value ?? DateTime.now(),
     pickedSessionId: ref.watch(menuTimingPickProvider),
+  );
+}
+
+/// Reads active session-wise item closures for [companyId].
+SessionClosureIndex watchSessionClosures(WidgetRef ref, String companyId) {
+  final timing =
+      ref.watch(menuTimingProvider(companyId)).value ?? MenuTimingData.empty;
+  if (!timing.isConfigured) return SessionClosureIndex.empty;
+  final now = ref.watch(menuClockProvider).value ?? DateTime.now();
+  final pickedSessionId = ref.watch(menuTimingPickProvider);
+  final closures =
+      ref.watch(sessionItemClosuresProvider(companyId)).value ??
+      const <SessionItemClosure>[];
+  return SessionClosureIndex(
+    closures: closures,
+    timing: timing,
+    now: now,
+    pickedSessionId: pickedSessionId,
   );
 }
 

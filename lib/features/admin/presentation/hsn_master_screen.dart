@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/utils/api_helper.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
 import 'widgets/hsn_form_dialog.dart';
@@ -118,9 +119,7 @@ class _HsnMasterScreenState extends ConsumerState<HsnMasterScreen> {
       }
     } on Exception catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not save: $e')));
+        AppFeedback.toast(context, 'Could not save: $e', isError: true);
       }
     }
     if (!mounted) return;

@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/access/access_guard.dart';
+import '../../../../core/local/app_bootstrap.dart';
 import '../../../../core/local/local_db.dart';
 import '../../../../core/local/local_setup.dart';
+import '../../../../core/utils/api_helper.dart';
 import 'admin_ui.dart';
 
 /// In-place dialog for upgrading the active local MySQL schema from Settings
@@ -34,6 +39,48 @@ class LocalSchemaUpdateDialog extends StatefulWidget {
       onApply: onApply,
     ),
   );
+
+  /// Checks [db] again, then lets an allowed user update it from any screen.
+  static Future<void> updateActive(BuildContext context, LocalDb db) async {
+    if (!await ensureAccess(context, 'set.server') || !context.mounted) return;
+    final LocalSchemaStatus status;
+    try {
+      status = await LocalSetup.inspectSchema(
+        db,
+      ).timeout(const Duration(seconds: 10));
+    } on Object catch (e) {
+      if (context.mounted) AppFeedback.error(context, e);
+      return;
+    }
+    if (!context.mounted) return;
+    if (db.missingSchema.value.isEmpty && !db.schemaOutdated.value) {
+      // Another device has already run the update.
+      db.clearSchemaCache();
+      AppFeedback.success(context, 'The local database is already up to date.');
+      return;
+    }
+    final updated = await show(
+      context,
+      currentConfig: db.config,
+      status: status,
+      onApply: (adminOverride) => LocalSetup.applySchemaInPlace(
+        db,
+        adminOverride: adminOverride,
+      ).timeout(const Duration(seconds: 30)),
+    );
+    if (updated == null) return;
+    final engine = activeSyncEngine;
+    if (engine != null) unawaited(engine.syncNow());
+    if (!context.mounted) return;
+    if (updated.needsUpdate) {
+      AppFeedback.warn(
+        context,
+        'Some tables or fields are still missing. Contact support.',
+      );
+    } else {
+      AppFeedback.success(context, 'Local database updated.');
+    }
+  }
 
   @override
   State<LocalSchemaUpdateDialog> createState() =>
@@ -99,12 +146,24 @@ class _LocalSchemaUpdateDialogState extends State<LocalSchemaUpdateDialog> {
     }
   }
 
+  /// "The server is missing 1 table and 11 fields this app needs."
+  String _summary() {
+    final missing = widget.status.unknownColumns;
+    if (missing.isEmpty) return 'The server tables are from an older version.';
+    final fields = missing.where((m) => m.contains('.')).length;
+    final tables = missing.length - fields;
+    final parts = [
+      if (tables > 0) '$tables ${tables == 1 ? 'table' : 'tables'}',
+      if (fields > 0) '$fields ${fields == 1 ? 'field' : 'fields'}',
+    ];
+    return 'The server is missing ${parts.join(' and ')} this app needs.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AdminTokens.of(context);
     final cfg = widget.currentConfig;
-    final st = widget.status;
-    final missingList = (st.unknownColumns.toList()..sort());
+    final missingList = widget.status.unknownColumns.toList()..sort();
 
     return AlertDialog(
       backgroundColor: t.surface,
@@ -137,7 +196,7 @@ class _LocalSchemaUpdateDialogState extends State<LocalSchemaUpdateDialog> {
                   style: adminHeadingStyle(t, size: 17),
                 ),
                 Text(
-                  'Schema v${st.installedVersion} → v${st.requiredVersion}',
+                  _summary(),
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -189,20 +248,41 @@ class _LocalSchemaUpdateDialogState extends State<LocalSchemaUpdateDialog> {
               if (missingList.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: t.accentTint,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: t.accentText.withValues(alpha: 0.25),
                     ),
                   ),
-                  child: Text(
-                    'Missing fields detected: ${missingList.join(', ')}',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: t.accentText,
+                  child: Material(
+                    color: t.accentTint,
+                    child: ExpansionTile(
+                      dense: true,
+                      shape: const Border(),
+                      iconColor: t.accentText,
+                      collapsedIconColor: t.accentText,
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      title: Text(
+                        'Show what is missing',
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: t.accentText,
+                        ),
+                      ),
+                      children: [
+                        Text(
+                          missingList.join('\n'),
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: t.accentText,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

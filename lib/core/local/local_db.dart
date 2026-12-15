@@ -523,6 +523,10 @@ class LocalDb implements SqlRunner {
   /// than the app expects. Updated by [LocalSetup.inspectSchema].
   final ValueNotifier<bool> schemaOutdated = ValueNotifier(false);
 
+  /// Tables (`table`) and columns (`table.column`) the app needs that this
+  /// database does not have. Updated by [LocalSetup.inspectSchema].
+  final ValueNotifier<Set<String>> missingSchema = ValueNotifier(const {});
+
   void noteUnknown(String table, Iterable<String> keys) {
     final merged = {...unknownColumns.value, for (final k in keys) '$table.$k'};
     if (merged.length != unknownColumns.value.length) {

@@ -6,9 +6,11 @@ import '../models/models.dart';
 import '../models/company_settings.dart';
 import '../models/master_lists.dart';
 import '../models/menu_timing.dart';
+import '../models/session_item_closure.dart';
 import '../models/waiter.dart';
 import '../features/pos/models/pos_terminal_state.dart';
 import '../core/backend/backend.dart';
+import '../core/access/access_store.dart' show isRolesNotSetUp;
 import '../core/constants/app_constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
@@ -45,14 +47,15 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
   }
 
   /// Refreshes what the signed-in user may do. If the server can't be asked,
-  /// the last known access is kept (so being offline changes nothing).
+  /// the last known access is kept (so being offline changes nothing). With
+  /// none known, the role can't be told, so nothing is allowed until it can.
   Future<void> _syncPermissions(UserProfile profile) async {
     final notifier = ref.read(accessProvider.notifier);
     try {
       await notifier.set(await loadAccess(profile));
     } catch (_) {
       if (ref.read(accessProvider) == null) {
-        await notifier.set(resolveAccess(userRole: profile.role));
+        await notifier.set(Access.unavailable);
       }
     }
   }
@@ -176,7 +179,9 @@ class AuthNotifier extends Notifier<AsyncValue<UserProfile?>> {
       // Role or access changes made by an admin apply without a new sign-in,
       // throttled so we don't re-fetch roles + overrides every 20 seconds.
       final now = DateTime.now();
+      // Someone without a readable role can do nothing, so keep trying.
       if (_lastPermissionSyncAt == null ||
+          (ref.read(accessProvider)?.roleMissing ?? true) ||
           now.difference(_lastPermissionSyncAt!) >= _permissionSyncInterval) {
         _lastPermissionSyncAt = now;
         await _syncPermissions(user);
@@ -218,6 +223,7 @@ class SessionKickNotifier extends Notifier<String?> {
 /// is run, everyone gets the built-in access of their role.
 Future<Access> loadAccess(UserProfile user) async {
   if (user.isAdmin) return Access.admin;
+  if (user.isOwner) return const Access({});
   try {
     final roles = await Backend.getAccessRoles(
       user.companyId,
@@ -232,7 +238,7 @@ Future<Access> loadAccess(UserProfile user) async {
       roles: roles.map(AccessRole.fromRow),
     );
   } catch (e) {
-    if (isMissingTableError(e) || '$e'.contains("doesn't exist")) {
+    if (isRolesNotSetUp(e)) {
       return resolveAccess(userRole: user.role);
     }
     rethrow;
@@ -249,7 +255,9 @@ final currentAccessProvider = Provider<Access>((ref) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return const Access({});
   if (user.isAdmin) return Access.admin;
-  return ref.watch(accessProvider) ?? resolveAccess(userRole: user.role);
+  // Null only until the saved access is read. The stored role is not used in
+  // the meantime: it may be a custom role's placeholder.
+  return ref.watch(accessProvider) ?? const Access({});
 });
 
 class AccessNotifier extends Notifier<Access?> {
@@ -264,14 +272,18 @@ class AccessNotifier extends Notifier<Access?> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final j = prefs.getString(_key);
-    if (j == null) return;
+    if (!ref.mounted || state != null) return;
+    state = _fromCache(prefs.getString(_key)) ?? Access.unavailable;
+  }
+
+  static Access? _fromCache(String? stored) {
+    if (stored == null) return null;
     try {
-      final json = jsonDecode(j) as Map<String, dynamic>;
+      final json = jsonDecode(stored) as Map<String, dynamic>;
       // An old-format cache has no `levels`; ignore it.
-      if (json['levels'] != null) state = Access.fromJson(json);
+      return json['levels'] == null ? null : Access.fromJson(json);
     } catch (_) {
-      state = null;
+      return null;
     }
   }
 
@@ -418,6 +430,26 @@ final menuClockProvider = StreamProvider<DateTime>((ref) async* {
   yield* Stream.periodic(const Duration(seconds: 30), (_) => DateTime.now());
 });
 
+// ─── SESSION-WISE ITEM CLOSURES ──────────────────────────
+/// Items closed by Cash Counter / managers for a specific session today.
+final sessionItemClosuresProvider =
+    FutureProvider.family<List<SessionItemClosure>, String>((
+      ref,
+      companyId,
+    ) async {
+      try {
+        final rows = await Backend.getSessionItemClosures(
+          companyId,
+        ).timeout(const Duration(seconds: 20));
+        return rows.map(SessionItemClosure.fromJson).toList();
+      } on Exception catch (e) {
+        if (isMissingTableError(e)) return const [];
+        rethrow;
+      } on NoSuchMethodError {
+        return const [];
+      }
+    });
+
 // ─── BUFFET MASTER SESSIONS ──────────────────────────────
 final buffetSessionsProvider =
     FutureProvider.family<List<BuffetSession>, String>((ref, companyId) async {
@@ -561,11 +593,19 @@ class CartNotifier extends Notifier<List<CartItem>> {
     }
   }
 
-  /// Adds or updates a buffet session line with [guests] guests.
-  void setBuffetSession(BuffetSession session, int guests) {
-    final safeGuests = guests < 1 ? 1 : guests;
-    final entry = session.toCartItem(guests: safeGuests);
-    final idx = state.indexWhere((ci) => ci.buffetSessionId == session.id);
+  /// Adds or updates a buffet session line from a tiered [selection] or flat [guests].
+  void setBuffetSelection(BuffetCoverSelection selection) {
+    final bd = selection.breakdown;
+    if (bd.totalCovers <= 0) {
+      state = state
+          .where((ci) => ci.buffetSessionId != selection.session.id)
+          .toList();
+      return;
+    }
+    final entry = selection.toCartItem();
+    final idx = state.indexWhere(
+      (ci) => ci.buffetSessionId == selection.session.id,
+    );
     if (idx >= 0) {
       state = [
         for (int i = 0; i < state.length; i++)
@@ -579,21 +619,132 @@ class CartNotifier extends Notifier<List<CartItem>> {
     }
   }
 
+  /// Adds or updates a buffet session line with flat [guests] adults or mixed Veg/Non-Veg.
+  void setBuffetSession(
+    BuffetSession session,
+    int guests, {
+    int children = 0,
+    int nonVegAdults = 0,
+    int nonVegChildren = 0,
+    int infants = 0,
+    int comp = 0,
+    String? compReason,
+    DateTime? now,
+    bool? isWeekend,
+  }) {
+    final total = guests + children + nonVegAdults + nonVegChildren + infants;
+    final safeGuests = total <= 0 && session.allowsVeg ? 1 : guests;
+    final safeNv =
+        total <= 0 && !session.allowsVeg ? 1 : nonVegAdults;
+    setBuffetSelection(
+      BuffetCoverSelection(
+        session: session,
+        adults: safeGuests,
+        children: children,
+        nonVegAdults: safeNv,
+        nonVegChildren: nonVegChildren,
+        infants: infants,
+        comp: comp,
+        compReason: compReason,
+        isWeekend: isWeekend ?? BuffetSession.isWeekendDate(now ?? DateTime.now()),
+      ),
+    );
+  }
+
+  /// Adjusts one cover tier on an existing buffet line inside the cart and
+  /// removes it when total covers drop to 0.
+  void adjustBuffetCovers(
+    String sessionId, {
+    int? adults,
+    int? children,
+    int? nonVegAdults,
+    int? nonVegChildren,
+    int? infants,
+    int? comp,
+    String? compReason,
+  }) {
+    final idx = state.indexWhere((ci) => ci.buffetSessionId == sessionId);
+    if (idx < 0) return;
+    final ci = state[idx];
+    final sel = ci.buffetSelection;
+    if (sel == null) return;
+    final nextAdults = (adults ?? sel.adults).clamp(0, 99);
+    final nextChildren = (children ?? sel.children).clamp(0, 99);
+    final nextNvAdults = (nonVegAdults ?? sel.nonVegAdults).clamp(0, 99);
+    final nextNvChildren = (nonVegChildren ?? sel.nonVegChildren).clamp(0, 99);
+    final nextInfants = sel.session.kidsUnder5Free
+        ? (infants ?? sel.infants).clamp(0, 99)
+        : 0;
+    final nextComp = (comp ?? sel.comp).clamp(0, nextAdults + nextNvAdults);
+    if (nextAdults + nextChildren + nextNvAdults + nextNvChildren + nextInfants <=
+        0) {
+      removeItem(ci.item.id, ci.variant?.id);
+      return;
+    }
+    final nextSel = sel.copyWith(
+      adults: nextAdults,
+      children: nextChildren,
+      nonVegAdults: nextNvAdults,
+      nonVegChildren: nextNvChildren,
+      infants: nextInfants,
+      comp: nextComp,
+      compReason: compReason ?? sel.compReason,
+    );
+    state = [
+      for (int i = 0; i < state.length; i++)
+        if (i == idx)
+          nextSel.toCartItem(notes: ci.notes)
+        else
+          state[i],
+    ];
+  }
+
   void removeItem(String itemId, [String? variantId]) {
     state = state
         .where((ci) => !(ci.item.id == itemId && ci.variant?.id == variantId))
         .toList();
   }
 
+  BuffetCoverSelection _stepPrimaryAdultTier(
+    BuffetCoverSelection sel,
+    int nextQty,
+  ) {
+    final useNonVeg =
+        sel.session.normalizedDietMode == BuffetDietModes.nonVeg ||
+        (sel.adults == 0 && sel.nonVegAdults > 0);
+    return useNonVeg
+        ? sel.copyWith(nonVegAdults: nextQty.clamp(0, 99))
+        : sel.copyWith(adults: nextQty.clamp(0, 99));
+  }
+
   void updateQty(String itemId, int qty, [String? variantId]) {
     if (qty <= 0) {
+      final ci = state
+          .where((c) => c.item.id == itemId && c.variant?.id == variantId)
+          .firstOrNull;
+      if (ci?.buffetSelection != null) {
+        final sel = ci!.buffetSelection!;
+        final useNonVeg =
+            sel.session.normalizedDietMode == BuffetDietModes.nonVeg ||
+            (sel.adults == 0 && sel.nonVegAdults > 0);
+        adjustBuffetCovers(
+          sel.session.id,
+          adults: useNonVeg ? null : 0,
+          nonVegAdults: useNonVeg ? 0 : null,
+        );
+        return;
+      }
       removeItem(itemId, variantId);
       return;
     }
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          ci.copyWith(qty: qty)
+          (ci.buffetSelection != null
+              ? _stepPrimaryAdultTier(ci.buffetSelection!, qty).toCartItem(
+                  notes: ci.notes,
+                )
+              : ci.copyWith(qty: qty))
         else
           ci,
     ];
@@ -603,7 +754,17 @@ class CartNotifier extends Notifier<List<CartItem>> {
     state = [
       for (final ci in state)
         if (ci.item.id == itemId && ci.variant?.id == variantId)
-          ci.copyWith(qty: ci.qty + 1)
+          (ci.buffetSelection != null
+              ? _stepPrimaryAdultTier(
+                  ci.buffetSelection!,
+                  (ci.buffetSelection!.session.normalizedDietMode ==
+                              BuffetDietModes.nonVeg ||
+                          (ci.buffetSelection!.adults == 0 &&
+                              ci.buffetSelection!.nonVegAdults > 0)
+                      ? ci.buffetSelection!.nonVegAdults + 1
+                      : ci.buffetSelection!.adults + 1),
+                ).toCartItem(notes: ci.notes)
+              : ci.copyWith(qty: ci.qty + 1))
         else
           ci,
     ];
@@ -613,6 +774,18 @@ class CartNotifier extends Notifier<List<CartItem>> {
     final ci = state.firstWhere(
       (c) => c.item.id == itemId && c.variant?.id == variantId,
     );
+    if (ci.buffetSelection != null) {
+      final sel = ci.buffetSelection!;
+      final useNonVeg =
+          sel.session.normalizedDietMode == BuffetDietModes.nonVeg ||
+          (sel.adults == 0 && sel.nonVegAdults > 0);
+      adjustBuffetCovers(
+        sel.session.id,
+        adults: useNonVeg ? null : sel.adults - 1,
+        nonVegAdults: useNonVeg ? sel.nonVegAdults - 1 : null,
+      );
+      return;
+    }
     if (ci.qty <= 1) {
       removeItem(itemId, variantId);
     } else {

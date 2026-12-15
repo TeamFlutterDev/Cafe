@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill buttons follow access (preview)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#F7F5F2; --surface:#fff; --soft:#F1EDE8; --border:#E8E2DA; --strong:#D9CFC2; --ink:#1C1917; --muted:#78716C; --brand:#EA580C; --brand-soft:#FFF1E8; --brand-ink:#9A3412; --green:#15803D; --red:#B91C1C; }
+body.dark { --bg:#171412; --surface:#1F1B18; --soft:#2A2521; --border:#352F2A; --strong:#474039; --ink:#F5F0EA; --muted:#A8A29E; --brand-soft:#3A2114; --brand-ink:#FDBA74; --red:#FCA5A5; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; padding:22px 28px 70px; background:var(--bg); color:var(--ink); font:500 14px Inter,sans-serif; }
+h1,h2,h3 { font-family:"Space Grotesk",sans-serif; margin:0; letter-spacing:-.3px; }
+h1 { font-size:22px; } h2 { font-size:16px; } h3 { font-size:20px; }
+p { margin:5px 0 0; } .muted { color:var(--muted); } .mono { font-family:"JetBrains Mono",monospace; font-weight:600; }
+button { font:inherit; color:inherit; cursor:pointer; }
+button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.controls { display:flex; flex-wrap:wrap; gap:14px 28px; margin:18px 0 12px; padding:14px 0; border-block:1px solid var(--border); }
+.controls .lab { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+.seg { display:inline-flex; border:1.5px solid var(--strong); border-radius:11px; overflow:hidden; background:var(--surface); }
+.seg button { border:0; background:none; padding:9px 13px; font-weight:600; font-size:13px; }
+.seg button + button { border-left:1px solid var(--border); }
+.seg button[aria-pressed=true] { background:var(--ink); color:var(--surface); }
+#verdict { font-weight:600; margin:0 0 20px; min-height:20px; }
+.cols { display:grid; grid-template-columns:repeat(2,minmax(0,420px)); gap:22px 36px; }
+.cols > section > h2 { margin-bottom:10px; }
+.panel { border:1px solid var(--border); border-radius:16px; overflow:hidden; background:var(--surface); }
+.phead { padding:14px 18px; border-bottom:1px solid var(--border); }
+.pbody { background:var(--bg); padding:14px 18px; }
+.foot { padding:14px 18px; border-top:1px solid var(--border); display:flex; gap:8px; }
+.card { background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:12px; margin-bottom:10px; }
+.card.open { border-color:var(--brand); }
+.chead { display:flex; align-items:center; gap:12px; }
+.num { width:40px; height:40px; border-radius:10px; background:var(--brand-soft); color:var(--brand-ink); display:grid; place-items:center; font:700 14px "Space Grotesk"; }
+.grow { flex:1; min-width:0; }
+.chead b { display:block; } .chead small { color:var(--muted); font-size:12px; }
+.line { display:flex; padding:4px 0; font-size:13px; } .line span:first-child { width:36px; color:var(--muted); }
+.lines { border-top:1px solid var(--strong); margin-top:10px; padding:6px 0 10px; }
+.row { display:flex; gap:6px; }
+.b { flex:10; min-width:0; min-height:44px; padding:0 8px; border:1.5px solid var(--strong); border-radius:14px; background:var(--surface); font-weight:700; font-size:13.5px; }
+.b.bill { flex:13; background:#15803D; border-color:#15803D; color:#fff; }
+.b.brand { background:var(--brand); border-color:var(--brand); color:#fff; }
+.b:hover { filter:brightness(.96); } .b:disabled { color:#A8A29E; cursor:default; filter:none; }
+.total { display:flex; justify-content:space-between; align-items:center; padding:14px 18px 0; font:700 18px "Space Grotesk"; }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#292524; color:#fff; padding:12px 18px; border-radius:8px; opacity:0; transition:opacity .15s; pointer-events:none; }
+#toast.on { opacity:1; }
+@media (max-width:760px) { body { padding:16px 14px 70px; } .cols { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>Bill buttons follow access</h1>
+  <p class="muted">Change the access below and compare. Tap any Bill button to see what happens.</p></div>
+  <button class="b" style="flex:none;padding:0 14px" onclick="document.body.classList.toggle('dark')">Light / dark</button>
+</div>
+
+<div class="controls" id="controls"></div>
+<p id="verdict" aria-live="polite"></p>
+
+<div class="cols">
+  <section><h2>Table panel: today</h2><div id="p0"></div></section>
+  <section><h2>Table panel: proposed</h2><div id="p1"></div></section>
+  <section><h2>Order screen footer: today</h2><div id="o0"></div></section>
+  <section><h2>Order screen footer: proposed</h2><div id="o1"></div></section>
+  <section data-main><h2>Bill dialog buttons: today</h2><div id="d0"></div></section>
+  <section data-main><h2>Bill dialog buttons: proposed</h2><div id="d1"></div></section>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const state = { mode:'main', prebill:'allow', settle:'deny', covers:'1' };
+const groups = [
+  ['mode','Waiter mode',[['main','Main system'],['own','Own device']]],
+  ['prebill','Print bill only',[['allow','Allow'],['deny','No']]],
+  ['settle','Settle (take payment)',[['allow','Allow'],['deny','No']]],
+  ['covers','Covers on table',[['1','One'],['2','Two']]],
+];
+const covers = [
+  ['Cover 1','1 guest · 4 items · 64h 53m',1491,[[2,'Stuffed Kulcha',180],[1,'Egg Fried Rice',220],[1,'Chocolate Shake',180],[3,'Chicken Biryani',840]]],
+  ['Cover 2','2 guests · 2 items · 22m',420,[]],
+];
+const $ = id => document.getElementById(id);
+const canBill = () => state.settle === 'allow' || (state.mode === 'main' && state.prebill === 'allow');
+let timer;
+function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), 2600); }
+function tapBill() {
+  if (state.mode === 'main') toast(canBill() ? 'Bill dialog opens' : 'Bill dialog opens, but Print and Settle are both refused');
+  else toast(state.settle === 'allow' ? 'Payment dialog opens' : 'You do not have access: Settle (take payment).');
+}
+function submit(key) {
+  const label = key === 'settle' ? 'Settle (take payment)' : 'Print bill only';
+  toast(state[key] === 'allow' ? label + ': done' : 'You do not have access: ' + label + '.');
+}
+const bill = (show, label, cls='bill') => show ? `<button class="b ${cls}" onclick="tapBill()">${label}</button>` : '';
+function panel(show) {
+  const list = covers.slice(0, +state.covers), total = list.reduce((a,c) => a + c[2], 0);
+  return `<div class="panel"><div class="phead"><h3>T4</h3><p class="muted">${list.length} running</p></div><div class="pbody">` +
+    list.map((c,i) => `<div class="card ${i ? '' : 'open'}"><div class="chead"><div class="num">${i+1}</div><div class="grow"><b>${c[0]}</b><small>${c[1]}</small></div><span class="mono">₹${c[2]}</span></div>` +
+      (i ? '' : `<div class="lines">${c[3].map(l => `<div class="line"><span class="mono">${l[0]}×</span><span class="grow">${l[1]}</span><span class="mono">₹${l[2]}</span></div>`).join('')}</div>
+      <div class="row"><button class="b">＋ Add</button><button class="b" disabled>✎ Edit</button>${bill(show, 'Bill ₹' + c[2])}</div>`) + '</div>').join('') +
+    `</div><div class="foot">${list.length > 1 ? bill(show, 'Bill whole table · ₹' + total, '') : ''}<button class="b brand">＋ New cover ${list.length+1}</button></div></div>`;
+}
+function order(show) {
+  const own = state.mode === 'own';
+  return `<div class="panel"><div class="total"><span>${own ? 'Total' : 'Cover total'}</span><span class="mono">₹1491</span></div>
+  <div class="foot" style="border:0;${own ? 'flex-direction:column' : ''}">${own ? '' : bill(show,'Bill this cover','')}<button class="b brand" style="flex:15 0 auto" disabled>Send KOT</button>${own ? bill(show,'Bill this cover','') : ''}</div></div>`;
+}
+function dialog(proposed) {
+  const on = k => !proposed || state[k] === 'allow';
+  if (proposed && !canBill()) return '<div class="panel"><div class="pbody muted">Cannot be opened. There is no Bill button.</div></div>';
+  return `<div class="panel"><div class="total"><span class="muted" style="font:700 14px Inter">Total to pay</span><span style="font-size:28px">₹1491</span></div><div class="foot" style="border:0">
+  ${on('prebill') ? `<button class="b" onclick="submit('prebill')">Print bill only</button>` : ''}${on('settle') ? `<button class="b bill" onclick="submit('settle')">Settle ₹1491</button>` : ''}</div></div>`;
+}
+function set(k, v) { state[k] = v; render(); document.querySelector(`[data-k="${k}-${v}"]`).focus(); }
+function render() {
+  $('controls').innerHTML = groups.map(([k,label,opts]) => `<div role="group" aria-label="${label}"><span class="lab">${label}</span><div class="seg">` +
+    opts.map(([v,t]) => `<button data-k="${k}-${v}" aria-pressed="${state[k]===v}" onclick="set('${k}','${v}')">${t}</button>`).join('') + '</div></div>').join('');
+  const s = canBill();
+  $('verdict').textContent = s ? 'Proposed: Bill buttons are shown.' : 'Proposed: Bill buttons are hidden.';
+  $('verdict').style.color = s ? 'var(--ink)' : 'var(--red)';
+  if (s && state.mode === 'main' && state.settle === 'deny') $('verdict').textContent += ' This user can print the bill but not take payment. This is the default waiter.';
+  if (!s && state.mode === 'own' && state.prebill === 'allow') $('verdict').textContent += ' On own devices, Bill only takes payment. This is the default waiter.';
+  $('p0').innerHTML = panel(true); $('p1').innerHTML = panel(s);
+  $('o0').innerHTML = order(true); $('o1').innerHTML = order(s);
+  $('d0').innerHTML = dialog(false); $('d1').innerHTML = dialog(true);
+  document.querySelectorAll('[data-main]').forEach(e => e.hidden = state.mode !== 'main');
+}
+state.prebill = 'deny';
+render();
+</script>
+</body>
+</html>

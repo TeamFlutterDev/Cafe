@@ -239,6 +239,11 @@ class _TopToast extends StatefulWidget {
 class _TopToastState extends State<_TopToast>
     with SingleTickerProviderStateMixin {
   static const double _maxWidth = 360;
+  static const double _slotHeight = 76;
+
+  /// Slots in use, so toasts shown together stack instead of overlapping.
+  static final Set<int> _usedSlots = {};
+  late final int _slot;
 
   late final AnimationController _controller;
   late final Animation<Offset> _slide;
@@ -250,6 +255,12 @@ class _TopToastState extends State<_TopToast>
   @override
   void initState() {
     super.initState();
+    var slot = 0;
+    while (_usedSlots.contains(slot)) {
+      slot++;
+    }
+    _slot = slot;
+    _usedSlots.add(slot);
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 260),
@@ -284,6 +295,7 @@ class _TopToastState extends State<_TopToast>
 
   @override
   void dispose() {
+    _usedSlots.remove(_slot);
     _timer?.cancel();
     _controller.dispose();
     super.dispose();
@@ -296,7 +308,7 @@ class _TopToastState extends State<_TopToast>
     final surface = isDark ? const Color(0xFF222233) : Colors.white;
     final textColor = isDark ? const Color(0xFFF5F5F5) : const Color(0xFF1C1C1E);
     return Positioned(
-      top: mq.padding.top + 16,
+      top: mq.padding.top + 16 + _slot * _slotHeight,
       left: 16,
       right: 16,
       child: Align(
@@ -356,7 +368,7 @@ class _TopToastState extends State<_TopToast>
                           Flexible(
                             child: Text(
                               widget.message,
-                              maxLines: 2,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: textColor,

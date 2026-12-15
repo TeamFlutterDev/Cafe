@@ -23,6 +23,7 @@ class CartPane extends StatelessWidget {
     required this.onClear,
     required this.onSend,
     required this.onSendAndBill,
+    this.billPrintsOnly = false,
     this.onClose,
     this.showWaiterControls = false,
     this.waiterName,
@@ -42,6 +43,7 @@ class CartPane extends StatelessWidget {
     this.onChangeSentQty,
     this.sentDiff,
     this.outOfTimeItemIds = const {},
+    this.closedItemIds = const {},
   });
 
   final String title;
@@ -54,7 +56,12 @@ class CartPane extends StatelessWidget {
   final void Function(CartItem item, int qty) onChangeQty;
   final VoidCallback onClear;
   final VoidCallback onSend;
-  final VoidCallback onSendAndBill;
+
+  /// Null hides the Bill button.
+  final VoidCallback? onSendAndBill;
+
+  /// The user cannot settle, so the Bill button says Print.
+  final bool billPrintsOnly;
 
   /// Set when shown as a bottom sheet on narrow screens.
   final VoidCallback? onClose;
@@ -76,6 +83,7 @@ class CartPane extends StatelessWidget {
   final void Function(CoverLine line, int qty)? onChangeSentQty;
   final SentItemDiff? sentDiff;
   final Set<String> outOfTimeItemIds;
+  final Set<String> closedItemIds;
   final GstRule gst;
 
   /// Same tax rule the backend applies when saving the order.
@@ -293,22 +301,26 @@ class CartPane extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   _primaryActionButton(s, count),
-                  const SizedBox(height: 8),
-                  TablesButton(
-                    label: cart.isEmpty &&
-                            !(sentDiff?.hasChanges ?? false) &&
-                            !hasPaxChange
-                        ? 'Bill this cover'
-                        : 'Save & go to bill',
-                    onPressed: saving ||
-                            (cart.isEmpty &&
-                                sent.isEmpty &&
-                                !(sentDiff?.hasChanges ?? false))
-                        ? null
-                        : onSendAndBill,
-                    background: s.soft,
-                    foreground: s.ink,
-                  ),
+                  if (onSendAndBill != null) ...[
+                    const SizedBox(height: 8),
+                    TablesButton(
+                      label: cart.isEmpty &&
+                              !(sentDiff?.hasChanges ?? false) &&
+                              !hasPaxChange
+                          ? (billPrintsOnly ? 'Print this cover' : 'Bill this cover')
+                          : (billPrintsOnly
+                                ? 'Save & go to print'
+                                : 'Save & go to bill'),
+                      onPressed: saving ||
+                              (cart.isEmpty &&
+                                  sent.isEmpty &&
+                                  !(sentDiff?.hasChanges ?? false))
+                          ? null
+                          : onSendAndBill,
+                      background: s.soft,
+                      foreground: s.ink,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -339,12 +351,14 @@ class CartPane extends StatelessWidget {
   }
 
   Widget _cartLine(TablesStyle s, CartItem ci) {
-    Widget step(IconData icon, String tip, int qty) => IconButton(
-      onPressed: saving ? null : () => onChangeQty(ci, qty),
-      tooltip: tip,
-      icon: Icon(icon, size: 18),
-      visualDensity: VisualDensity.compact,
-    );
+    final isClosed = !ci.isBuffet && closedItemIds.contains(ci.item.id);
+    Widget step(IconData icon, String tip, int qty, {bool disabled = false}) =>
+        IconButton(
+          onPressed: saving || disabled ? null : () => onChangeQty(ci, qty),
+          tooltip: tip,
+          icon: Icon(icon, size: 18),
+          visualDensity: VisualDensity.compact,
+        );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -359,7 +373,7 @@ class CartPane extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(ci.itemName, style: s.text(14, weight: FontWeight.w600)),
-                    if (ci.isBuffet)
+                    if (ci.isBuffet) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
@@ -378,13 +392,57 @@ class CartPane extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (ci.buffetSelection != null &&
+                          ci.buffetSelection!.breakdown.groupFreeAdults > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: s.free.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            ci.buffetSelection!.session.groupOfferLabel
+                                .toUpperCase(),
+                            style: s.text(
+                              10,
+                              weight: FontWeight.w800,
+                              color: s.free,
+                            ),
+                          ),
+                        ),
+                    ],
                     if (outOfTimeItemIds.contains(ci.item.id))
                       const OutOfTimeBadge(compact: true),
+                    if (isClosed)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: s.occupied.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'CLOSED',
+                          style: s.text(
+                            10,
+                            weight: FontWeight.w800,
+                            color: s.occupied,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 Text(
                   ci.isBuffet
-                      ? '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}'
+                      ? (ci.buffetSelection != null &&
+                              !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                            ? '${ci.buffetTotalCovers} covers · ${ci.buffetSelection!.breakdown.receiptSummary(session: ci.buffetSelection!.session, compReason: ci.buffetSelection!.compReason)}'
+                            : '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}')
                       : '${rupees(ci.rate)} each',
                   style: s.text(12, color: s.mute),
                 ),
@@ -398,9 +456,24 @@ class CartPane extends StatelessWidget {
             ),
             child: Row(
               children: [
-                step(Icons.remove_rounded, 'Less', ci.qty - 1),
-                Text('${ci.qty}', style: s.text(14, weight: FontWeight.w800)),
-                step(Icons.add_rounded, 'More', ci.qty + 1),
+                step(
+                  Icons.remove_rounded,
+                  'Less',
+                  (ci.buffetSelection?.primaryStepAdults ?? ci.qty) - 1,
+                ),
+                Text(
+                  ci.buffetSelection != null &&
+                          !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                      ? ci.buffetSelection!.primaryStepLabel
+                      : '${ci.qty}',
+                  style: s.text(14, weight: FontWeight.w800),
+                ),
+                step(
+                  Icons.add_rounded,
+                  isClosed ? 'Closed in session' : 'More',
+                  (ci.buffetSelection?.primaryStepAdults ?? ci.qty) + 1,
+                  disabled: isClosed,
+                ),
               ],
             ),
           ),

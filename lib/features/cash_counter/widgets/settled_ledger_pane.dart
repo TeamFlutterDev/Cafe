@@ -52,14 +52,13 @@ class SettledLedgerPane extends StatelessWidget {
       final isTakeaway = takeawaysByBillId.containsKey(b.id) ||
           b.tableName == null ||
           b.tableName!.isEmpty;
-      final mode = b.paymentMode.toLowerCase();
       final matchesKind = switch (filterKind) {
         SettledFilterKind.all => true,
         SettledFilterKind.dinein => !isTakeaway,
         SettledFilterKind.takeaway => isTakeaway,
-        SettledFilterKind.cash => mode == 'cash',
-        SettledFilterKind.upi => mode == 'upi',
-        SettledFilterKind.card => mode == 'card',
+        SettledFilterKind.cash => b.amountsByMode.containsKey('cash'),
+        SettledFilterKind.upi => b.amountsByMode.containsKey('upi'),
+        SettledFilterKind.card => b.amountsByMode.containsKey('card'),
       };
       if (!matchesKind) return false;
 

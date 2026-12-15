@@ -155,6 +155,20 @@ mixin LocalAuthApi on LocalBackendBase {
     }
   }
 
+  Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) async {
+    try {
+      return await rowsIn(
+        'SELECT * FROM user_access WHERE user_id IN ({in})',
+        userIds,
+      );
+    } on Object catch (e) {
+      if (isMissingMysqlTableError(e)) return const [];
+      rethrow;
+    }
+  }
+
   Future<void> saveUserAccess({
     required String userId,
     required String? roleKey,

@@ -82,6 +82,17 @@ mixin OfflineStoreReads on OfflineStoreBase {
   Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       db.one('SELECT * FROM user_access WHERE user_id = :u', {'u': userId});
 
+  Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) async {
+    if (userIds.isEmpty) return const [];
+    final names = [for (var i = 0; i < userIds.length; i++) ':u$i'];
+    return db.rows(
+      'SELECT * FROM user_access WHERE user_id IN (${names.join(', ')})',
+      {for (var i = 0; i < userIds.length; i++) 'u$i': userIds[i]},
+    );
+  }
+
   Future<Map<String, dynamic>?> verifyPassword({
     required String cid,
     required String username,
@@ -142,6 +153,16 @@ mixin OfflineStoreReads on OfflineStoreBase {
   Future<List<Map<String, dynamic>>> getItemMenuSessions(String cid) => db.rows(
     'SELECT item_id, menu_session_id FROM item_menu_session WHERE company_id = :c',
     {'c': cid},
+  );
+
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String cid, {
+    String? businessDate,
+  }) => db.rows(
+    businessDate == null
+        ? 'SELECT * FROM item_session_closure WHERE company_id = :c ORDER BY updated_at DESC'
+        : 'SELECT * FROM item_session_closure WHERE company_id = :c AND business_date = :d ORDER BY updated_at DESC',
+    {'c': cid, if (businessDate != null) 'd': businessDate},
   );
 
   Future<List<Map<String, dynamic>>> getPrinters(String cid) => db.rows(

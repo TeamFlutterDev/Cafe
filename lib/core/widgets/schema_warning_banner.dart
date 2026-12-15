@@ -6,7 +6,7 @@ import 'shell_notifications.dart';
 
 /// Thin warning shown above the app content while the database is missing
 /// columns the app tried to save ([SupabaseService.schemaWarnings] in Cloud
-/// mode, or `activeLocalDb.unknownColumns` / `schemaOutdated` in Local mode).
+/// mode, or `activeLocalDb.unknownColumns` in Local mode).
 ///
 /// It exists so data is never dropped silently: the screens keep working, but
 /// the admin is told the latest SQL still has to be run. Can be dismissed; it
@@ -22,13 +22,12 @@ class SchemaWarningBanner extends StatefulWidget {
 
 class _SchemaWarningBannerState extends State<SchemaWarningBanner> {
   int _dismissedCount = 0;
-  bool _dismissedOutdated = false;
 
   @override
   Widget build(BuildContext context) {
     final localDb = activeLocalDb;
     final listenable = localDb != null
-        ? Listenable.merge([localDb.unknownColumns, localDb.schemaOutdated])
+        ? localDb.unknownColumns
         : SupabaseService.schemaWarnings;
 
     return AnimatedBuilder(
@@ -38,15 +37,10 @@ class _SchemaWarningBannerState extends State<SchemaWarningBanner> {
         final missing = isLocal
             ? localDb.unknownColumns.value
             : SupabaseService.schemaWarnings.value;
-        final isOutdated = isLocal && localDb.schemaOutdated.value;
-        if (!isOutdated && _dismissedOutdated) {
-          _dismissedOutdated = false;
-        }
         if (missing.isEmpty && _dismissedCount != 0) {
           _dismissedCount = 0;
         }
-        final show =
-            missing.length > _dismissedCount || (isOutdated && !_dismissedOutdated);
+        final show = missing.length > _dismissedCount;
         return Column(
           children: [
             if (show)
@@ -57,10 +51,8 @@ class _SchemaWarningBannerState extends State<SchemaWarningBanner> {
                     ? () => const OpenLocalSchemaUpdateNotification()
                         .dispatch(context)
                     : null,
-                onDismiss: () => setState(() {
-                  _dismissedCount = missing.length;
-                  if (isOutdated) _dismissedOutdated = true;
-                }),
+                onDismiss: () =>
+                    setState(() => _dismissedCount = missing.length),
               ),
             Expanded(child: child!),
           ],
@@ -88,10 +80,8 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     final names = (missing.toList()..sort()).join(', ');
     final message = isLocal
-        ? (missing.isNotEmpty
-            ? 'Local database update needed — some new fields are not being '
-                'saved ($names).'
-            : 'Local database update needed — tables are on an older version.')
+        ? 'Local database update needed — some new fields are not being '
+            'saved ($names).'
         : 'Database update needed — some new details are not being '
             'saved ($names). Run the latest SQL in Supabase.';
     return Material(

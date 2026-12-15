@@ -87,6 +87,9 @@ class CoverSummary {
   final DateTime? paidAt;
   final int printCount;
 
+  /// Still has an amount to pay.
+  bool get isBillable => !paid && total > 0;
+
   /// Item subtotal before tax/discount; falls back to line sum or [total].
   double get effectiveSubtotal {
     if (subtotal != null) return subtotal!;
@@ -348,7 +351,8 @@ double computeDiscountPercentEquivalent({
   return ((discountValue / subtotal) * 100).clamp(0, 100).toDouble();
 }
 
-/// Builds up to 4 clean cash tendered suggestion chips (₹) >= [billTotal].
+/// Builds up to 4 clean cash tendered suggestion chips (₹) above [billTotal].
+/// The bill total itself is left out: the dialog's 'Exact' chip covers it.
 List<int> quickCashSuggestions(double billTotal) {
   if (billTotal <= 0) return const [];
   final exact = billTotal.ceil();
@@ -360,7 +364,7 @@ List<int> quickCashSuggestions(double billTotal) {
     if (note >= exact) candidates.add(note);
   }
   final sorted = candidates.toList()..sort();
-  return sorted.take(4).toList();
+  return sorted.take(4).where((amt) => amt - billTotal > 0.001).toList();
 }
 
 /// Diff between original sent items of a cover and edited quantities in

@@ -52,6 +52,11 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('pos.view', 'Open screen'),
     AccessAction('pos.bill', 'Create & print bill'),
     AccessAction('pos.discount', 'Give discount', canAsk: true),
+    AccessAction(
+      'pos.itemClose',
+      'Close / reopen items for session',
+      canAsk: true,
+    ),
   ]),
   AccessScreen('BILLING', 'Tables & KOT', [
     AccessAction('tab.view', 'Open screen'),
@@ -82,6 +87,11 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('cc.compVoid', 'Mark Complimentary or Void bill', canAsk: true),
     AccessAction('cc.reprint', 'Reprint bill / takeaway slip', canAsk: true),
     AccessAction('cc.cashMovement', 'Cash In/Out & Shift summary', canAsk: true),
+    AccessAction(
+      'cc.itemClose',
+      'Close / reopen items for session',
+      canAsk: true,
+    ),
   ]),
   AccessScreen('BILLING', 'Kitchen Monitor', [
     AccessAction('kit.view', 'Open screen'),
@@ -183,12 +193,15 @@ class AccessRole {
   final String name;
   final String note;
 
-  /// The built-in role stored on the user (`user_role`), which still decides
-  /// things like waiter handling.
+  /// Required by the `access_role` table. A custom role takes nothing from it:
+  /// new ones store [kCustomRolePlaceholder].
   final String baseRole;
   final Map<String, AccessLevel> levels;
 
   bool get isAdmin => key == 'admin';
+
+  /// Made by the restaurant, so it stands alone from the built-in roles.
+  bool get isCustom => !isBuiltInRole(key);
 
   AccessRole withLevel(String action, AccessLevel level) => AccessRole(
     key: key,
@@ -282,6 +295,7 @@ final List<AccessRole> kBuiltInRoles = [
         'cc.discount',
         'cc.reprint',
         'cc.cashMovement',
+        'cc.itemClose',
         'kit.view',
         'bill.view',
         'bill.print',
@@ -306,6 +320,40 @@ final List<AccessRole> kBuiltInRoles = [
   ),
 ];
 
+bool isBuiltInRole(String key) => kBuiltInRoles.any((r) => r.key == key);
+
+/// What `user_role` holds for a user on a custom role, because the database
+/// only accepts built-in names there. The role itself is in `user_access`;
+/// this is never used for that user's access or shown as their role. Kitchen
+/// because an older app version that does not know the role falls back to it,
+/// and it can do the least.
+const String kCustomRolePlaceholder = 'kitchen';
+
+const String kRoleNotAvailable = 'Role not available';
+
+/// The role a user is really on: their assigned role, else the built-in one
+/// stored on them.
+String effectiveRoleKey(String userRole, String? roleKey) {
+  final base = userRole.toLowerCase();
+  return base == 'admin' ? base : roleKey ?? base;
+}
+
+/// The name to show for a user's role.
+String roleNameFor({
+  required String userRole,
+  required String? roleKey,
+  required Iterable<AccessRole> roles,
+}) {
+  final key = effectiveRoleKey(userRole, roleKey);
+  for (final r in mergeRoles(roles)) {
+    if (r.key == key) return r.name;
+  }
+  return roleKey == null ? _capitalised(key) : kRoleNotAvailable;
+}
+
+String _capitalised(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
+
 /// Built-in roles with the saved ones laid over them; custom roles follow.
 List<AccessRole> mergeRoles(Iterable<AccessRole> saved) {
   final byKey = {for (final r in kBuiltInRoles) r.key: r};
@@ -317,15 +365,43 @@ List<AccessRole> mergeRoles(Iterable<AccessRole> saved) {
 
 /// What the signed-in user may do.
 class Access {
-  const Access(this._levels, {this.isAdmin = false});
+  const Access(
+    this._levels, {
+    this.isAdmin = false,
+    this.roleKey,
+    this.roleName,
+    this.roleMissing = false,
+  });
 
-  static const Access admin = Access({}, isAdmin: true);
+  static const Access admin = Access(
+    {},
+    isAdmin: true,
+    roleKey: 'admin',
+    roleName: 'Admin',
+  );
+
+  /// The user's role could not be found or read. They get no access rather
+  /// than another role's.
+  static const Access unavailable = Access({}, roleMissing: true);
 
   final bool isAdmin;
+  final String? roleKey;
+  final String? roleName;
+  final bool roleMissing;
   final Map<String, AccessLevel> _levels;
 
   AccessLevel level(String key) =>
       isAdmin ? AccessLevel.allow : _levels[key] ?? AccessLevel.deny;
+
+  bool get isCustomRole => switch (roleKey) {
+    final key? => !isBuiltInRole(key),
+    null => false,
+  };
+
+  /// The role name to show for this user, whose stored role is [userRole].
+  String roleLabel(String userRole) => roleMissing
+      ? kRoleNotAvailable
+      : roleName ?? _capitalised(userRole);
 
   /// The action is available (possibly after a manager approves).
   bool can(String key) => level(key) != AccessLevel.deny;
@@ -333,28 +409,46 @@ class Access {
   /// The action needs nobody's approval.
   bool allows(String key) => level(key) == AccessLevel.allow;
 
+  /// Whether Bill can lead anywhere on a table. The main system can print a
+  /// bill or settle it; an own device only settles.
+  bool canBillTable({required bool mainSystem}) =>
+      can('tab.settle') || (mainSystem && can('tab.prebill'));
+
   factory Access.fromJson(Map<String, dynamic> json) => Access(
     levelsFrom(json['levels']),
     isAdmin: json['admin'] == true,
+    roleKey: json['role_key'] as String?,
+    roleName: json['role_name'] as String?,
+    roleMissing: json['role_missing'] == true,
   );
 
   Map<String, dynamic> toJson() => {
     'admin': isAdmin,
+    'role_key': roleKey,
+    'role_name': roleName,
+    'role_missing': roleMissing,
     'levels': levelsToJson(_levels),
   };
 }
 
+/// What a user may do. An assigned role ([roleKey]) is used alone: if it no
+/// longer exists the user has no access, never the access of [userRole].
 Access resolveAccess({
   required String userRole,
   String? roleKey,
   Map<String, AccessLevel> overrides = const {},
   Iterable<AccessRole> roles = const [],
 }) {
-  final base = userRole.toLowerCase();
-  if (base == 'admin') return Access.admin;
+  final key = effectiveRoleKey(userRole, roleKey);
+  if (userRole.toLowerCase() == 'admin') return Access.admin;
   final all = {for (final r in mergeRoles(roles)) r.key: r};
-  final role = all[roleKey] ?? all[base];
-  return Access({...?role?.levels, ...overrides});
+  final role = all[key];
+  if (role == null && roleKey != null) return Access.unavailable;
+  return Access(
+    {...?role?.levels, ...overrides},
+    roleKey: role?.key,
+    roleName: role?.name,
+  );
 }
 
 /// Why [actor] may not edit this user, or null. Only an admin may change an

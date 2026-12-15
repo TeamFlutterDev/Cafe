@@ -15,6 +15,7 @@ import '../../../core/access/access_guard.dart';
 import '../../printing/bill_printing.dart';
 import '../../../models/counter_billing.dart';
 import '../models/pos_terminal_state.dart';
+import '../widgets/menu_timing_chip.dart';
 
 /// Quick Bill Screen — tea shops, fast billing
 /// Minimal UI — just a grid of items and instant billing
@@ -196,6 +197,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                   return LayoutBuilder(
                     builder: (context, constraints) {
                       final cols = (constraints.maxWidth / 220).floor().clamp(4, 10);
+                      final closures = watchSessionClosures(ref, user.companyId);
                       final cartQtyByItem = <String, int>{};
                       for (final ci in cart) {
                         cartQtyByItem[ci.item.id] =
@@ -215,13 +217,28 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                         itemBuilder: (context, index) {
                           final item = filteredItems[index];
                           final cartQty = cartQtyByItem[item.id] ?? 0;
+                          final closure = closures.closureForItem(item.id);
+                          final isClosed = closure != null;
+                          final closedSess = isClosed
+                              ? closures.closedSessionNameFor(item.id)
+                              : null;
 
                           return _QuickItemTile(
                             key: ValueKey(item.id),
                             item: item,
                             qty: cartQty,
-                            onTap: () =>
-                                _handleItemTap(context, ref, item, cartNotifier),
+                            isClosed: isClosed,
+                            closedLabel: closedSess,
+                            onTap: () {
+                              if (isClosed) {
+                                AppFeedback.toastError(
+                                  context,
+                                  '${item.itemName} is closed${closedSess != null ? ' for $closedSess session' : ''}',
+                                );
+                                return;
+                              }
+                              _handleItemTap(context, ref, item, cartNotifier);
+                            },
                             isDark: isDark,
                           );
                         },
@@ -555,6 +572,8 @@ class _QuickItemTile extends StatelessWidget {
   final int qty;
   final VoidCallback onTap;
   final bool isDark;
+  final bool isClosed;
+  final String? closedLabel;
 
   const _QuickItemTile({
     super.key,
@@ -562,87 +581,150 @@ class _QuickItemTile extends StatelessWidget {
     required this.qty,
     required this.onTap,
     required this.isDark,
+    this.isClosed = false,
+    this.closedLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: qty > 0
-                ? (isDark
-                      ? AppColors.primaryAmber.withValues(alpha: 0.12)
-                      : AppColors.primaryOrange.withValues(alpha: 0.08))
-                : (isDark ? AppColors.darkCard : AppColors.lightCard),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: qty > 0
-                  ? (isDark ? AppColors.primaryAmber : AppColors.primaryOrange)
-                  : (isDark
-                        ? AppColors.darkBorder.withValues(alpha: 0.3)
-                        : AppColors.lightBorder.withValues(alpha: 0.4)),
-              width: qty > 0 ? 1.5 : 1,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    item.itemName,
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '₹${item.rate.toStringAsFixed(0)}',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? AppColors.primaryAmber
-                          : AppColors.primaryOrange,
-                    ),
-                  ),
-                ],
+    return Opacity(
+      opacity: isClosed ? 0.78 : 1.0,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isClosed
+                  ? AppColors.error.withValues(alpha: isDark ? 0.12 : 0.06)
+                  : (qty > 0
+                        ? (isDark
+                              ? AppColors.primaryAmber.withValues(alpha: 0.12)
+                              : AppColors.primaryOrange.withValues(alpha: 0.08))
+                        : (isDark ? AppColors.darkCard : AppColors.lightCard)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isClosed
+                    ? AppColors.error.withValues(alpha: 0.5)
+                    : (qty > 0
+                          ? (isDark
+                                ? AppColors.primaryAmber
+                                : AppColors.primaryOrange)
+                          : (isDark
+                                ? AppColors.darkBorder.withValues(alpha: 0.3)
+                                : AppColors.lightBorder.withValues(alpha: 0.4))),
+                width: isClosed ? 1.3 : (qty > 0 ? 1.5 : 1),
               ),
-              if (qty > 0)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.primaryAmber
-                          : AppColors.primaryOrange,
-                      shape: BoxShape.circle,
+            ),
+            child: Stack(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      item.itemName,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        decoration:
+                            isClosed ? TextDecoration.lineThrough : null,
+                        color: isClosed
+                            ? (isDark
+                                  ? AppColors.textWhiteMuted
+                                  : AppColors.textDarkMuted)
+                            : null,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    child: Center(
-                      child: Text(
-                        '$qty',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          '₹${item.rate.toStringAsFixed(0)}',
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: isClosed
+                                ? (isDark
+                                      ? AppColors.textWhiteMuted
+                                      : AppColors.textDarkMuted)
+                                : (isDark
+                                      ? AppColors.primaryAmber
+                                      : AppColors.primaryOrange),
+                          ),
+                        ),
+                        if (isClosed) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.error.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                closedLabel == null
+                                    ? 'CLOSED'
+                                    : 'CLOSED · $closedLabel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+                if (isClosed)
+                  const Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      size: 16,
+                      color: AppColors.error,
+                    ),
+                  )
+                else if (qty > 0)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.primaryAmber
+                            : AppColors.primaryOrange,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$qty',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

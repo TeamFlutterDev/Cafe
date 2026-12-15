@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RasaBhojan - Database update button preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  .app, dialog {
+    --bg:#F8F6F3; --surface:#FFF; --border:#EAE2D8; --input:#E0D5C8; --text:#1C1917; --muted:#6B635B;
+    --accent:#8A3000; --tint:#FFF3E0; --primary:#C44500; --success:#2E7D32; --danger:#B3261E;
+  }
+  .dark .app, .dark dialog {
+    --bg:#121212; --surface:#1E1E1E; --border:#383838; --input:#4A4A4A; --text:#FFF; --muted:#B5B5B5;
+    --accent:#FFB74D; --tint:#3A2410; --success:#81C784; --danger:#FF8A80;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; padding:20px; background:#DDD6CD; color:#1C1917; font:14px/1.45 Inter,system-ui,sans-serif; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid #EA580C; outline-offset:2px; }
+  h1, h2, h3 { font-family:"Space Grotesk",Inter,sans-serif; margin:0; letter-spacing:-.02em; }
+  svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* Preview controls (not part of the app) */
+  .controls { max-width:1180px; margin:0 auto 16px; display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
+  .controls h1 { font-size:18px; margin-right:auto; }
+  fieldset { border:0; padding:0; margin:0; display:flex; align-items:center; gap:6px; }
+  legend { float:left; font-size:12px; font-weight:600; color:#5A5148; margin-right:8px; }
+  .controls label { position:relative; }
+  .controls input { position:absolute; opacity:0; }
+  .controls span { display:block; padding:6px 11px; border-radius:8px; background:#EFEAE3; font-size:13px; font-weight:600; cursor:pointer; }
+  .controls input:checked + span { background:#1C1917; color:#FFF; }
+  .controls input:focus-visible + span { outline:3px solid #EA580C; outline-offset:2px; }
+
+  /* App window */
+  .app { position:relative; max-width:1180px; height:660px; margin:0 auto; display:flex; overflow:hidden; background:var(--bg); color:var(--text); border-radius:14px; box-shadow:0 18px 50px -18px rgba(28,25,23,.5); }
+  .nav { width:230px; flex:none; padding:18px 12px; background:var(--surface); border-right:1px solid var(--border); }
+  .nav strong { display:block; padding:0 10px 16px; font:700 17px "Space Grotesk",sans-serif; }
+  .nav button { display:block; width:100%; padding:10px; margin-bottom:2px; border:0; border-radius:10px; background:none; text-align:left; font-weight:600; color:var(--muted); }
+  .nav button[aria-current=page] { background:var(--tint); color:var(--accent); }
+  .main { flex:1; min-width:0; display:flex; flex-direction:column; }
+
+  /* The new part */
+  .update-row { display:flex; justify-content:flex-end; padding:8px 20px 0; }
+  .update-btn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:6px 14px; border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); border-radius:10px; background:var(--tint); color:var(--accent); font-size:13px; font-weight:700; }
+  .update-btn:hover { background:color-mix(in srgb,var(--accent) 14%,var(--tint)); }
+  .update-btn::before { content:""; width:8px; height:8px; border-radius:50%; background:#EA580C; }
+
+  .page { flex:1; overflow:auto; padding:16px 20px 20px; }
+  .head { display:flex; gap:12px; align-items:flex-end; margin-bottom:16px; }
+  .head h2 { font-size:24px; }
+  .head p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+  .head .actions { margin-left:auto; display:flex; gap:8px; flex:none; }
+  .menu { display:none; border:0; background:none; padding:8px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 14px; border:1px solid var(--input); border-radius:10px; background:var(--surface); font-size:13px; font-weight:600; white-space:nowrap; }
+  .btn.primary { background:var(--primary); border-color:var(--primary); color:#FFF; }
+  .btn:disabled { opacity:.6; cursor:default; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .card { padding:16px; background:var(--surface); border:1px solid var(--border); border-radius:14px; }
+  .card h3 { font-size:15px; }
+  .card p { margin:4px 0 12px; color:var(--muted); font-size:13px; }
+  .card b { font-size:17px; }
+
+  /* Mobile */
+  .mobile .app { width:375px; max-width:100%; height:700px; }
+  .mobile .nav { display:none; }
+  .mobile .menu { display:block; }
+  .mobile .update-row { padding:8px 12px 0; }
+  .mobile .update-btn { min-height:44px; }
+  .mobile .page { padding:12px; }
+  .mobile .head { align-items:center; gap:6px; }
+  .mobile .head h2 { font-size:18px; }
+  .mobile .head p, .mobile .optional { display:none; }
+
+  .toast { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); padding:11px 16px; border-radius:10px; background:#1C1917; color:#FFF; font-size:13px; font-weight:600; }
+  .dark .toast { background:#F8F6F3; color:#1C1917; }
+
+  dialog { width:508px; max-width:calc(100vw - 24px); padding:22px 24px; border:0; border-radius:18px; background:var(--surface); color:var(--text); }
+  .mobile dialog { width:350px; padding:18px; }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog h2 { font-size:18px; }
+  dialog p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  .box { margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); }
+  .box b { font-size:13px; }
+  details.box { font-size:13px; }
+  summary { cursor:pointer; font-weight:700; color:var(--accent); }
+  details ul { margin:8px 0 0; padding-left:18px; color:var(--muted); columns:2; }
+  .mobile details ul { columns:1; }
+  .fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
+  .mobile .fields { grid-template-columns:1fr; }
+  .fields label { font-size:12px; font-weight:600; color:var(--muted); }
+  .fields input { width:100%; min-height:42px; margin-top:4px; padding:8px 12px; border:1px solid var(--input); border-radius:10px; background:var(--bg); color:var(--text); font-size:14px; }
+  .error { color:var(--danger) !important; font-weight:600; margin-top:12px !important; }
+  .foot { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+</style>
+</head>
+<body>
+
+<form class="controls" id="controls">
+  <h1>Database update button</h1>
+  <fieldset><legend>Screen size</legend>
+    <label><input type="radio" name="size" value="desktop" checked><span>Desktop</span></label>
+    <label><input type="radio" name="size" value="mobile"><span>Mobile</span></label>
+  </fieldset>
+  <fieldset><legend>Signed in as</legend>
+    <label><input type="radio" name="role" value="admin" checked><span>Admin</span></label>
+    <label><input type="radio" name="role" value="staff"><span>Staff</span></label>
+  </fieldset>
+  <fieldset><legend>Server database</legend>
+    <label><input type="radio" name="db" value="old" checked><span>Update waiting</span></label>
+    <label><input type="radio" name="db" value="ok"><span>Up to date</span></label>
+  </fieldset>
+  <fieldset><legend>Theme</legend>
+    <label><input type="radio" name="theme" value="light" checked><span>Light</span></label>
+    <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+  </fieldset>
+</form>
+
+<div class="app">
+  <nav class="nav" aria-label="App menu">
+    <strong>RasaBhojan</strong>
+    <button data-page="tables">Tables</button>
+    <button data-page="bills">Bills &amp; History</button>
+    <button data-page="buffet" aria-current="page">Buffet Master</button>
+  </nav>
+  <div class="main">
+    <div class="update-row" id="updateRow">
+      <button class="update-btn" id="updateBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
+        Database update
+      </button>
+    </div>
+    <main class="page">
+      <div class="head">
+        <button class="menu" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <div><h2 id="title"></h2><p id="subtitle"></p></div>
+        <div class="actions"><button class="btn optional">Refresh</button><button class="btn primary" id="pageAction"></button></div>
+      </div>
+      <div class="cards" id="cards"></div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="dlgForm" novalidate>
+    <h2 id="dlgTitle">Update local database tables</h2>
+    <p>The server is missing 11 fields this app needs.</p>
+    <div class="box">
+      <b>Target server: 192.168.1.10:3306 / cafe</b>
+      <p>Your bills, menu and device setup stay as they are.</p>
+    </div>
+    <details class="box">
+      <summary>Show the missing fields (buffet_session)</summary>
+      <ul>
+        <li>diet_mode</li><li>weekend_adult_rate</li><li>child_rate</li><li>weekend_child_rate</li>
+        <li>non_veg_adult_rate</li><li>weekend_non_veg_adult_rate</li><li>non_veg_child_rate</li>
+        <li>weekend_non_veg_child_rate</li><li>kids_under_5_free</li><li>group_buy_paid</li><li>group_free_count</li>
+      </ul>
+    </details>
+    <p style="margin-top:14px">Enter a MySQL admin account for this update only. It is never saved.</p>
+    <div class="fields">
+      <label>MySQL admin user<input id="user" value="root" autocomplete="off"></label>
+      <label>MySQL password<input id="pass" type="password" autofocus autocomplete="off" placeholder="Type anything here"></label>
+    </div>
+    <p class="error" id="err" role="alert" hidden></p>
+    <div class="foot">
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button class="btn primary" id="run">Run update</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const controls = $('controls'), dlg = $('dlg');
+  const pages = {
+    tables: ['Tables', 'Dine-in floor', 'New order', [['T1','4 seats','Free'],['T2','2 seats','₹640'],['T3','6 seats','₹1,280'],['T4','4 seats','Free']]],
+    bills: ['Bills & History', 'Today', 'Export', [['Bill 000101','Table T2, UPI','₹640'],['Bill 000102','Takeaway, cash','₹220']]],
+    buffet: ['Buffet Master', 'Rates per person for each session', 'Add Session', [['Morning Buffet','7:00 AM to 11:00 AM','₹249'],['Lunch Buffet','12:00 PM to 4:00 PM','₹399'],['Night Dinner Buffet','7:00 PM to 11:00 PM','₹549']]],
+  };
+  let toastTimer;
+
+  function toast(message) {
+    $('toast').textContent = message;
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500);
+  }
+  function showPage(key) {
+    const [title, subtitle, action, cards] = pages[key];
+    $('title').textContent = title;
+    $('subtitle').textContent = subtitle;
+    $('pageAction').textContent = action;
+    $('cards').innerHTML = cards.map(([a, b, c]) => `<div class="card"><h3>${a}</h3><p>${b}</p><b>${c}</b></div>`).join('');
+    document.querySelectorAll('.nav button').forEach(b =>
+      b.dataset.page === key ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  }
+  function render() {
+    document.body.className = [controls.size.value, controls.theme.value].join(' ');
+    $('updateRow').hidden = controls.db.value === 'ok';
+  }
+  function setRunning(on) {
+    $('run').disabled = $('cancel').disabled = $('user').disabled = $('pass').disabled = on;
+    $('run').textContent = on ? 'Updating…' : 'Run update';
+  }
+
+  controls.addEventListener('change', render);
+  document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
+  $('updateBtn').addEventListener('click', () => {
+    if (controls.role.value === 'staff') return toast('Ask an admin to update the local database.');
+    $('err').hidden = true;
+    $('pass').value = '';
+    dlg.showModal();
+  });
+  $('cancel').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('cancel', e => { if ($('run').disabled) e.preventDefault(); });
+  $('dlgForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const missing = !$('user').value.trim() || !$('pass').value;
+    $('err').hidden = !missing;
+    $('err').textContent = 'Enter the MySQL admin user and password.';
+    if (missing) return;
+    setRunning(true);
+    setTimeout(() => {
+      setRunning(false);
+      dlg.close();
+      controls.db.value = 'ok';
+      render();
+      toast('Local database updated.');
+    }, 1400);
+  });
+
+  // Optional start state, e.g. ?size=mobile&theme=dark&open=1
+  const q = new URLSearchParams(location.search);
+  for (const k of ['size', 'role', 'db', 'theme']) if (q.has(k)) controls[k].value = q.get(k);
+  showPage('buffet');
+  render();
+  if (q.has('open')) $('updateBtn').click();
+</script>
+</body>
+</html>

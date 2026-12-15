@@ -67,15 +67,9 @@ class ReportState {
       validBills.fold(0.0, (sum, b) => sum + b.subtotal);
   int get totalOrders => validBills.length;
 
-  double get cashTotal => validBills
-      .where((b) => b.paymentMode.toUpperCase() == 'CASH')
-      .fold(0.0, (sum, b) => sum + b.totalAmount);
-  double get upiTotal => validBills
-      .where((b) => b.paymentMode.toUpperCase() == 'UPI')
-      .fold(0.0, (sum, b) => sum + b.totalAmount);
-  double get cardTotal => validBills
-      .where((b) => b.paymentMode.toUpperCase() == 'CARD')
-      .fold(0.0, (sum, b) => sum + b.totalAmount);
+  double get cashTotal => validBills.fold(0.0, (sum, b) => sum + b.paidBy('cash'));
+  double get upiTotal => validBills.fold(0.0, (sum, b) => sum + b.paidBy('upi'));
+  double get cardTotal => validBills.fold(0.0, (sum, b) => sum + b.paidBy('card'));
 
   Map<DateTime, double> get salesTrends {
     final Map<DateTime, double> trends = {};
@@ -153,11 +147,9 @@ class ReportState {
       );
 
       trends.putIfAbsent(date, () => {'CASH': 0, 'UPI': 0, 'CARD': 0});
-      final mode = bill.paymentMode.toUpperCase();
-      if (trends[date]!.containsKey(mode)) {
-        trends[date]![mode] = trends[date]![mode]! + bill.totalAmount;
-      } else {
-        trends[date]![mode] = bill.totalAmount;
+      for (final e in bill.amountsByMode.entries) {
+        final mode = e.key.toUpperCase();
+        trends[date]![mode] = (trends[date]![mode] ?? 0) + e.value;
       }
     }
     return trends;
@@ -198,18 +190,10 @@ class ReportState {
         'previous': {'Total': prevTotal},
       };
     } else if (filter == ReportDateFilter.yearComparison) {
-      final currentCash = bills
-          .where((b) => b.paymentMode.toUpperCase() == 'CASH')
-          .fold(0.0, (sum, b) => sum + b.totalAmount);
-      final currentUpi = bills
-          .where((b) => b.paymentMode.toUpperCase() == 'UPI')
-          .fold(0.0, (sum, b) => sum + b.totalAmount);
-      final prevCash = comparisonBills
-          .where((b) => b.paymentMode.toUpperCase() == 'CASH')
-          .fold(0.0, (sum, b) => sum + b.totalAmount);
-      final prevUpi = comparisonBills
-          .where((b) => b.paymentMode.toUpperCase() == 'UPI')
-          .fold(0.0, (sum, b) => sum + b.totalAmount);
+      final currentCash = bills.fold(0.0, (sum, b) => sum + b.paidBy('cash'));
+      final currentUpi = bills.fold(0.0, (sum, b) => sum + b.paidBy('upi'));
+      final prevCash = comparisonBills.fold(0.0, (sum, b) => sum + b.paidBy('cash'));
+      final prevUpi = comparisonBills.fold(0.0, (sum, b) => sum + b.paidBy('upi'));
 
       return {
         'current': {'Cash': currentCash, 'UPI': currentUpi},

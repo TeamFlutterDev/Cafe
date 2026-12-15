@@ -34,6 +34,7 @@ const List<String> kPulledTables = [
   'item_master',
   'item_variant',
   'item_menu_session',
+  'item_session_closure',
   'raw_material',
   'variant_recipe',
   'devices',
@@ -67,6 +68,7 @@ const Set<String> kMasterPulledTables = {
   'item_master',
   'item_variant',
   'item_menu_session',
+  'item_session_closure',
   'raw_material',
   'variant_recipe',
 };
@@ -77,6 +79,7 @@ const Set<String> _optionalPulledTables = {
   'access_role',
   'user_access',
   'buffet_session',
+  'item_session_closure',
 };
 
 /// Timestamp keys that must be converted from ISO strings back to `DateTime`
@@ -87,6 +90,7 @@ const Set<String> _mysqlDateTimeKeys = {
   'bill_date',
   'opened_at',
   'closed_at',
+  'reopened_at',
   'printed_at',
   'seen_at',
   'last_login',

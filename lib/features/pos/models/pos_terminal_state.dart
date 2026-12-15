@@ -51,12 +51,18 @@ class PosSellableEntry {
     this.variant,
     required this.isOutOfTime,
     required this.isAllDay,
+    this.isSessionClosed = false,
+    this.closedSessionLabel,
+    this.closedReason,
   });
 
   final Item item;
   final ItemVariant? variant;
   final bool isOutOfTime;
   final bool isAllDay;
+  final bool isSessionClosed;
+  final String? closedSessionLabel;
+  final String? closedReason;
 
   String get key => '${item.id}:${variant?.id ?? 'default'}';
 
@@ -74,7 +80,9 @@ class PosSellableEntry {
   double get gstRate => variant?.gstRate ?? item.gstRate;
 
   bool get isAvailable =>
-      item.isActive && (variant == null || (variant!.isActive && variant!.isAvailable));
+      !isSessionClosed &&
+      item.isActive &&
+      (variant == null || (variant!.isActive && variant!.isAvailable));
 }
 
 /// Computed bill totals for the Main POS Terminal drawer & receipt.

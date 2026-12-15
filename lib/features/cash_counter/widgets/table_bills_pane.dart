@@ -129,6 +129,10 @@ class TableBillsPane extends StatelessWidget {
         }
       });
 
+    // Merging needs at least two unpaid covers waiting, on any table.
+    final showMerge = canMerge &&
+        waitingBills.fold<int>(0, (n, b) => n + b.unpaidCovers.length) >= 2;
+
     final mergeLabels = <String>[];
     for (final b in waitingBills) {
       for (final c in b.unpaidCovers) {
@@ -221,7 +225,7 @@ class TableBillsPane extends StatelessWidget {
                     if (v != null) onWaiterFilterChanged(v);
                   },
                 ),
-                if (mergeKeys.isNotEmpty)
+                if (showMerge && mergeKeys.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
@@ -378,7 +382,7 @@ class TableBillsPane extends StatelessWidget {
                         allMerged: allMerged,
                         mergeKeys: mergeKeys,
                         selectedSingleCoverId: selectedSingleCoverId,
-                        canMerge: canMerge,
+                        canMerge: showMerge,
                         now: now,
                         onTapCard: () => onSelectBill(b),
                         onToggleWholeMerge: () => onToggleWholeTableMerge(b),
@@ -618,7 +622,7 @@ class _TableBillCard extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              '${isRunningView ? '' : (picked ? '☑ ' : '☐ ')}${c.shortLabel} · ${formatCounterRs(c.total)}',
+                              '${isRunningView || !canMerge ? '' : (picked ? '☑ ' : '☐ ')}${c.shortLabel} · ${formatCounterRs(c.total)}',
                               style: s.body(
                                 10.5,
                                 weight: FontWeight.w700,

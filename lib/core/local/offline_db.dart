@@ -21,6 +21,7 @@ const Set<String> kOfflineBoolColumns = {
   'is_verified',
   'show_item_images',
   'has_buffet_master',
+  'kids_under_5_free',
   'bill_include_fy',
   'takeaway_separate_series',
   'ask_pax',
@@ -517,6 +518,26 @@ class OfflineDb implements OfflineSqlRunner {
     if (!outboxNames.contains('synced_at')) {
       await db.execute('ALTER TABLE sync_outbox ADD COLUMN synced_at TEXT');
     }
+    final buffetCols = await db.rawQuery('PRAGMA table_info("buffet_session")');
+    final buffetNames = {for (final r in buffetCols) r['name'] as String};
+    const buffetAdd = [
+      ('diet_mode', "TEXT NOT NULL DEFAULT 'both'"),
+      ('weekend_adult_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('child_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('weekend_child_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('non_veg_adult_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('weekend_non_veg_adult_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('non_veg_child_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('weekend_non_veg_child_rate', 'REAL NOT NULL DEFAULT 0'),
+      ('kids_under_5_free', 'INTEGER NOT NULL DEFAULT 1'),
+      ('group_buy_paid', 'INTEGER NOT NULL DEFAULT 0'),
+      ('group_free_count', 'INTEGER NOT NULL DEFAULT 0'),
+    ];
+    for (final (col, ddl) in buffetAdd) {
+      if (!buffetNames.contains(col)) {
+        await db.execute('ALTER TABLE buffet_session ADD COLUMN $col $ddl');
+      }
+    }
   }
 }
 
@@ -807,9 +828,20 @@ const List<String> _mirrorStatements = [
     id TEXT PRIMARY KEY,
     company_id TEXT NOT NULL,
     name TEXT NOT NULL,
+    diet_mode TEXT NOT NULL DEFAULT 'both',
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
     rate_per_person REAL NOT NULL DEFAULT 0,
+    weekend_adult_rate REAL NOT NULL DEFAULT 0,
+    child_rate REAL NOT NULL DEFAULT 0,
+    weekend_child_rate REAL NOT NULL DEFAULT 0,
+    non_veg_adult_rate REAL NOT NULL DEFAULT 0,
+    weekend_non_veg_adult_rate REAL NOT NULL DEFAULT 0,
+    non_veg_child_rate REAL NOT NULL DEFAULT 0,
+    weekend_non_veg_child_rate REAL NOT NULL DEFAULT 0,
+    kids_under_5_free INTEGER NOT NULL DEFAULT 1,
+    group_buy_paid INTEGER NOT NULL DEFAULT 0,
+    group_free_count INTEGER NOT NULL DEFAULT 0,
     gst_rate REAL NOT NULL DEFAULT 5,
     days_mask INTEGER NOT NULL DEFAULT 127,
     color TEXT,
@@ -960,6 +992,23 @@ const List<String> _mirrorStatements = [
     company_id TEXT NOT NULL,
     updated_at TEXT,
     PRIMARY KEY (item_id, menu_session_id)
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS item_session_closure (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    menu_session_id TEXT NOT NULL,
+    business_date TEXT NOT NULL,
+    is_closed INTEGER NOT NULL DEFAULT 1,
+    reason TEXT,
+    closed_by TEXT,
+    closed_by_name TEXT,
+    closed_at TEXT NOT NULL,
+    reopened_at TEXT,
+    reopened_by_name TEXT,
+    updated_at TEXT
   )
   ''',
   '''
@@ -1190,6 +1239,8 @@ const List<String> _mirrorStatements = [
   'CREATE INDEX IF NOT EXISTS ix_menu_sess_company ON menu_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_buffet_sess_company ON buffet_session (company_id, is_active, sort_order)',
   'CREATE INDEX IF NOT EXISTS ix_ims_company ON item_menu_session (company_id, item_id)',
+  'CREATE UNIQUE INDEX IF NOT EXISTS uq_isc_day ON item_session_closure (company_id, item_id, menu_session_id, business_date)',
+  'CREATE INDEX IF NOT EXISTS ix_isc_company_date ON item_session_closure (company_id, business_date, is_closed)',
   'CREATE INDEX IF NOT EXISTS ix_table_company ON table_master (company_id, table_number)',
   'CREATE INDEX IF NOT EXISTS ix_ts_company_status ON table_session (company_id, status)',
   'CREATE INDEX IF NOT EXISTS ix_ts_table_status ON table_session (table_id, status)',

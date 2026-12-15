@@ -71,7 +71,7 @@ void main() {
     expect(find.textContaining('Local database update needed'), findsNothing);
   });
 
-  testWidgets('surfaces outdated schema_version and dispatches Update now in Local mode', (t) async {
+  testWidgets('Update now asks the shell to open the update in Local mode', (t) async {
     final db = LocalDb(
       const LocalDbConfig(host: '127.0.0.1', database: 'cafe', user: 'u', password: 'p'),
     );
@@ -92,16 +92,20 @@ void main() {
       ),
     );
 
+    // An older version alone is shown by the Database update button instead.
     db.schemaOutdated.value = true;
     await t.pump();
-    expect(find.textContaining('tables are on an older version'), findsOneWidget);
+    expect(find.textContaining('Local database update needed'), findsNothing);
+
+    db.noteUnknown('item_master', ['new_col']);
+    await t.pump();
     expect(find.text('Update now'), findsOneWidget);
 
     await t.tap(find.text('Update now'));
     await t.pump();
     expect(tappedUpdate, isTrue);
 
-    db.schemaOutdated.value = false;
+    db.clearSchemaCache();
     await t.pump();
     expect(find.textContaining('Local database update needed'), findsNothing);
   });

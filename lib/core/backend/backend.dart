@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 import 'app_config.dart';
 import 'pos_backend.dart';
 import 'rest/rest_backend.dart';
@@ -78,6 +79,10 @@ class Backend {
 
   static Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       _i.getUserAccess(userId);
+
+  static Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) => _i.getUserAccessRows(userIds);
 
   static Future<void> saveUserAccess({
     required String userId,
@@ -310,6 +315,26 @@ class Backend {
     sessionIds: sessionIds,
   );
 
+  static Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) => _i.getSessionItemClosures(companyId, businessDate: businessDate);
+
+  static Future<void> saveSessionItemClosure(Map<String, dynamic> data) =>
+      _i.saveSessionItemClosure(data);
+
+  static Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) => _i.reopenAllSessionItems(
+    companyId: companyId,
+    menuSessionId: menuSessionId,
+    businessDate: businessDate,
+    reopenedByName: reopenedByName,
+  );
+
   static Future<List<Map<String, dynamic>>> getBuffetSessions(
     String companyId,
   ) => _i.getBuffetSessions(companyId);
@@ -391,6 +416,7 @@ class Backend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _i.settleOrPreBillCovers(
     companyId: companyId,
     sessionId: sessionId,
@@ -408,6 +434,7 @@ class Backend {
     serviceChargePercent: serviceChargePercent,
     waiterId: waiterId,
     waiterName: waiterName,
+    split: split,
   );
 
   static Future<void> reprintBill(String billId) => _i.reprintBill(billId);

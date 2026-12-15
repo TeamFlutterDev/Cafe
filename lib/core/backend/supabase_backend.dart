@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 import '../services/supabase_service.dart';
 import 'pos_backend.dart';
 
@@ -95,6 +96,10 @@ class SupabaseBackend implements PosBackend {
   @override
   Future<Map<String, dynamic>?> getUserAccess(String userId) =>
       _timed(SupabaseService.getUserAccess(userId));
+
+  @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds) =>
+      _timed(SupabaseService.getUserAccessRows(userIds));
 
   @override
   Future<void> saveUserAccess({
@@ -422,6 +427,36 @@ class SupabaseBackend implements PosBackend {
   );
 
   @override
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) => _timed(
+    SupabaseService.getSessionItemClosures(
+      companyId,
+      businessDate: businessDate,
+    ),
+  );
+
+  @override
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data) =>
+      _timed(SupabaseService.saveSessionItemClosure(data));
+
+  @override
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) => _timed(
+    SupabaseService.reopenAllSessionItems(
+      companyId: companyId,
+      menuSessionId: menuSessionId,
+      businessDate: businessDate,
+      reopenedByName: reopenedByName,
+    ),
+  );
+
+  @override
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) =>
       _timed(SupabaseService.getBuffetSessions(companyId));
 
@@ -499,6 +534,7 @@ class SupabaseBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) => _timedLong(
     SupabaseService.settleOrPreBillCovers(
       companyId: companyId,
@@ -517,6 +553,7 @@ class SupabaseBackend implements PosBackend {
       serviceChargePercent: serviceChargePercent,
       waiterId: waiterId,
       waiterName: waiterName,
+      split: split,
     ),
   );
 

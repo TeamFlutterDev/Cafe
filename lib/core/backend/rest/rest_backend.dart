@@ -2,6 +2,7 @@ import '../../../models/dashboard.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
+import '../../../models/split_payment.dart';
 import '../../utils/api_helper.dart';
 import '../pos_backend.dart';
 import 'api_client.dart';
@@ -157,6 +158,18 @@ class RestBackend implements PosBackend {
   @override
   Future<Map<String, dynamic>?> getUserAccess(String userId) async {
     return _map(await _api.get('/users/$userId/access'));
+  }
+
+  // The server has no list endpoint for this.
+  @override
+  Future<List<Map<String, dynamic>>> getUserAccessRows(
+    List<String> userIds,
+  ) async {
+    final rows = await Future.wait(userIds.map(getUserAccess));
+    return [
+      for (var i = 0; i < userIds.length; i++)
+        if (rows[i] case final row?) {...row, 'user_id': userIds[i]},
+    ];
   }
 
   @override
@@ -532,6 +545,39 @@ class RestBackend implements PosBackend {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  }) async {
+    final query = businessDate == null
+        ? ''
+        : '?business_date=${Uri.encodeQueryComponent(businessDate)}';
+    return _list(await _api.get('/session-item-closures$query'));
+  }
+
+  @override
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data) async {
+    await _api.put('/session-item-closures/${data['id']}', body: data);
+  }
+
+  @override
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  }) async {
+    await _api.post(
+      '/session-item-closures/reopen-all',
+      body: {
+        'menu_session_id': menuSessionId,
+        'business_date': businessDate,
+        'reopened_by_name': reopenedByName,
+      },
+    );
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId) async {
     return _list(await _api.get('/buffet-sessions'));
   }
@@ -626,6 +672,7 @@ class RestBackend implements PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) async {
     final res = await _api.post(
       '/sessions/$sessionId/counter-bill',
@@ -641,6 +688,7 @@ class RestBackend implements PosBackend {
         'gst_type': gstType.wire,
         'round_off': roundOffMode.wire,
         'payment_mode': paymentMode,
+        if (split != null) 'payment_ref': split.toRef(),
         'print_only': printOnly,
         'service_charge_percent': serviceChargePercent,
         if (waiterId != null) 'waiter_id': waiterId,

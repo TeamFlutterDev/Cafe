@@ -277,7 +277,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
   // ─── Summary ───────────────────────────────────────────────────────────────
 
   Widget _summaryCard() {
-    final (pillBg, pillFg) = _rolePillColors(_profile.role);
+    final access = ref.watch(currentAccessProvider);
+    final (pillBg, pillFg) = _rolePillColors(
+      access.isCustomRole ? 'custom' : _profile.role,
+    );
     final ImageProvider? image = _pickedImageBytes != null
         ? MemoryImage(_pickedImageBytes!)
         : appImageProvider(_profile.avatarUrl);
@@ -393,7 +396,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        _cap(_profile.role),
+                        access.roleLabel(_profile.role),
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -556,7 +559,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          readOnly('Role', _cap(_profile.role)),
+          readOnly(
+            'Role',
+            ref.watch(currentAccessProvider).roleLabel(_profile.role),
+          ),
         ],
       ),
     );
@@ -680,9 +686,6 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
-  static String _cap(String s) =>
-      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).toLowerCase()}';
-
   /// Role pill colours tuned for the dark summary card.
   static (Color, Color) _rolePillColors(String role) {
     final c = switch (role.toLowerCase()) {
@@ -691,6 +694,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen> {
       'cashier' => const Color(0xFF90CAF9),
       'waiter' => const Color(0xFF80CBC4),
       'kitchen' => const Color(0xFFFFCC80),
+      'custom' => const Color(0xFFC4B5FD),
       _ => const Color(0xFFD9CFC4),
     };
     return (c.withValues(alpha: 0.18), c);

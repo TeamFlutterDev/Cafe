@@ -9,6 +9,7 @@ import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import '../../pos/widgets/menu_timing_chip.dart';
 import 'counter_style.dart';
+import 'menu_highlight.dart';
 import 'menu_tile.dart';
 import 'table_panel.dart' show TableSeatBanner;
 import 'tables_style.dart';
@@ -33,6 +34,11 @@ class CounterMenu extends StatelessWidget {
     this.timingChip,
     this.buffetBanner,
     this.categoryColors = const {},
+    this.highlight,
+    this.onSearchKey,
+    this.isItemClosed,
+    this.closedLabelOf,
+    this.onClosedTap,
   });
 
   final TextEditingController searchController;
@@ -52,11 +58,21 @@ class CounterMenu extends StatelessWidget {
   final Widget? timingChip;
   final Widget? buffetBanner;
   final Map<String, Color> categoryColors;
+  final bool Function(Item item)? isItemClosed;
+  final String? Function(Item item)? closedLabelOf;
+  final void Function(Item item, ItemVariant? variant)? onClosedTap;
+
+  /// Marks the dish Enter will add.
+  final MenuHighlight? highlight;
+
+  /// Sees the keys of the search box first (arrows choose a dish).
+  final FocusOnKeyEventCallback? onSearchKey;
 
   @override
   Widget build(BuildContext context) {
     final s = CounterStyle(context);
     final searching = searchController.text.trim().isNotEmpty;
+    final highlighted = highlight?.indexIn(items) ?? -1;
     final line = Border(bottom: BorderSide(color: s.border));
     OutlineInputBorder field(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -101,26 +117,32 @@ class CounterMenu extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    focusNode: searchFocus,
-                    textCapitalization: TextCapitalization.sentences,
-                    inputFormatters: const [FirstLetterCapsFormatter()],
-                    onChanged: (_) => onSearchChanged(),
-                    // Keeps the cursor in the box after Enter.
-                    onEditingComplete: () {},
-                    onSubmitted: (_) => onSearchSubmitted(),
-                    style: s.body(14),
-                    decoration: InputDecoration(
-                      hintText: 'Search item…  ( / )   Enter = add first match',
-                      hintStyle: s.body(14, color: s.subtle),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: onSearchKey,
+                    child: TextField(
+                      controller: searchController,
+                      focusNode: searchFocus,
+                      textCapitalization: TextCapitalization.sentences,
+                      inputFormatters: const [FirstLetterCapsFormatter()],
+                      onChanged: (_) => onSearchChanged(),
+                      // Keeps the cursor in the box after Enter.
+                      onEditingComplete: () {},
+                      onSubmitted: (_) => onSearchSubmitted(),
+                      style: s.body(14),
+                      decoration: InputDecoration(
+                        hintText:
+                            'Search item…  ( / )   Arrows = choose, Enter = add',
+                        hintStyle: s.body(14, color: s.subtle),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        enabledBorder: field(s.borderStrong),
+                        focusedBorder: field(CounterStyle.brand),
                       ),
-                      enabledBorder: field(s.borderStrong),
-                      focusedBorder: field(CounterStyle.brand),
                     ),
                   ),
                 ),
@@ -178,29 +200,39 @@ class CounterMenu extends StatelessWidget {
                     ),
                   )
                 : LayoutBuilder(
-                    builder: (context, box) => GridView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: (box.maxWidth / 200).floor().clamp(
-                          2,
-                          6,
+                    builder: (context, box) {
+                      final columns = (box.maxWidth / 200).floor().clamp(2, 6);
+                      highlight?.setGrid(
+                        columns: columns,
+                        tileHeight: 86,
+                        spacing: 10,
+                        topPadding: 14,
+                      );
+                      return GridView.builder(
+                        controller: highlight?.scroll,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
                         ),
-                        mainAxisExtent: 86,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) {
-                        final (item, variant) = items[i];
-                        return KeyedSubtree(
-                          key: ValueKey('${item.id}_${variant?.id ?? ''}'),
-                          child: tileWrapper(item, _tile(s, item, variant)),
-                        );
-                      },
-                    ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          mainAxisExtent: 86,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
+                        itemCount: items.length,
+                        itemBuilder: (context, i) {
+                          final (item, variant) = items[i];
+                          return KeyedSubtree(
+                            key: ValueKey('${item.id}_${variant?.id ?? ''}'),
+                            child: tileWrapper(
+                              item,
+                              _tile(s, item, variant, i == highlighted),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
           ),
         ],
@@ -208,81 +240,158 @@ class CounterMenu extends StatelessWidget {
     );
   }
 
-  Widget _tile(CounterStyle s, Item item, ItemVariant? variant) {
+  Widget _tile(
+    CounterStyle s,
+    Item item,
+    ItemVariant? variant,
+    bool highlighted,
+  ) {
     final quantity = quantityOf(item, variant);
+    final closed = isItemClosed?.call(item) ?? false;
+    final closedLabel = closed ? closedLabelOf?.call(item) : null;
     final type = variant?.foodType ?? item.foodType;
     final mark = switch (type) {
       'egg' => s.warning,
       'non-veg' => s.danger,
       _ => s.success,
     };
-    return Material(
-      color: s.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: s.border, width: 1.5),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        // Clicking a dish must not take the cursor away from the search box.
-        canRequestFocus: false,
-        onTap: () => onAdd(item, variant),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: mark, width: 1.5),
-                      borderRadius: BorderRadius.circular(2),
+    return Opacity(
+      opacity: closed ? 0.78 : 1.0,
+      child: Material(
+        color: closed
+            ? s.danger.withValues(alpha: 0.08)
+            : (highlighted ? s.brandSoft : s.surface),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: highlighted
+              ? const BorderSide(color: CounterStyle.brand, width: 3)
+              : BorderSide(
+                  color: closed ? s.danger.withValues(alpha: 0.55) : s.border,
+                  width: 1.5,
+                ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          // Clicking a dish must not take the cursor away from the search box.
+          canRequestFocus: false,
+          onTap: closed
+              ? () => onClosedTap?.call(item, variant)
+              : () => onAdd(item, variant),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            border: Border.all(color: mark, width: 1.5),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          child: CircleAvatar(radius: 2.5, backgroundColor: mark),
+                        ),
+                        if (closed) ...[
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: s.danger,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  closedLabel == null || closedLabel.isEmpty
+                                      ? 'CLOSED'
+                                      : 'CLOSED · ${closedLabel.toUpperCase()}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: s.body(
+                                    9,
+                                    weight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    child: CircleAvatar(radius: 2.5, backgroundColor: mark),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    MenuTile.nameOf(item, variant),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: s.body(14, weight: FontWeight.w700),
-                  ),
-                  const Spacer(),
-                  Text(
-                    rupees(item.effectiveRateFor(variant)),
-                    style: s.mono(13, color: s.muted),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      MenuTile.nameOf(item, variant),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: s.body(
+                        14,
+                        weight: FontWeight.w700,
+                        color: closed ? s.muted : null,
+                      ).copyWith(
+                        decoration: closed ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            rupees(item.effectiveRateFor(variant)),
+                            style: s.mono(
+                              13,
+                              color: highlighted && !closed
+                                  ? s.brandInk
+                                  : s.muted,
+                            ),
+                          ),
+                        ),
+                        if (highlighted && !closed) const KeyCap('Enter'),
+                        if (closed)
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 15,
+                            color: s.danger,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (quantity > 0)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 24),
-                  height: 24,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: CounterStyle.brand,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$quantity',
-                    style: s.body(
-                      13,
-                      weight: FontWeight.w800,
-                      color: Colors.white,
+              if (quantity > 0 && !closed)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 24),
+                    height: 24,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: CounterStyle.brand,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '$quantity',
+                      style: s.body(
+                        13,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -313,10 +422,12 @@ class CounterTicket extends StatelessWidget {
     required this.onChangeSentQty,
     required this.onSend,
     required this.onBill,
+    this.billPrintsOnly = false,
     this.seatingCapacity,
     this.otherSeatedGuests = 0,
     this.hasPaxChange = false,
     this.outOfTimeItemIds = const {},
+    this.closedItemIds = const {},
   });
 
   final String title;
@@ -345,11 +456,17 @@ class CounterTicket extends StatelessWidget {
   final VoidCallback? onEditSent;
   final void Function(CoverLine line, int qty) onChangeSentQty;
   final VoidCallback onSend;
-  final VoidCallback onBill;
+
+  /// Null hides the Bill button.
+  final VoidCallback? onBill;
+
+  /// The user cannot settle, so the Bill button says Print.
+  final bool billPrintsOnly;
   final int? seatingCapacity;
   final int otherSeatedGuests;
   final bool hasPaxChange;
   final Set<String> outOfTimeItemIds;
+  final Set<String> closedItemIds;
 
   int _targetOf(CoverLine l) =>
       (editedSentQty[l.mergeKey] ?? l.qty).clamp(0, 999);
@@ -378,7 +495,8 @@ class CounterTicket extends StatelessWidget {
     final hasEdits = diff.hasChanges;
     final hasNew = cart.isNotEmpty;
     final canSave = hasEdits || hasNew || hasPaxChange;
-    final showBill = !isNewCover && sent.isNotEmpty && !canSave;
+    final showBill =
+        onBill != null && !isNewCover && sent.isNotEmpty && !canSave;
     final sendLabel = hasEdits && hasNew
         ? 'Save & send KOT'
         : (hasEdits || hasPaxChange)
@@ -542,7 +660,9 @@ class CounterTicket extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: TablesButton(
-                          label: 'Bill this cover',
+                          label: billPrintsOnly
+                              ? 'Print this cover'
+                              : 'Bill this cover',
                           height: 52,
                           onPressed: saving ? null : onBill,
                           background: s.surface,
@@ -612,29 +732,59 @@ class CounterTicket extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(ci.itemName, style: s.body(14, weight: FontWeight.w600)),
-              if (ci.isBuffet)
+              if (ci.isBuffet) ...[
                 CounterBadge(
                   'BUFFET',
                   background: s.brandSoft,
                   color: CounterStyle.brand,
                 ),
+                if (ci.buffetSelection != null &&
+                    ci.buffetSelection!.breakdown.groupFreeAdults > 0)
+                  CounterBadge(
+                    ci.buffetSelection!.session.groupOfferLabel.toUpperCase(),
+                    background: s.successBg,
+                    color: s.success,
+                  ),
+              ],
               if (outOfTimeItemIds.contains(ci.item.id))
                 const OutOfTimeBadge(compact: true),
+              if (!ci.isBuffet && closedItemIds.contains(ci.item.id))
+                CounterBadge(
+                  'CLOSED',
+                  background: s.danger.withValues(alpha: 0.14),
+                  color: s.danger,
+                ),
             ],
           ),
           if (ci.isBuffet)
             Text(
-              '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}',
+              ci.buffetSelection != null &&
+                      !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+                  ? '${ci.buffetTotalCovers} covers · ${ci.buffetSelection!.breakdown.receiptSummary(session: ci.buffetSelection!.session, compReason: ci.buffetSelection!.compReason)}'
+                  : '${rupees(ci.rate)} / guest · ${ci.qty} guest${ci.qty == 1 ? '' : 's'}',
               style: s.body(11.5, color: s.muted),
             ),
         ],
       ),
     ),
     _Stepper(
-      value: ci.qty,
+      value: ci.buffetSelection != null &&
+              !ci.buffetSelection!.breakdown.isSimpleAdultOnly
+          ? ci.buffetSelection!.primaryStepAdults
+          : ci.qty,
       label: ci.itemName,
-      onLess: saving ? null : () => onChangeQty(ci, ci.qty - 1),
-      onMore: saving ? null : () => onChangeQty(ci, ci.qty + 1),
+      onLess: saving
+          ? null
+          : () => onChangeQty(
+              ci,
+              (ci.buffetSelection?.primaryStepAdults ?? ci.qty) - 1,
+            ),
+      onMore: saving || (!ci.isBuffet && closedItemIds.contains(ci.item.id))
+          ? null
+          : () => onChangeQty(
+              ci,
+              (ci.buffetSelection?.primaryStepAdults ?? ci.qty) + 1,
+            ),
     ),
     _amount(s, ci.total),
   ]);

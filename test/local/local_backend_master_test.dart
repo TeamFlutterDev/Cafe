@@ -40,6 +40,9 @@ void main() {
         final row = await e.be.getUserAccess(e.adminId);
         expect(row!['role_key'], isNull);
         expect(levelsFrom(row['overrides']), isEmpty);
+        final rows = await e.be.getUserAccessRows([e.adminId, 'nobody']);
+        expect(rows.single['user_id'], e.adminId);
+        expect(await e.be.getUserAccessRows([]), isEmpty);
       });
 
       test('a password check approves without signing anyone in', () async {

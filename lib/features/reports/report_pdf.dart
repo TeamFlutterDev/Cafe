@@ -498,8 +498,10 @@ Future<void> showReportPrintDialog(
     );
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not print: ${friendlyApiError(e)}')),
+      AppFeedback.toast(
+        context,
+        'Could not print: ${friendlyApiError(e)}',
+        isError: true,
       );
     }
   }

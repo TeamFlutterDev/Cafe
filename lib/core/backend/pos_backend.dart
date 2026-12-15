@@ -1,5 +1,6 @@
 import '../../models/company_settings.dart';
 import '../../models/counter_billing.dart';
+import '../../models/split_payment.dart';
 
 /// The app's whole data-access surface, as an interface.
 ///
@@ -62,6 +63,9 @@ abstract interface class PosBackend {
 
   /// The user's `user_access` row: custom role and own Allow/No settings.
   Future<Map<String, dynamic>?> getUserAccess(String userId);
+
+  /// The `user_access` rows of several users at once.
+  Future<List<Map<String, dynamic>>> getUserAccessRows(List<String> userIds);
 
   Future<void> saveUserAccess({
     required String userId,
@@ -245,6 +249,24 @@ abstract interface class PosBackend {
     required List<String> sessionIds,
   });
 
+  // ─── SESSION-WISE ITEM CLOSURES ────────────────────────
+  /// Per-session item closures (Morning / Afternoon / Dinner) for [companyId].
+  Future<List<Map<String, dynamic>>> getSessionItemClosures(
+    String companyId, {
+    String? businessDate,
+  });
+
+  /// Marks an item closed or reopened for a single session + business date.
+  Future<void> saveSessionItemClosure(Map<String, dynamic> data);
+
+  /// Reopens every closed item for [menuSessionId] on [businessDate].
+  Future<void> reopenAllSessionItems({
+    required String companyId,
+    required String menuSessionId,
+    required String businessDate,
+    String? reopenedByName,
+  });
+
   // ─── BUFFET MASTER (session-wise per-person rates) ─────
   /// All buffet sessions of the company (active and inactive).
   Future<List<Map<String, dynamic>>> getBuffetSessions(String companyId);
@@ -311,6 +333,7 @@ abstract interface class PosBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   });
 
   Future<void> reprintBill(String billId);

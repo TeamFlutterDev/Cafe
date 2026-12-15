@@ -186,6 +186,24 @@ void main() {
     container.dispose();
   });
 
+  for (final (access, message) in [
+    (const Access({}, roleKey: 'captain', roleName: 'Captain'),
+     'Your role has no access yet'),
+    (Access.unavailable, 'Your role could not be loaded'),
+  ]) {
+    testWidgets('No screens: "$message"', (tester) async {
+      final container = await mountShell(tester, access: access);
+      expect(find.text('No screens to open'), findsOneWidget);
+      expect(find.textContaining(message), findsOneWidget);
+      expect(
+        find.textContaining(access.roleLabel('kitchen').toUpperCase()),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    });
+  }
+
   testWidgets('Role without admin/sales access hides empty module groups', (
     tester,
   ) async {

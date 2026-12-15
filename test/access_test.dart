@@ -115,9 +115,38 @@ void main() {
       expect(a.can('tab.kot'), isFalse);
     });
 
-    test('a missing custom role falls back to the user\'s base role', () {
-      final a = resolveAccess(userRole: 'waiter', roleKey: 'gone');
-      expect(a.can('tab.kot'), isTrue);
+    test('a missing custom role gives no access, not the stored role\'s', () {
+      final a = resolveAccess(
+        userRole: 'waiter',
+        roleKey: 'gone',
+        overrides: {'rep.view': AccessLevel.allow},
+      );
+      expect(a.roleMissing, isTrue);
+      expect(a.can('tab.kot'), isFalse);
+      expect(a.can('rep.view'), isFalse);
+      expect(a.roleLabel('waiter'), kRoleNotAvailable);
+    });
+
+    test('a custom role is named as itself, not the stored role', () {
+      final a = resolveAccess(
+        userRole: kCustomRolePlaceholder,
+        roleKey: 'captain',
+        roles: [captain],
+      );
+      expect(a.roleLabel(kCustomRolePlaceholder), 'Captain');
+      expect(a.isCustomRole, isTrue);
+      expect(a.can('kit.view'), isFalse);
+      expect(resolveAccess(userRole: 'cashier').isCustomRole, isFalse);
+    });
+
+    test('role names for a staff list', () {
+      String name(String userRole, String? key) =>
+          roleNameFor(userRole: userRole, roleKey: key, roles: [captain]);
+      expect(name('kitchen', 'captain'), 'Captain');
+      expect(name('kitchen', 'gone'), kRoleNotAvailable);
+      expect(name('waiter', null), 'Waiter');
+      expect(name('admin', 'captain'), 'Admin');
+      expect(name('staff', null), 'Staff');
     });
 
     test('the user\'s own setting wins over the role', () {
@@ -167,6 +196,11 @@ void main() {
       final back = Access.fromJson(a.toJson());
       expect(back.level('tab.cancelItem'), AccessLevel.ask);
       expect(back.can('tm.view'), isFalse);
+      expect(back.roleName, 'Cashier');
+      expect(
+        Access.fromJson(Access.unavailable.toJson()).roleMissing,
+        isTrue,
+      );
     });
 
     test('a role row reads JSON text or a map and skips bad values', () {

@@ -296,9 +296,12 @@ void main() {
 
     expect(find.text('Update local database tables'), findsOneWidget);
     expect(
-      find.text('Missing fields detected: kot_item.item_name_snapshot'),
+      find.text('The server is missing 1 field this app needs.'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Show what is missing'));
+    await tester.pumpAndSettle();
+    expect(find.text('kot_item.item_name_snapshot'), findsOneWidget);
     expect(find.text('MYSQL ADMIN USER'), findsOneWidget);
 
     // Enter MySQL admin password and run update in place

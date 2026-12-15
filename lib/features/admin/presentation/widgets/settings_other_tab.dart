@@ -778,6 +778,11 @@ class SettingsOtherTab extends StatelessWidget {
     if (schema.error != null) {
       return 'Could not inspect schema (${schema.error}).';
     }
+    if (schema.needsUpdate &&
+        schema.installedVersion >= schema.requiredVersion) {
+      return 'Some tables or fields this app needs are missing. Update tables '
+          'in place without signing out.';
+    }
     if (schema.needsUpdate) {
       return 'Installed v${schema.installedVersion} · App needs '
           'v${schema.requiredVersion}. Update tables in place without signing out.';

@@ -70,12 +70,14 @@ class PosOrderDrawer extends ConsumerStatefulWidget {
     required this.onHoldOrder,
     required this.onPay,
     required this.onSendDineInKot,
+    this.closedItemIds = const {},
   });
 
   final List<CartItem> cart;
   final PosTotals totals;
   final CompanySettings settings;
   final MenuTimingView timing;
+  final Set<String> closedItemIds;
   final List<CafeTable> tables;
   final int tokenNumber;
   final PosOrderType orderType;
@@ -196,6 +198,9 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             return CartItemRow(
                               cartItem: ci,
                               isOutOfTime: widget.timing.isOutOfTime(ci.item.id),
+                              isSessionClosed:
+                                  !ci.isBuffet &&
+                                  widget.closedItemIds.contains(ci.item.id),
                               onIncrement: () => widget.onIncrementItem(ci),
                               onDecrement: () => widget.onDecrementItem(ci),
                               onRemove: () => widget.onRemoveItem(ci),
@@ -1039,16 +1044,38 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.cart.any((ci) => ci.isBuffet)) ...[
-            () {
+            ...() {
               final buffetLines = widget.cart.where((ci) => ci.isBuffet);
-              final guests = buffetLines.fold<int>(0, (s, c) => s + c.qty);
-              final amount = buffetLines.fold<double>(0, (s, c) => s + c.total);
-              return _totalLine(
-                'Buffet ($guests ${guests == 1 ? 'Guest' : 'Guests'})',
-                '₹${amount.toStringAsFixed(2)}',
-                isDark,
-                color: accent,
+              final guests = buffetLines.fold<int>(
+                0,
+                (s, c) => s + c.buffetTotalCovers,
               );
+              final freeGuests = buffetLines.fold<int>(
+                0,
+                (s, c) => s + (c.buffetSelection?.breakdown.freeCovers ?? 0),
+              );
+              final saved = buffetLines.fold<double>(
+                0,
+                (s, c) => s + (c.buffetSelection?.breakdown.totalSavings ?? 0),
+              );
+              final amount = buffetLines.fold<double>(0, (s, c) => s + c.total);
+              return [
+                _totalLine(
+                  freeGuests > 0
+                      ? 'Buffet ($guests ${guests == 1 ? 'Guest' : 'Guests'} · $freeGuests Free)'
+                      : 'Buffet ($guests ${guests == 1 ? 'Guest' : 'Guests'})',
+                  '₹${amount.toStringAsFixed(2)}',
+                  isDark,
+                  color: accent,
+                ),
+                if (saved > 0)
+                  _totalLine(
+                    'Buffet Offer / Comp Saved',
+                    '−₹${saved.toStringAsFixed(2)}',
+                    isDark,
+                    color: AppColors.success,
+                  ),
+              ];
             }(),
           ],
           _totalLine(
@@ -1349,14 +1376,19 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: color != null ? FontWeight.w600 : FontWeight.w500,
-              color: c,
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: color != null ? FontWeight.w600 : FontWeight.w500,
+                color: c,
+              ),
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             val,
             style: GoogleFonts.jetBrainsMono(
