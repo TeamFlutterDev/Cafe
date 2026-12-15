@@ -213,10 +213,19 @@ class WaiterDot extends StatelessWidget {
 
 /// "R · Tables · Main system ........ Logged in: name"
 class CounterAppBar extends StatelessWidget {
-  const CounterAppBar({super.key, required this.userName, this.onRefresh});
+  const CounterAppBar({
+    super.key,
+    required this.userName,
+    this.onRefresh,
+    this.trailing,
+  });
 
   final String userName;
   final VoidCallback? onRefresh;
+
+  /// Shown on the right, before the connection status (e.g. the menu-timing
+  /// switcher).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -252,6 +261,7 @@ class CounterAppBar extends StatelessWidget {
             color: s.brandInk,
           ),
           const Spacer(),
+          if (trailing != null) ...[trailing!, const SizedBox(width: 12)],
           const LocalSyncStatusChip(margin: EdgeInsets.only(right: 8)),
           if (onRefresh != null)
             IconButton(

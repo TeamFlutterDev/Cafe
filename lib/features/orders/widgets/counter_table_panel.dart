@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/counter_billing.dart';
+import '../../../models/cover_kot.dart';
 import '../../../models/models.dart';
 import 'counter_style.dart';
+import 'cover_kot_view.dart';
 import 'table_merge_widgets.dart';
 import 'table_panel.dart' show TableSeatSummary;
 import 'tables_floor.dart' show seatedFor;
@@ -41,10 +43,14 @@ class CounterTablePanel extends StatefulWidget {
     this.onMergeWithOther,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.kotsByCover = const {},
   });
 
   final CafeTable table;
   final List<CoverSummary> covers;
+
+  /// KOTs per cover id; a cover without an entry shows its plain item list.
+  final Map<String, List<CoverKotTicket>> kotsByCover;
 
   /// Unpaid amount for the whole table.
   final double total;
@@ -366,6 +372,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
     final id = c.cover.id;
     final expanded = _expanded?.contains(id) ?? false;
     final since = c.cover.createdAt;
+    final kots = widget.kotsByCover[id] ?? const <CoverKotTicket>[];
     final subtitle = c.paid
         ? 'Bill ${c.settlementNo ?? c.billNumber ?? ''}'
         : [
@@ -442,6 +449,10 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                           ],
                         ),
                         Text(subtitle, style: s.body(12, color: s.muted)),
+                        if (kots.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          CoverKotSummary(tickets: kots),
+                        ],
                       ],
                     ),
                   ),
@@ -464,7 +475,10 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Divider(height: 12, color: s.borderStrong),
-                  for (final l in c.lines)
+                  if (kots.isNotEmpty)
+                    CoverKotList(tickets: kots, accent: CounterStyle.brand)
+                  else
+                    for (final l in c.lines)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(

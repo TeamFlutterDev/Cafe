@@ -236,6 +236,10 @@ Future<BuffetCoverSelection?> showBuffetGuestPicker(
   );
 }
 
+/// Wide enough for an adult and a child card, with all their quick chips on
+/// one line, to sit side by side.
+const double _kPickerWidth = 860;
+
 class _BuffetGuestPickerDialog extends StatefulWidget {
   const _BuffetGuestPickerDialog({
     required this.sessions,
@@ -412,6 +416,9 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
         _selected.normalizedDietMode == BuffetDietModes.nonVeg;
     final isPureVegOnly = _selected.normalizedDietMode == BuffetDietModes.veg;
 
+    // Dialog width plus AlertDialog's default 40px inset on each side.
+    final isWide = MediaQuery.sizeOf(context).width >= _kPickerWidth + 80;
+
     return AlertDialog(
       backgroundColor: surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -454,8 +461,8 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                 ),
               ),
               segments: const [
-                ButtonSegment(value: false, label: Text('Wkday')),
-                ButtonSegment(value: true, label: Text('Wkend')),
+                ButtonSegment(value: false, label: Text('Weekday')),
+                ButtonSegment(value: true, label: Text('Weekend')),
               ],
               selected: {_isWeekend},
               onSelectionChanged: (s) => setState(() => _isWeekend = s.first),
@@ -467,7 +474,7 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
         ],
       ),
       content: SizedBox(
-        width: 540,
+        width: _kPickerWidth,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -542,63 +549,65 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                           isVeg: true,
                           covers: bd.totalVegCovers,
                         ),
-                      _TierCounterCard(
-                        title: isPureVegOnly || showSplitDiet
-                            ? 'Veg Adults (13+ yrs)'
-                            : 'Adults (13+ yrs)',
-                        subtitle: _selected.hasGroupOffer
-                            ? 'Offer: ${_selected.groupOfferLabel}'
-                            : 'Standard per-person rate',
-                        rateText: _fmtRs(
-                          _selected.effectiveAdultRate(isWeekend: _isWeekend),
+                      _TierPair(
+                        sideBySide: isWide,
+                        first: _TierCounterCard(
+                          title: isPureVegOnly || showSplitDiet
+                              ? 'Veg Adults (13+ yrs)'
+                              : 'Adults (13+ yrs)',
+                          subtitle: _selected.hasGroupOffer
+                              ? 'Offer: ${_selected.groupOfferLabel}'
+                              : 'Standard per-person rate',
+                          rateText: _fmtRs(
+                            _selected.effectiveAdultRate(isWeekend: _isWeekend),
+                          ),
+                          rateColor: (isPureVegOnly || showSplitDiet)
+                              ? AppColors.success
+                              : accent,
+                          count: _vegAdults,
+                          minCount: 0,
+                          highlightSuccess: bd.freeVegAdults > 0,
+                          quickPaxs: const [1, 2, 4, 6, 8],
+                          quickLabelFn: (p) => p == 4 ? '4 Guests' : '$p',
+                          surface: surface,
+                          border: border,
+                          muted: muted,
+                          onChanged: (v) => setState(() {
+                            _vegAdults = v.clamp(0, 99);
+                            _comp = _comp.clamp(0, _totalAdults);
+                          }),
                         ),
-                        rateColor: (isPureVegOnly || showSplitDiet)
-                            ? AppColors.success
-                            : accent,
-                        count: _vegAdults,
-                        minCount: 0,
-                        highlightSuccess: bd.freeVegAdults > 0,
-                        quickPaxs: const [1, 2, 4, 6, 8],
-                        quickLabelFn: (p) => p == 4 ? '4 Guests' : '$p',
-                        surface: surface,
-                        border: border,
-                        muted: muted,
-                        onChanged: (v) => setState(() {
-                          _vegAdults = v.clamp(0, 99);
-                          _comp = _comp.clamp(0, _totalAdults);
-                        }),
-                      ),
-                      const SizedBox(height: 8),
-                      _TierCounterCard(
-                        title: isPureVegOnly || showSplitDiet
-                            ? 'Veg Children (5–12 yrs)'
-                            : 'Children (5–12 yrs)',
-                        subtitle: _selected.effectiveChildRate(
-                                  isWeekend: _isWeekend,
-                                ) >
-                                0
-                            ? 'Separate child rate'
-                            : 'Same / No child rate set',
-                        rateText: _selected.effectiveChildRate(
-                                  isWeekend: _isWeekend,
-                                ) >
-                                0
-                            ? _fmtRs(
-                                _selected.effectiveChildRate(
-                                  isWeekend: _isWeekend,
-                                ),
-                              )
-                            : 'Free',
-                        rateColor: AppColors.info,
-                        count: _vegChildren,
-                        minCount: 0,
-                        quickPaxs: const [0, 1, 2, 3],
-                        quickLabelFn: (p) => '$p',
-                        surface: surface,
-                        border: border,
-                        muted: muted,
-                        onChanged: (v) =>
-                            setState(() => _vegChildren = v.clamp(0, 99)),
+                        second: _TierCounterCard(
+                          title: isPureVegOnly || showSplitDiet
+                              ? 'Veg Children (5–12 yrs)'
+                              : 'Children (5–12 yrs)',
+                          subtitle: _selected.effectiveChildRate(
+                                    isWeekend: _isWeekend,
+                                  ) >
+                                  0
+                              ? 'Separate child rate'
+                              : 'Same / No child rate set',
+                          rateText: _selected.effectiveChildRate(
+                                    isWeekend: _isWeekend,
+                                  ) >
+                                  0
+                              ? _fmtRs(
+                                  _selected.effectiveChildRate(
+                                    isWeekend: _isWeekend,
+                                  ),
+                                )
+                              : 'Free',
+                          rateColor: AppColors.info,
+                          count: _vegChildren,
+                          minCount: 0,
+                          quickPaxs: const [0, 1, 2, 3],
+                          quickLabelFn: (p) => '$p',
+                          surface: surface,
+                          border: border,
+                          muted: muted,
+                          onChanged: (v) =>
+                              setState(() => _vegChildren = v.clamp(0, 99)),
+                        ),
                       ),
                     ],
                     if (showSplitDiet || isNonVegOnly) ...[
@@ -608,45 +617,47 @@ class _BuffetGuestPickerDialogState extends State<_BuffetGuestPickerDialog> {
                         isVeg: false,
                         covers: bd.totalNonVegCovers,
                       ),
-                      _TierCounterCard(
-                        title: 'Non-Veg Adults (13+ yrs)',
-                        subtitle: _selected.hasGroupOffer
-                            ? 'Offer: ${_selected.groupOfferLabel}'
-                            : 'Non-Veg per-person rate',
-                        rateText: _fmtRs(bd.nonVegAdultRate),
-                        rateColor: AppColors.error,
-                        count: _nvAdults,
-                        minCount: 0,
-                        highlightSuccess: bd.freeNonVegAdults > 0,
-                        quickPaxs: const [0, 1, 2, 4, 6],
-                        quickLabelFn: (p) => p == 4 ? '4 NV' : '$p',
-                        surface: surface,
-                        border: border,
-                        muted: muted,
-                        onChanged: (v) => setState(() {
-                          _nvAdults = v.clamp(0, 99);
-                          _comp = _comp.clamp(0, _totalAdults);
-                        }),
-                      ),
-                      const SizedBox(height: 8),
-                      _TierCounterCard(
-                        title: 'Non-Veg Children (5–12 yrs)',
-                        subtitle: bd.nonVegChildRate > 0
-                            ? 'Separate non-veg child rate'
-                            : 'Same / No child rate set',
-                        rateText: bd.nonVegChildRate > 0
-                            ? _fmtRs(bd.nonVegChildRate)
-                            : 'Free',
-                        rateColor: AppColors.error,
-                        count: _nvChildren,
-                        minCount: 0,
-                        quickPaxs: const [0, 1, 2, 3],
-                        quickLabelFn: (p) => '$p',
-                        surface: surface,
-                        border: border,
-                        muted: muted,
-                        onChanged: (v) =>
-                            setState(() => _nvChildren = v.clamp(0, 99)),
+                      _TierPair(
+                        sideBySide: isWide,
+                        first: _TierCounterCard(
+                          title: 'Non-Veg Adults (13+ yrs)',
+                          subtitle: _selected.hasGroupOffer
+                              ? 'Offer: ${_selected.groupOfferLabel}'
+                              : 'Non-Veg per-person rate',
+                          rateText: _fmtRs(bd.nonVegAdultRate),
+                          rateColor: AppColors.error,
+                          count: _nvAdults,
+                          minCount: 0,
+                          highlightSuccess: bd.freeNonVegAdults > 0,
+                          quickPaxs: const [0, 1, 2, 4, 6],
+                          quickLabelFn: (p) => p == 4 ? '4 NV' : '$p',
+                          surface: surface,
+                          border: border,
+                          muted: muted,
+                          onChanged: (v) => setState(() {
+                            _nvAdults = v.clamp(0, 99);
+                            _comp = _comp.clamp(0, _totalAdults);
+                          }),
+                        ),
+                        second: _TierCounterCard(
+                          title: 'Non-Veg Children (5–12 yrs)',
+                          subtitle: bd.nonVegChildRate > 0
+                              ? 'Separate non-veg child rate'
+                              : 'Same / No child rate set',
+                          rateText: bd.nonVegChildRate > 0
+                              ? _fmtRs(bd.nonVegChildRate)
+                              : 'Free',
+                          rateColor: AppColors.error,
+                          count: _nvChildren,
+                          minCount: 0,
+                          quickPaxs: const [0, 1, 2, 3],
+                          quickLabelFn: (p) => '$p',
+                          surface: surface,
+                          border: border,
+                          muted: muted,
+                          onChanged: (v) =>
+                              setState(() => _nvChildren = v.clamp(0, 99)),
+                        ),
                       ),
                     ],
                     if (_selected.kidsUnder5Free || _totalAdults > 0) ...[
@@ -942,6 +953,37 @@ class _DietHeaderStrip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Adult + child cards: side by side on wide screens, stacked on narrow ones.
+class _TierPair extends StatelessWidget {
+  const _TierPair({
+    required this.sideBySide,
+    required this.first,
+    required this.second,
+  });
+
+  final bool sideBySide;
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!sideBySide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [first, const SizedBox(height: 8), second],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: 8),
+        Expanded(child: second),
+      ],
     );
   }
 }

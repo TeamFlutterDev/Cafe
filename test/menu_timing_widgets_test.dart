@@ -1,3 +1,4 @@
+import 'package:cafe/features/orders/widgets/counter_style.dart';
 import 'package:cafe/features/pos/widgets/menu_timing_chip.dart';
 import 'package:cafe/models/menu_timing.dart';
 import 'package:cafe/providers/providers.dart';
@@ -70,6 +71,49 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Night menu · switched'), findsOneWidget);
+  });
+
+  testWidgets('the counter header carries the timing chip on the right', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          menuTimingProvider('co').overrideWith(
+            (ref) async =>
+                MenuTimingData(sessions: [morning, night], itemSessions: const {}),
+          ),
+          menuClockProvider.overrideWith((ref) => Stream.value(clock)),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                CounterAppBar(
+                  userName: 'Admin',
+                  trailing: MenuTimingChip(companyId: 'co'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+
+    final chip = find.text('Morning menu · till 11:30 am');
+    expect(chip, findsOneWidget);
+    expect(
+      t.getTopLeft(chip).dx,
+      greaterThan(t.getTopLeft(find.text('Main system')).dx),
+    );
+    expect(
+      t.getTopLeft(chip).dx,
+      lessThan(t.getTopLeft(find.text('Logged in:')).dx),
+    );
   });
 
   group('MenuTimingView', () {

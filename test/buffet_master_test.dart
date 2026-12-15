@@ -439,6 +439,12 @@ void main() {
 
         expect(find.text('Buffet — Select Session & Guests'), findsOneWidget);
 
+        // Wide screen: adult and child cards share one row.
+        expect(
+          tester.getTopLeft(find.text('Adults (13+ yrs)')).dy,
+          tester.getTopLeft(find.text('Children (5–12 yrs)')).dy,
+        );
+
         // Tap "4 Guests" quick chip
         await tester.tap(find.text('4 Guests'));
         await tester.pumpAndSettle();

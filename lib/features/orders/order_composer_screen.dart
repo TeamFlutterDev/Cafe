@@ -842,6 +842,9 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
       children: [
         CounterAppBar(
           userName: ref.watch(authStateProvider).value?.fullName ?? '',
+          trailing: timing.isConfigured
+              ? MenuTimingChip(companyId: widget.companyId)
+              : null,
         ),
         Expanded(
           child: Row(
@@ -881,9 +884,6 @@ class _OrderComposerScreenState extends ConsumerState<OrderComposerScreen> {
                     outOfTime: timing.isOutOfTime(item.id),
                     child: tile,
                   ),
-                  timingChip: timing.isConfigured
-                      ? MenuTimingChip(companyId: widget.companyId)
-                      : null,
                   buffetBanner: _buildBuffetBanner(cart, compact: true),
                 ),
               ),
