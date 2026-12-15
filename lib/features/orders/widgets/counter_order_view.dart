@@ -31,7 +31,6 @@ class CounterMenu extends StatelessWidget {
     required this.quantityOf,
     required this.onAdd,
     required this.tileWrapper,
-    this.timingChip,
     this.buffetBanner,
     this.categoryColors = const {},
     this.highlight,
@@ -55,7 +54,6 @@ class CounterMenu extends StatelessWidget {
 
   /// Lets the screen mark items outside their menu timing.
   final Widget Function(Item item, Widget tile) tileWrapper;
-  final Widget? timingChip;
   final Widget? buffetBanner;
   final Map<String, Color> categoryColors;
   final bool Function(Item item)? isItemClosed;
@@ -182,7 +180,6 @@ class CounterMenu extends StatelessWidget {
                     ),
                   ),
                 ),
-                ?timingChip,
               ],
             ),
           ),

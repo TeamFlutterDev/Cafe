@@ -1,7 +1,9 @@
+import 'package:cafe/features/orders/widgets/cover_kot_view.dart';
 import 'package:cafe/features/orders/widgets/tables_floor.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/features/orders/widgets/waiter_picker_dialog.dart';
 import 'package:cafe/models/counter_billing.dart';
+import 'package:cafe/models/cover_kot.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
@@ -33,10 +35,14 @@ class TablePanel extends StatefulWidget {
     this.waiterColor = kNoWaiterColor,
     this.canChangeWaiter = true,
     this.onChangeWaiter,
+    this.kotsByCover = const {},
   });
 
   final CafeTable table;
   final List<CoverSummary> covers;
+
+  /// KOTs per cover id; a cover without an entry shows its plain item list.
+  final Map<String, List<CoverKotTicket>> kotsByCover;
 
   /// Unpaid amount for the whole table.
   final double total;
@@ -231,6 +237,7 @@ class _TablePanelState extends State<TablePanel> {
         : TablesStyle.cover(c.cover.coverNumber);
     final open = _expandedId == c.cover.id;
     final more = c.lines.length - 2;
+    final kots = widget.kotsByCover[c.cover.id] ?? const <CoverKotTicket>[];
     final preview = c.lines
         .take(2)
         .map((l) => '${l.qty}× ${l.name}')
@@ -389,14 +396,21 @@ class _TablePanelState extends State<TablePanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.text(13, color: s.mute),
-                    ),
+                    child: kots.isNotEmpty
+                        ? CoverKotSummary(tickets: kots)
+                        : Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: s.text(13, color: s.mute),
+                          ),
                   ),
-                  if (more > 0)
+                  if (kots.isNotEmpty)
+                    Text(
+                      open ? 'Hide' : 'Items',
+                      style: s.text(13, weight: FontWeight.w700, color: color),
+                    )
+                  else if (more > 0)
                     Text(
                       ' +$more more',
                       style: s.text(13, weight: FontWeight.w700, color: color),
@@ -412,7 +426,9 @@ class _TablePanelState extends State<TablePanel> {
               ),
             ),
           ),
-          if (open)
+          if (open && kots.isNotEmpty)
+            CoverKotList(tickets: kots, accent: color)
+          else if (open)
             Container(
               constraints: const BoxConstraints(maxHeight: 176),
               decoration: BoxDecoration(

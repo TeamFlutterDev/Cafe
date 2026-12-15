@@ -212,12 +212,16 @@ class LocalServerMonitor {
     final inflight = _inflight;
     if (inflight != null) return inflight;
 
-    checking.value = true;
     final future = _runProbe().whenComplete(() {
       _inflight = null;
       if (!_disposed) checking.value = false;
     });
     _inflight = future;
+    // Deferred: providers can call this while widgets are building, and
+    // notifying listeners synchronously would throw "setState() during build".
+    scheduleMicrotask(() {
+      if (!_disposed && _inflight != null) checking.value = true;
+    });
     return future;
   }
 

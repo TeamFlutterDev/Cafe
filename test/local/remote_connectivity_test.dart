@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Directory, SocketException;
 
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:cafe/features/sync/sync_widgets.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/counter_billing.dart';
 import 'package:cafe/models/models.dart';
+import 'package:cafe/models/split_payment.dart';
 import 'package:cafe/providers/cash_register_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -132,6 +134,7 @@ class _RecordingRemoteBackend extends LocalMySqlBackend {
     double serviceChargePercent = 0,
     String? waiterId,
     String? waiterName,
+    SplitPayment? split,
   }) async => _record(
     'settleOrPreBillCovers',
     (billNumber: 'B-1', billIds: const ['b1']),
@@ -685,5 +688,56 @@ void main() {
       expect(find.text('Connected'), findsOneWidget);
       expect(find.text('Retry now'), findsNothing);
     });
+  });
+
+  testWidgets('a probe started during build does not notify listeners mid-build', (
+    tester,
+  ) async {
+    final probe = Completer<bool>();
+    final monitor = LocalServerMonitor(
+      host: '192.168.1.10',
+      port: 3306,
+      probe: (_, _, _) => probe.future,
+    );
+    late StateSetter rebuild;
+    var fetch = false;
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            ValueListenableBuilder<bool>(
+              valueListenable: monitor.checking,
+              builder: (_, checking, _) => Text(checking ? 'checking' : 'idle'),
+            ),
+            StatefulBuilder(
+              builder: (_, setState) {
+                rebuild = setState;
+                // What a provider does when it re-fetches while resuming.
+                if (fetch) unawaited(monitor.ensureConnected());
+                return const SizedBox();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    rebuild(() => fetch = true);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    fetch = false;
+    await tester.pump();
+    expect(find.text('checking'), findsOneWidget);
+
+    probe.complete(true);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('idle'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    monitor.dispose();
   });
 }
