@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Settings · Bill &amp; KOT Numbers Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --subtle: #F4F0EA;
+      --subtle-2: #EDE7DF;
+      --border: #EAE2D8;
+      --input-border: #DDD2C4;
+      --text: #1C1C1E;
+      --muted: #6B635B;
+      --faint: #9B9288;
+      --primary: #C44500;
+      --primary-hover: #A33A00;
+      --primary-tint: #FFF3E9;
+      --success: #2E7D32;
+      --success-bg: #E8F5E9;
+      --accent-text: #8A3000;
+      --accent-tint: #FFF3E0;
+      --paper-bg: #FCFBF9;
+      --paper-border: #E2D9CE;
+      --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.04);
+      --r-sm: 8px;
+      --r-md: 10px;
+      --r-lg: 14px;
+    }
+
+    body.dark {
+      --bg: #0F0F14;
+      --surface: #1A1A24;
+      --subtle: #222233;
+      --subtle-2: #2A2A3E;
+      --border: #2F2F48;
+      --input-border: #3E3E5C;
+      --text: #F5F5F5;
+      --muted: #B0B0C0;
+      --faint: #787890;
+      --primary: #FF8F00;
+      --primary-hover: #FFA726;
+      --primary-tint: rgba(255, 143, 0, 0.14);
+      --success: #34C759;
+      --success-bg: rgba(52, 199, 89, 0.15);
+      --accent-text: #FFB74D;
+      --accent-tint: #3A2410;
+      --paper-bg: #161620;
+      --paper-border: #353552;
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .heading-font {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* Preview bar (only for this HTML prototype) */
+    .proto-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 24px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .proto-bar strong { color: var(--text); font-weight: 600; }
+    .proto-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .proto-btn {
+      border: 1px solid var(--input-border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .proto-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-tint);
+    }
+
+    /* App frame */
+    .app-frame {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin: 0 auto;
+      width: 100%;
+      transition: max-width 200ms ease;
+    }
+    body.narrow .app-frame {
+      max-width: 520px;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    .scroll-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 24px 32px 36px;
+    }
+    body.narrow .scroll-area {
+      padding: 16px 16px 28px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Page header (matches AdminPageHeader) */
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .page-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.35px;
+      color: var(--text);
+    }
+    .page-sub {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .btn {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--input-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn:hover { background: var(--subtle); }
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn.primary:hover { background: var(--primary-hover); }
+    body.dark .btn.primary { color: #111; }
+
+    /* Tab strip (matches SettingsScreen) */
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 18px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .tab {
+      border: 0;
+      background: transparent;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--muted);
+      border-bottom: 2.5px solid transparent;
+      margin-bottom: -1px;
+      cursor: pointer;
+    }
+    .tab[aria-selected="true"] {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .tabs-note {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--faint);
+      padding: 6px 4px;
+    }
+    body.narrow .tabs-note { display: none; }
+
+    /* Main workspace layout */
+    .layout {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 316px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    body.narrow .layout { grid-template-columns: 1fr; }
+
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Clean flat-bordered settings panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .panel-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: var(--text);
+    }
+    .panel-tag {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Subtle inline format chip (replaces the giant black hero box) */
+    .next-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .next-chip .mono {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .panel-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Setting rows */
+    .srow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .srow.first {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .srow-label {
+      min-width: 0;
+      flex: 1;
+    }
+    .srow-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .srow-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    body.narrow .srow.stack-narrow {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    /* Segmented control */
+    .seg {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 9px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-xs);
+    }
+
+    /* 3-column format fields */
+    .fields-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr 1.1fr;
+      gap: 10px;
+    }
+    body.narrow .fields-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    body.narrow .fields-grid .field-prefix {
+      grid-column: 1 / -1;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.55px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .input, select.input {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--input-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      width: 100%;
+    }
+    .input.mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .input:focus, select.input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-tint);
+    }
+
+    /* Token anatomy strip — visual breakdown instead of wall-of-text rules */
+    .anatomy {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .anatomy-tokens {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .tok {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .tok .v {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .tok .k {
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--faint);
+    }
+    .tok.device {
+      border-color: var(--primary);
+      background: var(--primary-tint);
+    }
+    .tok.device .k { color: var(--primary); }
+    .sep-char {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--faint);
+      padding: 0 1px;
+    }
+    .anatomy-note {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Inline muted hint (replaces big yellow warning block) */
+    .inline-hint {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--subtle);
+      border-left: 2.5px solid var(--input-border);
+    }
+    .inline-hint svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+      color: var(--muted);
+    }
+
+    /* Switch */
+    .sw {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--input-border);
+      border: 0;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 140ms ease;
+    }
+    .sw::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transition: transform 140ms ease;
+    }
+    .sw[aria-checked="true"] { background: var(--success); }
+    .sw[aria-checked="true"]::after { transform: translateX(18px); }
+
+    /* Conditional Takeaway sub-row */
+    .sub-config {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .sub-config-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sub-config-left .field {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+    }
+    .sub-config-left .input {
+      width: 110px;
+      height: 32px;
+      font-size: 13px;
+    }
+
+    /* Active sequences table */
+    .seq-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    table.seq-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.seq-table th {
+      text-align: left;
+      padding: 8px 12px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.55px;
+      color: var(--muted);
+    }
+    table.seq-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+    table.seq-table tr:last-child td { border-bottom: 0; }
+    table.seq-table th.num, table.seq-table td.num { text-align: right; }
+    .scope-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .scope-pill.dev {
+      background: var(--primary-tint);
+      border-color: transparent;
+      color: var(--primary);
+    }
+
+    /* Right column: Live Receipt/KOT Header Preview + Compact Facts */
+    .side-col {
+      position: sticky;
+      top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .side-col { position: static; }
+    }
+    body.narrow .side-col { position: static; }
+
+    .preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 14px 16px;
+    }
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .preview-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.65px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .preview-mode {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--faint);
+    }
+
+    /* Mini printed slip headers */
+    .slip {
+      background: var(--paper-bg);
+      border: 1px solid var(--paper-border);
+      border-radius: 9px;
+      padding: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .slip + .slip { margin-top: 10px; }
+    .slip-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 7px;
+      border-bottom: 1px dashed var(--paper-border);
+      margin-bottom: 7px;
+    }
+    .slip-kind {
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .slip-badge {
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--subtle-2);
+      color: var(--muted);
+    }
+    .slip-num {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.2px;
+      word-break: break-all;
+    }
+    .slip-meta {
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .slip-ta {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--paper-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+    }
+    .slip-ta .mono { font-weight: 700; color: var(--text); }
+
+    /* Compact key-value constraints (replaces 7-bullet AI essay) */
+    .facts-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 14px 16px;
+    }
+    .facts-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .fact-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: 12px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border);
+    }
+    .fact-row:last-child { padding-bottom: 0; border-bottom: 0; }
+    .fact-k { color: var(--muted); }
+    .fact-v { font-weight: 600; color: var(--text); text-align: right; }
+
+    /* Sticky bottom save bar (matches AdminSaveBar) */
+    .save-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 32px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    body.narrow .save-bar { padding: 11px 16px; }
+    .save-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+    .save-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 72px;
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      background: #1C1C1E;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 180ms ease;
+      z-index: 40;
+    }
+    body.dark .toast { background: #F5F5F5; color: #111; }
+    .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+
+  <!-- Prototype controls -->
+  <div class="proto-bar">
+    <div>
+      <strong>HTML Preview</strong> · Redesigned <em>Bill &amp; KOT numbers</em> tab (Settings module)
+    </div>
+    <div class="proto-actions">
+      <button class="proto-btn" id="toggle-width" aria-pressed="false">Mobile width</button>
+      <button class="proto-btn" id="toggle-theme" aria-pressed="false">Dark mode</button>
+    </div>
+  </div>
+
+  <div class="app-frame">
+    <div class="scroll-area">
+      <div class="container">
+
+        <!-- AdminPageHeader -->
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Admin Masters</div>
+            <h1 class="page-title">Settings</h1>
+            <p class="page-sub">Bill &amp; KOT numbering, tax, charges, ordering, payments &amp; more.</p>
+          </div>
+          <button class="btn" id="btn-refresh" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            Refresh
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="true">Bill &amp; KOT numbers</button>
+          <button class="tab" role="tab" aria-selected="false" onclick="toast('Switch to Tax & other settings in Flutter')">Tax &amp; other settings</button>
+          <button class="tab" role="tab" aria-selected="false" onclick="toast('Switch to Devices in Flutter')">Devices</button>
+          <span class="tabs-note">Printers, KOT routing &amp; layout → Admin → Printing</span>
+        </div>
+
+        <!-- Redesigned Tab Content -->
+        <div class="layout">
+          <div class="main-col">
+
+            <!-- 1. BILL NUMBERING -->
+            <section class="panel" aria-labelledby="h-bill">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title" id="h-bill">Bill numbering</h2>
+                  <span class="panel-tag">Invoices &amp; receipts</span>
+                </div>
+                <div class="next-chip" title="Next generated bill number">
+                  <span>Next</span>
+                  <span class="mono" id="bill-next-chip">CAFE/2026-27/000001</span>
+                </div>
+              </div>
+
+              <div class="panel-body">
+                <div class="srow first stack-narrow">
+                  <div class="srow-label">
+                    <div class="srow-title">Numbering series</div>
+                    <div class="srow-sub" id="bill-mode-sub">Single shared sequence across all terminals</div>
+                  </div>
+                  <div class="seg" id="bill-mode-seg"></div>
+                </div>
+
+                <div class="fields-grid">
+                  <div class="field field-prefix">
+                    <label for="bill-prefix">Prefix</label>
+                    <input class="input mono" id="bill-prefix" maxlength="8" placeholder="CAFE" />
+                  </div>
+                  <div class="field">
+                    <label for="bill-digits">Digits</label>
+                    <select class="input" id="bill-digits">
+                      <option value="4">4 digits</option>
+                      <option value="5">5 digits</option>
+                      <option value="6">6 digits</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="bill-sep">Separator</label>
+                    <select class="input" id="bill-sep">
+                      <option value="/">/ (slash)</option>
+                      <option value="-">- (dash)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Anatomy strip -->
+                <div class="anatomy">
+                  <div class="anatomy-tokens" id="bill-anatomy"></div>
+                  <span class="anatomy-note" id="bill-anatomy-note">Starts at 1 · New bills only</span>
+                </div>
+
+                <div class="inline-hint" id="bill-offline-hint">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span id="bill-offline-text"></span>
+                </div>
+
+                <div class="srow">
+                  <div class="srow-label">
+                    <div class="srow-title">Include financial year</div>
+                    <div class="srow-sub">Adds <span class="mono" id="fy-label">2026-27</span> and resets counter every 1 April</div>
+                  </div>
+                  <button class="sw" id="sw-fy" role="switch" aria-checked="true" type="button"></button>
+                </div>
+
+                <div class="srow">
+                  <div class="srow-label">
+                    <div class="srow-title">Separate Takeaway / Delivery series</div>
+                    <div class="srow-sub">Use an independent running sequence for parcel orders</div>
+                  </div>
+                  <button class="sw" id="sw-ta" role="switch" aria-checked="false" type="button"></button>
+                </div>
+
+                <div class="sub-config" id="ta-config" hidden>
+                  <div class="sub-config-left">
+                    <div class="field">
+                      <label for="ta-prefix">Takeaway prefix</label>
+                      <input class="input mono" id="ta-prefix" maxlength="8" placeholder="TA" />
+                    </div>
+                  </div>
+                  <div class="next-chip">
+                    <span>Takeaway next</span>
+                    <span class="mono" id="ta-next-chip">TA/2026-27/000001</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 2. KOT NUMBERING -->
+            <section class="panel" aria-labelledby="h-kot">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title" id="h-kot">KOT numbering</h2>
+                  <span class="panel-tag">Kitchen tickets</span>
+                </div>
+                <div class="next-chip" title="Sample 42nd KOT number">
+                  <span>Sample #42</span>
+                  <span class="mono" id="kot-next-chip">K0042</span>
+                </div>
+              </div>
+
+              <div class="panel-body">
+                <div class="srow first stack-narrow">
+                  <div class="srow-label">
+                    <div class="srow-title">Numbering series</div>
+                    <div class="srow-sub" id="kot-mode-sub">Single shared kitchen ticket sequence</div>
+                  </div>
+                  <div class="seg" id="kot-mode-seg"></div>
+                </div>
+
+                <div class="fields-grid">
+                  <div class="field field-prefix">
+                    <label for="kot-prefix">Prefix</label>
+                    <input class="input mono" id="kot-prefix" maxlength="6" placeholder="K" />
+                  </div>
+                  <div class="field">
+                    <label for="kot-digits">Digits</label>
+                    <select class="input" id="kot-digits">
+                      <option value="3">3 digits</option>
+                      <option value="4">4 digits</option>
+                      <option value="5">5 digits</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="kot-sep">Device separator</label>
+                    <select class="input" id="kot-sep">
+                      <option value="-">- (dash)</option>
+                      <option value="/">/ (slash)</option>
+                      <option value="">None</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="srow stack-narrow">
+                  <div class="srow-label">
+                    <div class="srow-title">Reset KOT sequence</div>
+                    <div class="srow-sub">When the kitchen ticket counter restarts at 1</div>
+                  </div>
+                  <div class="seg" id="kot-reset-seg"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 3. THIS TERMINAL & ACTIVE SEQUENCES -->
+            <section class="panel" aria-labelledby="h-dev">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <h2 class="panel-title" id="h-dev">This terminal &amp; active counters</h2>
+                  <span class="panel-tag">Saved on this device</span>
+                </div>
+              </div>
+
+              <div class="panel-body">
+                <div class="srow first">
+                  <div class="srow-label">
+                    <div class="srow-title">Device code</div>
+                    <div class="srow-sub">Used in Device-wise mode and offline fallback (e.g. D1, P1)</div>
+                  </div>
+                  <input class="input mono" id="device-code" maxlength="6" style="width: 100px; text-align: center;" placeholder="D1" />
+                </div>
+
+                <div class="seq-table-wrap">
+                  <table class="seq-table">
+                    <thead>
+                      <tr>
+                        <th>Series</th>
+                        <th>Scope</th>
+                        <th>Period</th>
+                        <th class="num">Next #</th>
+                        <th class="num">Preview</th>
+                      </tr>
+                    </thead>
+                    <tbody id="seq-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+          </div>
+
+          <!-- RIGHT RAIL: Live document headers + compact facts -->
+          <aside class="side-col">
+            <div class="preview-card">
+              <div class="preview-head">
+                <span class="preview-title">Live print header</span>
+                <span class="preview-mode" id="preview-dev-badge">Device P1</span>
+              </div>
+
+              <div class="slip">
+                <div class="slip-top">
+                  <span class="slip-kind">Tax Invoice</span>
+                  <span class="slip-badge" id="slip-bill-scope">Common</span>
+                </div>
+                <div class="slip-num" id="slip-bill-num">CAFE/2026-27/000001</div>
+                <div class="slip-meta">
+                  <span>Table T5 · Dine-in</span>
+                  <span>16 Dec 2026</span>
+                </div>
+                <div class="slip-ta" id="slip-ta-row" hidden>
+                  <span class="muted">Takeaway</span>
+                  <span class="mono" id="slip-ta-num">TA/2026-27/000001</span>
+                </div>
+              </div>
+
+              <div class="slip">
+                <div class="slip-top">
+                  <span class="slip-kind">Kitchen Ticket</span>
+                  <span class="slip-badge" id="slip-kot-scope">Daily reset</span>
+                </div>
+                <div class="slip-num" id="slip-kot-num">K0042</div>
+                <div class="slip-meta">
+                  <span>Table T5 · 3 items</span>
+                  <span>13:04</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="facts-card">
+              <div class="preview-title">Numbering policy</div>
+              <div class="facts-list">
+                <div class="fact-row">
+                  <span class="fact-k">Starting number</span>
+                  <span class="fact-v mono">Always 1</span>
+                </div>
+                <div class="fact-row">
+                  <span class="fact-k">Prefix edits</span>
+                  <span class="fact-v">New bills only</span>
+                </div>
+                <div class="fact-row">
+                  <span class="fact-k">Cancelled bills</span>
+                  <span class="fact-v">Never reused</span>
+                </div>
+                <div class="fact-row">
+                  <span class="fact-k">FY rollover</span>
+                  <span class="fact-v">1 April</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- AdminSaveBar -->
+    <div class="save-bar">
+      <div class="save-status">
+        <span class="dot" id="dirty-dot" hidden></span>
+        <span id="save-text">All changes saved</span>
+      </div>
+      <div class="save-actions">
+        <button class="btn" id="btn-discard" type="button" hidden>Discard</button>
+        <button class="btn primary" id="btn-save" type="button">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const FY = "2026-27";
+    const TODAY = "2026-12-16";
+
+    const defaults = {
+      billMode: "common",
+      billPrefix: "CAFE",
+      billDigits: 6,
+      billSep: "/",
+      billIncludeFy: true,
+      takeawaySeparate: false,
+      takeawayPrefix: "TA",
+      kotMode: "common",
+      kotPrefix: "K",
+      kotDigits: 4,
+      kotSep: "-",
+      kotReset: "daily",
+      deviceCode: "P1",
+    };
+
+    let state = { ...defaults };
+    let saved = { ...defaults };
+    let dirty = false;
+
+    const dbCounters = [
+      { key: "bill", label: "Dine-in Bill", next: 124 },
+      { key: "bill_takeaway", label: "Takeaway Bill", next: 19 },
+      { key: "kot", label: "KOT", next: 42 },
+    ];
+
+    const $ = id => document.getElementById(id);
+
+    function sanitizePrefix(raw, max = 8) {
+      return (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, max);
+    }
+
+    function formatBill(seq, { takeaway = false, forceDevice = false } = {}) {
+      const prefix = sanitizePrefix(takeaway ? state.takeawayPrefix : state.billPrefix, 8) || (takeaway ? "TA" : "CAFE");
+      const dev = (forceDevice || state.billMode === "device")
+        ? (sanitizePrefix(state.deviceCode, 6) || "D1")
+        : "";
+      const fy = state.billIncludeFy ? FY : "";
+      const num = String(seq).padStart(Number(state.billDigits), "0");
+      return [prefix, dev, fy, num].filter(Boolean).join(state.billSep);
+    }
+
+    function formatKot(seq, { forceDevice = false } = {}) {
+      const prefix = sanitizePrefix(state.kotPrefix, 6);
+      const num = String(seq).padStart(Number(state.kotDigits), "0");
+      const code = prefix + num;
+      const dev = (forceDevice || state.kotMode === "device")
+        ? (sanitizePrefix(state.deviceCode, 6) || "D1")
+        : "";
+      return [dev, code].filter(Boolean).join(state.kotSep);
+    }
+
+    function renderSeg(containerId, options, activeValue, onSelect) {
+      const box = $(containerId);
+      box.innerHTML = "";
+      options.forEach(([val, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.setAttribute("aria-pressed", String(val === activeValue));
+        b.onclick = () => onSelect(val);
+        box.appendChild(b);
+      });
+    }
+
+    function renderAnatomy() {
+      const box = $("bill-anatomy");
+      box.innerHTML = "";
+      const prefix = sanitizePrefix(state.billPrefix, 8) || "CAFE";
+      const dev = state.billMode === "device" ? (sanitizePrefix(state.deviceCode, 6) || "D1") : null;
+      const fy = state.billIncludeFy ? FY : null;
+      const seq = String(1).padStart(Number(state.billDigits), "0");
+
+      const parts = [
+        { v: prefix, k: "Prefix" },
+        ...(dev ? [{ v: dev, k: "Device", dev: true }] : []),
+        ...(fy ? [{ v: fy, k: "FY" }] : []),
+        { v: seq, k: "Sequence" },
+      ];
+
+      parts.forEach((p, idx) => {
+        if (idx > 0) {
+          const s = document.createElement("span");
+          s.className = "sep-char";
+          s.textContent = state.billSep;
+          box.appendChild(s);
+        }
+        const tok = document.createElement("span");
+        tok.className = "tok" + (p.dev ? " device" : "");
+        tok.innerHTML = `<span class="v">${p.v}</span><span class="k">${p.k}</span>`;
+        box.appendChild(tok);
+      });
+    }
+
+    function renderSequencesTable() {
+      const tbody = $("seq-tbody");
+      tbody.innerHTML = "";
+      const dev = sanitizePrefix(state.deviceCode, 6) || "D1";
+
+      const rows = [
+        {
+          label: "Dine-in Bill",
+          isDev: state.billMode === "device",
+          period: state.billIncludeFy ? FY : "All-time",
+          next: dbCounters[0].next,
+          sample: formatBill(dbCounters[0].next),
+        },
+        ...(state.takeawaySeparate ? [{
+          label: "Takeaway Bill",
+          isDev: state.billMode === "device",
+          period: state.billIncludeFy ? FY : "All-time",
+          next: dbCounters[1].next,
+          sample: formatBill(dbCounters[1].next, { takeaway: true }),
+        }] : []),
+        {
+          label: "Kitchen Ticket (KOT)",
+          isDev: state.kotMode === "device",
+          period: state.kotReset === "daily" ? TODAY : (state.kotReset === "fy" ? FY : "All-time"),
+          next: dbCounters[2].next,
+          sample: formatKot(dbCounters[2].next),
+        },
+      ];
+
+      rows.forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${r.label}</strong></td>
+          <td><span class="scope-pill ${r.isDev ? "dev" : ""}">${r.isDev ? `Device ${dev}` : "Common"}</span></td>
+          <td class="mono">${r.period}</td>
+          <td class="num mono">${r.next}</td>
+          <td class="num mono"><strong>${r.sample}</strong></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function render() {
+      const dev = sanitizePrefix(state.deviceCode, 6) || "D1";
+      const billNext = formatBill(1);
+      const taNext = formatBill(1, { takeaway: true });
+      const offlineEx = formatBill(1, { forceDevice: true });
+      const kotSample = formatKot(42);
+
+      // Controls sync
+      if ($("bill-prefix").value !== state.billPrefix) $("bill-prefix").value = state.billPrefix;
+      $("bill-digits").value = String(state.billDigits);
+      $("bill-sep").value = state.billSep;
+      if ($("ta-prefix").value !== state.takeawayPrefix) $("ta-prefix").value = state.takeawayPrefix;
+      if ($("kot-prefix").value !== state.kotPrefix) $("kot-prefix").value = state.kotPrefix;
+      $("kot-digits").value = String(state.kotDigits);
+      $("kot-sep").value = state.kotSep;
+      if ($("device-code").value !== state.deviceCode) $("device-code").value = state.deviceCode;
+
+      $("sw-fy").setAttribute("aria-checked", String(state.billIncludeFy));
+      $("sw-ta").setAttribute("aria-checked", String(state.takeawaySeparate));
+      $("ta-config").hidden = !state.takeawaySeparate;
+
+      renderSeg("bill-mode-seg", [["common", "Common"], ["device", "Device-wise"]], state.billMode, v => update({ billMode: v }));
+      renderSeg("kot-mode-seg", [["common", "Common"], ["device", "Device-wise"]], state.kotMode, v => update({ kotMode: v }));
+      renderSeg("kot-reset-seg", [["daily", "Every day"], ["fy", "Every FY"], ["never", "Never"]], state.kotReset, v => update({ kotReset: v }));
+
+      // Subtitles & chips
+      $("bill-mode-sub").textContent = state.billMode === "common"
+        ? "Single shared sequence across all terminals"
+        : `Separate sequence per terminal (this device: ${dev})`;
+      $("kot-mode-sub").textContent = state.kotMode === "common"
+        ? "Single shared kitchen ticket sequence"
+        : `Separate KOT sequence per terminal (this device: ${dev})`;
+
+      $("bill-next-chip").textContent = billNext;
+      $("ta-next-chip").textContent = taNext;
+      $("kot-next-chip").textContent = kotSample;
+
+      $("bill-offline-hint").hidden = state.billMode !== "common";
+      $("bill-offline-text").innerHTML = `Offline fallback in Local mode uses this device’s series (<span class="mono">${offlineEx}</span>) until reconnected.`;
+
+      // Anatomy & Table
+      renderAnatomy();
+      renderSequencesTable();
+
+      // Right rail live print headers
+      $("preview-dev-badge").textContent = `Device ${dev}`;
+      $("slip-bill-scope").textContent = state.billMode === "common" ? "Common" : `Device ${dev}`;
+      $("slip-bill-num").textContent = billNext;
+      $("slip-ta-row").hidden = !state.takeawaySeparate;
+      $("slip-ta-num").textContent = taNext;
+
+      const resetMap = { daily: "Daily reset", fy: "FY reset", never: "Continuous" };
+      $("slip-kot-scope").textContent = (state.kotMode === "device" ? `${dev} · ` : "") + resetMap[state.kotReset];
+      $("slip-kot-num").textContent = kotSample;
+
+      // Save bar
+      $("dirty-dot").hidden = !dirty;
+      $("btn-discard").hidden = !dirty;
+      $("save-text").textContent = dirty ? "You have unsaved changes" : "All changes saved";
+    }
+
+    function update(patch) {
+      state = { ...state, ...patch };
+      dirty = true;
+      render();
+    }
+
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("on");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("on"), 2200);
+    }
+
+    // Event bindings
+    $("bill-prefix").oninput = e => {
+      const v = sanitizePrefix(e.target.value, 8);
+      e.target.value = v;
+      update({ billPrefix: v });
+    };
+    $("bill-digits").onchange = e => update({ billDigits: Number(e.target.value) });
+    $("bill-sep").onchange = e => update({ billSep: e.target.value });
+    $("sw-fy").onclick = () => update({ billIncludeFy: !state.billIncludeFy });
+    $("sw-ta").onclick = () => update({ takeawaySeparate: !state.takeawaySeparate });
+    $("ta-prefix").oninput = e => {
+      const v = sanitizePrefix(e.target.value, 8);
+      e.target.value = v;
+      update({ takeawayPrefix: v });
+    };
+
+    $("kot-prefix").oninput = e => {
+      const v = sanitizePrefix(e.target.value, 6);
+      e.target.value = v;
+      update({ kotPrefix: v });
+    };
+    $("kot-digits").onchange = e => update({ kotDigits: Number(e.target.value) });
+    $("kot-sep").onchange = e => update({ kotSep: e.target.value });
+
+    $("device-code").oninput = e => {
+      const v = sanitizePrefix(e.target.value, 6);
+      e.target.value = v;
+      update({ deviceCode: v });
+    };
+
+    $("btn-save").onclick = () => {
+      saved = { ...state };
+      dirty = false;
+      render();
+      toast("Settings saved");
+    };
+    $("btn-discard").onclick = () => {
+      state = { ...saved };
+      dirty = false;
+      render();
+      toast("Changes discarded");
+    };
+    $("btn-refresh").onclick = () => toast("Refreshed settings");
+
+    // Prototype bar toggles
+    $("toggle-theme").onclick = e => {
+      const on = !document.body.classList.contains("dark");
+      document.body.classList.toggle("dark", on);
+      e.target.setAttribute("aria-pressed", String(on));
+    };
+    $("toggle-width").onclick = e => {
+      const on = !document.body.classList.contains("narrow");
+      document.body.classList.toggle("narrow", on);
+      e.target.setAttribute("aria-pressed", String(on));
+    };
+
+    render();
+  </script>
+</body>
+</html>

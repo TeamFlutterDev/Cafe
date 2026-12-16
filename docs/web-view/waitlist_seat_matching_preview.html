@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Waitlist Queue, QR Check-In &amp; Seat Matching Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F5F2;
+      --surface: #FFFFFF;
+      --surface-soft: #F1EDE8;
+      --surface-tint: #FFF8F0;
+      --surface-card: #FFFDF9;
+      --border: #E8E2DA;
+      --border-strong: #D5C9BA;
+
+      --ink: #1C1917;
+      --ink-muted: #78716C;
+      --ink-subtle: #A8A29E;
+
+      --brand: #EA580C;
+      --brand-hover: #C2410C;
+      --brand-soft: #FFF1E8;
+      --brand-ink: #9A3412;
+
+      --teal: #0D9488;
+      --teal-bg: #CCFBF1;
+      --teal-ink: #115E59;
+
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --success-border: #86EFAC;
+      --info: #2563EB;
+      --info-bg: #DBEAFE;
+      --warning: #D97706;
+      --warning-bg: #FEF3C7;
+      --warning-border: #FCD34D;
+      --danger: #DC2626;
+      --danger-bg: #FEE2E2;
+      --danger-border: #FCA5A5;
+      --purple: #7C3AED;
+      --purple-bg: #EDE9FE;
+
+      --shadow-sm: 0 1px 3px rgba(28, 25, 23, 0.06);
+      --shadow-md: 0 8px 24px -6px rgba(28, 25, 23, 0.12);
+      --shadow-lg: 0 22px 48px -12px rgba(28, 25, 23, 0.22);
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body.dark {
+      --bg: #12100E;
+      --surface: #1B1816;
+      --surface-soft: #25211D;
+      --surface-tint: #281E17;
+      --surface-card: #211D1A;
+      --border: #332D28;
+      --border-strong: #473F38;
+
+      --ink: #F5F2EE;
+      --ink-muted: #A8A29E;
+      --ink-subtle: #78716C;
+
+      --brand: #F97316;
+      --brand-hover: #FB923C;
+      --brand-soft: rgba(249, 115, 22, 0.16);
+      --brand-ink: #FDBA74;
+
+      --teal: #2DD4BF;
+      --teal-bg: rgba(45, 212, 191, 0.15);
+      --teal-ink: #5EEAD4;
+
+      --success: #4ADE80;
+      --success-bg: rgba(74, 222, 128, 0.14);
+      --success-border: rgba(74, 222, 128, 0.35);
+      --info: #60A5FA;
+      --info-bg: rgba(96, 165, 250, 0.15);
+      --warning: #FBBF24;
+      --warning-bg: rgba(251, 191, 36, 0.15);
+      --warning-border: rgba(251, 191, 36, 0.35);
+      --danger: #F87171;
+      --danger-bg: rgba(248, 113, 113, 0.15);
+      --danger-border: rgba(248, 113, 113, 0.35);
+      --purple: #A78BFA;
+      --purple-bg: rgba(167, 139, 250, 0.15);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 { font-family: "Plus Jakarta Sans", sans-serif; margin: 0; }
+    button, input, select { font-family: inherit; }
+    .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--ink-muted); }
+
+    /* ---------- Preview Controls Bar ---------- */
+    .preview-strip {
+      position: sticky; top: 0; z-index: 90;
+      background: #0F0E0D; color: #F5F5F4;
+      padding: 8px 16px; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; border-bottom: 1px solid #292524; font-size: 12px;
+    }
+    .pv-title { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .pv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+    .pv-sub { color: #A8A29E; font-weight: 500; font-size: 11.5px; }
+    .pv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pv-seg {
+      display: inline-flex; background: #1C1917; border: 1px solid #292524;
+      border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .pv-btn {
+      border: 0; background: transparent; color: #A8A29E; font-size: 11.5px; font-weight: 600;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    }
+    .pv-btn:hover { color: #FFF; }
+    .pv-btn.on { background: var(--brand); color: #FFF; }
+
+    /* ---------- Main App Shell ---------- */
+    .shell-wrap {
+      padding: 12px 16px 16px;
+      min-height: calc(100vh - 46px);
+      display: flex; flex-direction: column;
+    }
+    .app-shell {
+      flex: 1; min-height: 690px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: var(--shadow-lg);
+      display: flex; overflow: hidden;
+    }
+
+    /* Existing Left Navigation Rail */
+    .nav-rail {
+      width: 224px; background: var(--surface); border-right: 1px solid var(--border);
+      padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 9px; padding: 4px 8px 12px;
+      border-bottom: 1px solid var(--border); margin-bottom: 6px;
+    }
+    .brand-logo {
+      width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; flex-shrink: 0;
+    }
+    .nav-group-lbl {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--ink-subtle); padding: 8px 10px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      color: var(--ink-muted); cursor: pointer; border: 1px solid transparent;
+    }
+    .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-item.active {
+      background: var(--brand-soft); color: var(--brand-ink); border-color: rgba(234, 88, 12, 0.25);
+      font-weight: 700;
+    }
+    .nav-pill-cnt {
+      padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      background: var(--brand); color: #fff;
+    }
+    .nav-item .new-tag {
+      font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 5px;
+      background: var(--teal-bg); color: var(--teal-ink); text-transform: uppercase;
+    }
+    .nav-footer {
+      margin-top: auto; padding: 10px; border-radius: 12px;
+      background: var(--surface-soft); border: 1px solid var(--border); font-size: 11px;
+    }
+    .wifi-badge {
+      display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--success);
+      margin-bottom: 3px;
+    }
+
+    /* Main Content Area */
+    .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+
+    .appbar {
+      height: 54px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .app-title-grp strong { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+    .app-title-grp span { font-size: 11px; color: var(--ink-muted); display: block; }
+    .appbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      background: var(--surface-soft); border: 1px solid var(--border); font-size: 11.5px; font-weight: 600;
+    }
+    .sync-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--success); display: inline-block; }
+
+    .btn {
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all 130ms var(--ease); white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .btn.success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn.teal { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .btn.warning { background: var(--warning); border-color: var(--warning); color: #fff; }
+    .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn.soft { background: var(--surface-soft); border-color: transparent; }
+    .btn.sm { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+    .btn.xs { padding: 3px 7px; font-size: 10.5px; border-radius: 6px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
+    .badge.brand { background: var(--brand-soft); color: var(--brand-ink); }
+    .badge.ok { background: var(--success-bg); color: var(--success); }
+    .badge.warn { background: var(--warning-bg); color: var(--warning); }
+    .badge.info { background: var(--info-bg); color: var(--info); }
+    .badge.danger { background: var(--danger-bg); color: var(--danger); }
+    .badge.teal { background: var(--teal-bg); color: var(--teal-ink); }
+    .badge.purple { background: var(--purple-bg); color: var(--purple); }
+    .badge.neutral { background: var(--surface-soft); color: var(--ink-muted); }
+
+    /* ---------- Top KPI Capacity Bar ---------- */
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 10px;
+      padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .kpi-card {
+      background: var(--surface-card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .kpi-card.warn-card { background: var(--warning-bg); border-color: var(--warning-border); }
+    .kpi-card.ok-card { background: var(--success-bg); border-color: var(--success-border); }
+    .kpi-card.danger-card { background: var(--danger-bg); border-color: var(--danger-border); }
+    .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+    .kpi-val { font-size: 20px; font-weight: 800; line-height: 1.15; margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+    .kpi-icon {
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      font-size: 17px; flex-shrink: 0; background: var(--surface-soft);
+    }
+
+    /* ---------- 3-Column Split Workspace ---------- */
+    .workspace {
+      flex: 1; min-height: 0; display: grid;
+      grid-template-columns: 380px 1fr 340px;
+    }
+    .pane {
+      display: flex; flex-direction: column; min-height: 0;
+      border-right: 1px solid var(--border);
+    }
+    .pane:last-child { border-right: 0; }
+    .pane-head {
+      padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .pane-head h2 { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .pane-body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+
+    .fchips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .fchip {
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .fchip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+    /* ---------- Waitlist Customer Cards ---------- */
+    .wcard {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px;
+      padding: 11px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 7px;
+      transition: all 130ms var(--ease); box-shadow: var(--shadow-sm); position: relative;
+    }
+    .wcard:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .wcard.selected { border-color: var(--brand); background: var(--surface-tint); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .wcard.called { border-color: var(--warning); background: var(--warning-bg); }
+    .wcard.noshow { opacity: 0.72; border-style: dashed; }
+
+    .wcard-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .token-pill {
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: var(--ink); color: var(--surface);
+    }
+    .wcard-name { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .guest-pill {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink);
+    }
+    .wcard-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--ink-muted); }
+    .wcard-match {
+      padding: 6px 8px; border-radius: 8px; font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .wcard-match.ready { background: var(--success-bg); color: var(--success); }
+    .wcard-match.merge { background: var(--purple-bg); color: var(--purple); }
+    .wcard-match.wait { background: var(--surface-soft); color: var(--ink-muted); }
+    .wcard-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
+    /* ---------- Floor Supply & High-Time Table Cards (matching tables_40_compact) ---------- */
+    .sec-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 2px;
+    }
+    .sec-header h3 { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ink-muted); }
+    .tables-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 9px;
+    }
+    .tcard {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px;
+      padding: 10px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+      box-shadow: var(--shadow-sm); transition: all 130ms var(--ease); position: relative;
+    }
+    .tcard:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .tcard.free { background: var(--surface); border-color: var(--success-border); }
+    .tcard.held { background: var(--warning-bg); border-color: var(--warning); }
+    .tcard.hightime { background: var(--danger-bg); border-color: var(--danger-border); }
+    .tcard.printed { background: var(--warning-bg); border-color: var(--warning-border); }
+    .tcard.picked { border-color: var(--brand); border-width: 2px; box-shadow: 0 0 0 3px var(--brand-soft); }
+
+    .tcard-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .tcard-name { font-size: 16px; font-weight: 800; }
+    .seat-dots { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+    .sdot { width: 8px; height: 8px; border-radius: 2.5px; border: 1px solid var(--border-strong); background: var(--surface-soft); }
+    .sdot.avail { background: var(--success-bg); border-color: var(--success); }
+    .sdot.used { background: var(--brand); border-color: var(--brand); }
+    .sdot.over { background: var(--danger); border-color: var(--danger); }
+
+    .merge-suggest-box {
+      background: var(--purple-bg); border: 1.5px dashed var(--purple); border-radius: 12px;
+      padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px;
+    }
+
+    /* ---------- Right Inspector Pane ---------- */
+    .inspector { background: var(--surface); }
+    .insp-box {
+      background: var(--surface-card); border: 1px solid var(--border); border-radius: 13px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .match-score {
+      display: flex; align-items: center; justify-content: space-between; padding: 8px 10px;
+      border-radius: 10px; background: var(--success-bg); color: var(--success); font-size: 12px; font-weight: 800;
+    }
+    .match-score.warn { background: var(--warning-bg); color: var(--warning); }
+    .match-score.purple { background: var(--purple-bg); color: var(--purple); }
+    .stepper {
+      display: inline-flex; align-items: center; border: 1.5px solid var(--border-strong);
+      border-radius: 9px; overflow: hidden; background: var(--surface);
+    }
+    .stepper button {
+      border: 0; background: var(--surface-soft); color: var(--ink); width: 28px; height: 28px;
+      font-weight: 800; cursor: pointer; font-size: 14px;
+    }
+    .stepper span { padding: 0 12px; font-weight: 800; font-size: 13px; font-family: "JetBrains Mono", monospace; }
+
+    .deficit-bar {
+      height: 8px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; display: flex;
+    }
+    .deficit-seg-free { background: var(--success); }
+    .deficit-seg-high { background: var(--warning); }
+    .deficit-seg-gap { background: var(--danger); }
+
+    /* ---------- Customer Mobile QR Preview Mode ---------- */
+    .view-section { display: none; }
+    .view-section.on { display: block; }
+    .shell-wrap.view-section.on { display: flex; }
+
+    .phone-stage {
+      display: grid; grid-template-columns: 390px 1fr; gap: 24px; max-width: 1080px;
+      margin: 22px auto; padding: 0 18px; align-items: start;
+    }
+    .phone-frame {
+      width: 380px; background: var(--surface); border: 8px solid #1C1917; border-radius: 38px;
+      box-shadow: var(--shadow-lg); overflow: hidden; display: flex; flex-direction: column;
+      min-height: 700px;
+    }
+    .phone-notch {
+      background: #1C1917; color: #F5F5F4; padding: 7px 18px; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .wifi-portal-banner {
+      background: #0F172A; color: #E2E8F0; padding: 9px 14px; font-size: 11px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .wifi-portal-banner strong { color: #4ADE80; }
+    .phone-body { padding: 16px; display: flex; flex-direction: column; gap: 13px; flex: 1; background: var(--bg); }
+    .qr-card-brand {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+      display: flex; align-items: center; gap: 11px;
+    }
+    .form-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 15px;
+      display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm);
+    }
+    .field-lbl { font-size: 11.5px; font-weight: 700; color: var(--ink-muted); margin-bottom: 5px; display: block; }
+    .inp {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border-strong);
+      background: var(--surface-card); color: var(--ink); font-size: 13.5px; font-weight: 600;
+    }
+    .inp:focus { outline: none; border-color: var(--brand); }
+    .guest-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .gchip {
+      border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--ink);
+      border-radius: 10px; padding: 9px 0; font-weight: 800; font-size: 13px; cursor: pointer; text-align: center;
+    }
+    .gchip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+    .ticket-card {
+      background: var(--surface); border: 2px solid var(--brand); border-radius: 18px;
+      padding: 18px 16px; text-align: center; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: var(--shadow-md);
+    }
+    .ticket-num { font-family: "JetBrains Mono", monospace; font-size: 38px; font-weight: 800; color: var(--brand); line-height: 1; }
+    .ticket-status-box {
+      padding: 10px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 700;
+    }
+    .ticket-status-box.waiting { background: var(--brand-soft); color: var(--brand-ink); }
+    .ticket-status-box.called { background: var(--success-bg); color: var(--success); border: 1.5px solid var(--success); }
+    .ticket-status-box.cancelled { background: var(--danger-bg); color: var(--danger); }
+
+    /* ---------- Network / Architecture Diagram View ---------- */
+    .arch-wrap { max-width: 1100px; margin: 20px auto; padding: 0 18px 30px; display: flex; flex-direction: column; gap: 16px; }
+    .arch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .arch-card {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 16px;
+      box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px;
+    }
+    .arch-card h3 { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+    .arch-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.55; }
+    .flow-banner {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 16px; padding: 16px;
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 12px;
+    }
+    .flow-node {
+      background: var(--surface-soft); border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px;
+    }
+    .flow-arrow { font-size: 20px; font-weight: 800; color: var(--brand); text-align: center; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 14, 13, 0.55); z-index: 120;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.on { display: flex; }
+    .modal {
+      width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 12px;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 330px 1fr; }
+      .inspector { grid-column: 1 / -1; border-top: 1px solid var(--border); }
+      .nav-rail { width: 72px; align-items: center; }
+      .nav-item span:not(.nav-ico), .nav-group-lbl, .nav-footer, .nav-brand div, .new-tag { display: none; }
+    }
+    @media (max-width: 820px) {
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+      .workspace { grid-template-columns: 1fr; }
+      .phone-stage, .arch-grid, .flow-banner { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Preview Bar -->
+  <div class="preview-strip">
+    <div class="pv-title">
+      <span class="pv-dot"></span>
+      <span>RasaBhojan — Waitlist &amp; Seat Matching Preview</span>
+      <span class="pv-sub">(Interactive UI concept · Synced between Counter &amp; Customer Phone views)</span>
+    </div>
+    <div class="pv-controls">
+      <div class="pv-seg">
+        <button class="pv-btn on" data-view="counter" onclick="switchView('counter', this)">Cash Counter / Admin UI</button>
+        <button class="pv-btn" data-view="customer" onclick="switchView('customer', this)">Customer QR Phone View</button>
+        <button class="pv-btn" data-view="arch" onclick="switchView('arch', this)">Local Wi-Fi &amp; No-YouTube Design</button>
+      </div>
+      <div class="pv-seg">
+        <button class="pv-btn on" id="btn-light" onclick="setTheme(false)">Light</button>
+        <button class="pv-btn" id="btn-dark" onclick="setTheme(true)">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 1: CASH COUNTER / ADMIN WAITLIST & SEAT MATCHING -->
+  <div id="view-counter" class="shell-wrap view-section on">
+    <div class="app-shell">
+      <!-- Existing Navigation Drawer / Rail -->
+      <aside class="nav-rail">
+        <div class="nav-brand">
+          <div class="brand-logo">RB</div>
+          <div>
+            <div style="font-weight:800;font-size:13.5px;">RasaBhojan</div>
+            <div style="font-size:10.5px;color:var(--ink-muted);">Main Counter PC · Local</div>
+          </div>
+        </div>
+        <div class="nav-group-lbl">POS &amp; Service</div>
+        <div class="nav-item"><span><span class="nav-ico">📊</span> <span>Dashboard</span></span></div>
+        <div class="nav-item"><span><span class="nav-ico">🧾</span> <span>POS Terminal</span></span></div>
+        <div class="nav-item"><span><span class="nav-ico">🪑</span> <span>Tables &amp; KOT</span></span></div>
+        <div class="nav-item"><span><span class="nav-ico">💳</span> <span>Cash Counter</span></span></div>
+        <div class="nav-item active">
+          <span><span class="nav-ico">⏳</span> <span>Waitlist &amp; Seats</span></span>
+          <span class="nav-pill-cnt" id="nav-wait-cnt">6</span>
+        </div>
+        <div class="nav-item"><span><span class="nav-ico">🍳</span> <span>Kitchen Monitor</span></span></div>
+        <div class="nav-group-lbl">Sales &amp; Catalog</div>
+        <div class="nav-item"><span><span class="nav-ico">📜</span> <span>Bills &amp; History</span></span></div>
+        <div class="nav-item"><span><span class="nav-ico">📈</span> <span>Sales Reports</span></span></div>
+        <div class="nav-footer">
+          <div class="wifi-badge">● Local QR Server ON</div>
+          <div class="mono" style="font-size:10.5px;color:var(--ink-muted);">192.168.1.50:8088</div>
+          <div style="margin-top:4px;color:var(--ink-muted);">SSID: <strong>Cafe_Waitlist</strong> (LAN only)</div>
+        </div>
+      </aside>
+
+      <!-- Main Screen -->
+      <div class="main-area">
+        <!-- AppBar -->
+        <header class="appbar">
+          <div class="app-title-grp">
+            <strong>
+              Waitlist &amp; Seat Matching
+              <span class="badge teal">Counter / Host View</span>
+            </strong>
+            <span>Match outside waiting guests with free seats, mergeable pairs &amp; high-time tables</span>
+          </div>
+          <div class="appbar-right">
+            <span class="sync-pill"><i></i> MySQL Local · Live 2s</span>
+            <button class="btn soft sm" onclick="switchView('customer', document.querySelector('[data-view=customer]'))">📱 Test Customer QR Scan</button>
+            <button class="btn soft sm" onclick="openQrModal()">🏁 Standee QR</button>
+            <button class="btn primary sm" onclick="openWalkinModal()">+ Walk-in Customer</button>
+          </div>
+        </header>
+
+        <!-- 4 KPI Supply vs Demand Strip -->
+        <section class="kpi-strip">
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-lbl">WAITING OUTSIDE</div>
+              <div class="kpi-val" id="kpi-waiting">6 Parties · 19 Guests</div>
+              <div class="kpi-sub" id="kpi-waiting-sub">2s: 2 parties · 4s: 3 · 6+: 1</div>
+            </div>
+            <div class="kpi-icon">👥</div>
+          </div>
+          <div class="kpi-card ok-card">
+            <div>
+              <div class="kpi-lbl">AVAILABLE SEATS NOW</div>
+              <div class="kpi-val" id="kpi-free" style="color:var(--success);">10 Seats (3 Tables)</div>
+              <div class="kpi-sub" id="kpi-free-sub">T3(2), T7(4), T11(4) + 1 shared</div>
+            </div>
+            <div class="kpi-icon">🪑</div>
+          </div>
+          <div class="kpi-card danger-card" id="kpi-gap-card">
+            <div>
+              <div class="kpi-lbl">SEAT GAP NEEDED</div>
+              <div class="kpi-val" id="kpi-gap" style="color:var(--danger);">Need 9 More Seats</div>
+              <div class="kpi-sub" id="kpi-gap-sub">10 ready now · 9 wait for turnover</div>
+            </div>
+            <div class="kpi-icon">⚖️</div>
+          </div>
+          <div class="kpi-card warn-card">
+            <div>
+              <div class="kpi-lbl">HIGH-TIME TABLES (SOON FREE)</div>
+              <div class="kpi-val" id="kpi-hightime" style="color:var(--warning);">4 Tables · 16 Seats</div>
+              <div class="kpi-sub" id="kpi-hightime-sub">2 Bill Printed (~4m) · 2 Over 45m</div>
+            </div>
+            <div class="kpi-icon">⏱️</div>
+          </div>
+        </section>
+
+        <!-- 3-Column Split Workspace -->
+        <div class="workspace">
+          <!-- LEFT PANE: Waiting Customers Queue -->
+          <div class="pane">
+            <div class="pane-head">
+              <h2>Outside Waiting Queue</h2>
+              <span class="badge brand" id="queue-badge">6 active</span>
+            </div>
+            <div class="fchips" id="wait-filters">
+              <button class="fchip on" onclick="setWaitFilter('all', this)">All (<span id="fc-all">6</span>)</button>
+              <button class="fchip" onclick="setWaitFilter('ready', this)">Can Seat Now (<span id="fc-ready">3</span>)</button>
+              <button class="fchip" onclick="setWaitFilter('called', this)">Called / Grace (<span id="fc-called">1</span>)</button>
+              <button class="fchip" onclick="setWaitFilter('closed', this)">No-Show / Left (<span id="fc-closed">1</span>)</button>
+            </div>
+            <div class="pane-body" id="waitlist-container"></div>
+          </div>
+
+          <!-- CENTER PANE: Floor Availability & High-Time Watchlist -->
+          <div class="pane" style="background:var(--bg);">
+            <div class="pane-head">
+              <h2>Floor Seats &amp; High-Time Watch</h2>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="badge ok">Avg Turnover: 38m</span>
+                <span class="badge warn">High Time &gt; 45m</span>
+              </div>
+            </div>
+            <div class="pane-body">
+              <!-- Free Tables Now -->
+              <div class="sec-header">
+                <h3>1. Ready Now — Free Tables</h3>
+                <span class="badge ok" id="free-summary-pill">3 tables · 10 seats</span>
+              </div>
+              <div class="tables-grid" id="free-tables-grid"></div>
+
+              <!-- Smart Merge Suggestion -->
+              <div id="merge-suggestion-slot"></div>
+
+              <!-- High-Time Tables -->
+              <div class="sec-header" style="margin-top:6px;">
+                <h3>2. High-Time &amp; Bill-Printed Tables (Next to Vacate)</h3>
+                <span class="badge danger">Sorted by Turnover Priority</span>
+              </div>
+              <div class="tables-grid" id="hightime-tables-grid"></div>
+
+              <!-- Partial Free Seats (Informational) -->
+              <div class="sec-header" style="margin-top:6px;">
+                <h3>3. Occupied Tables With Extra Chairs (Shared Only)</h3>
+                <span class="badge neutral">Not auto-assigned to families</span>
+              </div>
+              <div class="tables-grid" id="partial-tables-grid"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT PANE: Smart Allocation & Scenario Inspector -->
+          <div class="pane inspector">
+            <div class="pane-head">
+              <h2>Seat Allocator</h2>
+              <span class="badge neutral" id="insp-token">Select party</span>
+            </div>
+            <div class="pane-body" id="inspector-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 2: CUSTOMER PHONE QR PORTAL PREVIEW -->
+  <div id="view-customer" class="view-section">
+    <div class="phone-stage">
+      <!-- Simulated Phone -->
+      <div class="phone-frame">
+        <div class="phone-notch">
+          <span>6:52 PM</span>
+          <span>📶 Cafe_Waitlist (No Internet)</span>
+        </div>
+        <div class="wifi-portal-banner">
+          <div>
+            <strong>Connected to Cafe_Waitlist</strong>
+            <div style="font-size:10px;color:#94A3B8;">Local check-in portal · YouTube/Internet blocked</div>
+          </div>
+          <span class="badge ok" style="font-size:9.5px;">LAN Only</span>
+        </div>
+
+        <div class="phone-body">
+          <div class="qr-card-brand">
+            <div class="brand-logo" style="width:40px;height:40px;font-size:15px;">RB</div>
+            <div>
+              <div style="font-weight:800;font-size:15px;">RasaBhojan Cafe</div>
+              <div style="font-size:11.5px;color:var(--ink-muted);">Outside Waitlist Check-In · <span id="mob-wait-summary">6 parties waiting</span></div>
+            </div>
+          </div>
+
+          <!-- Step 1: Join Form -->
+          <div class="form-card" id="mob-form-card">
+            <div>
+              <h3 style="font-size:15px;font-weight:800;">Join Waiting Queue</h3>
+              <p style="margin:3px 0 0;font-size:11.5px;color:var(--ink-muted);">Enter your name &amp; total guests. We'll call your token when a table matches!</p>
+            </div>
+
+            <div>
+              <label class="field-lbl">Your Name *</label>
+              <input id="mob-name" class="inp" type="text" placeholder="e.g. Priya Sharma" />
+            </div>
+
+            <div>
+              <label class="field-lbl">How many guests? (Including you) *</label>
+              <div class="guest-chips" id="mob-guest-chips">
+                <button type="button" class="gchip" onclick="setMobGuests(1)">1</button>
+                <button type="button" class="gchip on" onclick="setMobGuests(2)">2</button>
+                <button type="button" class="gchip" onclick="setMobGuests(3)">3</button>
+                <button type="button" class="gchip" onclick="setMobGuests(4)">4</button>
+                <button type="button" class="gchip" onclick="setMobGuests(5)">5</button>
+                <button type="button" class="gchip" onclick="setMobGuests(6)">6+</button>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+                <span style="font-size:11.5px;color:var(--ink-muted);">Exact guest count:</span>
+                <div class="stepper">
+                  <button type="button" onclick="setMobGuests(Math.max(1, mobGuests - 1))">−</button>
+                  <span id="mob-guests-val">2</span>
+                  <button type="button" onclick="setMobGuests(Math.min(14, mobGuests + 1))">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="field-lbl">Preference / Note (Optional)</label>
+              <input id="mob-note" class="inp" type="text" placeholder="AC section, baby chair, outdoor..." />
+            </div>
+
+            <button type="button" class="btn primary" style="padding:12px;font-size:14px;" onclick="submitMobileWaitlist()">
+              Save &amp; Get Queue Token →
+            </button>
+            <div style="font-size:10.5px;color:var(--ink-muted);text-align:center;">
+              Saved directly to Cafe Local Server (192.168.1.50:8088). No internet needed.
+            </div>
+          </div>
+
+          <!-- Step 2: Live Token Screen (Shown after save) -->
+          <div class="ticket-card" id="mob-ticket-card" style="display:none;">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px;color:var(--ink-muted);">Your Waitlist Token</div>
+            <div class="ticket-num" id="mob-tk-code">#W-19</div>
+            <div style="font-size:14px;font-weight:800;" id="mob-tk-meta">Priya Sharma · 2 Guests</div>
+            <div class="ticket-status-box waiting" id="mob-tk-status">
+              ⏳ Waiting in queue · Position #4 · Est. ~10 min
+            </div>
+            <div style="font-size:11px;color:var(--ink-muted);line-height:1.45;">
+              Keep this page open or return via the QR anytime — your phone remembers this token. Please stay near the entrance!
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button type="button" class="btn soft sm" style="flex:1;" onclick="mobEditParty()">Change Guests</button>
+              <button type="button" class="btn danger sm" style="flex:1;" onclick="mobCancelSpot()">Leaving? Cancel Spot</button>
+            </div>
+            <button type="button" class="btn soft xs" onclick="mobResetNew()">+ Demo Another Customer Scan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Explanation Panel beside Phone -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="arch-card">
+          <h3>📱 Try the Live Sync Right Here</h3>
+          <p style="margin:0;font-size:12.5px;color:var(--ink-muted);line-height:1.55;">
+            Submit a customer on the phone on the left, then switch back to <strong>Cash Counter / Admin UI</strong>:
+          </p>
+          <ul class="arch-list">
+            <li>Your new entry appears instantly at the bottom of the <strong>Outside Waiting Queue</strong> with automatic seat matching.</li>
+            <li>If you click <strong>Call (5m Grace)</strong> in the Counter UI and return here, the phone's status updates to <strong>"Table Ready! Come to Counter"</strong>.</li>
+            <li>If the customer taps <strong>"Leaving? Cancel Spot"</strong>, their spot is immediately freed in the Counter UI — preventing wasted calls!</li>
+            <li><strong>Duplicate Protection:</strong> Scanning the QR twice from the same phone opens their existing token instead of creating 2 entries.</li>
+          </ul>
+        </div>
+
+        <div class="arch-card">
+          <h3>🚫 What happens after they save if they open YouTube?</h3>
+          <ul class="arch-list">
+            <li><strong>Router Walled-Garden / LAN-Only SSID:</strong> The guest Wi-Fi (<code>Cafe_Waitlist</code>) has <strong>WAN/Internet traffic DROPPED</strong> at the router firewall.</li>
+            <li>Only <code>192.168.1.50:8088</code> (the Cash Counter POS Waitlist Server) is reachable.</li>
+            <li>If they open YouTube, Instagram, or Google on <code>Cafe_Waitlist</code>, it will not load — zero cafe bandwidth wasted!</li>
+            <li>Once their token is saved on our local MySQL DB, even if they disconnect Wi-Fi to go back to 4G/5G mobile data, their entry stays safe on our counter screen.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3: NETWORK & LOCAL STORAGE ARCHITECTURE -->
+  <div id="view-arch" class="view-section">
+    <div class="arch-wrap">
+      <div class="flow-banner">
+        <div class="flow-node">
+          <strong style="font-size:13px;">1. Customer Outside</strong>
+          <div style="font-size:11.5px;color:var(--ink-muted);margin-top:4px;">
+            Scans <code>Cafe_Waitlist</code> Wi-Fi QR (Captive Portal auto-opens) or Waitlist URL QR.
+          </div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:var(--danger-border);background:var(--danger-bg);">
+          <strong style="font-size:13px;color:var(--danger);">2. Router Firewall Gate</strong>
+          <div style="font-size:11.5px;color:var(--ink);margin-top:4px;">
+            <strong>ALLOW:</strong> <code>192.168.1.50:8088</code> ONLY<br/>
+            <strong>BLOCK:</strong> All Internet (YouTube/WAN) + MySQL <code>3306</code> + Staff Devices
+          </div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="border-color:var(--success-border);background:var(--success-bg);">
+          <strong style="font-size:13px;color:var(--success);">3. Main PC POS Server</strong>
+          <div style="font-size:11.5px;color:var(--ink);margin-top:4px;">
+            Embedded Dart <code>HttpServer</code> (:8088) saves to local MySQL <code>waitlist_entry</code> &amp; updates Cash Counter UI live.
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-grid">
+        <div class="arch-card">
+          <h3>🧠 Table Matching &amp; High-Time Logic</h3>
+          <ul class="arch-list">
+            <li><strong>Supply Check:</strong> Reads live <code>TABLE_MASTER</code> + <code>TABLE_SESSION</code> (<code>seating_capacity</code>, <code>occupied_since</code>, <code>has_printed_bill</code>).</li>
+            <li><strong>Exact Fit First:</strong> 2-guest party → prefers 2-seater before touching a 4- or 6-seater.</li>
+            <li><strong>Auto-Merge Match:</strong> If a 6-guest party waits and only <code>T3(2) + T7(4)</code> are free, recommends merging them.</li>
+            <li><strong>High-Time Score:</strong> Combines <em>Elapsed Time</em> (&gt;45m) + <em>Bill Printed</em> (~3–5m ETA) to forecast seats opening next.</li>
+          </ul>
+        </div>
+        <div class="arch-card">
+          <h3>👻 Silent Walk-Away &amp; Cancel Scenarios</h3>
+          <ul class="arch-list">
+            <li><strong>5-Min Grace Timer:</strong> Calling a party starts a countdown &amp; soft-locks the table. At 0:00, 1 tap marks <em>No-Show</em> and promotes the next match.</li>
+            <li><strong>Skip-Safe Queue:</strong> If #1 needs 6 seats and a 2-seat table opens, #2 (2 guests) can be seated without losing #1's priority.</li>
+            <li><strong>Self-Cancel + Restore:</strong> Customers can cancel on their phone; late returners can be restored in 1 click from the <em>No-Show</em> tab.</li>
+            <li><strong>Walk-in Fallback:</strong> Staff can add customers manually if their battery died or they don't join Wi-Fi.</li>
+          </ul>
+        </div>
+        <div class="arch-card">
+          <h3>🔒 Keeping Wi-Fi Safe from Freeloader Streaming</h3>
+          <ul class="arch-list">
+            <li><strong>Dual SSID Setup:</strong> Staff POS uses hidden/private <code>RasaBhojan_POS</code>; waiting guests use <code>Cafe_Waitlist</code>.</li>
+            <li><strong>Captive Portal Auto-Popup:</strong> On MikroTik / OpenWrt / UniFi / TP-Link Omada, captive portal points to <code>http://192.168.1.50:8088/waitlist</code>.</li>
+            <li><strong>Zero WAN Access:</strong> Guests never receive internet routing, so YouTube/Reels/Downloads are impossible on this Wi-Fi.</li>
+            <li><strong>Client Isolation:</strong> Prevents customers from seeing or probing any other phone or POS terminal.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Walk-in Add Modal -->
+  <div class="modal-backdrop" id="walkin-modal">
+    <div class="modal">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:15px;font-weight:800;">Add Walk-in Waiting Customer</h3>
+        <button class="btn soft xs" onclick="closeWalkinModal()">✕</button>
+      </div>
+      <div>
+        <label class="field-lbl">Customer Name *</label>
+        <input id="wi-name" class="inp" type="text" placeholder="e.g. Suresh Babu" />
+      </div>
+      <div>
+        <label class="field-lbl">Guests Count</label>
+        <input id="wi-guests" class="inp" type="number" min="1" max="20" value="4" />
+      </div>
+      <div>
+        <label class="field-lbl">Note / Section</label>
+        <input id="wi-note" class="inp" type="text" placeholder="AC preferred / Elderly guest..." />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn soft" onclick="closeWalkinModal()">Cancel</button>
+        <button class="btn primary" onclick="saveWalkin()">Add to Waitlist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Standee QR Modal -->
+  <div class="modal-backdrop" id="qr-modal">
+    <div class="modal" style="text-align:center;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:15px;font-weight:800;">Outside Standee QR Setup</h3>
+        <button class="btn soft xs" onclick="closeQrModal()">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
+        <div style="padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-card);">
+          <div style="font-weight:800;font-size:12px;">Step 1: Join Wi-Fi</div>
+          <div style="font-size:38px;margin:8px 0;">📶</div>
+          <div class="mono" style="font-size:11px;font-weight:700;">Cafe_Waitlist</div>
+          <div style="font-size:10px;color:var(--ink-muted);margin-top:3px;">LAN only · No internet</div>
+        </div>
+        <div style="padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-card);">
+          <div style="font-weight:800;font-size:12px;">Step 2: Scan Waitlist</div>
+          <div style="font-size:38px;margin:8px 0;">🏁</div>
+          <div class="mono" style="font-size:10.5px;font-weight:700;">192.168.1.50:8088</div>
+          <div style="font-size:10px;color:var(--ink-muted);margin-top:3px;">Or auto-opens via Captive Portal</div>
+        </div>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.45;">
+        Tip: If your router supports Captive Portal, customers only scan <strong>Step 1</strong> and the Waitlist page pops up automatically!
+      </div>
+      <button class="btn primary" onclick="closeQrModal()">Done</button>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Sample Live State (Mirrors CafeTable + WaitlistEntry) ----------
+    let nextTokenNum = 19;
+    let mobGuests = 2;
+    let activeMobTokenId = null;
+
+    const tables = [
+      { id: 't1', name: 'T1', section: 'Main', seats: 4, occupied: true, pax: 4, mins: 48, billPrinted: false, waiter: 'Karthik', stage: 'All Served' },
+      { id: 't2', name: 'T2', section: 'Main', seats: 4, occupied: true, pax: 3, mins: 22, billPrinted: false, waiter: 'Karthik', stage: 'Dining' },
+      { id: 't3', name: 'T3', section: 'Main', seats: 2, occupied: false, pax: 0, mins: 0, billPrinted: false, waiter: null, stage: 'Free' },
+      { id: 't4', name: 'T4', section: 'Main', seats: 4, occupied: true, pax: 4, mins: 56, billPrinted: true, waiter: 'Ananya', stage: 'Bill Printed' },
+      { id: 't5', name: 'T5', section: 'AC', seats: 2, occupied: true, pax: 2, mins: 31, billPrinted: false, waiter: 'Ananya', stage: 'Dining' },
+      { id: 't6', name: 'T6', section: 'AC', seats: 4, occupied: true, pax: 4, mins: 41, billPrinted: true, waiter: 'Vikram', stage: 'Bill Printed' },
+      { id: 't7', name: 'T7', section: 'AC', seats: 4, occupied: false, pax: 0, mins: 0, billPrinted: false, waiter: null, stage: 'Free' },
+      { id: 't8', name: 'T8', section: 'AC', seats: 4, occupied: true, pax: 4, mins: 14, billPrinted: false, waiter: 'Vikram', stage: 'Just Ordered' },
+      { id: 't9', name: 'T9', section: 'Garden', seats: 6, occupied: true, pax: 5, mins: 63, billPrinted: false, waiter: 'Meera', stage: 'High Time' },
+      { id: 't10', name: 'T10', section: 'Garden', seats: 4, occupied: true, pax: 4, mins: 51, billPrinted: false, waiter: 'Meera', stage: 'High Time' },
+      { id: 't11', name: 'T11', section: 'Garden', seats: 4, occupied: false, pax: 0, mins: 0, billPrinted: false, waiter: null, stage: 'Free' },
+    ];
+
+    const waitlist = [
+      { id: 'w13', token: '#W-13', name: 'Meena & Family', guests: 6, waitMins: 19, status: 'waiting', note: 'Prefer Garden/AC', wifi: 'On Wi-Fi', graceSec: 0, heldTableId: null, source: 'QR' },
+      { id: 'w14', token: '#W-14', name: 'Arjun Menon', guests: 4, waitMins: 15, status: 'called', note: 'Baby chair needed', wifi: 'On Wi-Fi', graceSec: 224, heldTableId: 't7', source: 'QR' },
+      { id: 'w15', token: '#W-15', name: 'Divya K', guests: 2, waitMins: 11, status: 'waiting', note: '', wifi: 'On Wi-Fi', graceSec: 0, heldTableId: null, source: 'QR' },
+      { id: 'w16', token: '#W-16', name: 'Rohan + Friends', guests: 4, waitMins: 8, status: 'waiting', note: 'AC section', wifi: 'Off Wi-Fi · Verify', graceSec: 0, heldTableId: null, source: 'QR' },
+      { id: 'w17', token: '#W-17', name: 'Neha Verma', guests: 2, waitMins: 5, status: 'waiting', note: '', wifi: 'On Wi-Fi', graceSec: 0, heldTableId: null, source: 'QR' },
+      { id: 'w18', token: '#W-18', name: 'Sathish Raj', guests: 1, waitMins: 3, status: 'waiting', note: 'Walk-in counter add', wifi: 'Counter Add', graceSec: 0, heldTableId: null, source: 'Staff' },
+      { id: 'w11', token: '#W-11', name: 'Kiran Rao', guests: 3, waitMins: 28, status: 'noshow', note: 'Called 2x, left without reply', wifi: 'Offline', graceSec: 0, heldTableId: null, source: 'QR' },
+    ];
+
+    let waitFilter = 'all';
+    let selectedWaitId = 'w14';
+    let selectedTableIds = ['t7'];
+
+    function switchView(view, btn) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('on'));
+      document.getElementById('view-' + view).classList.add('on');
+      document.querySelectorAll('.pv-btn[data-view]').forEach(b => b.classList.remove('on'));
+      if (btn) btn.classList.add('on');
+      renderAll();
+    }
+
+    function setTheme(dark) {
+      document.body.classList.toggle('dark', dark);
+      document.getElementById('btn-light').classList.toggle('on', !dark);
+      document.getElementById('btn-dark').classList.toggle('on', dark);
+    }
+
+    function setWaitFilter(f, btn) {
+      waitFilter = f;
+      document.querySelectorAll('#wait-filters .fchip').forEach(c => c.classList.remove('on'));
+      if (btn) btn.classList.add('on');
+      renderAll();
+    }
+
+    function freeTablesList() {
+      const heldIds = new Set(waitlist.filter(w => w.status === 'called' && w.heldTableId).map(w => w.heldTableId));
+      return tables.filter(t => !t.occupied).map(t => ({ ...t, heldByOther: heldIds.has(t.id) }));
+    }
+
+    function bestMatchFor(w) {
+      const free = tables.filter(t => !t.occupied && (!t.heldBy || t.heldBy === w.id));
+      const heldIds = new Set(waitlist.filter(x => x.status === 'called' && x.id !== w.id && x.heldTableId).map(x => x.heldTableId));
+      const avail = free.filter(t => !heldIds.has(t.id));
+
+      const exact = avail.find(t => t.seats === w.guests);
+      if (exact) return { kind: 'ready', text: `Exact fit: ${exact.name} (${exact.seats}s) Ready`, tables: [exact] };
+
+      const larger = avail.filter(t => t.seats > w.guests).sort((a, b) => a.seats - b.seats)[0];
+      if (larger) return { kind: 'ready', text: `Fits ${larger.name} (${larger.seats}s · ${larger.seats - w.guests} spare)`, tables: [larger] };
+
+      // Check 2-table merge
+      if (avail.length >= 2) {
+        const sorted = [...avail].sort((a, b) => a.seats - b.seats);
+        for (let i = 0; i < sorted.length; i++) {
+          for (let j = i + 1; j < sorted.length; j++) {
+            if (sorted[i].seats + sorted[j].seats >= w.guests) {
+              return {
+                kind: 'merge',
+                text: `Merge ${sorted[i].name}+${sorted[j].name} (${sorted[i].seats + sorted[j].seats}s)`,
+                tables: [sorted[i], sorted[j]]
+              };
+            }
+          }
+        }
+      }
+
+      // Check High-Time tables
+      const ht = tables
+        .filter(t => t.occupied && t.seats >= w.guests && (t.billPrinted || t.mins >= 45))
+        .sort((a, b) => (b.billPrinted ? 100 : 0) + b.mins - ((a.billPrinted ? 100 : 0) + a.mins))[0];
+      if (ht) {
+        const eta = ht.billPrinted ? '~4m (Bill Printed)' : `~8m (${ht.mins}m occupied)`;
+        return { kind: 'wait', text: `Wait ${eta} · ${ht.name} (${ht.seats}s)`, tables: [] };
+      }
+
+      return { kind: 'wait', text: 'Waiting for turnover / merge', tables: [] };
+    }
+
+    function selectWait(id) {
+      selectedWaitId = id;
+      const w = waitlist.find(x => x.id === id);
+      if (w) {
+        if (w.heldTableId) {
+          selectedTableIds = [w.heldTableId];
+        } else {
+          const m = bestMatchFor(w);
+          selectedTableIds = m.tables.map(t => t.id);
+        }
+      }
+      renderAll();
+    }
+
+    function toggleTablePick(id) {
+      const idx = selectedTableIds.indexOf(id);
+      if (idx >= 0) selectedTableIds.splice(idx, 1);
+      else selectedTableIds.push(id);
+      renderAll();
+    }
+
+    function callParty(id) {
+      const w = waitlist.find(x => x.id === id);
+      if (!w) return;
+      const m = bestMatchFor(w);
+      w.status = 'called';
+      w.graceSec = 300;
+      if (selectedTableIds.length === 1) w.heldTableId = selectedTableIds[0];
+      else if (m.tables.length > 0) w.heldTableId = m.tables[0].id;
+      syncMobileView();
+      renderAll();
+    }
+
+    function seatParty(id) {
+      const w = waitlist.find(x => x.id === id);
+      if (!w) return;
+      const pickIds = selectedTableIds.length > 0
+        ? selectedTableIds
+        : (w.heldTableId ? [w.heldTableId] : bestMatchFor(w).tables.map(t => t.id));
+      if (pickIds.length === 0) {
+        alert('No free table selected! Select a free table or wait for a High-Time table.');
+        return;
+      }
+      let remaining = w.guests;
+      pickIds.forEach(tid => {
+        const t = tables.find(x => x.id === tid);
+        if (t && !t.occupied) {
+          t.occupied = true;
+          t.pax = Math.min(t.seats, Math.max(1, remaining));
+          remaining = Math.max(0, remaining - t.seats);
+          t.mins = 1;
+          t.billPrinted = false;
+          t.waiter = 'Counter';
+          t.stage = 'Just Seated';
+        }
+      });
+      w.status = 'seated';
+      w.heldTableId = null;
+      selectedTableIds = [];
+      const next = waitlist.find(x => x.status === 'waiting' || x.status === 'called');
+      selectedWaitId = next ? next.id : null;
+      syncMobileView();
+      renderAll();
+    }
+
+    function markNoShow(id) {
+      const w = waitlist.find(x => x.id === id);
+      if (!w) return;
+      w.status = 'noshow';
+      w.heldTableId = null;
+      w.note = w.note ? w.note + ' · Marked No-Show' : 'Marked No-Show';
+      syncMobileView();
+      renderAll();
+    }
+
+    function restoreParty(id) {
+      const w = waitlist.find(x => x.id === id);
+      if (!w) return;
+      w.status = 'waiting';
+      w.graceSec = 0;
+      w.heldTableId = null;
+      selectedWaitId = w.id;
+      syncMobileView();
+      renderAll();
+    }
+
+    function adjustSelectedGuests(delta) {
+      const w = waitlist.find(x => x.id === selectedWaitId);
+      if (!w) return;
+      w.guests = Math.max(1, Math.min(16, w.guests + delta));
+      const m = bestMatchFor(w);
+      selectedTableIds = m.tables.map(t => t.id);
+      renderAll();
+    }
+
+    function freeTableDemo(tid) {
+      const t = tables.find(x => x.id === tid);
+      if (!t) return;
+      t.occupied = false;
+      t.pax = 0;
+      t.mins = 0;
+      t.billPrinted = false;
+      t.waiter = null;
+      t.stage = 'Free';
+      renderAll();
+    }
+
+    function renderAll() {
+      const active = waitlist.filter(w => w.status === 'waiting' || w.status === 'called');
+      const called = waitlist.filter(w => w.status === 'called');
+      const closed = waitlist.filter(w => w.status === 'noshow' || w.status === 'cancelled');
+      const canSeat = active.filter(w => bestMatchFor(w).kind !== 'wait');
+
+      const freeTables = tables.filter(t => !t.occupied);
+      const freeSeats = freeTables.reduce((s, t) => s + t.seats, 0);
+      const partialFreeSeats = tables.filter(t => t.occupied && t.pax < t.seats).reduce((s, t) => s + (t.seats - t.pax), 0);
+      const waitGuests = active.reduce((s, w) => s + w.guests, 0);
+      const gap = Math.max(0, waitGuests - freeSeats);
+      const highTime = tables
+        .filter(t => t.occupied && (t.billPrinted || t.mins >= 45))
+        .sort((a, b) => (b.billPrinted ? 1000 : 0) + b.mins - ((a.billPrinted ? 1000 : 0) + a.mins));
+      const highTimeSeats = highTime.reduce((s, t) => s + t.seats, 0);
+
+      // Update KPIs
+      document.getElementById('nav-wait-cnt').textContent = active.length;
+      document.getElementById('queue-badge').textContent = `${active.length} active`;
+      document.getElementById('kpi-waiting').textContent = `${active.length} Parties · ${waitGuests} Guests`;
+      const g2 = active.filter(w => w.guests <= 2).length;
+      const g4 = active.filter(w => w.guests >= 3 && w.guests <= 4).length;
+      const g6 = active.filter(w => w.guests >= 5).length;
+      document.getElementById('kpi-waiting-sub').textContent = `1-2s: ${g2} · 3-4s: ${g4} · 5+: ${g6}`;
+      document.getElementById('kpi-free').textContent = `${freeSeats} Seats (${freeTables.length} Tables)`;
+      document.getElementById('kpi-free-sub').textContent =
+        (freeTables.map(t => `${t.name}(${t.seats})`).join(', ') || 'None free') +
+        (partialFreeSeats > 0 ? ` + ${partialFreeSeats} shared` : '');
+
+      const gapCard = document.getElementById('kpi-gap-card');
+      if (gap === 0) {
+        gapCard.className = 'kpi-card ok-card';
+        document.getElementById('kpi-gap').style.color = 'var(--success)';
+        document.getElementById('kpi-gap').textContent = 'All Guests Covered!';
+        document.getElementById('kpi-gap-sub').textContent = `${freeSeats - waitGuests} buffer seats free`;
+      } else {
+        gapCard.className = 'kpi-card danger-card';
+        document.getElementById('kpi-gap').style.color = 'var(--danger)';
+        document.getElementById('kpi-gap').textContent = `Need ${gap} More Seats`;
+        document.getElementById('kpi-gap-sub').textContent = `${freeSeats} ready now · ${gap} wait for turnover`;
+      }
+
+      document.getElementById('kpi-hightime').textContent = `${highTime.length} Tables · ${highTimeSeats} Seats`;
+      const bp = highTime.filter(t => t.billPrinted).length;
+      document.getElementById('kpi-hightime-sub').textContent = `${bp} Bill Printed (~4m) · ${highTime.length - bp} Over 45m`;
+
+      // Update filter counts
+      document.getElementById('fc-all').textContent = active.length;
+      document.getElementById('fc-ready').textContent = canSeat.length;
+      document.getElementById('fc-called').textContent = called.length;
+      document.getElementById('fc-closed').textContent = closed.length;
+
+      // Render Waitlist Cards
+      const list = waitFilter === 'all' ? active
+        : waitFilter === 'ready' ? canSeat
+        : waitFilter === 'called' ? called
+        : closed;
+
+      const wContainer = document.getElementById('waitlist-container');
+      wContainer.innerHTML = list.length === 0
+        ? `<div class="insp-box" style="text-align:center;color:var(--ink-muted);padding:24px;">No parties in this filter.</div>`
+        : list.map(w => {
+          const m = bestMatchFor(w);
+          const isSel = w.id === selectedWaitId;
+          const graceMin = Math.floor(w.graceSec / 60);
+          const graceRem = String(w.graceSec % 60).padStart(2, '0');
+          const cls = `wcard ${isSel ? 'selected' : ''} ${w.status === 'called' ? 'called' : ''} ${w.status === 'noshow' || w.status === 'cancelled' ? 'noshow' : ''}`;
+          return `
+            <div class="${cls}" onclick="selectWait('${w.id}')">
+              <div class="wcard-top">
+                <div class="wcard-name">
+                  <span class="token-pill">${w.token}</span>
+                  <span>${w.name}</span>
+                </div>
+                <span class="guest-pill">🪑 ${w.guests} ${w.guests === 1 ? 'guest' : 'guests'}</span>
+              </div>
+              <div class="wcard-meta">
+                <span>⏱️ Waited <strong>${w.waitMins}m</strong></span>
+                <span>•</span>
+                <span class="badge ${w.wifi.includes('Off') ? 'danger' : 'neutral'}">${w.wifi}</span>
+                ${w.note ? `<span>• ${w.note}</span>` : ''}
+              </div>
+              ${w.status === 'called' ? `
+                <div class="wcard-match" style="background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);">
+                  <span>📣 Called · Holding ${w.heldTableId ? w.heldTableId.toUpperCase() : 'table'}</span>
+                  <span class="mono">Grace ${graceMin}:${graceRem}</span>
+                </div>
+              ` : (w.status === 'waiting' ? `
+                <div class="wcard-match ${m.kind}">
+                  <span>${m.kind === 'ready' ? '✅' : m.kind === 'merge' ? '🔗' : '⏳'} ${m.text}</span>
+                </div>
+              ` : `
+                <div class="wcard-match" style="background:var(--danger-bg);color:var(--danger);">
+                  <span>❌ ${w.status === 'cancelled' ? 'Customer Cancelled on Phone' : 'No-Show / Walked Away'}</span>
+                </div>
+              `)}
+              <div class="wcard-actions" onclick="event.stopPropagation()">
+                ${w.status === 'waiting' ? `
+                  <button class="btn warning xs" onclick="callParty('${w.id}')">📣 Call (5m)</button>
+                  <button class="btn success xs" ${m.tables.length === 0 ? 'disabled' : ''} onclick="selectWait('${w.id}'); seatParty('${w.id}')">✓ Seat Now</button>
+                  <button class="btn soft xs" onclick="markNoShow('${w.id}')">Left / No-Show</button>
+                ` : w.status === 'called' ? `
+                  <button class="btn success xs" onclick="selectWait('${w.id}'); seatParty('${w.id}')">✓ Arrived · Seat</button>
+                  <button class="btn danger xs" onclick="markNoShow('${w.id}')">No-Show · Next</button>
+                ` : `
+                  <button class="btn soft xs" onclick="restoreParty('${w.id}')">↩ Restore to Queue</button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      // Render Free Tables
+      document.getElementById('free-summary-pill').textContent = `${freeTables.length} tables · ${freeSeats} seats`;
+      const heldMap = {};
+      waitlist.filter(w => w.status === 'called' && w.heldTableId).forEach(w => heldMap[w.heldTableId] = w);
+
+      document.getElementById('free-tables-grid').innerHTML = freeTables.length === 0
+        ? `<div class="insp-box" style="grid-column:1/-1;color:var(--ink-muted);">No completely free tables right now. Watch High-Time tables below!</div>`
+        : freeTables.map(t => {
+          const held = heldMap[t.id];
+          const picked = selectedTableIds.includes(t.id);
+          const dots = Array.from({ length: t.seats }, () => `<span class="sdot avail"></span>`).join('');
+          return `
+            <div class="tcard ${held ? 'held' : 'free'} ${picked ? 'picked' : ''}" onclick="toggleTablePick('${t.id}')">
+              <div class="tcard-top">
+                <span class="tcard-name">${t.name}</span>
+                <span class="badge ${held ? 'warn' : 'ok'}">${held ? 'Hold ' + held.token : t.seats + ' free'}</span>
+              </div>
+              <div style="font-size:11px;color:var(--ink-muted);">${t.section} · ${t.seats} seats</div>
+              <div class="seat-dots">${dots}</div>
+              <div style="font-size:10.5px;font-weight:700;color:${picked ? 'var(--brand)' : 'var(--ink-muted)'};">
+                ${picked ? '✓ Picked for allocation' : 'Tap to pick / merge'}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      // Merge suggestion banner for largest waiting party needing merge
+      const mergeCandidate = active.find(w => bestMatchFor(w).kind === 'merge');
+      const mergeSlot = document.getElementById('merge-suggestion-slot');
+      if (mergeCandidate) {
+        const mm = bestMatchFor(mergeCandidate);
+        mergeSlot.innerHTML = `
+          <div class="merge-suggest-box">
+            <div>
+              <strong>🔗 Merge Match Available for ${mergeCandidate.token} ${mergeCandidate.name} (${mergeCandidate.guests} guests):</strong>
+              <div style="color:var(--ink-muted);margin-top:2px;">Combine <strong>${mm.tables.map(t => `${t.name}(${t.seats})`).join(' + ')}</strong> = ${mm.tables.reduce((s, t) => s + t.seats, 0)} seats</div>
+            </div>
+            <button class="btn sm" style="background:var(--purple);border-color:var(--purple);color:#fff;" onclick="selectWait('${mergeCandidate.id}')">Pick Merge</button>
+          </div>
+        `;
+      } else {
+        mergeSlot.innerHTML = '';
+      }
+
+      // High-Time Tables
+      document.getElementById('hightime-tables-grid').innerHTML = highTime.map(t => {
+        const dots = Array.from({ length: t.seats }, (_, i) => `<span class="sdot ${i < t.pax ? 'used' : 'avail'}"></span>`).join('');
+        return `
+          <div class="tcard ${t.billPrinted ? 'printed' : 'hightime'}">
+            <div class="tcard-top">
+              <span class="tcard-name">${t.name}</span>
+              <span class="badge ${t.billPrinted ? 'warn' : 'danger'}">${t.billPrinted ? 'Bill Printed ~4m' : t.mins + 'm High'}</span>
+            </div>
+            <div style="font-size:11px;color:var(--ink-muted);">${t.section} · ${t.seats}s · ${t.waiter}</div>
+            <div class="seat-dots">${dots}</div>
+            <button class="btn soft xs" onclick="freeTableDemo('${t.id}')">Simulate Vacate (Free ${t.name})</button>
+          </div>
+        `;
+      }).join('');
+
+      // Partial tables
+      const partial = tables.filter(t => t.occupied && t.pax < t.seats);
+      document.getElementById('partial-tables-grid').innerHTML = partial.map(t => {
+        const dots = Array.from({ length: t.seats }, (_, i) => `<span class="sdot ${i < t.pax ? 'used' : 'avail'}"></span>`).join('');
+        return `
+          <div class="tcard">
+            <div class="tcard-top">
+              <span class="tcard-name">${t.name}</span>
+              <span class="badge neutral">${t.seats - t.pax} chair free</span>
+            </div>
+            <div style="font-size:11px;color:var(--ink-muted);">${t.pax}/${t.seats} seated · ${t.mins}m</div>
+            <div class="seat-dots">${dots}</div>
+          </div>
+        `;
+      }).join('');
+
+      renderInspector(waitGuests, freeSeats, highTimeSeats);
+    }
+
+    function renderInspector(waitGuests, freeSeats, highTimeSeats) {
+      const w = waitlist.find(x => x.id === selectedWaitId);
+      const body = document.getElementById('inspector-body');
+      document.getElementById('insp-token').textContent = w ? w.token : 'None';
+
+      const pickedTables = tables.filter(t => selectedTableIds.includes(t.id) && !t.occupied);
+      const pickedSeats = pickedTables.reduce((s, t) => s + t.seats, 0);
+
+      let fitHtml = '';
+      if (w) {
+        if (pickedTables.length === 0) {
+          fitHtml = `<div class="match-score warn"><span>No free table picked</span><span>Select left/center</span></div>`;
+        } else if (pickedSeats === w.guests) {
+          fitHtml = `<div class="match-score"><span>✓ Exact Seat Match</span><span>${pickedSeats}/${w.guests} seats</span></div>`;
+        } else if (pickedSeats > w.guests) {
+          fitHtml = `<div class="match-score ${pickedTables.length > 1 ? 'purple' : ''}"><span>${pickedTables.length > 1 ? '🔗 Merged Fit' : 'Fits with spare'}</span><span>${pickedSeats} seats (${pickedSeats - w.guests} extra)</span></div>`;
+        } else {
+          fitHtml = `<div class="match-score warn"><span>⚠ Too Small (Need ${w.guests - pickedSeats} more)</span><span>Pick another to merge</span></div>`;
+        }
+      }
+
+      const totalNeed = Math.max(waitGuests, 1);
+      const pctFree = Math.min(100, Math.round((freeSeats / totalNeed) * 100));
+      const pctHigh = Math.min(100 - pctFree, Math.round((highTimeSeats / totalNeed) * 100));
+      const pctGap = Math.max(0, 100 - pctFree - pctHigh);
+
+      body.innerHTML = `
+        ${w ? `
+          <div class="insp-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:11px;color:var(--ink-muted);font-weight:700;">SELECTED PARTY</div>
+                <div style="font-size:16px;font-weight:800;margin-top:2px;">${w.token} · ${w.name}</div>
+              </div>
+              <span class="badge ${w.status === 'called' ? 'warn' : 'brand'}">${w.status.toUpperCase()}</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;">
+              <span style="font-size:12px;font-weight:700;color:var(--ink-muted);">Party Size (Edit if changed):</span>
+              <div class="stepper">
+                <button onclick="adjustSelectedGuests(-1)">−</button>
+                <span>${w.guests}</span>
+                <button onclick="adjustSelectedGuests(1)">+</button>
+              </div>
+            </div>
+            ${w.note ? `<div style="font-size:11.5px;color:var(--ink-muted);">📝 Note: <strong>${w.note}</strong></div>` : ''}
+          </div>
+
+          <div class="insp-box">
+            <div style="font-size:11px;color:var(--ink-muted);font-weight:700;">TARGET TABLE(S)</div>
+            <div style="font-size:13.5px;font-weight:800;">
+              ${pickedTables.length ? pickedTables.map(t => `${t.name} (${t.seats}s · ${t.section})`).join(' + ') : 'None picked yet'}
+            </div>
+            ${fitHtml}
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+              <button class="btn warning" ${w.status !== 'waiting' ? 'disabled' : ''} onclick="callParty('${w.id}')">📣 1. Call Customer (5m Grace Hold)</button>
+              <button class="btn success" ${pickedSeats < w.guests ? 'disabled' : ''} onclick="seatParty('${w.id}')">✓ 2. Seat &amp; Open Table in POS</button>
+              <button class="btn soft" onclick="markNoShow('${w.id}')">👻 Customer Left / No-Show</button>
+            </div>
+          </div>
+        ` : `<div class="insp-box">Select a waiting customer from the left queue.</div>`}
+
+        <div class="insp-box">
+          <div style="font-size:11.5px;font-weight:800;">SEAT COVERAGE FORECAST</div>
+          <div class="deficit-bar">
+            <div class="deficit-seg-free" style="width:${pctFree}%"></div>
+            <div class="deficit-seg-high" style="width:${pctHigh}%"></div>
+            <div class="deficit-seg-gap" style="width:${pctGap}%"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;">
+            <div>🟢 Free now: <strong>${freeSeats} seats</strong></div>
+            <div>🟡 High-Time: <strong>${highTimeSeats} seats</strong></div>
+            <div>👥 Waiting: <strong>${waitGuests} guests</strong></div>
+            <div>🔴 Uncovered: <strong>${Math.max(0, waitGuests - freeSeats - highTimeSeats)} seats</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- Mobile QR Customer View Logic ----------
+    function setMobGuests(n) {
+      mobGuests = n;
+      document.getElementById('mob-guests-val').textContent = n;
+      document.querySelectorAll('#mob-guest-chips .gchip').forEach((btn, idx) => {
+        const val = idx + 1;
+        btn.classList.toggle('on', n >= 6 ? val === 6 : val === n);
+      });
+    }
+
+    function submitMobileWaitlist() {
+      const nameInput = document.getElementById('mob-name');
+      const name = nameInput.value.trim();
+      if (!name) {
+        alert('Please enter your name!');
+        nameInput.focus();
+        return;
+      }
+      const note = document.getElementById('mob-note').value.trim();
+      const id = 'w' + nextTokenNum;
+      const token = '#W-' + nextTokenNum;
+      nextTokenNum++;
+
+      waitlist.push({
+        id,
+        token,
+        name,
+        guests: mobGuests,
+        waitMins: 0,
+        status: 'waiting',
+        note,
+        wifi: 'On Wi-Fi',
+        graceSec: 0,
+        heldTableId: null,
+        source: 'QR'
+      });
+      activeMobTokenId = id;
+      selectedWaitId = id;
+      syncMobileView();
+      renderAll();
+    }
+
+    function syncMobileView() {
+      const active = waitlist.filter(w => w.status === 'waiting' || w.status === 'called');
+      document.getElementById('mob-wait-summary').textContent = `${active.length} parties waiting`;
+
+      const form = document.getElementById('mob-form-card');
+      const ticket = document.getElementById('mob-ticket-card');
+      const w = waitlist.find(x => x.id === activeMobTokenId);
+      if (!w) {
+        form.style.display = 'flex';
+        ticket.style.display = 'none';
+        return;
+      }
+      form.style.display = 'none';
+      ticket.style.display = 'flex';
+      document.getElementById('mob-tk-code').textContent = w.token;
+      document.getElementById('mob-tk-meta').textContent = `${w.name} · ${w.guests} ${w.guests === 1 ? 'Guest' : 'Guests'}`;
+      const stBox = document.getElementById('mob-tk-status');
+      const pos = Math.max(1, active.findIndex(x => x.id === w.id) + 1);
+      if (w.status === 'called') {
+        stBox.className = 'ticket-status-box called';
+        stBox.innerHTML = `🎉 Table Ready (${w.heldTableId ? w.heldTableId.toUpperCase() : 'Counter'})! Please come to the Cash Counter within 5 min.`;
+      } else if (w.status === 'seated') {
+        stBox.className = 'ticket-status-box called';
+        stBox.innerHTML = `✅ Seated! Enjoy your time at RasaBhojan.`;
+      } else if (w.status === 'cancelled' || w.status === 'noshow') {
+        stBox.className = 'ticket-status-box cancelled';
+        stBox.innerHTML = `❌ Cancelled / Marked No-Show. Ask counter or scan again if you still need a table.`;
+      } else {
+        stBox.className = 'ticket-status-box waiting';
+        stBox.innerHTML = `⏳ Waiting in queue · Position #${pos} · Est. ~${pos * 4} min`;
+      }
+    }
+
+    function mobEditParty() {
+      const w = waitlist.find(x => x.id === activeMobTokenId);
+      if (!w) return;
+      const next = prompt('Update guest count:', String(w.guests));
+      const n = parseInt(next, 10);
+      if (!isNaN(n) && n >= 1 && n <= 20) {
+        w.guests = n;
+        syncMobileView();
+        renderAll();
+      }
+    }
+
+    function mobCancelSpot() {
+      const w = waitlist.find(x => x.id === activeMobTokenId);
+      if (!w) return;
+      w.status = 'cancelled';
+      w.heldTableId = null;
+      syncMobileView();
+      renderAll();
+    }
+
+    function mobResetNew() {
+      activeMobTokenId = null;
+      document.getElementById('mob-name').value = '';
+      document.getElementById('mob-note').value = '';
+      setMobGuests(2);
+      syncMobileView();
+    }
+
+    // ---------- Modals ----------
+    function openWalkinModal() { document.getElementById('walkin-modal').classList.add('on'); }
+    function closeWalkinModal() { document.getElementById('walkin-modal').classList.remove('on'); }
+    function saveWalkin() {
+      const name = document.getElementById('wi-name').value.trim();
+      const guests = Math.max(1, parseInt(document.getElementById('wi-guests').value || '2', 10));
+      const note = document.getElementById('wi-note').value.trim();
+      if (!name) return;
+      const id = 'w' + nextTokenNum;
+      waitlist.push({
+        id, token: '#W-' + nextTokenNum++, name, guests, waitMins: 0,
+        status: 'waiting', note: note || 'Walk-in counter add', wifi: 'Counter Add', graceSec: 0, heldTableId: null, source: 'Staff'
+      });
+      document.getElementById('wi-name').value = '';
+      document.getElementById('wi-note').value = '';
+      closeWalkinModal();
+      selectWait(id);
+    }
+    function openQrModal() { document.getElementById('qr-modal').classList.add('on'); }
+    function closeQrModal() { document.getElementById('qr-modal').classList.remove('on'); }
+
+    // Live 1s Grace Countdown Tick
+    setInterval(() => {
+      let changed = false;
+      waitlist.forEach(w => {
+        if (w.status === 'called' && w.graceSec > 0) {
+          w.graceSec--;
+          changed = true;
+        }
+      });
+      if (changed) renderAll();
+    }, 1000);
+
+    renderAll();
+  </script>
+</body>
+</html>
