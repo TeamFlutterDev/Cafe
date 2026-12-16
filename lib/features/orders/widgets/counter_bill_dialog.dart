@@ -13,6 +13,7 @@ import '../../../models/models.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../models/access.dart';
 import 'counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Payload returned by [CounterBillDialog] to persist settlement or pre-bill.
 class CounterBillSubmission {
@@ -1035,7 +1036,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                         weight: FontWeight.w800,
                       ),
                     ),
-                    Text(
+                    MoneyText(
                       '₹${_cashChange.abs().toStringAsFixed(0)}',
                       style: s.mono(
                         16,
@@ -1141,7 +1142,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                   ],
                 ),
               ),
-              Text(
+              MoneyText(
                 '₹${c.effectiveSubtotal.toStringAsFixed(0)}',
                 style: s.mono(14, weight: FontWeight.w700),
               ),
@@ -1254,7 +1255,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                 style: s.body(14, color: s.muted, weight: FontWeight.w700),
               ),
               const Spacer(),
-              Text(totalText, style: s.head(28)),
+              MoneyText(totalText, style: s.head(28)),
             ],
           ),
           const SizedBox(height: 12),
@@ -1320,7 +1321,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
                       const SizedBox(width: 8),
                     ],
                     Flexible(
-                      child: Text(
+                      child: MoneyText(
                         'Settle & Print · $totalText',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1356,7 +1357,7 @@ class _CounterBillDialogState extends State<CounterBillDialog> {
     );
   }
 
-  Widget _sectionLabel(CounterStyle s, String text) => Text(
+  Widget _sectionLabel(CounterStyle s, String text) => MoneyText(
     text,
     style: s.body(11.5, color: s.muted, weight: FontWeight.w700),
   );
@@ -1563,7 +1564,7 @@ class _ReceiptPreviewPane extends StatelessWidget {
                     style: s.mono(15, color: paperInk, weight: FontWeight.w700),
                   ),
                   const Spacer(),
-                  Text(
+                  MoneyText(
                     '₹${g.total.toStringAsFixed(settings.roundOff == RoundOffMode.nearest1 ? 0 : 2)}',
                     style: s.mono(15, color: paperInk, weight: FontWeight.w700),
                   ),
@@ -1627,7 +1628,7 @@ class _ReceiptPreviewPane extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Text(
+            child: MoneyText(
               k,
               style: s.mono(
                 11.5,
@@ -1639,7 +1640,7 @@ class _ReceiptPreviewPane extends StatelessWidget {
           const SizedBox(width: 8),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
-            child: Text(
+            child: MoneyText(
               v,
               textAlign: TextAlign.right,
               style: s.mono(

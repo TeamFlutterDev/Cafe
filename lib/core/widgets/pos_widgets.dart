@@ -4,6 +4,7 @@ import '../theme/app_colors.dart';
 import '../../features/pos/widgets/menu_timing_chip.dart';
 import '../../models/models.dart';
 import 'app_image.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Reusable item grid tile for POS screens
 class ItemGridTile extends StatelessWidget {
@@ -124,8 +125,9 @@ class ItemGridTile extends StatelessWidget {
                                         : AppColors.textDarkMuted,
                                   ),
                                 ),
-                              Text(
+                              MoneyText(
                                 '₹${item.rate.toStringAsFixed(0)}',
+                                fit: true,
                                 style: GoogleFonts.inter(
                                   fontSize: priceSz,
                                   fontWeight: FontWeight.w700,
@@ -177,6 +179,9 @@ class CartItemRow extends StatelessWidget {
   final bool isOutOfTime;
   final bool isSessionClosed;
 
+  /// Bumps the row text for the main POS order drawer.
+  final bool largeText;
+
   const CartItemRow({
     super.key,
     required this.cartItem,
@@ -187,6 +192,7 @@ class CartItemRow extends StatelessWidget {
     this.onClearNote,
     this.isOutOfTime = false,
     this.isSessionClosed = false,
+    this.largeText = false,
   });
 
   @override
@@ -201,11 +207,12 @@ class CartItemRow extends StatelessWidget {
         final compact = w < 310;
         final imgSz = compact ? 32.0 : 36.0;
         final pad = compact ? 7.0 : 9.0;
-        final nameSz = compact ? 11.5 : 12.5;
-        final qtySz = compact ? 11.0 : 12.0;
+        final bump = largeText ? 1.5 : 0.0;
+        final nameSz = (compact ? 11.5 : 12.5) + bump;
+        final qtySz = (compact ? 11.0 : 12.0) + bump;
         final qtyHPad = compact ? 5.0 : 7.0;
-        final amtW = compact ? 44.0 : 50.0;
-        final amtSz = compact ? 11.5 : 12.5;
+        final amtW = (compact ? 44.0 : 50.0) + bump * 6;
+        final amtSz = (compact ? 11.5 : 12.5) + bump;
         final gap = compact ? 6.0 : 8.0;
 
         return Dismissible(
@@ -364,7 +371,7 @@ class CartItemRow extends StatelessWidget {
                           Row(
                             children: [
                               Flexible(
-                                child: Text(
+                                child: MoneyText(
                                   cartItem.isBuffet
                                       ? (cartItem.buffetSelection != null &&
                                               !cartItem
@@ -378,7 +385,7 @@ class CartItemRow extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
-                                    fontSize: 11,
+                                    fontSize: 11 + bump,
                                     fontWeight: FontWeight.w500,
                                     color: isDark
                                         ? AppColors.textWhiteMuted
@@ -390,7 +397,7 @@ class CartItemRow extends StatelessWidget {
                                 Text(
                                   ' · ',
                                   style: GoogleFonts.inter(
-                                    fontSize: 11,
+                                    fontSize: 11 + bump,
                                     color: isDark
                                         ? AppColors.textWhiteMuted
                                         : AppColors.textDarkMuted,
@@ -402,7 +409,7 @@ class CartItemRow extends StatelessWidget {
                                   child: Text(
                                     hasNote ? 'Edit note' : '+ Note',
                                     style: GoogleFonts.inter(
-                                      fontSize: 10.5,
+                                      fontSize: 10.5 + bump,
                                       fontWeight: FontWeight.w700,
                                       color: accent,
                                     ),
@@ -471,9 +478,10 @@ class CartItemRow extends StatelessWidget {
                     // Amount
                     SizedBox(
                       width: amtW,
-                      child: Text(
+                      child: MoneyText(
                         '₹${cartItem.total.toStringAsFixed(0)}',
                         textAlign: TextAlign.right,
+                        fit: true,
                         style: GoogleFonts.inter(
                           fontSize: amtSz,
                           fontWeight: FontWeight.w800,
@@ -506,7 +514,7 @@ class CartItemRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
-                              fontSize: 11,
+                              fontSize: 11 + bump,
                               fontWeight: FontWeight.w600,
                               color: isDark ? Colors.white : AppColors.textDark,
                             ),
@@ -755,7 +763,7 @@ class CategoryCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            MoneyText(
               'from ₹${minPrice.toStringAsFixed(0)}',
               style: GoogleFonts.inter(
                 fontSize: 12,
@@ -928,7 +936,7 @@ class ItemVariantRow extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
+                  MoneyText(
                     '₹${price.toStringAsFixed(0)}',
                     style: GoogleFonts.inter(
                       fontSize: 16,
@@ -1026,7 +1034,7 @@ class SimpleVariantTile extends StatelessWidget {
               : (isDark ? AppColors.darkCard : AppColors.lightSurface),
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: isSessionClosed
+            color: isSessionClosed && !isEnterTarget
                 ? AppColors.error.withValues(alpha: 0.48)
                 : ((inCart || isEnterTarget)
                     ? accent
@@ -1218,7 +1226,7 @@ class SimpleVariantTile extends StatelessWidget {
               ),
             ),
           ),
-        if (isEnterTarget)
+        if (isEnterTarget && !isSessionClosed)
           Positioned(
             bottom: 6,
             right: 6,
@@ -1308,10 +1316,11 @@ class SimpleVariantTile extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: MoneyText(
                   '₹${price.toStringAsFixed(0)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  fit: true,
                   style: GoogleFonts.inter(
                     fontSize: dense ? 12.5 : 13.5,
                     fontWeight: FontWeight.w800,
@@ -1477,7 +1486,7 @@ class CompactVariantTile extends StatelessWidget {
                       : (isDark ? AppColors.darkCard : AppColors.lightCard)),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSessionClosed
+              color: isSessionClosed && !isEnterTarget
                   ? AppColors.error.withValues(alpha: 0.48)
                   : ((inCart || isEnterTarget)
                         ? accent
@@ -1542,7 +1551,7 @@ class CompactVariantTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Text(
+                        MoneyText(
                           '₹${price.toStringAsFixed(0)}',
                           style: GoogleFonts.inter(
                             fontSize: 12.5,

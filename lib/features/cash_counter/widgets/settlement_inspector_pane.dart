@@ -6,6 +6,7 @@ import '../../../models/models.dart';
 import '../../../models/split_payment.dart';
 import '../cash_counter_models.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class SettlementInspectorPane extends StatefulWidget {
   const SettlementInspectorPane({
@@ -50,6 +51,7 @@ class SettlementInspectorPane extends StatefulWidget {
   final bool discEnabled;
   final DiscountKind discKind;
   final double discValue;
+
   /// CASH | UPI | CARD | SPLIT, or null until the cashier picks one.
   final String? payMode;
   final bool canDiscount;
@@ -158,7 +160,8 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
       subText =
           '${widget.targets.length} Covers across ${uniqueBills.length} Table${uniqueBills.length > 1 ? 's' : ''} · Other covers stay open';
     } else {
-      titleText = ((singleBill.covers.length > 1 || singleBill.isPartialCover) &&
+      titleText =
+          ((singleBill.covers.length > 1 || singleBill.isPartialCover) &&
               (widget.selectedSingleCoverId != null ||
                   singleBill.isPartialCover))
           ? 'Table ${singleBill.table.displayTableName} · ${widget.targets.first.cover.fullLabel}'
@@ -168,6 +171,10 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
           '${singleBill.billNo} · ${singleBill.waiterName} · Since ${formatCounterClock(singleBill.startedAt)} (${mins}m)';
     }
 
+    final splitOtherModes = [
+      for (final m in widget.settings.enabledPaymentModes)
+        if (m != 'cash') m,
+    ];
     final payDue = widget.totals.total;
     final tendered = double.tryParse(_cashCtrl.text.trim()) ?? 0;
     final change = tendered > payDue ? tendered - payDue : 0.0;
@@ -207,7 +214,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(titleText, style: s.head(18)),
+                        MoneyText(titleText, style: s.head(18)),
                         if (widget.isMerged)
                           CounterPillBadge(
                             label: 'COVER MERGE',
@@ -239,7 +246,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    MoneyText(
                       subText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -257,10 +264,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                 ),
               if (widget.isMerged) ...[
                 const SizedBox(width: 4),
-                _SmallActionBtn(
-                  label: 'Unmerge',
-                  onTap: widget.onClearMerge,
-                ),
+                _SmallActionBtn(label: 'Unmerge', onTap: widget.onClearMerge),
               ] else if (widget.canHold || widget.canCompVoid) ...[
                 const SizedBox(width: 4),
                 PopupMenuButton<String>(
@@ -284,7 +288,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                     if (widget.canCompVoid) ...[
                       const PopupMenuItem(
                         value: 'comp',
-                        child: Text('🎁 Mark Complimentary (₹0)'),
+                        child: MoneyText('🎁 Mark Complimentary (₹0)'),
                       ),
                       PopupMenuItem(
                         value: 'void',
@@ -304,7 +308,10 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       color: s.soft,
                       borderRadius: BorderRadius.circular(7),
                     ),
-                    child: Text('⋯', style: s.body(14, weight: FontWeight.w800)),
+                    child: Text(
+                      '⋯',
+                      style: s.body(14, weight: FontWeight.w800),
+                    ),
                   ),
                 ),
               ],
@@ -380,7 +387,8 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                           ),
                           CounterPillBadge(
                             label: totalPrints > 0
-                                ? '🖨 Printed $totalPrints' '×'
+                                ? '🖨 Printed $totalPrints'
+                                      '×'
                                 : 'Not Printed',
                             bg: totalPrints > 0 ? s.infoBg : s.surface,
                             fg: totalPrints > 0 ? s.info : s.muted,
@@ -490,7 +498,8 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       ),
                       _DiscChip(
                         label: '5%',
-                        selected: widget.discKind == DiscountKind.percent &&
+                        selected:
+                            widget.discKind == DiscountKind.percent &&
                             widget.discValue == 5,
                         onTap: () {
                           widget.onDiscKindChanged(DiscountKind.percent);
@@ -500,7 +509,8 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       ),
                       _DiscChip(
                         label: '10%',
-                        selected: widget.discKind == DiscountKind.percent &&
+                        selected:
+                            widget.discKind == DiscountKind.percent &&
                             widget.discValue == 10,
                         onTap: () {
                           widget.onDiscKindChanged(DiscountKind.percent);
@@ -527,7 +537,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                               ),
                               DropdownMenuItem(
                                 value: DiscountKind.flat,
-                                child: Text('₹'),
+                                child: MoneyText('₹'),
                               ),
                             ],
                             onChanged: (k) {
@@ -598,7 +608,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                         widget.isMerged ? 'Merged Payable' : 'Payable Total',
                         style: s.head(18),
                       ),
-                      Text(
+                      MoneyText(
                         formatCounterRs(payDue),
                         style: s.mono(24, color: CashCounterStyle.brand),
                       ),
@@ -610,13 +620,19 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                 // Payment Modes
                 Row(
                   children: [
-                    for (final entry in const [
-                      ('CASH', '💵 Cash'),
-                      ('UPI', '📱 UPI'),
-                      ('CARD', '💳 Card'),
-                      ('SPLIT', '⚡ Multi'),
-                    ]) ...[
-                      if (entry.$1 != 'CASH') const SizedBox(width: 4),
+                    for (final (i, entry) in [
+                      for (final m in widget.settings.enabledPaymentModes)
+                        switch (m) {
+                          'upi' => ('UPI', '📱 UPI'),
+                          'card' => ('CARD', '💳 Card'),
+                          _ => ('CASH', '💵 Cash'),
+                        },
+                      // Multi = cash + one other mode, so it needs both enabled.
+                      if (splitOtherModes.isNotEmpty &&
+                          widget.settings.enabledPaymentModes.contains('cash'))
+                        ('SPLIT', '⚡ Multi'),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(width: 4),
                       Expanded(
                         child: _PayModeBtn(
                           label: entry.$2,
@@ -691,7 +707,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                           selected: false,
                           onTap: () => setState(() => _cashCtrl.text = '2000'),
                         ),
-                        Text(
+                        MoneyText(
                           'Chg: ${formatCounterRs(change)}',
                           style: s.body(
                             14,
@@ -716,7 +732,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
-                          child: Text(
+                          child: MoneyText(
                             'UPI QR for ${formatCounterRs(payDue)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -724,8 +740,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                           ),
                         ),
                         OutlinedButton(
-                          onPressed: () =>
-                              widget.onShowQr(payDue, titleText),
+                          onPressed: () => widget.onShowQr(payDue, titleText),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
@@ -783,9 +798,9 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        for (final (mode, label) in const [
-                          ('upi', 'UPI'),
-                          ('card', 'Card'),
+                        for (final (mode, label) in [
+                          for (final m in splitOtherModes)
+                            (m, m == 'upi' ? 'UPI' : 'Card'),
                         ]) ...[
                           _DiscChip(
                             label: label,
@@ -795,8 +810,10 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                           ),
                           const SizedBox(width: 4),
                         ],
-                        Text(
-                          formatCounterRs((payDue - splitCash).clamp(0, payDue)),
+                        MoneyText(
+                          formatCounterRs(
+                            (payDue - splitCash).clamp(0, payDue),
+                          ),
                           style: s.mono(15),
                         ),
                       ],
@@ -814,7 +831,8 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                         child: FilledButton(
                           onPressed: widget.busy || !widget.canPullRunning
                               ? null
-                              : () => widget.onPrintAndMoveToWaiting(singleBill),
+                              : () =>
+                                    widget.onPrintAndMoveToWaiting(singleBill),
                           style: FilledButton.styleFrom(
                             backgroundColor: CashCounterStyle.brand,
                             padding: const EdgeInsets.symmetric(
@@ -847,9 +865,9 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                               : widget.onPreviewPrint,
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 15,
-                          ),
+                              horizontal: 8,
+                              vertical: 15,
+                            ),
                             side: BorderSide(color: s.borderStrong, width: 1.5),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(9),
@@ -895,7 +913,7 @@ class _SettlementInspectorPaneState extends State<SettlementInspectorPane> {
                                   color: Colors.white,
                                 ),
                               )
-                            : Text(
+                            : MoneyText(
                                 widget.payMode == null
                                     ? 'Select payment mode'
                                     : !payReady
@@ -938,8 +956,8 @@ class _TotalLine extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: s.body(13, color: s.muted)),
-          Text(
+          MoneyText(label, style: s.body(13, color: s.muted)),
+          MoneyText(
             '${amount < 0 ? '-' : ''}₹${amount.abs().toStringAsFixed(2)}',
             style: s.mono(13.5, color: s.muted),
           ),
@@ -992,7 +1010,11 @@ class _ItemsTabBody extends StatelessWidget {
                     ),
                     child: Text(
                       shown[i].tag,
-                      style: s.body(11.5, weight: FontWeight.w700, color: s.muted),
+                      style: s.body(
+                        11.5,
+                        weight: FontWeight.w700,
+                        color: s.muted,
+                      ),
                     ),
                   ),
                 ],
@@ -1004,7 +1026,7 @@ class _ItemsTabBody extends StatelessWidget {
                     style: s.body(13.5, weight: FontWeight.w600),
                   ),
                 ),
-                Text(
+                MoneyText(
                   formatCounterRs(shown[i].line.lineTotal),
                   style: s.mono(13.5),
                 ),
@@ -1096,16 +1118,15 @@ class _KotsTabBody extends StatelessWidget {
                     children: [
                       for (final it in entry.kot.items.take(4))
                         () {
-                          final (Color stColor, String stTxt) =
-                              switch (it.status) {
-                                KotItemStatus.done => (s.success, '✓ Ready'),
-                                KotItemStatus.inProgress => (
-                                  s.info,
-                                  '● Cooking',
-                                ),
-                                KotItemStatus.voided => (s.danger, '✕ Void'),
-                                _ => (s.warning, '⏳ Pending'),
-                              };
+                          final (
+                            Color stColor,
+                            String stTxt,
+                          ) = switch (it.status) {
+                            KotItemStatus.done => (s.success, '✓ Ready'),
+                            KotItemStatus.inProgress => (s.info, '● Cooking'),
+                            KotItemStatus.voided => (s.danger, '✕ Void'),
+                            _ => (s.warning, '⏳ Pending'),
+                          };
                           return RichText(
                             text: TextSpan(
                               style: s.body(12.5),
@@ -1151,7 +1172,7 @@ class _LegendDot extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
-        Text(
+        MoneyText(
           label,
           style: s.body(12, weight: FontWeight.w700, color: s.muted),
         ),
@@ -1216,7 +1237,7 @@ class _SmallActionBtn extends StatelessWidget {
           color: active ? CashCounterStyle.brand : s.soft,
           borderRadius: BorderRadius.circular(7),
         ),
-        child: Text(
+        child: MoneyText(
           label,
           style: s.body(
             13,
@@ -1253,7 +1274,7 @@ class _SegChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: selected ? s.ink : s.border),
         ),
-        child: Text(
+        child: MoneyText(
           label,
           style: s.body(
             12.5,
@@ -1289,7 +1310,7 @@ class _MiniTab extends StatelessWidget {
           color: selected ? s.ink : Colors.transparent,
           borderRadius: BorderRadius.circular(5),
         ),
-        child: Text(
+        child: MoneyText(
           label,
           style: s.body(
             12.5,
@@ -1334,7 +1355,7 @@ class _DiscChip extends StatelessWidget {
             color: selected ? CashCounterStyle.brand : s.borderStrong,
           ),
         ),
-        child: Text(
+        child: MoneyText(
           label,
           style: s.body(
             large ? 14 : 12.5,
@@ -1375,7 +1396,7 @@ class _PayModeBtn extends StatelessWidget {
             width: 1.5,
           ),
         ),
-        child: Text(
+        child: MoneyText(
           label,
           style: s.body(
             14,

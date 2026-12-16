@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../models/sales_report.dart';
 import '../report_data.dart';
 import 'bills_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class ReportCard extends StatelessWidget {
   const ReportCard({
@@ -182,7 +183,7 @@ class SummaryBoxes extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               FittedBox(
-                child: Text(
+                child: MoneyText(
                   boxes[i].value,
                   style: TextStyle(
                     fontSize: i == 0 ? 26 : 22,
@@ -192,7 +193,7 @@ class SummaryBoxes extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
+              MoneyText(
                 boxes[i].note,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -204,7 +205,7 @@ class SummaryBoxes extends StatelessWidget {
 
         if (c.maxWidth < 560) {
           return SizedBox(
-            height: 112,
+            height: 118,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: boxes.length,
@@ -290,7 +291,7 @@ class _SummaryTableState extends State<SummaryTable> {
                   widget.leading!(r),
                   const SizedBox(width: 8),
                 ],
-                Text(
+                MoneyText(
                   widget.columns[i].text(r, '₹'),
                   style: TextStyle(
                     color: t.ink,
@@ -356,7 +357,7 @@ Future<void> showReportBills(
           children: [
             Text(label, style: TextStyle(fontSize: 11, color: t.muted)),
             FittedBox(
-              child: Text(
+              child: MoneyText(
                 value,
                 style: TextStyle(
                   fontSize: 18,
@@ -449,7 +450,7 @@ Future<void> showReportBills(
                                   ),
                                 ),
                                 DataCell(Text(count(b.guests))),
-                                DataCell(Text(money(b.sales))),
+                                DataCell(MoneyText(money(b.sales))),
                                 DataCell(
                                   b.cancelled
                                       ? const Text(

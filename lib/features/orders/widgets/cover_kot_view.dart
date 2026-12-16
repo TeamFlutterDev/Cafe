@@ -5,6 +5,7 @@ import '../../../models/cover_kot.dart';
 import '../../../models/models.dart';
 import '../../kitchen/widgets/kds_style.dart';
 import 'tables_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// "2 ready · 1 cooking · 2 waiting" chips for one cover.
 class CoverKotSummary extends StatelessWidget {
@@ -139,7 +140,7 @@ class CoverKotList extends StatelessWidget {
           if (i.amount case final amount?)
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 54),
-              child: Text(
+              child: MoneyText(
                 rupees(amount),
                 textAlign: TextAlign.right,
                 style: s.text(13, weight: FontWeight.w600),

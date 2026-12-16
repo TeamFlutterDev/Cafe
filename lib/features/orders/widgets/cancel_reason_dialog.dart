@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../models/counter_billing.dart';
 import 'tables_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// 1-tap Cancel KOT reason prompt shown whenever an already-sent item's
 /// quantity is reduced or removed.
@@ -183,7 +184,7 @@ class _CancelReasonDialogState extends State<CancelReasonDialog> {
                                   ),
                                 ),
                               ),
-                              Text(
+                              MoneyText(
                                 '₹${(c.cancelledQty * c.line.rate).toStringAsFixed(0)}',
                                 style: s.text(12,
                                   color: s.occupied,

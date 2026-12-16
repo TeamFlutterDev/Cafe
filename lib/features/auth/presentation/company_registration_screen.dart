@@ -259,14 +259,16 @@ class _CompanyRegistrationScreenState
             prefixIcon: Icons.lock_outline_rounded,
             obscureText: _obscure,
             textInputAction: TextInputAction.next,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscure
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
+            suffixIcon: ExcludeFocus(
+              child: IconButton(
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
               ),
-              onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
           const SizedBox(height: 14),
@@ -277,15 +279,17 @@ class _CompanyRegistrationScreenState
             obscureText: _obscureConfirm,
             textInputAction: TextInputAction.done,
             onSubmitted: _isLoading ? null : (_) => _submit(),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscureConfirm
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
+            suffixIcon: ExcludeFocus(
+              child: IconButton(
+                icon: Icon(
+                  _obscureConfirm
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureConfirm = !_obscureConfirm),
               ),
-              onPressed: () =>
-                  setState(() => _obscureConfirm = !_obscureConfirm),
             ),
           ),
           const SizedBox(height: 28),

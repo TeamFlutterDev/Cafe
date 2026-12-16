@@ -4,6 +4,7 @@ import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 6: Day-End Blind Audit — toggleable Blind Mode (hides system theoretical
 /// until staff enters physical counts) and clean resettable reconciliation summary.
@@ -184,7 +185,7 @@ class _DayEndAuditTabState extends State<DayEndAuditTab> {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    MoneyText(
                       pending.isEmpty
                           ? 'Enter physical counts to reconcile day-end variances.'
                           : '${pending.length} variance(s) ready • Net Audit Impact: ${netCost >= 0 ? '+' : '−'}₹${netCost.abs().toStringAsFixed(2)}',
@@ -311,7 +312,7 @@ class _DayEndAuditTabState extends State<DayEndAuditTab> {
                   ),
                 ),
                 DataCell(
-                  Text(
+                  MoneyText(
                     !hasVal
                         ? '—'
                         : '${costImp >= 0 ? '+' : '−'}₹${costImp.abs().toStringAsFixed(2)}',
@@ -484,7 +485,7 @@ class _DayEndAuditTabState extends State<DayEndAuditTab> {
                               color: r.variance >= 0 ? t.success : t.danger,
                             ),
                           ),
-                          Text(
+                          MoneyText(
                             '${cost >= 0 ? '+' : '−'}₹${cost.abs().toStringAsFixed(2)}',
                             style: t.mono(11.5, color: t.muted),
                           ),

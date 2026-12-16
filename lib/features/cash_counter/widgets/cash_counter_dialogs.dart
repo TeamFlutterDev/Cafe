@@ -13,6 +13,7 @@ import '../../printing/receipt_layouts.dart';
 import '../../printing/receipt_pdf.dart';
 import '../../printing/ui/receipt_preview.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class TakeawayCartDraftLine {
   const TakeawayCartDraftLine({
@@ -27,17 +28,15 @@ class TakeawayCartDraftLine {
 
   String get key => '${item.id}:${variant?.id ?? ''}';
 
-  String get displayName =>
-      variant == null ? item.itemName : '${item.itemName} (${variant!.variantName})';
+  String get displayName => variant == null
+      ? item.itemName
+      : '${item.itemName} (${variant!.variantName})';
 
   double get rate => variant?.baseRate ?? item.baseRate;
   double get gstRate => variant?.gstRate ?? item.gstRate;
 
-  TakeawayCartDraftLine copyWith({int? qty}) => TakeawayCartDraftLine(
-    item: item,
-    variant: variant,
-    qty: qty ?? this.qty,
-  );
+  TakeawayCartDraftLine copyWith({int? qty}) =>
+      TakeawayCartDraftLine(item: item, variant: variant, qty: qty ?? this.qty);
 }
 
 class TakeawayCollectResult {
@@ -181,8 +180,14 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                 for (final v in active)
                   ListTile(
                     dense: true,
-                    title: Text(v.variantName, style: s.body(13, weight: FontWeight.w700)),
-                    trailing: Text(formatCounterRs(v.baseRate), style: s.mono(13)),
+                    title: Text(
+                      v.variantName,
+                      style: s.body(13, weight: FontWeight.w700),
+                    ),
+                    trailing: MoneyText(
+                      formatCounterRs(v.baseRate),
+                      style: s.mono(13),
+                    ),
                     onTap: () => Navigator.of(ctx).pop(v),
                   ),
               ],
@@ -202,8 +207,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
     final totals = _calcTotals();
     final paymentMode = _paymentMode;
     final tendered = double.tryParse(_cashCtrl.text.trim()) ?? totals.total;
-    final change =
-        (_paymentMode == 'cash' && tendered > totals.total) ? tendered - totals.total : 0.0;
+    final change = (_paymentMode == 'cash' && tendered > totals.total)
+        ? tendered - totals.total
+        : 0.0;
 
     return Dialog(
       backgroundColor: s.surface,
@@ -216,8 +222,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
               padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
               decoration: BoxDecoration(
                 color: s.tint,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
+                ),
                 border: Border(bottom: BorderSide(color: s.border)),
               ),
               child: Row(
@@ -257,8 +264,10 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                             onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
                               hintText: 'Search menu items by name or code...',
-                              prefixIcon:
-                                  const Icon(Icons.search_rounded, size: 18),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 18,
+                              ),
                               isDense: true,
                               filled: true,
                               fillColor: s.soft,
@@ -300,7 +309,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                     return false;
                                   }
                                   if (q.isEmpty) return true;
-                                  return it.itemName.toLowerCase().contains(q) ||
+                                  return it.itemName.toLowerCase().contains(
+                                        q,
+                                      ) ||
                                       it.itemCode.toLowerCase().contains(q);
                                 }).toList();
 
@@ -316,11 +327,11 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                 return GridView.builder(
                                   gridDelegate:
                                       const SliverGridDelegateWithMaxCrossAxisExtent(
-                                    maxCrossAxisExtent: 195,
-                                    mainAxisExtent: 74,
-                                    crossAxisSpacing: 8,
-                                    mainAxisSpacing: 8,
-                                  ),
+                                        maxCrossAxisExtent: 195,
+                                        mainAxisExtent: 74,
+                                        crossAxisSpacing: 8,
+                                        mainAxisSpacing: 8,
+                                      ),
                                   itemCount: filtered.length,
                                   itemBuilder: (_, i) {
                                     final item = filtered[i];
@@ -333,8 +344,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                         padding: const EdgeInsets.all(9),
                                         decoration: BoxDecoration(
                                           color: s.card,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           border: Border.all(color: s.border),
                                         ),
                                         child: Column(
@@ -345,29 +357,39 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                           children: [
                                             Text(
                                               item.itemName,
-                                              style: s.body(12, weight: FontWeight.w700),
+                                              style: s.body(
+                                                12,
+                                                weight: FontWeight.w700,
+                                              ),
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                             Row(
                                               children: [
-                                                Text(
-                                                  formatCounterRs(item.baseRate),
+                                                MoneyText(
+                                                  formatCounterRs(
+                                                    item.baseRate,
+                                                  ),
                                                   style: s.mono(
                                                     12,
                                                     weight: FontWeight.w800,
-                                                    color: CashCounterStyle.brand,
+                                                    color:
+                                                        CashCounterStyle.brand,
                                                   ),
                                                 ),
                                                 const Spacer(),
                                                 if (item.hasVariants)
                                                   Text(
                                                     'Variants',
-                                                    style: s.body(9.5, color: s.muted),
+                                                    style: s.body(
+                                                      9.5,
+                                                      color: s.muted,
+                                                    ),
                                                   )
                                                 else
                                                   Icon(
-                                                    Icons.add_circle_outline_rounded,
+                                                    Icons
+                                                        .add_circle_outline_rounded,
                                                     size: 16,
                                                     color: s.muted,
                                                   ),
@@ -451,8 +473,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                       separatorBuilder: (_, _) =>
                                           Divider(height: 10, color: s.border),
                                       itemBuilder: (_, idx) {
-                                        final line =
-                                            _cart.values.elementAt(idx);
+                                        final line = _cart.values.elementAt(
+                                          idx,
+                                        );
                                         return Row(
                                           children: [
                                             Expanded(
@@ -467,7 +490,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                                       weight: FontWeight.w700,
                                                     ),
                                                   ),
-                                                  Text(
+                                                  MoneyText(
                                                     '${formatCounterRs(line.rate)} each',
                                                     style: s.body(
                                                       10.5,
@@ -489,7 +512,10 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                             ),
                                             Text(
                                               '${line.qty}',
-                                              style: s.mono(12.5, weight: FontWeight.w800),
+                                              style: s.mono(
+                                                12.5,
+                                                weight: FontWeight.w800,
+                                              ),
                                             ),
                                             IconButton(
                                               icon: const Icon(
@@ -503,7 +529,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                             ),
                                             SizedBox(
                                               width: 60,
-                                              child: Text(
+                                              child: MoneyText(
                                                 formatCounterRs(
                                                   line.rate * line.qty,
                                                 ),
@@ -527,7 +553,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                   () => _includePacking = v ?? false,
                                 ),
                               ),
-                              Text(
+                              MoneyText(
                                 'Parcel Packing Charge (+₹${_packingRate.round()})',
                                 style: s.body(11.5, weight: FontWeight.w600),
                               ),
@@ -536,7 +562,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                 SizedBox(
                                   width: 68,
                                   child: TextFormField(
-                                    initialValue: _packingRate.round().toString(),
+                                    initialValue: _packingRate
+                                        .round()
+                                        .toString(),
                                     keyboardType: TextInputType.number,
                                     style: s.mono(11.5),
                                     decoration: const InputDecoration(
@@ -584,7 +612,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
+                                MoneyText(
                                   'Change: ${formatCounterRs(change)}',
                                   style: s.mono(
                                     11.5,
@@ -598,7 +626,9 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                           const SizedBox(height: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 8),
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: s.tint,
                               borderRadius: BorderRadius.circular(8),
@@ -607,11 +637,11 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
+                                MoneyText(
                                   'Sub ${formatCounterRs(totals.subtotal)} · Tax ${formatCounterRs(totals.tax)}',
                                   style: s.body(11, color: s.muted),
                                 ),
-                                Text(
+                                MoneyText(
                                   'Total ${formatCounterRs(totals.total)}',
                                   style: s.head(
                                     15,
@@ -651,8 +681,11 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            icon: const Icon(Icons.check_circle_rounded, size: 18),
-                            label: Text(
+                            icon: const Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                            ),
+                            label: MoneyText(
                               paymentMode == null
                                   ? 'Select payment mode'
                                   : 'Collect ${formatCounterRs(totals.total)}, Print Bill & Fire KOT',
@@ -761,8 +794,9 @@ class CounterReceiptPreviewDialog extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
               decoration: BoxDecoration(
                 color: s.tint,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(14)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(14),
+                ),
                 border: Border(bottom: BorderSide(color: s.border)),
               ),
               child: Row(
@@ -788,9 +822,7 @@ class CounterReceiptPreviewDialog extends StatelessWidget {
                 color: s.soft,
                 padding: const EdgeInsets.all(14),
                 child: SingleChildScrollView(
-                  child: Center(
-                    child: ReceiptPreview(doc: doc, paperMm: 80),
-                  ),
+                  child: Center(child: ReceiptPreview(doc: doc, paperMm: 80)),
                 ),
               ),
             ),
@@ -855,9 +887,7 @@ class CounterUpiQrDialog extends StatelessWidget {
     final cleanUpi = upiId?.trim() ?? '';
     final hasUpi = cleanUpi.isNotEmpty;
     final doc = hasUpi
-        ? ReceiptDoc([
-            QrLine(upiPayUrl(cleanUpi, companyName, amount)),
-          ])
+        ? ReceiptDoc([QrLine(upiPayUrl(cleanUpi, companyName, amount))])
         : null;
 
     return AlertDialog(
@@ -868,9 +898,13 @@ class CounterUpiQrDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
+            MoneyText(
               formatCounterRs(amount),
-              style: s.mono(26, weight: FontWeight.w800, color: CashCounterStyle.brand),
+              style: s.mono(
+                26,
+                weight: FontWeight.w800,
+                color: CashCounterStyle.brand,
+              ),
             ),
             const SizedBox(height: 10),
             if (doc != null)
@@ -1021,11 +1055,7 @@ class _CounterCashMovementDialogState
     );
   }
 
-  Widget _kindChip(
-    CashCounterStyle s,
-    CashMovementKind kind,
-    String label,
-  ) {
+  Widget _kindChip(CashCounterStyle s, CashMovementKind kind, String label) {
     final active = _kind == kind;
     return Expanded(
       child: InkWell(
@@ -1072,11 +1102,14 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
     final live = reg.liveOpenSession;
     final paidBills = todayBills.where((b) => b.status == 'paid').toList();
 
-    final cashSum = live?.cashSales ??
+    final cashSum =
+        live?.cashSales ??
         paidBills.fold<double>(0, (sum, b) => sum + b.paidBy('cash'));
-    final upiSum = live?.upiSales ??
+    final upiSum =
+        live?.upiSales ??
         paidBills.fold<double>(0, (sum, b) => sum + b.paidBy('upi'));
-    final cardSum = live?.cardSales ??
+    final cardSum =
+        live?.cardSales ??
         paidBills.fold<double>(
           0,
           (sum, b) => sum + b.paidBy('card') + b.paidBy('split'),
@@ -1108,7 +1141,11 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
                 ),
                 child: Text(
                   '${live.registerNo} · ${live.shiftLabel} · Opened by ${live.openedBy}',
-                  style: s.body(11.5, weight: FontWeight.w700, color: s.success),
+                  style: s.body(
+                    11.5,
+                    weight: FontWeight.w700,
+                    color: s.success,
+                  ),
                 ),
               )
             else
@@ -1122,7 +1159,11 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
                 ),
                 child: Text(
                   'No open Cash Register shift — showing today\'s settled totals.',
-                  style: s.body(11.5, weight: FontWeight.w700, color: s.warning),
+                  style: s.body(
+                    11.5,
+                    weight: FontWeight.w700,
+                    color: s.warning,
+                  ),
                 ),
               ),
             _row(s, 'Opening Float', formatCounterRs(live?.openingFloat ?? 0)),
@@ -1162,7 +1203,12 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
     );
   }
 
-  Widget _row(CashCounterStyle s, String label, String value, {bool bold = false}) {
+  Widget _row(
+    CashCounterStyle s,
+    String label,
+    String value, {
+    bool bold = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1176,10 +1222,7 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
               color: bold ? s.ink : s.muted,
             ),
           ),
-          Text(
-            value,
-            style: s.mono(bold ? 13 : 12, weight: FontWeight.w800),
-          ),
+          MoneyText(value, style: s.mono(bold ? 13 : 12, weight: FontWeight.w800)),
         ],
       ),
     );

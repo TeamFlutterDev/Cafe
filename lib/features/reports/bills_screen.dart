@@ -22,6 +22,7 @@ import 'widgets/bills_style.dart';
 import 'widgets/csv_exporter.dart';
 import 'widgets/sales_report_pdf.dart';
 import '../../core/access/access_guard.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Bills & History dashboard: searchable/sortable ledger with sticky receipt
 /// inspector, KPI overview, sales trend charts, and item/table insights.
@@ -852,7 +853,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(prefix, style: t.body(12, color: t.muted)),
-        Text(
+        MoneyText(
           value,
           style: t.body(12, weight: FontWeight.w700, color: valueColor ?? t.ink, tabular: true),
         ),

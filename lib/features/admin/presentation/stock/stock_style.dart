@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../models/inventory_models.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Design tokens & shared widgets for the Stock & Inventory Command Center,
 /// matching `docs/web-view/stock_inventory_preview.html` (Cream Light + Obsidian Dark).
@@ -274,7 +275,7 @@ class StockPill extends StatelessWidget {
         color: bgColor,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
+      child: MoneyText(
         label,
         style: mono
             ? t.mono(10.5, weight: FontWeight.w700, color: color)

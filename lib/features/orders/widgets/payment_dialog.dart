@@ -1,14 +1,19 @@
 import 'package:cafe/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class PaymentDialog extends StatefulWidget {
   final double total;
   final String coverName;
+
+  /// Enabled payment modes (lower-case), from company settings.
+  final List<String> modes;
   const PaymentDialog({
     super.key,
     required this.total,
     required this.coverName,
+    required this.modes,
   });
 
   @override
@@ -16,7 +21,9 @@ class PaymentDialog extends StatefulWidget {
 }
 
 class _PaymentDialogState extends State<PaymentDialog> {
-  String _mode = 'CASH';
+  late String _mode = widget.modes.isEmpty
+      ? 'CASH'
+      : widget.modes.first.toUpperCase();
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +38,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          MoneyText(
             '₹${widget.total.toStringAsFixed(0)}',
             style: GoogleFonts.inter(
               fontSize: 36,
@@ -41,7 +48,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
           ),
           const SizedBox(height: 20),
           Row(
-            children: ['CASH', 'UPI', 'CARD'].map((mode) {
+            children: widget.modes.map((m) => m.toUpperCase()).map((mode) {
               final selected = _mode == mode;
               return Expanded(
                 child: Padding(

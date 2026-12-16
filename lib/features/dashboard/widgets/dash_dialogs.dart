@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../models/models.dart';
 import '../../reports/widgets/bills_style.dart' show formatInr;
 import '../dash_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Returns true when "Waiter" was pressed.
 Future<bool> showDashTable(
@@ -93,7 +94,7 @@ Future<bool> showDashTable(
                                               label,
                                               style: sans(9.5, c.mute),
                                             ),
-                                            Text(
+                                            MoneyText(
                                               value,
                                               style: mono(
                                                 15,

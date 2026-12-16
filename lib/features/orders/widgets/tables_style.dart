@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Colours and text shared by the Tables & KOT screens.
 class TablesStyle {
@@ -120,7 +121,7 @@ class TablesButton extends StatelessWidget {
                       color: foreground,
                     ),
                   )
-                : Text(
+                : MoneyText(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -135,4 +136,35 @@ class TablesButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Violet "B" tag on a table that holds a buffet order.
+class BuffetTag extends StatelessWidget {
+  const BuffetTag({super.key, this.size = 20});
+
+  static const Color color = Color(0xFF7C3AED);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Buffet table',
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: MoneyText(
+        'B',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * 0.58,
+          fontWeight: FontWeight.w800,
+          height: 1,
+        ),
+      ),
+    ),
+  );
 }

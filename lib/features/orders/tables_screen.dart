@@ -244,7 +244,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       );
       if (!mounted) return;
       final mergedPrimary =
-          refreshed.where((t) => t.activeSessionId == sid && t.isPrimaryInMerge).firstOrNull ??
+          refreshed
+              .where((t) => t.activeSessionId == sid && t.isPrimaryInMerge)
+              .firstOrNull ??
           refreshed.where((t) => t.activeSessionId == sid).firstOrNull;
       setState(() {
         _mergeMode = false;
@@ -261,8 +263,12 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           'Merged ${mergedPrimary.displayTableName} (${mergedPrimary.effectiveSeatingCapacity} seats) into 1 order & 1 bill',
         );
       }
-      if (openOrder && _summaries.isNotEmpty) {
-        await _openOrder(existing: _summaries.first);
+      if (openOrder) {
+        // A fresh merge has no ordered cover yet, so this opens the item
+        // screen as the merged table's Cover 1.
+        await _openOrder(
+          existing: _summaries.firstOrNull ?? _freshMergeCover(),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -270,6 +276,21 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         AppFeedback.error(context, e);
       }
     }
+  }
+
+  /// The empty Cover 1 created by a fresh merge (carrying the guest count picked
+  /// on the merge bar). Reused so the item screen opens as that cover instead of
+  /// a new 1-guest Cover 2. Null unless the session holds exactly one active,
+  /// order-less cover.
+  CoverSummary? _freshMergeCover() {
+    final active = _covers.where((c) => c.isActive).toList();
+    if (active.length != 1) return null;
+    return CoverSummary(
+      cover: active.first,
+      lines: const [],
+      total: 0,
+      paid: false,
+    );
   }
 
   Future<void> _mergeFromPanel(
@@ -317,7 +338,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       );
       if (!mounted) return;
       final mergedPrimary =
-          refreshed.where((t) => t.activeSessionId == sid && t.isPrimaryInMerge).firstOrNull ??
+          refreshed
+              .where((t) => t.activeSessionId == sid && t.isPrimaryInMerge)
+              .firstOrNull ??
           refreshed.where((t) => t.activeSessionId == sid).firstOrNull;
       setState(() {
         _table = mergedPrimary ?? _table;
@@ -341,6 +364,10 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
 
   Future<void> _unmerge(String sessionId, {String? removeTableId}) async {
     if (_busy) return;
+    if (_summaries.isNotEmpty) {
+      AppFeedback.warn(context, kMergedSplitLockedMessage);
+      return;
+    }
     if (!await ensureAccess(context, 'tab.merge') || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -355,8 +382,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         tablesProvider(widget.companyId).future,
       );
       if (!mounted) return;
-      final stillOpen =
-          refreshed.where((t) => t.activeSessionId == sessionId).firstOrNull;
+      final stillOpen = refreshed
+          .where((t) => t.activeSessionId == sessionId)
+          .firstOrNull;
       if (stillOpen == null) {
         setState(() => _busy = false);
         _close();
@@ -454,8 +482,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         }
       }
 
-      final settings =
-          ref.read(companySettingsProvider(widget.companyId)).value;
+      final settings = ref
+          .read(companySettingsProvider(widget.companyId))
+          .value;
       final paidMins = settings?.paidTableVisibleMinutes ?? 3;
       final visibleWindow = Duration(minutes: paidMins < 1 ? 1 : paidMins);
 
@@ -471,7 +500,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
             if (b['status'] == 'paid' && b['cover_id'] != null)
               if (() {
                 final rawDate = b['bill_date']?.toString();
-                final parsed = rawDate == null ? null : DateTime.tryParse(rawDate);
+                final parsed = rawDate == null
+                    ? null
+                    : DateTime.tryParse(rawDate);
                 return parsed != null && !parsed.toUtc().isBefore(cutoffUtc);
               }())
                 b['cover_id'] as String,
@@ -533,7 +564,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       final billNo = bill?['bill_number']?.toString();
       final settlementNo = bill?['settlement_no']?.toString();
       final subtotal = (bill?['subtotal'] as num?)?.toDouble();
-      final tax = ((bill?['cgst_amount'] as num?)?.toDouble() ?? 0) +
+      final tax =
+          ((bill?['cgst_amount'] as num?)?.toDouble() ?? 0) +
           ((bill?['sgst_amount'] as num?)?.toDouble() ?? 0);
       final discount = (bill?['discount_amount'] as num?)?.toDouble() ?? 0;
       final isPrinted = bill?['is_printed'] as bool? ?? false;
@@ -562,7 +594,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           ),
         );
       } else if (cover.isBilled && _recentlyPaid.contains(cover.id)) {
-        final billedTotal = (bill?['total_amount'] as num?)?.toDouble() ??
+        final billedTotal =
+            (bill?['total_amount'] as num?)?.toDouble() ??
             lines.fold<double>(0, (a, l) => a + l.amount);
         paid.add(
           CoverSummary(
@@ -662,6 +695,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (_openingOrder) return;
     final table = forTable ?? _table;
     if (table == null) return;
+    // Merged but not ordered yet ("Merge Only"): start on the merge's own empty
+    // Cover 1 (with the guests picked at merge time), not a new 1-guest cover.
+    if (existing == null &&
+        forTable == null &&
+        table.isMerged &&
+        _summaries.isEmpty) {
+      existing = _freshMergeCover();
+    }
     _openingOrder = true;
     OrderResult? result;
     final sid = forTable != null ? null : _sessionId;
@@ -689,14 +730,15 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       activeWaiter = resolved.waiter;
 
       if (!mounted) return;
-      number = existing?.cover.coverNumber ??
+      number =
+          existing?.cover.coverNumber ??
           (forTable != null
               ? 1
               : _covers.fold<int>(
                       0,
                       (a, c) => c.coverNumber > a ? c.coverNumber : a,
                     ) +
-                  1);
+                    1);
 
       final resolvedTable = (forTable ?? _table) ?? table;
       final otherSeatedGuests = forTable != null
@@ -704,10 +746,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           : _summaries.isNotEmpty
           ? _summaries
                 .where((c) => !c.paid && c.cover.id != existing?.cover.id)
-                .fold<int>(
-                  0,
-                  (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax),
-                )
+                .fold<int>(0, (a, c) => a + (c.cover.pax < 1 ? 1 : c.cover.pax))
           : (existing == null && resolvedTable.isOccupied
                 ? resolvedTable.effectiveActivePax
                 : 0);
@@ -787,7 +826,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (!orderResult.bill) {
       final coverName = existing?.cover.displayName ?? 'Cover $number';
       if (isMainSystem) {
-        if (orderResult.cancelKotNumber != null && orderResult.sent.isEmpty) {
+        if (orderResult.buffetOnly) {
+          AppFeedback.success(
+            context,
+            'Buffet order saved · Table ${table.displayTableName} · $coverName',
+          );
+        } else if (orderResult.cancelKotNumber != null &&
+            orderResult.sent.isEmpty) {
           AppFeedback.success(
             context,
             'Cancel KOT ${orderResult.cancelKotNumber} sent for Table ${table.tableName}',
@@ -803,8 +848,12 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       }
       showSavedDialog(
         context,
-        message: 'KOT sent to kitchen.',
-        slipTitle: 'Kitchen order (KOT)',
+        message: orderResult.buffetOnly
+            ? 'Buffet order saved.'
+            : 'KOT sent to kitchen.',
+        slipTitle: orderResult.buffetOnly
+            ? 'Buffet order'
+            : 'Kitchen order (KOT)',
         table: [
           ['Item', 'Qty'],
           for (final (name, qty) in orderResult.sent) [name, '$qty'],
@@ -844,7 +893,9 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     }
     _payingDialogOpen = true;
     try {
-      final settings = ref.read(companySettingsProvider(widget.companyId)).value;
+      final settings = ref
+          .read(companySettingsProvider(widget.companyId))
+          .value;
       final isMainSystem = settings?.waiterMode == WaiterMode.mainSystem;
 
       if (isMainSystem) {
@@ -860,7 +911,12 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       if (!await ensureAccess(context, 'tab.settle') || !mounted) return;
       final mode = await showDialog<String>(
         context: context,
-        builder: (_) => PaymentDialog(total: total, coverName: title),
+        builder: (_) => PaymentDialog(
+          total: total,
+          coverName: title,
+          modes: (settings ?? CompanySettings(companyId: widget.companyId))
+              .enabledPaymentModes,
+        ),
       );
       if (mode == null || !mounted) return;
 
@@ -894,7 +950,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       }
       var billNo =
           covers
-              .map((c) => c.billNumber ?? _sessionBills[c.cover.id]?['bill_number'] as String?)
+              .map(
+                (c) =>
+                    c.billNumber ??
+                    _sessionBills[c.cover.id]?['bill_number'] as String?,
+              )
               .whereType<String>()
               .firstOrNull ??
           '';
@@ -960,9 +1020,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
       }
       if (!mounted) return;
       if (!thermal.skipped) {
-        final msg = thermal.message(
-          billNo.isNotEmpty ? 'Bill $billNo' : title,
-        );
+        final msg = thermal.message(billNo.isNotEmpty ? 'Bill $billNo' : title);
         if (thermal.allSent) {
           AppFeedback.success(context, msg);
         } else {
@@ -973,19 +1031,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
           context,
           message: '$title paid.',
           slipTitle: 'Bill',
-          headerDetails: [
-            if (billNo.isNotEmpty) ('Bill #', billNo),
-          ],
+          headerDetails: [if (billNo.isNotEmpty) ('Bill #', billNo)],
           table: slipTable,
           summary: [
             ('Subtotal', rupees(subtotal)),
             if (tax >= 0.01) ('Tax', rupees(tax)),
           ],
           total: ('TOTAL', rupees(total)),
-          details: [
-            ('For', title),
-            ('Payment', mode),
-          ],
+          details: [('For', title), ('Payment', mode)],
         );
       }
     } catch (e) {
@@ -1009,13 +1062,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     final access = ref.read(currentAccessProvider);
     final companyName =
         ref.read(companyProvider(widget.companyId)).value?.companyName ??
-            'Restaurant';
+        'Restaurant';
     final waiters =
         ref.read(companyWaitersProvider(widget.companyId)).value ??
-            const <UserProfile>[];
+        const <UserProfile>[];
     final resolved = resolveTableWaiter(table, waiters);
-    final openCovers =
-        _summaries.where((c) => !c.paid && c.lines.isNotEmpty).toList();
+    final openCovers = _summaries
+        .where((c) => !c.paid && c.lines.isNotEmpty)
+        .toList();
     if (openCovers.isEmpty) return;
 
     CounterBillSubmission? submitted;
@@ -1120,13 +1174,13 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
     if (table == null || _busy) return;
     final settings =
         ref.read(companySettingsProvider(widget.companyId)).value ??
-            CompanySettings(companyId: widget.companyId);
+        CompanySettings(companyId: widget.companyId);
     final companyName =
         ref.read(companyProvider(widget.companyId)).value?.companyName ??
-            'Restaurant';
+        'Restaurant';
     final waiters =
         ref.read(companyWaitersProvider(widget.companyId)).value ??
-            const <UserProfile>[];
+        const <UserProfile>[];
     final resolved = resolveTableWaiter(table, waiters);
 
     setState(() => _busy = true);
@@ -1220,191 +1274,196 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
         focusNode: _keys,
         autofocus: true,
         child: Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (counter)
-              CounterAppBar(
-                userName: user?.fullName ?? '',
-                onRefresh: _refresh,
-              )
-            else
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: context.isCompactWindow ? 10 : 20,
-                vertical: context.isCompactWindow ? 6 : 12,
-              ),
-              decoration: BoxDecoration(
-                color: s.panel,
-                border: Border(bottom: BorderSide(color: s.line)),
-              ),
-              child: Row(
-                children: [
-                  if (!context.isWideWindow)
-                    IconButton(
-                      icon: const Icon(Icons.menu_rounded),
-                      visualDensity: context.isCompactWindow
-                          ? VisualDensity.compact
-                          : VisualDensity.standard,
-                      onPressed: () => Scaffold.of(context).openDrawer(),
+          body: SafeArea(
+            child: Column(
+              children: [
+                if (counter)
+                  CounterAppBar(
+                    userName: user?.fullName ?? '',
+                    onRefresh: _refresh,
+                  )
+                else
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.isCompactWindow ? 10 : 20,
+                      vertical: context.isCompactWindow ? 6 : 12,
                     ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.table_restaurant_rounded,
-                    color: TablesStyle.brand,
+                    decoration: BoxDecoration(
+                      color: s.panel,
+                      border: Border(bottom: BorderSide(color: s.line)),
+                    ),
+                    child: Row(
+                      children: [
+                        if (!context.isWideWindow)
+                          IconButton(
+                            icon: const Icon(Icons.menu_rounded),
+                            visualDensity: context.isCompactWindow
+                                ? VisualDensity.compact
+                                : VisualDensity.standard,
+                            onPressed: () => Scaffold.of(context).openDrawer(),
+                          ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.table_restaurant_rounded,
+                          color: TablesStyle.brand,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Tables & KOT',
+                          style: s.head(context.isCompactWindow ? 18 : 22),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded),
+                          tooltip: 'Refresh',
+                          visualDensity: context.isCompactWindow
+                              ? VisualDensity.compact
+                              : VisualDensity.standard,
+                          onPressed: _refresh,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Tables & KOT',
-                    style: s.head(context.isCompactWindow ? 18 : 22),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
-                    tooltip: 'Refresh',
-                    visualDensity: context.isCompactWindow
-                        ? VisualDensity.compact
-                        : VisualDensity.standard,
-                    onPressed: _refresh,
-                  ),
-                ],
-              ),
-            ),
-            const LocalOfflineBanner(
-              kind: OfflineBannerKind.error,
-              message:
-                  'Offline — orders and bills still work and are saved on this device. Table status may be out of date.',
-            ),
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: tablesAsync.when(
-                      data: (tables) {
-                        if (tables.isEmpty) {
-                          return Center(
-                            child: Text(
-                              'No tables configured\n'
-                              'Enable "Tables" in company settings',
-                              textAlign: TextAlign.center,
-                              style: s.text(14, color: s.mute),
+                const LocalOfflineBanner(
+                  kind: OfflineBannerKind.error,
+                  message:
+                      'Offline — orders and bills still work and are saved on this device. Table status may be out of date.',
+                ),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: tablesAsync.when(
+                          data: (tables) {
+                            if (tables.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  'No tables configured\n'
+                                  'Enable "Tables" in company settings',
+                                  textAlign: TextAlign.center,
+                                  style: s.text(14, color: s.mute),
+                                ),
+                              );
+                            }
+                            // Free tables first, then longest-seated first.
+                            final sorted = [...tables]
+                              ..sort((a, b) {
+                                if (a.isOccupied != b.isOccupied) {
+                                  return a.isOccupied ? 1 : -1;
+                                }
+                                final ta = a.occupiedSince;
+                                final tb = b.occupiedSince;
+                                if (a.isOccupied && ta != null && tb != null) {
+                                  return ta.compareTo(tb);
+                                }
+                                return _tableDisplayCompare(a, b);
+                              });
+                            if (counter) {
+                              return CounterFloor(
+                                tables: [...tables]..sort(_tableDisplayCompare),
+                                waiters: waiters,
+                                waiterFilter: _waiterFilter,
+                                onWaiterFilter: (w) =>
+                                    setState(() => _waiterFilter = w),
+                                selectedId: _table?.id,
+                                onTap: _select,
+                                onJump: (q) => _jumpToTable(q, sorted),
+                                jumpController: _jumpCtrl,
+                                jumpFocusNode: _jumpFocus,
+                                adminExtras: user?.isAdmin ?? false,
+                                filter: _filter,
+                                onFilter: (f) => setState(() => _filter = f),
+                                cardMinWidth: _device.tableCardWidth.toDouble(),
+                                onCardMinWidthChanged: _updateTableCardWidth,
+                                canMerge: canMerge,
+                                mergeMode: _mergeMode,
+                                mergeSelectedIds: _mergeSelectedIds,
+                                onToggleMergeMode: _toggleMergeMode,
+                              );
+                            }
+                            return TablesFloor(
+                              tables: sorted,
+                              filter: _filter,
+                              onFilter: (f) => setState(() => _filter = f),
+                              selectedId: _table?.id,
+                              onTap: _select,
+                              showWaiterControls: isMainSystem,
+                              waiters: waiters,
+                              waiterFilter: _waiterFilter,
+                              onWaiterFilter: (w) =>
+                                  setState(() => _waiterFilter = w),
+                              showRunningTotal: user?.isAdmin ?? false,
+                              cardMinWidth: _device.tableCardWidth.toDouble(),
+                              onCardMinWidthChanged: _updateTableCardWidth,
+                              onJumpToTable: (q) => _jumpToTable(q, sorted),
+                              jumpController: _jumpCtrl,
+                              jumpFocusNode: _jumpFocus,
+                              canMerge: canMerge,
+                              mergeMode: _mergeMode,
+                              mergeSelectedIds: _mergeSelectedIds,
+                              onToggleMergeMode: _toggleMergeMode,
+                            );
+                          },
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (e, _) => NetworkErrorView(
+                            error: e,
+                            onRetry: () => ref.invalidate(
+                              tablesProvider(widget.companyId),
                             ),
-                          );
-                        }
-                        // Free tables first, then longest-seated first.
-                        final sorted = [...tables]
-                          ..sort((a, b) {
-                            if (a.isOccupied != b.isOccupied) {
-                              return a.isOccupied ? 1 : -1;
-                            }
-                            final ta = a.occupiedSince;
-                            final tb = b.occupiedSince;
-                            if (a.isOccupied && ta != null && tb != null) {
-                              return ta.compareTo(tb);
-                            }
-                            return _tableDisplayCompare(a, b);
-                          });
-                        if (counter) {
-                          return CounterFloor(
-                            tables: [...tables]..sort(_tableDisplayCompare),
-                            waiters: waiters,
-                            waiterFilter: _waiterFilter,
-                            onWaiterFilter: (w) =>
-                                setState(() => _waiterFilter = w),
-                            selectedId: _table?.id,
-                            onTap: _select,
-                            onJump: (q) => _jumpToTable(q, sorted),
-                            jumpController: _jumpCtrl,
-                            jumpFocusNode: _jumpFocus,
-                            adminExtras: user?.isAdmin ?? false,
-                            filter: _filter,
-                            onFilter: (f) => setState(() => _filter = f),
-                            cardMinWidth: _device.tableCardWidth.toDouble(),
-                            onCardMinWidthChanged: _updateTableCardWidth,
-                            canMerge: canMerge,
-                            mergeMode: _mergeMode,
-                            mergeSelectedIds: _mergeSelectedIds,
-                            onToggleMergeMode: _toggleMergeMode,
-                          );
-                        }
-                        return TablesFloor(
-                          tables: sorted,
-                          filter: _filter,
-                          onFilter: (f) => setState(() => _filter = f),
-                          selectedId: _table?.id,
-                          onTap: _select,
-                          showWaiterControls: isMainSystem,
-                          waiters: waiters,
-                          waiterFilter: _waiterFilter,
-                          onWaiterFilter: (w) =>
-                              setState(() => _waiterFilter = w),
-                          showRunningTotal: user?.isAdmin ?? false,
-                          cardMinWidth: _device.tableCardWidth.toDouble(),
-                          onCardMinWidthChanged: _updateTableCardWidth,
-                          onJumpToTable: (q) => _jumpToTable(q, sorted),
-                          jumpController: _jumpCtrl,
-                          jumpFocusNode: _jumpFocus,
-                          canMerge: canMerge,
-                          mergeMode: _mergeMode,
-                          mergeSelectedIds: _mergeSelectedIds,
-                          onToggleMergeMode: _toggleMergeMode,
-                        );
-                      },
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (e, _) => NetworkErrorView(
-                        error: e,
-                        onRetry: () =>
-                            ref.invalidate(tablesProvider(widget.companyId)),
-                      ),
-                    ),
-                  ),
-                  if (_mergeMode)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 16,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 820),
-                          child: MergeFloorActionBar(
-                            selectedTables: [
-                              for (final t in tablesAsync.value ?? const <CafeTable>[])
-                                if (_mergeSelectedIds.contains(t.id)) t,
-                            ],
-                            pax: _mergePax,
-                            busy: _busy,
-                            onPaxChanged: (v) => setState(() => _mergePax = v),
-                            onMergeOnly: () => _confirmFloorMerge(openOrder: false),
-                            onMergeAndOrder: () =>
-                                _confirmFloorMerge(openOrder: true),
-                            onCancel: _toggleMergeMode,
                           ),
                         ),
                       ),
-                    ),
-                  if (table != null)
-                    ..._panel(
-                      table,
-                      allTables: tablesAsync.value ?? const <CafeTable>[],
-                      isMainSystem: isMainSystem,
-                      waiters: waiters,
-                      canChangeWaiter: canChangeWaiter,
-                      canEditSent: canEditSent,
-                      canReprint: canReprint,
-                      canBill: canBill,
-                      canMerge: canMerge,
-                      billPrintsOnly: !access.can('tab.settle'),
-                    ),
-                ],
-              ),
+                      if (_mergeMode)
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 16,
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 820),
+                              child: MergeFloorActionBar(
+                                selectedTables: [
+                                  for (final t
+                                      in tablesAsync.value ??
+                                          const <CafeTable>[])
+                                    if (_mergeSelectedIds.contains(t.id)) t,
+                                ],
+                                pax: _mergePax,
+                                busy: _busy,
+                                onPaxChanged: (v) =>
+                                    setState(() => _mergePax = v),
+                                onMergeOnly: () =>
+                                    _confirmFloorMerge(openOrder: false),
+                                onMergeAndOrder: () =>
+                                    _confirmFloorMerge(openOrder: true),
+                                onCancel: _toggleMergeMode,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (table != null)
+                        ..._panel(
+                          table,
+                          allTables: tablesAsync.value ?? const <CafeTable>[],
+                          isMainSystem: isMainSystem,
+                          waiters: waiters,
+                          canChangeWaiter: canChangeWaiter,
+                          canEditSent: canEditSent,
+                          canReprint: canReprint,
+                          canBill: canBill,
+                          canMerge: canMerge,
+                          billPrintsOnly: !access.can('tab.settle'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
   }
 
   List<Widget> _panel(
@@ -1482,6 +1541,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                 ? null
                 : (tid) => _unmerge(sid, removeTableId: tid),
             onSplitAll: sid == null ? null : () => _unmerge(sid),
+            splitLocked: covers.isNotEmpty,
           )
         : TablePanel(
             key: ValueKey(table.id),
@@ -1518,6 +1578,7 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                 ? null
                 : (tid) => _unmerge(sid, removeTableId: tid),
             onSplitAll: sid == null ? null : () => _unmerge(sid),
+            splitLocked: covers.isNotEmpty,
           );
 
     return [

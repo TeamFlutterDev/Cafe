@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../providers/report_provider.dart';
 import 'bills_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Four-card executive KPI strip for Bills & History.
 class BillsKpiStrip extends StatelessWidget {
@@ -221,8 +222,9 @@ class _KpiCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              Text(
+              MoneyText(
                 value,
+                fit: true,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.heading(24).copyWith(
@@ -254,7 +256,7 @@ class _KpiCard extends StatelessWidget {
           ],
           if (footer != null) ...[
             const SizedBox(height: 8),
-            Text(
+            MoneyText(
               footer!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

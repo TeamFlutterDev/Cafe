@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 7: Immutable Stock Ledger — every Purchase (GRN), POS KOT Auto-Deduction,
 /// Void Reversal, Waste, Shift Handover, and Day-End Audit entry.
@@ -155,7 +156,7 @@ class _StockLedgerTabState extends State<StockLedgerTab> {
                   ),
                 ),
                 DataCell(
-                  Text(
+                  MoneyText(
                     '${cost >= 0 ? '+' : '−'}₹${cost.abs().toStringAsFixed(2)}',
                     style: t.mono(12.5),
                   ),

@@ -182,12 +182,12 @@ class _HsnDialogState extends State<_HsnDialog> {
                   runSpacing: 8,
                   children: [
                     for (final slab in hsnRateSlabs)
-                      ChoiceChip(
+                      ExcludeFocus(child: ChoiceChip(
                         label: Text('${formatRate(slab)}%'),
                         selected: rate == slab.toDouble(),
                         onSelected: (_) =>
                             setState(() => _rate.text = formatRate(slab)),
-                      ),
+                      )),
                   ],
                 ),
                 const SizedBox(height: 12),

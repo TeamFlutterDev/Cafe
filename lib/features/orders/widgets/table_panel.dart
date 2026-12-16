@@ -8,6 +8,7 @@ import 'package:cafe/models/cover_kot.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 export 'package:cafe/models/counter_billing.dart' show CoverLine, CoverSummary;
 
@@ -41,6 +42,7 @@ class TablePanel extends StatefulWidget {
     this.onMergeWithOther,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.splitLocked = false,
     this.kotsByCover = const {},
   });
 
@@ -79,6 +81,7 @@ class TablePanel extends StatefulWidget {
   final VoidCallback? onMergeWithOther;
   final ValueChanged<String>? onUnmergeTable;
   final VoidCallback? onSplitAll;
+  final bool splitLocked;
 
   @override
   State<TablePanel> createState() => _TablePanelState();
@@ -189,6 +192,7 @@ class _TablePanelState extends State<TablePanel> {
                       busy: widget.busy,
                       onUnmergeTable: widget.onUnmergeTable,
                       onSplitAll: widget.onSplitAll,
+                      splitLocked: widget.splitLocked,
                     ),
                   ),
                 ],
@@ -512,7 +516,7 @@ class _TablePanelState extends State<TablePanel> {
                             ),
                           ),
                           Expanded(child: Text(l.name, style: s.text(13))),
-                          Text(
+                          MoneyText(
                             rupees(l.amount),
                             style: s.text(13, weight: FontWeight.w600),
                           ),
@@ -707,7 +711,7 @@ class _SeatLegendChip extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        Text(
+        MoneyText(
           label,
           style: TextStyle(
             fontSize: 11,
@@ -791,7 +795,7 @@ class TableSeatSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          MoneyText(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

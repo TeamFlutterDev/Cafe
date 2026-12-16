@@ -4,9 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/backend/backend.dart';
 import '../../core/utils/api_helper.dart';
+import '../../models/company_settings.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../core/access/access_guard.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Returned when a user picks a cover to order for or add a new cover.
 class CoverSelectionResult {
@@ -50,7 +52,8 @@ class CoverSelectionSheet extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CoverSelectionSheet> createState() => _CoverSelectionSheetState();
+  ConsumerState<CoverSelectionSheet> createState() =>
+      _CoverSelectionSheetState();
 }
 
 class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
@@ -120,10 +123,12 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
         timeout: const Duration(seconds: 15),
       );
       if (mounted) {
-        Navigator.of(context).pop(CoverSelectionResult(
-          cover: TableCover.fromJson(data),
-          sessionId: _sessionId!,
-        ));
+        Navigator.of(context).pop(
+          CoverSelectionResult(
+            cover: TableCover.fromJson(data),
+            sessionId: _sessionId!,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) AppFeedback.toastError(context, e);
@@ -134,9 +139,9 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
 
   void _selectCover(TableCover cover) {
     if (_saving) return;
-    Navigator.of(context).pop(
-      CoverSelectionResult(cover: cover, sessionId: _sessionId!),
-    );
+    Navigator.of(
+      context,
+    ).pop(CoverSelectionResult(cover: cover, sessionId: _sessionId!));
   }
 
   Future<void> _billCover(TableCover cover) async {
@@ -154,7 +159,14 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
       }
       final mode = await showDialog<String>(
         context: context,
-        builder: (_) => _PaymentDialog(total: total, coverName: cover.displayName),
+        builder: (_) => _PaymentDialog(
+          total: total,
+          coverName: cover.displayName,
+          modes:
+              (ref.read(companySettingsProvider(widget.companyId)).value ??
+                      CompanySettings(companyId: widget.companyId))
+                  .enabledPaymentModes,
+        ),
       );
       if (mode == null || !mounted) return;
 
@@ -227,7 +239,9 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
                   ),
                   child: Icon(
                     Icons.table_restaurant_rounded,
-                    color: isDark ? AppColors.primaryAmber : AppColors.primaryOrange,
+                    color: isDark
+                        ? AppColors.primaryAmber
+                        : AppColors.primaryOrange,
                     size: 18,
                   ),
                 ),
@@ -316,14 +330,16 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                    ...activeCovers.map((cover) => _CoverCard(
-                          cover: cover,
-                          total: _coverTotals[cover.id] ?? 0,
-                          isDark: isDark,
-                          billing: _billingCoverId == cover.id,
-                          onOrder: _saving ? null : () => _selectCover(cover),
-                          onBill: _saving ? null : () => _billCover(cover),
-                        )),
+                    ...activeCovers.map(
+                      (cover) => _CoverCard(
+                        cover: cover,
+                        total: _coverTotals[cover.id] ?? 0,
+                        isDark: isDark,
+                        billing: _billingCoverId == cover.id,
+                        onOrder: _saving ? null : () => _selectCover(cover),
+                        onBill: _saving ? null : () => _billCover(cover),
+                      ),
+                    ),
                     if (billedCovers.isNotEmpty) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
@@ -342,12 +358,14 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
                           ),
                         ),
                       ),
-                      ...billedCovers.map((cover) => _CoverCard(
-                            cover: cover,
-                            total: _coverTotals[cover.id] ?? 0,
-                            isDark: isDark,
-                            isBilled: true,
-                          )),
+                      ...billedCovers.map(
+                        (cover) => _CoverCard(
+                          cover: cover,
+                          total: _coverTotals[cover.id] ?? 0,
+                          isDark: isDark,
+                          isBilled: true,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -375,15 +393,18 @@ class _CoverSelectionSheetState extends ConsumerState<CoverSelectionSheet> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor:
-                        isDark ? AppColors.primaryAmber : AppColors.primaryOrange,
+                    foregroundColor: isDark
+                        ? AppColors.primaryAmber
+                        : AppColors.primaryOrange,
                     side: BorderSide(
-                      color:
-                          isDark ? AppColors.primaryAmber : AppColors.primaryOrange,
+                      color: isDark
+                          ? AppColors.primaryAmber
+                          : AppColors.primaryOrange,
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -423,7 +444,9 @@ class _CoverCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: accent.withValues(alpha: isBilled ? 0.05 : 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: isBilled ? 0.15 : 0.25)),
+        border: Border.all(
+          color: accent.withValues(alpha: isBilled ? 0.15 : 0.25),
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
@@ -459,10 +482,8 @@ class _CoverCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  total > 0
-                      ? '₹${total.toStringAsFixed(0)}'
-                      : 'No orders yet',
+                MoneyText(
+                  total > 0 ? '₹${total.toStringAsFixed(0)}' : 'No orders yet',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     color: isDark
@@ -493,7 +514,10 @@ class _CoverCard extends StatelessWidget {
             TextButton(
               onPressed: onOrder,
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -502,7 +526,9 @@ class _CoverCard extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.primaryAmber : AppColors.primaryOrange,
+                  color: isDark
+                      ? AppColors.primaryAmber
+                      : AppColors.primaryOrange,
                 ),
               ),
             ),
@@ -510,7 +536,10 @@ class _CoverCard extends StatelessWidget {
               TextButton(
                 onPressed: onBill,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -542,14 +571,21 @@ class _CoverCard extends StatelessWidget {
 class _PaymentDialog extends StatefulWidget {
   final double total;
   final String coverName;
-  const _PaymentDialog({required this.total, required this.coverName});
+  final List<String> modes;
+  const _PaymentDialog({
+    required this.total,
+    required this.coverName,
+    required this.modes,
+  });
 
   @override
   State<_PaymentDialog> createState() => _PaymentDialogState();
 }
 
 class _PaymentDialogState extends State<_PaymentDialog> {
-  String _mode = 'CASH';
+  late String _mode = widget.modes.isEmpty
+      ? 'CASH'
+      : widget.modes.first.toUpperCase();
 
   @override
   Widget build(BuildContext context) {
@@ -564,7 +600,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          MoneyText(
             '₹${widget.total.toStringAsFixed(0)}',
             style: GoogleFonts.inter(
               fontSize: 36,
@@ -574,7 +610,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           ),
           const SizedBox(height: 20),
           Row(
-            children: ['CASH', 'UPI', 'CARD'].map((mode) {
+            children: widget.modes.map((m) => m.toUpperCase()).map((mode) {
               final selected = _mode == mode;
               return Expanded(
                 child: Padding(
@@ -588,8 +624,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                         color: selected
                             ? AppColors.primaryOrange
                             : (isDark
-                                ? Colors.white.withValues(alpha: 0.07)
-                                : Colors.black.withValues(alpha: 0.05)),
+                                  ? Colors.white.withValues(alpha: 0.07)
+                                  : Colors.black.withValues(alpha: 0.05)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -624,8 +660,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           onPressed: () => Navigator.of(context).pop(_mode),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.success,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           ),
           child: Text(

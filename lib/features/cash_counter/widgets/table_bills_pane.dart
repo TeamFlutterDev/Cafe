@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/models.dart';
 import '../cash_counter_models.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class TableBillsPane extends StatelessWidget {
   const TableBillsPane({
@@ -51,13 +52,13 @@ class TableBillsPane extends StatelessWidget {
   final ValueChanged<String> onWaiterFilterChanged;
   final ValueChanged<CounterTableBill> onSelectBill;
   final void Function(CounterTableBill bill, CounterCoverEntry cover)
-      onSelectRunningCover;
+  onSelectRunningCover;
   final void Function(CounterTableBill bill, CounterCoverEntry cover)
-      onToggleCoverMerge;
+  onToggleCoverMerge;
   final ValueChanged<CounterTableBill> onToggleWholeTableMerge;
   final VoidCallback onClearMerge;
   final void Function(CounterTableBill bill, {required bool printPreBill})
-      onPullRunning;
+  onPullRunning;
   final ValueChanged<CounterTableBill> onOpenRunningInPanel;
 
   @override
@@ -78,60 +79,62 @@ class TableBillsPane extends StatelessWidget {
 
     final waiters = {
       for (final b in [...waitingBills, ...runningBills]) b.waiterName,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
 
     final q = searchQuery.trim().toLowerCase();
     final runningHits = (!isRunning && q.isNotEmpty)
         ? runningBills
-            .where(
-              (b) =>
-                  b.table.displayTableName.toLowerCase().contains(q) ||
-                  b.table.tableNumber.toLowerCase().contains(q) ||
-                  b.waiterName.toLowerCase().contains(q) ||
-                  b.billNo.toLowerCase().contains(q),
-            )
-            .toList()
+              .where(
+                (b) =>
+                    b.table.displayTableName.toLowerCase().contains(q) ||
+                    b.table.tableNumber.toLowerCase().contains(q) ||
+                    b.waiterName.toLowerCase().contains(q) ||
+                    b.billNo.toLowerCase().contains(q),
+              )
+              .toList()
         : const <CounterTableBill>[];
 
     final source = isRunning ? runningBills : waitingBills;
-    final filtered = source.where((b) {
-      if (!isRunning) {
-        switch (filter) {
-          case CounterTableFilter.kotReady:
-            if (b.isHeld || !b.allKotsDone) return false;
-          case CounterTableFilter.cooking:
-            if (b.isHeld || b.allKotsDone) return false;
-          case CounterTableFilter.late15:
-            if (b.isHeld || b.elapsedMinutes(now) < 15) return false;
-          case CounterTableFilter.held:
-            if (!b.isHeld) return false;
-          case CounterTableFilter.all:
-          case CounterTableFilter.running:
-            break;
-        }
-      }
-      if (waiterFilter != 'all' && b.waiterName != waiterFilter) return false;
-      if (q.isNotEmpty) {
-        final hay =
-            '${b.table.displayTableName} ${b.table.tableNumber} ${b.billNo} ${b.waiterName}'.toLowerCase();
-        if (!hay.contains(q)) return false;
-      }
-      return true;
-    }).toList()
-      ..sort((a, b) {
-        switch (sort) {
-          case CounterTableSort.oldest:
-            return b.elapsedMinutes(now).compareTo(a.elapsedMinutes(now));
-          case CounterTableSort.newest:
-            return a.elapsedMinutes(now).compareTo(b.elapsedMinutes(now));
-          case CounterTableSort.tableNo:
-            return compareCafeTablesByOrder(a.table, b.table);
-        }
-      });
+    final filtered =
+        source.where((b) {
+          if (!isRunning) {
+            switch (filter) {
+              case CounterTableFilter.kotReady:
+                if (b.isHeld || !b.allKotsDone) return false;
+              case CounterTableFilter.cooking:
+                if (b.isHeld || b.allKotsDone) return false;
+              case CounterTableFilter.late15:
+                if (b.isHeld || b.elapsedMinutes(now) < 15) return false;
+              case CounterTableFilter.held:
+                if (!b.isHeld) return false;
+              case CounterTableFilter.all:
+              case CounterTableFilter.running:
+                break;
+            }
+          }
+          if (waiterFilter != 'all' && b.waiterName != waiterFilter)
+            return false;
+          if (q.isNotEmpty) {
+            final hay =
+                '${b.table.displayTableName} ${b.table.tableNumber} ${b.billNo} ${b.waiterName}'
+                    .toLowerCase();
+            if (!hay.contains(q)) return false;
+          }
+          return true;
+        }).toList()..sort((a, b) {
+          switch (sort) {
+            case CounterTableSort.oldest:
+              return b.elapsedMinutes(now).compareTo(a.elapsedMinutes(now));
+            case CounterTableSort.newest:
+              return a.elapsedMinutes(now).compareTo(b.elapsedMinutes(now));
+            case CounterTableSort.tableNo:
+              return compareCafeTablesByOrder(a.table, b.table);
+          }
+        });
 
     // Merging needs at least two unpaid covers waiting, on any table.
-    final showMerge = canMerge &&
+    final showMerge =
+        canMerge &&
         waitingBills.fold<int>(0, (n, b) => n + b.unpaidCovers.length) >= 2;
 
     final mergeLabels = <String>[];
@@ -320,8 +323,7 @@ class TableBillsPane extends StatelessWidget {
                   for (final r in runningHits) ...[
                     _RunningHitBanner(
                       bill: r,
-                      onPrintQueue: () =>
-                          onPullRunning(r, printPreBill: true),
+                      onPrintQueue: () => onPullRunning(r, printPreBill: true),
                       onOpenPanel: () => onOpenRunningInPanel(r),
                     ),
                     const SizedBox(height: 8),
@@ -363,14 +365,20 @@ class TableBillsPane extends StatelessWidget {
                     itemBuilder: (_, i) {
                       final b = filtered[i];
                       final unpaid = b.unpaidCovers;
-                      final anyMerged = !isRunning &&
+                      final anyMerged =
+                          !isRunning &&
                           unpaid.any(
-                            (c) => mergeKeys.contains('${b.sessionId}:${c.cover.id}'),
+                            (c) => mergeKeys.contains(
+                              '${b.sessionId}:${c.cover.id}',
+                            ),
                           );
-                      final allMerged = !isRunning &&
+                      final allMerged =
+                          !isRunning &&
                           unpaid.isNotEmpty &&
                           unpaid.every(
-                            (c) => mergeKeys.contains('${b.sessionId}:${c.cover.id}'),
+                            (c) => mergeKeys.contains(
+                              '${b.sessionId}:${c.cover.id}',
+                            ),
                           );
                       final isSel = mergeKeys.length >= 2
                           ? anyMerged
@@ -388,8 +396,7 @@ class TableBillsPane extends StatelessWidget {
                         onTapCard: () => onSelectBill(b),
                         onToggleWholeMerge: () => onToggleWholeTableMerge(b),
                         onToggleCoverMerge: (c) => onToggleCoverMerge(b, c),
-                        onSelectRunningCover: (c) =>
-                            onSelectRunningCover(b, c),
+                        onSelectRunningCover: (c) => onSelectRunningCover(b, c),
                       );
                     },
                   ),
@@ -501,7 +508,8 @@ class _TableBillCard extends StatelessWidget {
                               fontSize: 9.5,
                             ),
                           ],
-                          if (bill.isPartialCover && bill.covers.isNotEmpty) ...[
+                          if (bill.isPartialCover &&
+                              bill.covers.isNotEmpty) ...[
                             const SizedBox(width: 5),
                             CounterPillBadge(
                               label: bill.covers.first.shortLabel,
@@ -513,10 +521,7 @@ class _TableBillCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(
-                      formatCounterRs(bill.unpaidTotal),
-                      style: s.mono(15),
-                    ),
+                    MoneyText(formatCounterRs(bill.unpaidTotal), style: s.mono(15)),
                     const SizedBox(width: 6),
                     if (isRunningView)
                       CounterPillBadge(
@@ -602,9 +607,13 @@ class _TableBillCard extends StatelessWidget {
                             fontSize: 10,
                           );
                         }
-                        final picked = !isRunningView &&
-                            mergeKeys.contains('${bill.sessionId}:${c.cover.id}');
-                        final runSel = isRunningView &&
+                        final picked =
+                            !isRunningView &&
+                            mergeKeys.contains(
+                              '${bill.sessionId}:${c.cover.id}',
+                            );
+                        final runSel =
+                            isRunningView &&
                             isSelected &&
                             selectedSingleCoverId == c.cover.id;
                         final active = picked || runSel;
@@ -631,7 +640,7 @@ class _TableBillCard extends StatelessWidget {
                                     : s.borderStrong,
                               ),
                             ),
-                            child: Text(
+                            child: MoneyText(
                               '${isRunningView || !canMerge ? '' : (picked ? '☑ ' : '☐ ')}${c.shortLabel} · ${formatCounterRs(c.total)}',
                               style: s.body(
                                 10.5,
@@ -802,7 +811,7 @@ class _RunningHitBanner extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: MoneyText(
               '🔥 Running Table ${bill.table.displayTableName} · ${bill.waiterName} · ${formatCounterRs(bill.unpaidTotal)} · Waiter has not sent bill yet',
               style: s.body(12, weight: FontWeight.w700, color: s.brandInk),
             ),

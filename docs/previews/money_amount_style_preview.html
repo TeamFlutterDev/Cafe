@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Money amounts - bigger and clearer (preview)</title>
+<style>
+:root{--brand:#e65100;--soft:#fdebdd;--bg:#f7f5f2;--tile:#fff8f1;--line:#eadfd2;--ink:#1c1c1e;--muted:#6e6e73;--green:#1e8e3e;--red:#c62828}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.note{background:#222;color:#fff;padding:9px 16px;font-size:12.5px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 auto 0 0}
+.seg{display:flex;background:#eeeae4;border-radius:999px;padding:3px}
+.seg button{border:0;background:none;border-radius:999px;padding:7px 14px;font:600 12px Inter,sans-serif;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--brand)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;padding:16px;align-items:start;margin:0 auto}
+body.phone main{grid-template-columns:360px;justify-content:center}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+h2{margin:0 0 10px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mu{color:var(--muted)}
+/* Amounts. --t is today's size, --p the proposed size */
+.a{font-size:var(--t);font-weight:var(--w,700);white-space:nowrap}
+body.new .a{font-size:var(--p);font-weight:800}
+body.new .a .r{font-size:.78em;font-weight:700;margin-right:.06em;opacity:.75}
+body.mark .a{background:#fff3a3;border-radius:3px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px}
+.tile{background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:72px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.tile b{font-size:13px}.tile .a{color:#b23c00}
+.cart{padding:8px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto 66px;gap:8px;align-items:center}
+.cart .a:last-child{text-align:right}
+.qty{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-weight:700}
+.sum .row{padding:2px 0;font-size:13.5px}
+.total{border-top:1px dashed #cbb;margin-top:8px;padding-top:8px;font-weight:800;font-size:14px}
+.total .a{color:var(--brand);font-family:"JetBrains Mono",Consolas,monospace}
+.chips{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fff}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn{margin-top:10px;background:var(--brand);color:#fff;border-radius:10px;padding:11px;text-align:center;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:10.5px;color:var(--muted)}
+td:last-child,th:last-child{text-align:right}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+.kpi small{color:var(--muted);display:block}
+.tables{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tbl{border-radius:12px;background:#fdeaea;border:1px solid #f0c4c4;padding:10px 6px;text-align:center}
+.tbl b{display:block;color:var(--red);font-size:16px}
+</style>
+</head>
+<body class="new">
+<div class="note">Preview only. No app code has changed. Sample figures. Switch <b>Today / Proposed</b> to compare, and turn on <b>Show amounts</b> to highlight every value this changes.</div>
+<header>
+  <h1>Money amounts</h1>
+  <div class="seg" data-g="new"><button data-v="0">Today</button><button data-v="1" class="on">Proposed</button></div>
+  <div class="seg" data-g="mark"><button data-v="0" class="on">Normal</button><button data-v="1">Show amounts</button></div>
+  <div class="seg" data-g="phone"><button data-v="0" class="on">Desktop</button><button data-v="1">Phone width</button></div>
+</header>
+<main>
+  <section class="card"><h2>Menu tiles</h2><div class="tiles" id="tiles"></div></section>
+
+  <section class="card"><h2>Current order - item rows</h2><div id="cart"></div></section>
+
+  <section class="card sum"><h2>Order totals and payment</h2>
+    <div class="row mu">Subtotal (4 items)<span class="a" style="--t:13.5px;--p:15px" data-a="415.00"></span></div>
+    <div class="row" style="color:var(--green)">Discount<span class="a" style="--t:13.5px;--p:15px" data-a="20.00" data-s="−"></span></div>
+    <div class="row mu">CGST 2.5%<span class="a" style="--t:13.5px;--p:15px" data-a="9.88"></span></div>
+    <div class="row mu">SGST 2.5%<span class="a" style="--t:13.5px;--p:15px" data-a="9.88"></span></div>
+    <div class="row total">TOTAL<span class="a" style="--t:22px;--p:27px" data-a="415"></span></div>
+    <div class="chips">
+      <span class="chip on">Exact <span class="a" style="--t:12px;--p:14px" data-a="415"></span></span>
+      <span class="chip"><span class="a" style="--t:12px;--p:14px" data-a="500"></span></span>
+      <span class="chip"><span class="a" style="--t:12px;--p:14px" data-a="1000"></span></span>
+      <span class="chip" style="color:var(--green);margin-left:auto">Return <span class="a" style="--t:12px;--p:15px" data-a="85"></span></span>
+    </div>
+    <div class="btn">Save &amp; Pay <span class="a" style="--t:14px;--p:16px" data-a="415"></span></div>
+  </section>
+
+  <section class="card"><h2>Tables</h2><div class="tables">
+    <div class="tbl"><b>T1</b><span class="a" style="--t:12px;--p:14.5px" data-a="640"></span></div>
+    <div class="tbl"><b>T4</b><span class="a" style="--t:12px;--p:14.5px" data-a="1280"></span></div>
+    <div class="tbl"><b>T7</b><span class="a" style="--t:12px;--p:14.5px" data-a="12450"></span></div>
+  </div></section>
+
+  <section class="card"><h2>Bills ledger / stock / admin lists</h2>
+    <table><tr><th>BILL</th><th>MODE</th><th>TOTAL</th></tr>
+      <tr><td>#1042</td><td>UPI</td><td><span class="a" style="--t:13px;--p:14.5px" data-a="415.00"></span></td></tr>
+      <tr><td>#1041</td><td>Cash</td><td><span class="a" style="--t:13px;--p:14.5px" data-a="1,280.00"></span></td></tr>
+      <tr><td>#1040</td><td>Card</td><td><span class="a" style="--t:13px;--p:14.5px" data-a="12,450.00"></span></td></tr>
+    </table>
+  </section>
+
+  <section class="card"><h2>Reports / dashboard / cash counter cards</h2>
+    <div class="kpis">
+      <div class="kpi"><small>Total revenue</small><span class="a" style="--t:20px;--p:23px" data-a="1,24,580"></span><small>Tax <span class="a" style="--t:11px;--p:12.5px" data-a="5,932"></span></small></div>
+      <div class="kpi"><small>Cash in till</small><span class="a" style="--t:20px;--p:23px" data-a="18,240"></span><small>Avg bill <span class="a" style="--t:11px;--p:12.5px" data-a="286"></span></small></div>
+    </div>
+  </section>
+</main>
+<script>
+const items = [['Masala Dosa', '95', 1], ['Ghee Roast Dosa', '115', 2], ['Filter Coffee', '40', 1], ['Avocado Sourdough Toast', '1,190', 1]];
+const amt = (v, t, p) => `<span class="a" style="--t:${t}px;--p:${p}px" data-a="${v}"></span>`;
+document.getElementById('tiles').innerHTML = items.map(([n, v]) => `<div class="tile"><b>${n}</b>${amt(v, 13.5, 16)}</div>`).join('');
+document.getElementById('cart').innerHTML = items.map(([n, v, q]) => {
+  const line = (Number(v.replace(/,/g, '')) * q).toLocaleString('en-IN');
+  return `<div class="cart"><div><b>${n}</b><div class="mu">${amt(v, 11, 12.5)} each</div></div><span class="qty">${q}</span>${amt(line, 12.5, 15)}</div>`;
+}).join('');
+for (const el of document.querySelectorAll('[data-a]')) el.innerHTML = `${el.dataset.s || ''}<span class="r">₹</span>${el.dataset.a}`;
+for (const group of document.querySelectorAll('.seg')) group.onclick = e => {
+  if (!e.target.dataset.v) return;
+  [...group.children].forEach(b => b.classList.toggle('on', b === e.target));
+  document.body.classList.toggle(group.dataset.g, e.target.dataset.v === '1');
+};
+</script>
+</body>
+</html>

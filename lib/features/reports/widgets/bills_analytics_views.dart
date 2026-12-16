@@ -6,6 +6,7 @@ import '../../pos/widgets/menu_timing_chip.dart';
 import '../report_data.dart';
 import 'bills_style.dart';
 import 'report_widgets.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Sales Overview tab: insight banner, trend toggle chart, payment split donut,
 /// hourly busy hours chart, and Tax & Audit Summary card.
@@ -214,7 +215,7 @@ class _BillsOverviewTabState extends State<BillsOverviewTab> {
         children: [
           Expanded(child: Text(label, style: t.body(13, color: t.muted))),
           const SizedBox(width: 12),
-          Text(
+          MoneyText(
             value,
             style: t.body(
               13,
@@ -367,7 +368,7 @@ class BillsInsightsTab extends StatelessWidget {
                     crossAxisCount: cols,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
-                    mainAxisExtent: 86,
+                    mainAxisExtent: 92,
                   ),
                   itemBuilder: (_, i) {
                     final entry = covers[i];
@@ -406,7 +407,7 @@ class BillsInsightsTab extends StatelessWidget {
                               ),
                             ],
                           ),
-                          Text(
+                          MoneyText(
                             formatInr(entry['total'] as num),
                             style: t.heading(18).copyWith(
                               fontFeatures: const [FontFeature.tabularFigures()],
@@ -708,7 +709,7 @@ class _RankedBarRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
+            MoneyText(
               amount,
               style: t.body(13, weight: FontWeight.w700, tabular: true),
             ),

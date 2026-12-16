@@ -3,7 +3,8 @@ class AppConstants {
   AppConstants._();
 
   static const String appName = 'RasaBhojan';
-  static const String appVersion = '1.0.0';
+  /// Keep in sync with `version:` in pubspec.yaml.
+  static const String appVersion = '1.0.0+1';
 
   // Supabase - Replace with your actual values
   static const String supabaseUrl = 'https://vsbjkytdqhzbtideebwy.supabase.co';

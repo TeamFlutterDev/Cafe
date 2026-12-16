@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../local/local_db.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 // ─── Error Types ──────────────────────────────────────────────────────────────
 
@@ -366,7 +367,7 @@ class _TopToastState extends State<_TopToast>
                           ),
                           const SizedBox(width: 10),
                           Flexible(
-                            child: Text(
+                            child: MoneyText(
                               widget.message,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,

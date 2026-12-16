@@ -10,6 +10,7 @@ import 'table_panel.dart' show TableSeatSummary;
 import 'tables_floor.dart' show seatedFor;
 import 'tables_style.dart';
 import 'waiter_picker_dialog.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// The busy-table side panel from the preview: expandable cover cards, then
 /// "Bill whole table" (two or more covers to bill) and "New cover". New cover
@@ -43,6 +44,7 @@ class CounterTablePanel extends StatefulWidget {
     this.onMergeWithOther,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.splitLocked = false,
     this.kotsByCover = const {},
   });
 
@@ -81,6 +83,7 @@ class CounterTablePanel extends StatefulWidget {
   final VoidCallback? onMergeWithOther;
   final ValueChanged<String>? onUnmergeTable;
   final VoidCallback? onSplitAll;
+  final bool splitLocked;
 
   @override
   State<CounterTablePanel> createState() => _CounterTablePanelState();
@@ -229,6 +232,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                     busy: widget.busy,
                     onUnmergeTable: widget.onUnmergeTable,
                     onSplitAll: widget.onSplitAll,
+                      splitLocked: widget.splitLocked,
                   ),
                 ],
                 if (section.isNotEmpty || open.isNotEmpty) ...[
@@ -352,7 +356,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
               color: background == null ? s.ink : Colors.white,
             ),
           )
-        : Text(
+        : MoneyText(
             label,
             maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -456,7 +460,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                       ],
                     ),
                   ),
-                  Text(rupees(c.total), style: s.mono(15)),
+                  MoneyText(rupees(c.total), style: s.mono(15)),
                   const SizedBox(width: 8),
                   Icon(
                     expanded
@@ -491,7 +495,7 @@ class _CounterTablePanelState extends State<CounterTablePanel> {
                             ),
                           ),
                           Expanded(child: Text(l.name, style: s.body(13))),
-                          Text(rupees(l.lineTotal), style: s.mono(13)),
+                          MoneyText(rupees(l.lineTotal), style: s.mono(13)),
                         ],
                       ),
                     ),

@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../sync/sync_widgets.dart';
 
 import 'tables_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class CounterStyle {
   CounterStyle(BuildContext context) : base = TablesStyle(context);
@@ -172,7 +173,7 @@ class CounterChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 7)],
-                Text(
+                MoneyText(
                   label,
                   style: s.body(13, weight: FontWeight.w600, color: fg),
                 ),

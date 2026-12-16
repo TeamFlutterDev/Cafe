@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../../models/inventory_models.dart';
 import '../../../../../models/models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Slide-over right-hand inspector drawer for a single raw material, mirroring
 /// `#inspector-drawer` in `docs/web-view/stock_inventory_preview.html`.
@@ -323,9 +324,9 @@ class MaterialInspectorDrawer extends StatelessWidget {
       children: [
         Text(label, style: t.body(10.5, weight: FontWeight.w700, color: t.muted)),
         const SizedBox(height: 4),
-        Text(value, style: t.mono(17, weight: FontWeight.w700, color: valColor)),
+        MoneyText(value, style: t.mono(17, weight: FontWeight.w700, color: valColor)),
         const SizedBox(height: 2),
-        Text(sub, style: t.body(11.5, color: t.muted)),
+        MoneyText(sub, style: t.body(11.5, color: t.muted)),
       ],
     ),
   );
@@ -478,7 +479,7 @@ class _WaterfallBox extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(
+        MoneyText(
           value,
           style: t.mono(
             12.5,

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Left drawer: hover to peek (preview)</title>
+<style>
+  :root{--orange:#E65100;--amber:#FF8F00;--text:#1f1b18;--muted:#7a716b;--line:#ece7e2;--bg:#f8f6f3}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:14px/1.3 Inter,Segoe UI,sans-serif;background:#ddd8d3;color:var(--text);padding:16px}
+  .info{max-width:1240px;margin:0 auto 12px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .info b{font-size:16px}
+  .state{margin-left:auto;background:#fff;border-radius:99px;padding:6px 14px;font-weight:700;color:var(--orange)}
+  .app{max-width:1240px;height:680px;margin:0 auto;background:var(--bg);position:relative;overflow:hidden;border-radius:10px;box-shadow:0 10px 40px #0003}
+  .main{position:absolute;inset:0 0 0 88px;padding:14px;transition:none}
+  .app.pinned .main{left:300px}
+  .bar{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 18px;font-weight:800;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px}
+  .item{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #0000000d;font-size:12px;font-weight:600}
+  .item i{display:block;height:74px;background:linear-gradient(135deg,#c9883f,#6b3b1f)}
+  .item span{display:block;padding:8px}
+  .item em{display:block;padding:0 8px 10px;font-style:normal;color:var(--orange);font-weight:800}
+  nav{position:absolute;left:12px;top:12px;bottom:12px;width:64px;background:#fff;border:1px solid #0000000d;border-radius:28px;box-shadow:5px 5px 30px #00000026;overflow:hidden;transition:width .3s cubic-bezier(.33,1,.68,1),box-shadow .3s;z-index:2}
+  .app.pinned nav,.app.peek nav{width:276px}
+  .app.peek nav{box-shadow:14px 0 46px #00000047}
+  .rail,.full{position:absolute;top:0;bottom:0;left:0;display:flex;flex-direction:column;transition:opacity .22s}
+  .rail{width:64px;align-items:center;padding:16px 0 12px}
+  .full{width:276px;opacity:0;pointer-events:none;padding:16px 12px 12px}
+  .app.pinned .full,.app.peek .full{opacity:1;pointer-events:auto}
+  .app.pinned .rail,.app.peek .rail{opacity:0;pointer-events:none}
+  .logo{width:36px;height:36px;flex:none;border-radius:12px;background:linear-gradient(135deg,var(--amber),var(--orange));color:#fff;display:grid;place-items:center;font-size:17px}
+  button{font:inherit;cursor:pointer;border:0;background:none}
+  .tog{width:34px;height:34px;flex:none;border-radius:10px;border:1px solid #e6510059;background:#e651001a;color:var(--orange);font-weight:800;font-size:17px}
+  .rail .tog{margin:12px 0 14px}
+  .mod{width:54px;height:50px;border-radius:15px;display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--muted);margin-top:8px}
+  .mod b{font-size:18px}
+  .mod.on{background:#e651001f;color:var(--orange)}
+  .av{width:38px;height:38px;flex:none;border-radius:50%;background:linear-gradient(135deg,var(--amber),var(--orange));color:#fff;display:grid;place-items:center;font-weight:800}
+  .out{width:38px;height:38px;flex:none;border-radius:12px;background:#ff3b301a;color:#ff3b30;font-size:17px}
+  .rail .av{margin-top:auto}.rail .out{margin-top:10px}
+  .head{display:flex;gap:11px;align-items:center;padding:0 4px 14px;border-bottom:1px solid var(--line)}
+  .head div:nth-child(2){flex:1;white-space:nowrap}
+  .head strong{font-size:19px;display:block}.head small,.foot small{color:var(--muted);font-size:12px}
+  .list{flex:1;overflow-y:auto;padding:8px 0}
+  .grp{display:flex;gap:11px;align-items:center;width:100%;padding:8px 6px;text-align:left;font-weight:700;border-radius:14px}
+  .grp i{width:36px;height:36px;border-radius:11px;background:#f4f1ee;display:grid;place-items:center;font-style:normal}
+  .grp span{flex:1}
+  .subs{display:none;margin:0 0 4px 23px;border-left:1px solid var(--line);padding-left:8px}
+  .open .subs{display:block}
+  .sub{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:10px;color:var(--muted);font-weight:500}
+  .sub:hover,.grp:hover{background:#e6510012}
+  .sub.on{background:#e651001f;color:var(--orange);font-weight:700}
+  .foot{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+  .foot div:nth-child(2){flex:1;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="info">
+  <b>Hover to peek</b>
+  <span>Move the mouse onto the left menu: it opens over the page. Move away: it closes. Click » to keep it open: hover then does nothing.</span>
+  <span class="state" id="state"></span>
+</div>
+
+<div class="app" id="app">
+  <div class="main">
+    <div class="bar">RasaBhojan Cafe &amp; Restaurant</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <nav id="nav">
+    <div class="rail">
+      <div class="logo">🍴</div>
+      <button class="tog" data-pin title="Expand menu">»</button>
+      <div class="mod on"><b>🖥</b>Service</div>
+      <div class="mod"><b>🧾</b>Accounts</div>
+      <div class="mod"><b>🗄</b>Catalog</div>
+      <div class="mod"><b>⚙</b>Admin</div>
+      <div class="av">A</div>
+      <button class="out" title="Logout">⎋</button>
+    </div>
+    <div class="full">
+      <div class="head">
+        <div class="logo">🍴</div>
+        <div><strong>Rasabhojan</strong><small>4-Module Workspace</small></div>
+        <button class="tog" data-pin id="pin"></button>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="foot">
+        <div class="av">A</div>
+        <div><b>Admin</b><br><small>ADMIN</small></div>
+        <button class="out" title="Logout">⎋</button>
+      </div>
+    </div>
+  </nav>
+</div>
+
+<script>
+  const OPEN_DELAY = 120, CLOSE_DELAY = 250;
+  const $ = id => document.getElementById(id);
+  const app = $('app'), nav = $('nav');
+
+  const dishes = ['Plain Dosa','Masala Dosa','Ghee Roast','Onion Dosa','Rava Dosa','Set Dosa','Idli (2 pcs)','Medu Vada','Ven Pongal','Butter Toast','Filter Coffee','Masala Chai'];
+  $('grid').innerHTML = Array.from({length:32},(_,i)=>`<div class="item"><i></i><span>${dishes[i%dishes.length]}</span><em>₹${70+(i%6)*10}</em></div>`).join('');
+
+  const groups = [
+    ['🖥','POS & Service',['Dashboard','POS Terminal','Tables & KOT','Cash Counter','Kitchen Monitor']],
+    ['🧾','Sales & Accounts',['Bills & History','Cash Register','Sales Reports']],
+    ['🗄','Menu & Stock',['Categories & Sections','Buffet Master','HSN / GST','Item Group','Item Variant']],
+    ['⚙','Admin',['Users','Roles & Access','Settings']],
+  ];
+  $('list').innerHTML = groups.map(([ic,name,items],g)=>
+    `<div class="${g===0?'open':''}"><button class="grp"><i>${ic}</i><span>${name}</span>▾</button><div class="subs">${
+      items.map(t=>`<button class="sub${t==='POS Terminal'?' on':''}">${t}</button>`).join('')}</div></div>`).join('');
+  $('list').onclick = e => {
+    const grp = e.target.closest('.grp'), sub = e.target.closest('.sub');
+    if (grp) grp.parentElement.classList.toggle('open');
+    if (sub) { document.querySelectorAll('.sub').forEach(s=>s.classList.remove('on')); sub.classList.add('on'); }
+  };
+
+  let pinned = false, timer, blocked = false;
+  const render = () => {
+    app.classList.toggle('pinned', pinned);
+    const peek = app.classList.contains('peek');
+    $('pin').textContent = pinned ? '«' : '»';
+    $('pin').title = pinned ? 'Collapse menu' : 'Keep menu open';
+    $('state').textContent = pinned ? 'Pinned open (hover off)' : peek ? 'Peek (hover)' : 'Collapsed';
+  };
+  const setPeek = v => { app.classList.toggle('peek', v); render(); };
+
+  nav.addEventListener('mouseenter', () => {
+    clearTimeout(timer);
+    if (!pinned && !blocked) timer = setTimeout(() => setPeek(true), OPEN_DELAY);
+  });
+  nav.addEventListener('mouseleave', () => {
+    clearTimeout(timer);
+    blocked = false;
+    if (!pinned) timer = setTimeout(() => setPeek(false), CLOSE_DELAY);
+  });
+  document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => {
+    clearTimeout(timer);
+    pinned = !pinned;
+    blocked = !pinned;   // after « stay closed until the mouse leaves once
+    setPeek(false);
+  });
+
+  if (location.hash === '#peek') setPeek(true); else render();
+</script>
+</body>
+</html>

@@ -1,8 +1,12 @@
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 const Color kMergeColor = Color(0xFF7C3AED);
+
+/// Merged table with no order yet.
+const Color kMergePendingColor = Color(0xFFDC2626);
 const Color kMergeBgLight = Color(0xFFF3E8FF);
 const Color kMergeBgDark = Color(0xFF2B1D47);
 const Color kMergeBorderLight = Color(0xFFC4B5FD);
@@ -385,6 +389,7 @@ class MergedMembersBanner extends StatelessWidget {
     required this.busy,
     this.onUnmergeTable,
     this.onSplitAll,
+    this.splitLocked = false,
   });
 
   final List<CafeTable> memberTables;
@@ -392,6 +397,9 @@ class MergedMembersBanner extends StatelessWidget {
   final bool busy;
   final ValueChanged<String>? onUnmergeTable;
   final VoidCallback? onSplitAll;
+
+  /// A KOT was already sent: members can no longer be removed or split.
+  final bool splitLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +429,7 @@ class MergedMembersBanner extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onSplitAll != null)
+              if (onSplitAll != null && !splitLocked)
                 InkWell(
                   onTap: busy ? null : onSplitAll,
                   borderRadius: BorderRadius.circular(6),
@@ -488,6 +496,21 @@ class MergedMembersBanner extends StatelessWidget {
                 ),
             ],
           ),
+          if (splitLocked) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.lock_rounded, size: 13, color: s.mute),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    "KOT sent — tables can't be split. Settle the bill first.",
+                    style: s.text(11, color: s.mute),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -608,7 +631,7 @@ Future<List<String>?> showTableMergePickerDialog(
                                                 weight: FontWeight.w700,
                                               ),
                                             ),
-                                            Text(
+                                            MoneyText(
                                               [
                                                 if (t.section?.isNotEmpty ??
                                                     false)

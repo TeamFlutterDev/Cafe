@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POS Terminal - choose a search match with arrow keys (preview)</title>
+<style>
+:root{--brand:#e65100;--soft:#fdebdd;--bg:#f7f5f2;--tile:#fff8f1;--line:#eadfd2;--ink:#222;--muted:#77706a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,"Segoe UI",sans-serif}
+.note{background:#222;color:#fff;padding:8px 16px;font-size:12.5px}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px}
+h1{font-size:18px;margin:0 auto 0 0}
+.seg{display:flex;background:#eeeae4;border-radius:999px;padding:3px}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;font:600 12px inherit;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--brand)}
+#q{width:300px;max-width:100%;border:1px solid var(--line);border-radius:999px;padding:9px 14px;font:inherit;outline:0}
+#q:focus{border-color:var(--brand)}
+main{display:flex;gap:12px;padding:0 16px 16px;align-items:flex-start;flex-wrap:wrap}
+section{flex:1;min-width:280px}
+#meta{font-size:12px;color:var(--muted);margin:0 0 8px;min-height:16px}
+#grid{display:grid;gap:8px;max-height:64vh;overflow:auto;padding:2px}
+.tile{position:relative;background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.tile b{font-size:13px}.tile span{color:var(--brand);font-weight:700}
+.tile.hl{border:2px solid var(--brand);background:var(--soft);padding:9px 11px}
+.tile.closed{opacity:.55;background:#eee}
+.tile em{font-style:normal;font-size:11px;color:#b3261e;font-weight:600}
+.key{position:absolute;right:8px;bottom:8px;border:1px solid var(--brand);border-radius:5px;background:#fff;color:var(--brand);font-size:10.5px;font-weight:700;padding:1px 6px}
+.qty{position:absolute;right:8px;top:8px;background:var(--brand);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px}
+.img{height:74px;margin:-2px 0 8px;border-radius:8px;background:linear-gradient(135deg,#f6d3b3,#fbeadb)}
+aside{width:250px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+aside div{display:flex;justify-content:space-between;padding:4px 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:999px;display:none}
+kbd{border:1px solid #bbb;border-radius:4px;padding:0 5px;background:#fff;color:#222;font-size:11px}
+</style>
+</head>
+<body>
+<div class="note">Preview only, no app code changed. Press <kbd>/</kbd>, type <b>dosa</b> or <b>toast</b>, then <kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd> to choose, <kbd>Enter</kbd> to add, <kbd>Esc</kbd> to clear. "Masala Dosa" is closed for the session in this sample.</div>
+<header>
+  <h1>RasaBhojan &middot; POS Terminal</h1>
+  <div class="seg" id="mode"><button data-v="new" class="on">Proposed</button><button data-v="now">Today</button></div>
+  <div class="seg" id="density"><button data-v="text" class="on">Text</button><button data-v="dense">Dense photo</button><button data-v="photo">Photo</button></div>
+  <input id="q" autocomplete="off">
+</header>
+<main>
+  <section><p id="meta"></p><div id="grid"></div></section>
+  <aside><strong>Current order</strong><div id="cart"></div></aside>
+</main>
+<div id="toast"></div>
+<script>
+const DISHES = `Masala Dosa:95,Ghee Roast Dosa:115,Onion Dosa:90,Rava Dosa:100,Set Dosa:80,Paneer Dosa:130,Mysore Masala Dosa:110,Plain Dosa:70,Medu Vada (2 pcs):60,Idli Vada Combo:85,Ghee Podi Idli:90,Sambar Vada:70,Curd Vada:75,Mini Idli Sambar:85,Ven Pongal:80,Onion Uttapam:95,Tomato Uttapam:95,Butter Toast:60,Cheese Toast:90,Avocado Sourdough Toast:190,Bread Omelette:90,Butter Croissant:120,Filter Coffee:40,Cappuccino:150,Cafe Latte:160,Masala Chai:30,Ginger Tea:35,Badam Milk:80`
+  .split(',').map(s => { const [name, price] = s.split(':'); return {name, price: +price, closed: name === 'Masala Dosa'}; });
+// Same tile sizes as the app's three grid densities.
+const SIZES = {text:[230,68], dense:[145,138], photo:[175,162]};
+const $ = id => document.getElementById(id);
+const q = $('q'), grid = $('grid');
+let mode = 'new', density = 'text', chosen = null, cart = {}, toastTimer;
+
+const visible = () => DISHES.filter(d => d.name.toLowerCase().includes(q.value.trim().toLowerCase()));
+function highlight(list) {
+  if (!q.value.trim() || !list.length) return -1;
+  if (mode === 'now') return list[0].closed ? -1 : 0;
+  const i = list.indexOf(chosen);
+  return i >= 0 ? i : Math.max(0, list.findIndex(d => !d.closed));
+}
+const columns = () => getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+function toast(text) {
+  $('toast').textContent = text; $('toast').style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').style.display = 'none', 1800);
+}
+function add(d) {
+  if (d.closed) return toast(d.name + ' is closed for this session');
+  cart = {...cart, [d.name]: (cart[d.name] || 0) + 1}; render();
+}
+function render() {
+  const list = visible(), hl = highlight(list), [w, h] = SIZES[density];
+  grid.style.gridTemplateColumns = `repeat(auto-fill,minmax(${w - 30}px,1fr))`;
+  grid.style.gridAutoRows = h + 'px';
+  grid.replaceChildren(...list.map((d, i) => {
+    const t = document.createElement('div');
+    t.className = 'tile' + (i === hl ? ' hl' : '') + (d.closed ? ' closed' : '');
+    t.innerHTML = (density === 'text' ? '' : '<div class="img"></div>') +
+      `<b>${d.name}</b><span>&#8377;${d.price}</span>` +
+      (d.closed ? '<em>Closed</em>' : '') +
+      (cart[d.name] ? `<i class="qty">${cart[d.name]}</i>` : '') +
+      (i === hl && !d.closed ? '<i class="key">Enter</i>' : '');
+    t.onclick = () => add(d);
+    return t;
+  }));
+  const s = q.value.trim();
+  $('meta').textContent = !s ? `${list.length} items`
+    : mode === 'now' ? `Search: "${s}" - Enter adds the first match`
+    : `Search: "${s}" - ${list.length} match(es) - arrows choose, Enter adds`;
+  q.placeholder = mode === 'now' ? 'Search ( / ) - Enter = add' : 'Search ( / ) - Arrows choose, Enter = add';
+  const rows = Object.entries(cart).map(([n, c]) => {
+    const r = document.createElement('div'); r.innerHTML = `<span>${n}</span><b>x${c}</b>`; return r;
+  });
+  $('cart').replaceChildren(...(rows.length ? rows : ['Nothing added yet']));
+}
+q.oninput = () => { chosen = null; grid.scrollTop = 0; render(); };
+q.onkeydown = e => {
+  const list = visible(), i = highlight(list);
+  if (e.key === 'Escape') { q.value = ''; chosen = null; q.blur(); return render(); }
+  if (e.key === 'Enter') {
+    if (!q.value.trim() || !list.length) return;
+    add(mode === 'now' ? list.find(d => !d.closed) || list[0] : list[i]);
+    return q.select();
+  }
+  if (mode === 'now' || i < 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const last = list.length - 1, cols = columns(), atEnd = q.selectionEnd === q.value.length;
+  const row = n => Math.floor(n / cols);
+  let next;
+  if (e.key === 'ArrowRight' && atEnd) next = Math.min(i + 1, last);
+  else if (e.key === 'ArrowLeft' && atEnd && i > 0) next = i - 1;
+  else if (e.key === 'ArrowDown') next = row(i) < row(last) ? Math.min(i + cols, last) : i;
+  else if (e.key === 'ArrowUp') next = i >= cols ? i - cols : i;
+  else return;
+  e.preventDefault(); chosen = list[next]; render();
+  grid.children[next].scrollIntoView({block: 'nearest'});
+};
+document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); q.select(); } });
+for (const id of ['mode', 'density']) $(id).onclick = e => {
+  const v = e.target.dataset.v; if (!v) return;
+  if (id === 'mode') mode = v; else density = v;
+  [...$(id).children].forEach(b => b.classList.toggle('on', b === e.target));
+  render(); q.focus();
+};
+addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>

@@ -31,32 +31,26 @@ class CashCounterStyle {
   Color get brandInk =>
       dark ? const Color(0xFFFDBA74) : const Color(0xFF9A3412);
 
-  Color get tealBg =>
-      dark ? const Color(0x262DD4BF) : const Color(0xFFCCFBF1);
-  Color get tealInk =>
-      dark ? const Color(0xFF5EEAD4) : const Color(0xFF115E59);
+  Color get tealBg => dark ? const Color(0x262DD4BF) : const Color(0xFFCCFBF1);
+  Color get tealInk => dark ? const Color(0xFF5EEAD4) : const Color(0xFF115E59);
 
   Color get purpleBg =>
       dark ? const Color(0x26A78BFA) : const Color(0xFFEDE9FE);
   Color get purpleInk =>
       dark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
 
-  Color get success =>
-      dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+  Color get success => dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
   Color get successBg =>
       dark ? const Color(0x244ADE80) : const Color(0xFFDCFCE7);
 
   Color get info => dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
-  Color get infoBg =>
-      dark ? const Color(0x2660A5FA) : const Color(0xFFDBEAFE);
+  Color get infoBg => dark ? const Color(0x2660A5FA) : const Color(0xFFDBEAFE);
 
-  Color get warning =>
-      dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+  Color get warning => dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
   Color get warningBg =>
       dark ? const Color(0x26FBBF24) : const Color(0xFFFEF3C7);
 
-  Color get danger =>
-      dark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+  Color get danger => dark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
   Color get dangerBg =>
       dark ? const Color(0x26F87171) : const Color(0xFFFEE2E2);
 
@@ -141,7 +135,10 @@ class CounterPillBadge extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
             ),
             const SizedBox(width: 4),
           ],

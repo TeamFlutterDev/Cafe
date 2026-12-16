@@ -4,6 +4,7 @@ import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 4: Waste & Prep Loss — 10-second wastage logger + live operational loss feed.
 class WasteLossTab extends StatefulWidget {
@@ -283,7 +284,14 @@ class _WasteLossTabState extends State<WasteLossTab> {
                         children: [
                           const TextSpan(text: 'Estimated Loss Cost: '),
                           TextSpan(
-                            text: '₹${estCost.toStringAsFixed(2)}',
+                            children: moneySpans(
+                              '₹${estCost.toStringAsFixed(2)}',
+                              t.mono(
+                              13.5,
+                              weight: FontWeight.w700,
+                              color: t.danger,
+                            ),
+                            ),
                             style: t.mono(
                               13.5,
                               weight: FontWeight.w700,
@@ -422,7 +430,7 @@ class _WasteLossTabState extends State<WasteLossTab> {
                 '−${fmtStockNum(-w.qty)} ${mat?.unit ?? ''}',
                 style: t.mono(13, weight: FontWeight.w700, color: t.danger),
               ),
-              Text(
+              MoneyText(
                 '−₹${cost.toStringAsFixed(2)}',
                 style: t.mono(11, color: t.muted),
               ),

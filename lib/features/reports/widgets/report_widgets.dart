@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../../providers/report_provider.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class MetricCard extends StatelessWidget {
   final String title;
@@ -93,9 +94,10 @@ class MetricCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Expanded(
-                child: Text(
+                child: MoneyText(
                   value,
                   maxLines: 1,
+                  fit: true,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 22,
@@ -156,7 +158,7 @@ class MetricCard extends StatelessWidget {
               const SizedBox(height: 6),
             ],
             if (subtext != null)
-              Text(
+              MoneyText(
                 subtext!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -352,27 +354,33 @@ class AnalysisChart extends StatelessWidget {
                       ),
                       children: [
                         TextSpan(
-                          text:
-                              '${isRevenue ? 'Cash: ₹' : 'Cash: '}${dayData['CASH']?.toStringAsFixed(isRevenue ? 0 : 0)}\n',
                           style: TextStyle(
                             color: AppColors.success,
                             fontWeight: FontWeight.bold,
                           ),
+                          children: moneySpans(
+                            '${isRevenue ? 'Cash: ₹' : 'Cash: '}${dayData['CASH']?.toStringAsFixed(isRevenue ? 0 : 0)}\n',
+                            const TextStyle(fontSize: 14),
+                          ),
                         ),
                         TextSpan(
-                          text:
-                              '${isRevenue ? 'UPI: ₹' : 'UPI: '}${dayData['UPI']?.toStringAsFixed(isRevenue ? 0 : 0)}\n',
                           style: TextStyle(
                             color: AppColors.info,
                             fontWeight: FontWeight.bold,
                           ),
+                          children: moneySpans(
+                            '${isRevenue ? 'UPI: ₹' : 'UPI: '}${dayData['UPI']?.toStringAsFixed(isRevenue ? 0 : 0)}\n',
+                            const TextStyle(fontSize: 14),
+                          ),
                         ),
                         TextSpan(
-                          text:
-                              '${isRevenue ? 'Total: ₹' : 'Total: '}${rod.toY.toStringAsFixed(isRevenue ? 0 : 0)}',
                           style: TextStyle(
                             color: accentColor,
                             fontWeight: FontWeight.w900,
+                          ),
+                          children: moneySpans(
+                            '${isRevenue ? 'Total: ₹' : 'Total: '}${rod.toY.toStringAsFixed(isRevenue ? 0 : 0)}',
+                            const TextStyle(fontSize: 14),
                           ),
                         ),
                       ],
@@ -823,7 +831,7 @@ class PaymentSplitChart extends StatelessWidget {
                   color: isDark ? Colors.white70 : AppColors.textDark,
                 ),
               ),
-              Text(
+              MoneyText(
                 '₹${amount.toStringAsFixed(0)} (${percentage.toStringAsFixed(0)}%)',
                 style: GoogleFonts.inter(
                   fontSize: 11,
@@ -934,7 +942,7 @@ class TableSalesChart extends StatelessWidget {
                       ),
                       Positioned(
                         left: 8,
-                        child: Text(
+                        child: MoneyText(
                           '₹${amount.toStringAsFixed(0)}',
                           style: GoogleFonts.inter(
                             fontSize: 10,
@@ -1147,7 +1155,7 @@ class TopSellingItemsList extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
+                  MoneyText(
                     '$qty pcs  (₹${revenue.toStringAsFixed(0)})',
                     style: GoogleFonts.inter(
                       fontSize: 13,
@@ -1484,7 +1492,7 @@ class CoverSalesWidget extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
+                        MoneyText(
                           '₹${total.toStringAsFixed(0)}',
                           style: GoogleFonts.inter(
                             fontSize: 13,

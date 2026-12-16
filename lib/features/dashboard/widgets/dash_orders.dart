@@ -7,6 +7,7 @@ import '../../../models/dashboard.dart';
 import '../../reports/widgets/bills_style.dart' show formatInr;
 import '../dash_style.dart';
 import 'dash_floor.dart' show TableWaiter;
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum _OrderFilter {
   all('All'),
@@ -68,7 +69,7 @@ class _DashOrdersState extends State<DashOrders> {
       fill: true,
       title: 'Active Orders',
       pills: [Pill('${widget.orders.length}', c.brand)],
-      trailing: Text(formatInr(sum), style: mono(14, c.brand, FontWeight.w800)),
+      trailing: MoneyText(formatInr(sum), style: mono(14, c.brand, FontWeight.w800)),
       toolbar: Wrap(
         spacing: 5,
         runSpacing: 5,
@@ -193,7 +194,7 @@ class _OrderCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
+                        MoneyText(
                           formatInr(o.table.activeOrderTotal),
                           style: mono(11.5, c.ink),
                         ),

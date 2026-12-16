@@ -16,6 +16,7 @@ import 'stock/stock_dashboard_screen.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../core/widgets/app_image.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Manages the SELLING ITEMS (variants) that belong to one Item Group.
 ///
@@ -593,7 +594,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
+                          child: MoneyText(
                             g == null
                                 ? 'Select a group'
                                 : '${g.itemName} · ${_money(_groupBaseRate)}',
@@ -653,7 +654,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
               spacing: 16,
               runSpacing: 6,
               children: [
-                Text(
+                MoneyText(
                   'Rate: ${_money(_groupBaseRate)}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
@@ -746,7 +747,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                                 ),
                               ),
                             ),
-                            Text(
+                            MoneyText(
                               _money(g.baseRate),
                               style: GoogleFonts.spaceGrotesk(
                                 fontSize: 13.5,
@@ -804,7 +805,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
       children: [
         Text(label.toUpperCase(), style: adminLabelStyle(t)),
         const SizedBox(height: 4),
-        Text(
+        MoneyText(
           value,
           style: GoogleFonts.spaceGrotesk(
             fontSize: 17,
@@ -914,7 +915,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
+                    MoneyText(
                       _money(rate),
                       style: GoogleFonts.spaceGrotesk(
                         fontSize: 14,
@@ -977,7 +978,7 @@ class _ItemVariantScreenState extends ConsumerState<ItemVariantScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
+                      MoneyText(
                         _money(rate),
                         style: GoogleFonts.spaceGrotesk(
                           fontSize: 15,
@@ -1627,33 +1628,36 @@ class _VariantEditorState extends State<_VariantEditor> {
 
   Widget _foodOption(AdminTokens t, String value, String label) {
     final selected = _foodType == value;
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () => setState(() => _foodType = value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? t.selectedTint : t.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected ? AdminTokens.primary : t.inputBorder,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            FoodTypeMark(type: value),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: t.text,
-              ),
+    // Click-only: Tab goes Item name → Rate override, not through the options.
+    return ExcludeFocus(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() => _foodType = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? t.selectedTint : t.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? AdminTokens.primary : t.inputBorder,
+              width: selected ? 1.5 : 1,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FoodTypeMark(type: value),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: t.text,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

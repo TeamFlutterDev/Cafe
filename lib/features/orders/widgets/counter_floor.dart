@@ -6,6 +6,7 @@ import 'counter_style.dart';
 import 'table_merge_widgets.dart';
 import 'tables_floor.dart';
 import 'tables_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// The main-system floor from the preview. Admins also get the status filters
 /// and the day's figures above it ([adminExtras]).
@@ -64,6 +65,7 @@ class CounterFloor extends StatelessWidget {
           TableFilter.occupied => t.isOccupied,
           TableFilter.free => t.isFree,
           TableFilter.seatsFree => t.hasFreeSeats,
+          TableFilter.merged => t.isMerged,
         };
     return byWaiter && byStatus;
   }
@@ -274,6 +276,11 @@ class CounterFloor extends StatelessWidget {
                             'Seats free',
                             fStats.seatsFreeFilterCount,
                           ),
+                          (
+                            TableFilter.merged,
+                            'Merged',
+                            displayTables.where((t) => t.isMerged).length,
+                          ),
                         ])
                           CounterChip(
                             label: label,
@@ -366,7 +373,7 @@ class CounterFloor extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(value, style: s.head(22)),
+                  MoneyText(value, style: s.head(22)),
                   Text(label, style: s.body(12, color: s.muted)),
                 ],
               ),
@@ -388,6 +395,8 @@ class CounterFloor extends StatelessWidget {
     final busy = t.isOccupied;
     final merged = t.isMerged;
     final printed = busy && t.hasPrintedBill;
+    // Merged but nothing ordered yet: shown in red until the first order.
+    final mergedPending = merged && !printed && t.activeOrderTotal <= 0;
     final since = t.occupiedSince;
     final stripe = waiter.id == null && waiter.name == null
         ? Colors.transparent
@@ -411,6 +420,8 @@ class CounterFloor extends StatelessWidget {
           ? mergeBg(s.dark)
           : printed
           ? s.printedBg
+          : mergedPending
+          ? kMergePendingColor.withValues(alpha: 0.08)
           : merged
           ? mergeBg(s.dark).withValues(alpha: 0.45)
           : busy
@@ -425,6 +436,8 @@ class CounterFloor extends StatelessWidget {
               ? CounterStyle.brand
               : printed
               ? s.printedBorder
+              : mergedPending
+              ? kMergePendingColor
               : merged
               ? kMergeColor
               : busy
@@ -488,7 +501,11 @@ class CounterFloor extends StatelessWidget {
                           printed
                               ? (xs ? 'Bill' : '🖨 Bill printed')
                               : merged
-                              ? (xs ? '🔗' : '🔗 Merged')
+                              ? (xs
+                                    ? '🔗'
+                                    : (mergedPending
+                                          ? '🔗 Merged · not ordered'
+                                          : '🔗 Merged'))
                               : busy
                               ? '● Busy'
                               : 'Free',
@@ -497,6 +514,8 @@ class CounterFloor extends StatelessWidget {
                             weight: FontWeight.w700,
                             color: printed
                                 ? s.warning
+                                : mergedPending
+                                ? kMergePendingColor
                                 : merged
                                 ? kMergeColor
                                 : busy
@@ -669,7 +688,7 @@ class CounterFloor extends StatelessWidget {
                           ),
                         ),
                         if (busy)
-                          Text(
+                          MoneyText(
                             rupees(t.activeOrderTotal),
                             style: s.mono(xs ? 11 : 12, color: s.muted),
                           ),

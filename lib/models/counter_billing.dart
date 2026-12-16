@@ -29,6 +29,9 @@ class CoverLine {
   final String? hsnCode;
   final bool isTaxable;
 
+  /// Buffet lines are saved without an item id.
+  bool get isBuffet => itemId == null && billItemId != null;
+
   double get lineTotal => qty * rate;
   double get amount => qty * rate;
 

@@ -19,6 +19,7 @@ import '../../printing/bill_printing.dart';
 import '../../../models/counter_billing.dart';
 import '../models/pos_terminal_state.dart';
 import '../widgets/menu_timing_chip.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Classic POS Screen — Traditional list-based UI
 /// Left: Scrollable item list with groups | Right: Cart & bill
@@ -82,190 +83,213 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
         final roomForPanel = constraints.maxWidth > 800;
         final isTablet = roomForPanel && !(WebLayout.enabled && _cartHidden);
         return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Row(
-          children: [
-            // ─── LEFT: Item List ────────────────────────
-            Expanded(
-              flex: isTablet ? 3 : 2,
-              child: Column(
-                children: [
-                  // Header
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+          body: SafeArea(
+            child: Stack(
+              children: [
+                Row(
+                  children: [
+                    // ─── LEFT: Item List ────────────────────────
+                    Expanded(
+                      flex: isTablet ? 3 : 2,
+                      child: Column(
+                        children: [
+                          // Header
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.darkSurface
+                                  : AppColors.lightSurface,
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: isDark
+                                      ? AppColors.darkBorder.withValues(
+                                          alpha: 0.2,
+                                        )
+                                      : AppColors.lightBorder.withValues(
+                                          alpha: 0.3,
+                                        ),
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accentTeal,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Icon(
+                                    Icons.list_alt_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Classic POS',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const Spacer(),
+                                PopupMenuButton<String>(
+                                  icon: const Icon(
+                                    Icons.dashboard_customize_rounded,
+                                    size: 20,
+                                  ),
+                                  onSelected: (v) => ref
+                                      .read(selectedUiThemeProvider.notifier)
+                                      .setTheme(v),
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'QUICK_BILL',
+                                      child: Text('Quick Bill'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'MODERN',
+                                      child: Text('Modern POS'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'CLASSIC',
+                                      child: Text('Classic POS'),
+                                    ),
+                                  ],
+                                ),
+                                if (context.showScreenMenuButton)
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.menu_rounded,
+                                      size: 20,
+                                    ),
+                                    onPressed: () =>
+                                        Scaffold.of(context).openDrawer(),
+                                  ),
+                              ],
+                            ),
+                          ),
+
+                          // Search
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: TextField(
+                              controller: _searchController,
+                              textCapitalization: TextCapitalization.sentences,
+                              inputFormatters: const [
+                                FirstLetterCapsFormatter(),
+                              ],
+                              onChanged: (v) => setState(
+                                () => _searchQuery = v.toLowerCase(),
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Search items...',
+                                prefixIcon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 20,
+                                ),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Grouped item list
+                          Expanded(
+                            child: itemGroupsAsync.when(
+                              data: (items) => _buildGroupedList(
+                                items,
+                                cart,
+                                cartNotifier,
+                                isDark,
+                              ),
+                              loading: () => const Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                              error: (e, _) => NetworkErrorView(
+                                error: e,
+                                onRetry: () => ref.invalidate(
+                                  itemGroupsProvider(user.companyId),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface
-                          : AppColors.lightSurface,
-                      border: Border(
-                        bottom: BorderSide(
+
+                    // ─── RIGHT: Cart Panel (Tablet) ────────────
+                    if (isTablet)
+                      Container(
+                        width: 340,
+                        decoration: BoxDecoration(
                           color: isDark
-                              ? AppColors.darkBorder.withValues(alpha: 0.2)
-                              : AppColors.lightBorder.withValues(alpha: 0.3),
+                              ? AppColors.darkSurface
+                              : AppColors.lightSurface,
+                          border: Border(
+                            left: BorderSide(
+                              color: isDark
+                                  ? AppColors.darkBorder.withValues(alpha: 0.3)
+                                  : AppColors.lightBorder.withValues(
+                                      alpha: 0.4,
+                                    ),
+                            ),
+                          ),
+                        ),
+                        child: _buildCartPanel(
+                          cart,
+                          cartNotifier,
+                          subtotal,
+                          total,
+                          discountAmount,
+                          discount,
+                          isDark,
+                          user,
+                          settings: settings,
+                          onClose: WebLayout.enabled
+                              ? () => setState(() => _cartHidden = true)
+                              : null,
                         ),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentTeal,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.list_alt_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Classic POS',
-                          style: GoogleFonts.inter(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const Spacer(),
-                        PopupMenuButton<String>(
-                          icon: const Icon(
-                            Icons.dashboard_customize_rounded,
-                            size: 20,
-                          ),
-                          onSelected: (v) => ref
-                              .read(selectedUiThemeProvider.notifier)
-                              .setTheme(v),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'QUICK_BILL',
-                              child: Text('Quick Bill'),
-                            ),
-                            PopupMenuItem(
-                              value: 'MODERN',
-                              child: Text('Modern POS'),
-                            ),
-                            PopupMenuItem(
-                              value: 'CLASSIC',
-                              child: Text('Classic POS'),
-                            ),
-                          ],
-                        ),
-                        if (context.showScreenMenuButton)
-                          IconButton(
-                            icon: const Icon(Icons.menu_rounded, size: 20),
-                            onPressed: () => Scaffold.of(context).openDrawer(),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  // Search
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: TextField(
-                      controller: _searchController,
-                      textCapitalization: TextCapitalization.sentences,
-                      inputFormatters: const [FirstLetterCapsFormatter()],
-                      onChanged: (v) =>
-                          setState(() => _searchQuery = v.toLowerCase()),
-                      decoration: InputDecoration(
-                        hintText: 'Search items...',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                        ),
+                  ],
+                ),
+                if (WebLayout.enabled && roomForPanel && _cartHidden)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: PanelReopenTab(
+                        edge: PanelEdge.right,
+                        icon: Icons.shopping_cart_rounded,
+                        label: 'Cart',
+                        count: cart.length,
+                        onPressed: () => setState(() => _cartHidden = false),
                       ),
                     ),
                   ),
-
-                  // Grouped item list
-                  Expanded(
-                    child: itemGroupsAsync.when(
-                      data: (items) =>
-                          _buildGroupedList(items, cart, cartNotifier, isDark),
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (e, _) => NetworkErrorView(
-                        error: e,
-                        onRetry: () =>
-                            ref.invalidate(itemGroupsProvider(user.companyId)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
-
-            // ─── RIGHT: Cart Panel (Tablet) ────────────
-            if (isTablet)
-              Container(
-                width: 340,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurface
-                      : AppColors.lightSurface,
-                  border: Border(
-                    left: BorderSide(
-                      color: isDark
-                          ? AppColors.darkBorder.withValues(alpha: 0.3)
-                          : AppColors.lightBorder.withValues(alpha: 0.4),
-                    ),
-                  ),
-                ),
-                child: _buildCartPanel(
-                  cart,
-                  cartNotifier,
-                  subtotal,
+          ),
+          // Mobile bottom bar
+          bottomSheet: !isTablet && cart.isNotEmpty
+              ? _buildMobileBar(
                   total,
-                  discountAmount,
-                  discount,
+                  cart.length,
                   isDark,
-                  user,
-                  onClose: WebLayout.enabled
-                      ? () => setState(() => _cartHidden = true)
-                      : null,
-                ),
-              ),
-          ],
-        ),
-            if (WebLayout.enabled && roomForPanel && _cartHidden)
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: PanelReopenTab(
-                    edge: PanelEdge.right,
-                    icon: Icons.shopping_cart_rounded,
-                    label: 'Cart',
-                    count: cart.length,
-                    onPressed: () => setState(() => _cartHidden = false),
+                  () => _openMobileCartSheet(
+                    cartNotifier: cartNotifier,
+                    isDark: isDark,
+                    user: user,
                   ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      // Mobile bottom bar
-      bottomSheet: !isTablet && cart.isNotEmpty
-          ? _buildMobileBar(
-              total,
-              cart.length,
-              isDark,
-              () => _openMobileCartSheet(
-                cartNotifier: cartNotifier,
-                isDark: isDark,
-                user: user,
-              ),
-            )
-          : null,
+                )
+              : null,
         );
       },
     );
@@ -430,7 +454,10 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
             ? (closures.closedSessionNameFor(item.id) ??
                   closures.closedSessionNameFor(
                     item.id,
-                    variantId: item.variants.where((v) => v.isActive).firstOrNull?.id,
+                    variantId: item.variants
+                        .where((v) => v.isActive)
+                        .firstOrNull
+                        ?.id,
                   ))
             : null;
 
@@ -484,7 +511,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              MoneyText(
                 '₹${item.rate.toStringAsFixed(0)}',
                 style: GoogleFonts.inter(
                   fontSize: 14,
@@ -617,10 +644,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
             ),
             const SizedBox(height: 16),
             ...item.variants.map((v) {
-              final isClosed = closures.isItemClosed(
-                item.id,
-                variantId: v.id,
-              );
+              final isClosed = closures.isItemClosed(item.id, variantId: v.id);
               final closedSess = isClosed
                   ? closures.closedSessionNameFor(item.id, variantId: v.id)
                   : null;
@@ -668,7 +692,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                       ),
                   ],
                 ),
-                trailing: Text(
+                trailing: MoneyText(
                   '₹${item.effectiveRateFor(v).toStringAsFixed(0)}',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w700,
@@ -724,8 +748,12 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
     double discount,
     bool isDark,
     UserProfile user, {
+    required CompanySettings? settings,
     VoidCallback? onClose,
   }) {
+    final enabledModes =
+        (settings ?? CompanySettings(companyId: user.companyId))
+            .enabledPaymentModes;
     return Column(
       children: [
         Container(
@@ -742,7 +770,8 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
               const Spacer(),
               if (cart.isNotEmpty)
                 TextButton(
-                  onPressed: () => ref.read(cartProvider(null).notifier).clear(),
+                  onPressed: () =>
+                      ref.read(cartProvider(null).notifier).clear(),
                   child: Text(
                     'Clear',
                     style: GoogleFonts.inter(
@@ -777,9 +806,15 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   children: cart.map((ci) {
                     return CartItemRow(
                       cartItem: ci,
-                      onIncrement: () => ref.read(cartProvider(null).notifier).incrementQty(ci.item.id),
-                      onDecrement: () => ref.read(cartProvider(null).notifier).decrementQty(ci.item.id),
-                      onRemove: () => ref.read(cartProvider(null).notifier).removeItem(ci.item.id),
+                      onIncrement: () => ref
+                          .read(cartProvider(null).notifier)
+                          .incrementQty(ci.item.id),
+                      onDecrement: () => ref
+                          .read(cartProvider(null).notifier)
+                          .decrementQty(ci.item.id),
+                      onRemove: () => ref
+                          .read(cartProvider(null).notifier)
+                          .removeItem(ci.item.id),
                     );
                   }).toList(),
                 ),
@@ -802,7 +837,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Subtotal', style: GoogleFonts.inter(fontSize: 13)),
-                    Text(
+                    MoneyText(
                       '₹${subtotal.toStringAsFixed(0)}',
                       style: GoogleFonts.inter(
                         fontSize: 13,
@@ -818,7 +853,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('GST', style: GoogleFonts.inter(fontSize: 13)),
-                      Text(
+                      MoneyText(
                         '₹${(total - subtotal + discountAmount).toStringAsFixed(2)}',
                         style: GoogleFonts.inter(
                           fontSize: 13,
@@ -839,7 +874,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
+                    MoneyText(
                       '₹${total.toStringAsFixed(0)}',
                       style: GoogleFonts.inter(
                         fontSize: 20,
@@ -854,26 +889,20 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _payBtn(
-                      'Cash',
-                      'CASH',
-                      AppColors.success,
-                      () => _pay('CASH', total, cart, user),
-                    ),
-                    const SizedBox(width: 6),
-                    _payBtn(
-                      'UPI',
-                      'UPI',
-                      AppColors.info,
-                      () => _pay('UPI', total, cart, user),
-                    ),
-                    const SizedBox(width: 6),
-                    _payBtn(
-                      'Card',
-                      'CARD',
-                      AppColors.warning,
-                      () => _pay('CARD', total, cart, user),
-                    ),
+                    for (var i = 0; i < enabledModes.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      _payBtn(
+                        _modeLabel(enabledModes[i]),
+                        enabledModes[i].toUpperCase(),
+                        _modeColor(enabledModes[i]),
+                        () => _pay(
+                          enabledModes[i].toUpperCase(),
+                          total,
+                          cart,
+                          user,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -882,6 +911,18 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       ],
     );
   }
+
+  String _modeLabel(String mode) => switch (mode) {
+    'upi' => 'UPI',
+    'card' => 'Card',
+    _ => 'Cash',
+  };
+
+  Color _modeColor(String mode) => switch (mode) {
+    'upi' => AppColors.info,
+    'card' => AppColors.warning,
+    _ => AppColors.success,
+  };
 
   Widget _payBtn(String label, String mode, Color color, VoidCallback onTap) {
     final isThisBusy = _payingMode == mode;
@@ -905,7 +946,10 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
               )
             : Text(
                 label,
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
       ),
     );
@@ -927,7 +971,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       ),
       child: Row(
         children: [
-          Text(
+          MoneyText(
             '$count items • ₹${total.toStringAsFixed(0)}',
             style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
           ),
@@ -966,8 +1010,9 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
             });
             return const SizedBox.shrink();
           }
-          final settings =
-              modalRef.watch(companySettingsProvider(user.companyId)).value;
+          final settings = modalRef
+              .watch(companySettingsProvider(user.companyId))
+              .value;
           final canDiscount =
               modalRef.watch(currentAccessProvider).can('pos.discount') &&
               (settings?.allowCustomDiscount != false ||
@@ -993,6 +1038,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                 disc,
                 isDark,
                 user,
+                settings: settings,
               ),
             ),
           );
@@ -1029,9 +1075,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           discountAmount: discountAmount,
           totalAmount: total,
           paymentMode: mode,
-          billItems: [
-            for (final ci in cart) ci.toBillItemJson(),
-          ],
+          billItems: [for (final ci in cart) ci.toBillItemJson()],
         ),
         timeout: const Duration(seconds: 20),
       );
@@ -1044,7 +1088,9 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           cart: cart,
           subtotal: subtotal,
           discountAmount: discountAmount,
-          discountLabel: discount > 0 ? 'Discount (${discount.toStringAsFixed(0)}%)' : null,
+          discountLabel: discount > 0
+              ? 'Discount (${discount.toStringAsFixed(0)}%)'
+              : null,
           cgst: totals.cgst,
           sgst: totals.sgst,
           roundOff: totals.roundOff,
@@ -1057,14 +1103,18 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
         ref.read(discountProvider.notifier).reset();
         if (!mounted) return;
         if (!printSummary.skipped) {
-          final msg = '₹${total.toStringAsFixed(0)} via $mode · ${printSummary.message('Bill $billNo')}';
+          final msg =
+              '₹${total.toStringAsFixed(0)} via $mode · ${printSummary.message('Bill $billNo')}';
           if (printSummary.allSent) {
             AppFeedback.success(context, msg);
           } else {
             AppFeedback.warn(context, msg);
           }
         } else {
-          AppFeedback.success(context, '₹${total.toStringAsFixed(0)} via $mode');
+          AppFeedback.success(
+            context,
+            '₹${total.toStringAsFixed(0)} via $mode',
+          );
         }
       }
     } catch (e) {

@@ -3,8 +3,9 @@ import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
-enum TableFilter { all, occupied, free, seatsFree }
+enum TableFilter { all, occupied, free, seatsFree, merged }
 
 /// Computes responsive grid columns for a given [cardMinWidth].
 int tableGridColumns(
@@ -15,9 +16,10 @@ int tableGridColumns(
   int maxColumns = 12,
 }) {
   if (availableWidth <= 0) return minColumns;
-  return ((availableWidth + spacing) / (cardMinWidth + spacing))
-      .floor()
-      .clamp(minColumns, maxColumns);
+  return ((availableWidth + spacing) / (cardMinWidth + spacing)).floor().clamp(
+    minColumns,
+    maxColumns,
+  );
 }
 
 /// Manual card-width adjuster shared by [TablesFloor] and [CounterFloor] so
@@ -266,6 +268,7 @@ class _TablesFloorState extends State<TablesFloor> {
       TableFilter.occupied => t.isOccupied,
       TableFilter.free => t.isFree,
       TableFilter.seatsFree => t.hasFreeSeats,
+      TableFilter.merged => t.isMerged,
     };
     if (!byStatus) return false;
     if (widget.showWaiterControls && widget.waiterFilter != null) {
@@ -281,6 +284,7 @@ class _TablesFloorState extends State<TablesFloor> {
     final tables = widget.tables;
     final displayTables = collapseMergedFloorTables(tables);
     final fStats = computeFloorStats(tables);
+    final mergedCount = displayTables.where((t) => t.isMerged).length;
     final occupiedCount = fStats.occupiedCount;
     final freeCount = fStats.freeCount;
     final seatsFreeFilterCount = fStats.seatsFreeFilterCount;
@@ -302,7 +306,9 @@ class _TablesFloorState extends State<TablesFloor> {
       ('$freeCount', 'Tables free'),
       (
         '$totalSeatsFree',
-        busySeatsFree > 0 ? 'Seats free ($busySeatsFree on busy)' : 'Seats free',
+        busySeatsFree > 0
+            ? 'Seats free ($busySeatsFree on busy)'
+            : 'Seats free',
       ),
       if (!widget.showRunningTotal)
         (longest == null ? '–' : seatedFor(longest), 'Longest seated'),
@@ -340,6 +346,7 @@ class _TablesFloorState extends State<TablesFloor> {
               occupiedCount: occupiedCount,
               freeCount: freeCount,
               seatsFreeFilterCount: seatsFreeFilterCount,
+              mergedCount: mergedCount,
               zones: zones,
               gridCols: gridCols,
               gridSpacing: gridSpacing,
@@ -350,7 +357,12 @@ class _TablesFloorState extends State<TablesFloor> {
           }
 
           return ListView(
-            padding: EdgeInsets.fromLTRB(pad, pad, pad, widget.mergeMode ? 96 : pad),
+            padding: EdgeInsets.fromLTRB(
+              pad,
+              pad,
+              pad,
+              widget.mergeMode ? 96 : pad,
+            ),
             children: [
               Wrap(
                 spacing: 10,
@@ -362,7 +374,13 @@ class _TablesFloorState extends State<TablesFloor> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _chip(s, TableFilter.all, 'All', displayTables.length, null),
+                      _chip(
+                        s,
+                        TableFilter.all,
+                        'All',
+                        displayTables.length,
+                        null,
+                      ),
                       _chip(
                         s,
                         TableFilter.occupied,
@@ -383,6 +401,13 @@ class _TablesFloorState extends State<TablesFloor> {
                         'Seats free',
                         seatsFreeFilterCount,
                         s.free,
+                      ),
+                      _chip(
+                        s,
+                        TableFilter.merged,
+                        'Merged',
+                        mergedCount,
+                        mergeInk(s.dark),
                       ),
                     ],
                   ),
@@ -441,7 +466,7 @@ class _TablesFloorState extends State<TablesFloor> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          MoneyText(
                             value,
                             maxLines: 1,
                             style: s.text(22, weight: FontWeight.w800),
@@ -512,11 +537,15 @@ class _TablesFloorState extends State<TablesFloor> {
                   itemBuilder: (context, i) {
                     final table = zone.value[i];
                     final resolved = resolveTableWaiter(table, widget.waiters);
-                    final isSel = !widget.mergeMode &&
+                    final isSel =
+                        !widget.mergeMode &&
                         (table.id == widget.selectedId ||
                             (table.isMerged &&
-                                table.mergedTableIds.contains(widget.selectedId)));
-                    final mergePicked = widget.mergeMode &&
+                                table.mergedTableIds.contains(
+                                  widget.selectedId,
+                                )));
+                    final mergePicked =
+                        widget.mergeMode &&
                         (widget.mergeSelectedIds.contains(table.id) ||
                             (table.isMerged &&
                                 table.mergedTableIds.any(
@@ -553,6 +582,7 @@ class _TablesFloorState extends State<TablesFloor> {
     required int occupiedCount,
     required int freeCount,
     required int seatsFreeFilterCount,
+    required int mergedCount,
     required Map<String, List<CafeTable>> zones,
     required int gridCols,
     required double gridSpacing,
@@ -602,15 +632,12 @@ class _TablesFloorState extends State<TablesFloor> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          MoneyText(
                             val,
                             style: s.mono(12.5, weight: FontWeight.w800),
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            lbl,
-                            style: s.text(11, color: s.mute),
-                          ),
+                          Text(lbl, style: s.text(11, color: s.mute)),
                         ],
                       ),
                     );
@@ -661,10 +688,20 @@ class _TablesFloorState extends State<TablesFloor> {
                             selected: widget.filter == TableFilter.seatsFree,
                             onTap: () => widget.onFilter(TableFilter.seatsFree),
                           ),
+                          const SizedBox(width: 6),
+                          _mobilePill(
+                            s,
+                            label: 'Merged',
+                            count: mergedCount,
+                            dot: mergeInk(s.dark),
+                            selected: widget.filter == TableFilter.merged,
+                            onTap: () => widget.onFilter(TableFilter.merged),
+                          ),
                         ],
                       ),
                     ),
-                    if (widget.canMerge && widget.onToggleMergeMode != null) ...[
+                    if (widget.canMerge &&
+                        widget.onToggleMergeMode != null) ...[
                       const SizedBox(width: 5),
                       MergeModeButton(
                         active: widget.mergeMode,
@@ -700,16 +737,14 @@ class _TablesFloorState extends State<TablesFloor> {
                         icon: Icons.search_rounded,
                         active: _mobileJumpOpen,
                         tooltip: 'Jump to table',
-                        onTap: () => setState(
-                          () => _mobileJumpOpen = !_mobileJumpOpen,
-                        ),
+                        onTap: () =>
+                            setState(() => _mobileJumpOpen = !_mobileJumpOpen),
                       ),
                     ],
                   ],
                 ),
               ),
-              if (_mobileJumpOpen &&
-                  widget.onJumpToTable != null) ...[
+              if (_mobileJumpOpen && widget.onJumpToTable != null) ...[
                 const SizedBox(height: 7),
                 _JumpToTableField(
                   s: s,
@@ -728,12 +763,7 @@ class _TablesFloorState extends State<TablesFloor> {
         ),
         Expanded(
           child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              12,
-              8,
-              12,
-              widget.mergeMode ? 96 : 20,
-            ),
+            padding: EdgeInsets.fromLTRB(12, 8, 12, widget.mergeMode ? 96 : 20),
             children: [
               if (zones.isEmpty)
                 Padding(
@@ -795,11 +825,15 @@ class _TablesFloorState extends State<TablesFloor> {
                   itemBuilder: (context, i) {
                     final table = zone.value[i];
                     final resolved = resolveTableWaiter(table, widget.waiters);
-                    final isSel = !widget.mergeMode &&
+                    final isSel =
+                        !widget.mergeMode &&
                         (table.id == widget.selectedId ||
                             (table.isMerged &&
-                                table.mergedTableIds.contains(widget.selectedId)));
-                    final mergePicked = widget.mergeMode &&
+                                table.mergedTableIds.contains(
+                                  widget.selectedId,
+                                )));
+                    final mergePicked =
+                        widget.mergeMode &&
                         (widget.mergeSelectedIds.contains(table.id) ||
                             (table.isMerged &&
                                 table.mergedTableIds.any(
@@ -895,11 +929,7 @@ class _TablesFloorState extends State<TablesFloor> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 14,
-              color: active ? TablesStyle.brand : s.ink,
-            ),
+            Icon(icon, size: 14, color: active ? TablesStyle.brand : s.ink),
             const SizedBox(width: 4),
             Text(
               label,
@@ -981,7 +1011,9 @@ class _TablesFloorState extends State<TablesFloor> {
               },
               selectedColor: s.ink,
               backgroundColor: s.panel,
-              shape: StadiumBorder(side: BorderSide(color: on ? s.ink : s.line)),
+              shape: StadiumBorder(
+                side: BorderSide(color: on ? s.ink : s.line),
+              ),
               label: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1253,9 +1285,13 @@ class _TableCard extends StatelessWidget {
     final busy = table.isOccupied;
     final merged = table.isMerged;
     final printed = busy && table.hasPrintedBill;
+    // Merged but nothing ordered yet: shown in red until the first order.
+    final mergedPending = merged && !printed && table.activeOrderTotal <= 0;
     final status = printed
         ? const Color(0xFFD97706)
-        : (merged ? kMergeColor : (busy ? s.occupied : s.free));
+        : (mergedPending
+              ? kMergePendingColor
+              : (merged ? kMergeColor : (busy ? s.occupied : s.free)));
     final since = table.occupiedSince;
     final late =
         since != null && DateTime.now().difference(since).inMinutes >= 90;
@@ -1269,6 +1305,8 @@ class _TableCard extends StatelessWidget {
         ? mergeBg(s.dark)
         : printed
         ? (s.dark ? const Color(0xFF3A2D10) : const Color(0xFFFEF3C7))
+        : mergedPending
+        ? kMergePendingColor.withValues(alpha: 0.08)
         : merged
         ? mergeBg(s.dark).withValues(alpha: 0.45)
         : (busy ? s.panel : Colors.transparent);
@@ -1278,7 +1316,9 @@ class _TableCard extends StatelessWidget {
         ? TablesStyle.brand
         : (printed
               ? const Color(0xFFD97706)
-              : (merged ? kMergeColor : s.line));
+              : (mergedPending
+                    ? kMergePendingColor
+                    : (merged ? kMergeColor : s.line)));
 
     final padV = xs ? 8.0 : (compact ? 10.0 : 12.0);
     final padR = xs ? 8.0 : (compact ? 10.0 : 14.0);
@@ -1341,14 +1381,24 @@ class _TableCard extends StatelessWidget {
                       children: [
                         Flexible(
                           flex: 2,
-                          child: Text(
-                            table.displayTableName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: s.text(
-                              xs ? 16 : (compact ? 18 : 20),
-                              weight: FontWeight.w800,
-                            ),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  table.displayTableName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: s.text(
+                                    xs ? 16 : (compact ? 18 : 20),
+                                    weight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              if (busy && table.isBuffet) ...[
+                                const SizedBox(width: 5),
+                                BuffetTag(size: xs ? 15 : 18),
+                              ],
+                            ],
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -1361,41 +1411,47 @@ class _TableCard extends StatelessWidget {
                             color: mergePicked ? kMergeColor : s.mute,
                           )
                         else
-                        Flexible(
-                          flex: 3,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: compact ? 6 : 8,
-                                vertical: compact ? 2 : 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: status.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                printed
-                                    ? (compact ? 'Bill' : '🖨 Bill printed')
-                                    : merged
-                                    ? (compact
-                                          ? '🔗 Merged'
-                                          : '🔗 Merged (${table.mergedTableIds.length})')
-                                    : (busy
-                                          ? (compact ? 'Busy' : '● Occupied')
-                                          : (compact ? 'Free' : '● Available')),
-                                style: s.text(
-                                  xs ? 9.5 : 10.5,
-                                  weight: FontWeight.w700,
-                                  color: printed && !s.dark
-                                      ? const Color(0xFF92400E)
-                                      : status,
+                          Flexible(
+                            flex: 3,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: compact ? 6 : 8,
+                                  vertical: compact ? 2 : 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: status.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  printed
+                                      ? (compact ? 'Bill' : '🖨 Bill printed')
+                                      : merged
+                                      ? (mergedPending
+                                            ? (compact
+                                                  ? '🔗 No order'
+                                                  : '🔗 Merged · not ordered')
+                                            : (compact
+                                                  ? '🔗 Merged'
+                                                  : '🔗 Merged (${table.mergedTableIds.length})'))
+                                      : (busy
+                                            ? (compact ? 'Busy' : '● Occupied')
+                                            : (compact
+                                                  ? 'Free'
+                                                  : '● Available')),
+                                  style: s.text(
+                                    xs ? 9.5 : 10.5,
+                                    weight: FontWeight.w700,
+                                    color: printed && !s.dark
+                                        ? const Color(0xFF92400E)
+                                        : status,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                     if (showWaiter && !xs) ...[
@@ -1580,7 +1636,7 @@ class _TableCard extends StatelessWidget {
                           ),
                         ),
                         if (busy)
-                          Text(
+                          MoneyText(
                             rupees(table.activeOrderTotal),
                             style: s.text(
                               xs ? 13 : (compact ? 15 : 18),
@@ -1681,10 +1737,7 @@ class _JumpToTableFieldState extends State<_JumpToTableField> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(
-              color: TablesStyle.brand,
-              width: 1.5,
-            ),
+            borderSide: const BorderSide(color: TablesStyle.brand, width: 1.5),
           ),
         ),
         onSubmitted: (_) => _submit(),

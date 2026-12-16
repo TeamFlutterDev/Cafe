@@ -19,6 +19,7 @@ import '../sync/sync_widgets.dart';
 import 'widgets/denomination_counter.dart';
 import 'widgets/register_print_helper.dart';
 import 'widgets/z_report_slip_card.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum _RegisterTab {
   opening('Opening & Mid-Shift', Icons.lock_open_rounded),
@@ -535,7 +536,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                     'Expected Drawer',
                     style: t.body(10.5, color: const Color(0xFFD6D3D1)),
                   ),
-                  Text(
+                  MoneyText(
                     formatInr(expectedDrawer),
                     style: t.mono(
                       18,
@@ -564,7 +565,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                         'OPENING',
                         style: t.body(9.5, weight: FontWeight.w700, color: const Color(0xFFD6D3D1)),
                       ),
-                      Text(
+                      MoneyText(
                         formatInr(opening),
                         style: t.mono(12.5, weight: FontWeight.w700, color: Colors.white),
                       ),
@@ -579,7 +580,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                         'CASH SALES',
                         style: t.body(9.5, weight: FontWeight.w700, color: const Color(0xFFD6D3D1)),
                       ),
-                      Text(
+                      MoneyText(
                         '+${formatInr(cashSales)}',
                         style: t.mono(
                           12.5,
@@ -776,7 +777,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
     mainAxisSize: MainAxisSize.min,
     children: [
       Text('$label: ', style: t.body(12.5, color: t.muted)),
-      Text(value, style: t.mono(12.5, weight: FontWeight.w700)),
+      MoneyText(value, style: t.mono(12.5, weight: FontWeight.w700)),
     ],
   );
 
@@ -1002,7 +1003,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
             ],
           ),
           const SizedBox(height: 3),
-          Text(
+          MoneyText(
             isOpen
                 ? 'Active session started with ${formatInr(openSession.openingFloat)} float. Log mid-shift cash movements on the right or close shift when done.'
                 : 'Choose a quick preset, enter float manually, or count notes below.',
@@ -1021,7 +1022,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                   (5000, '₹5,000'),
                 ])
                   ActionChip(
-                    label: Text(p.$2),
+                    label: MoneyText(p.$2),
                     backgroundColor:
                         _openingFloatInput.round() == p.$1 ? t.brandSoft : t.soft,
                     labelStyle: t.body(
@@ -1064,7 +1065,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                     for (final s in _kShiftOptions)
                       DropdownMenuItem(
                         value: s,
-                        child: Text(s, overflow: TextOverflow.ellipsis),
+                        child: MoneyText(s, overflow: TextOverflow.ellipsis),
                       ),
                   ],
                   onChanged: (v) {
@@ -1326,7 +1327,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
       children: [
         Text(label, style: t.body(10.5, weight: FontWeight.w700, color: t.muted)),
         const SizedBox(height: 3),
-        Text(value, style: t.mono(16, weight: FontWeight.w700)),
+        MoneyText(value, style: t.mono(16, weight: FontWeight.w700)),
       ],
     ),
   );
@@ -1426,7 +1427,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                         ],
                       ),
                     ),
-                    Text(
+                    MoneyText(
                       '${m.kind.isInflow ? '+' : '−'}${formatInr(m.amount)}',
                       style: t.mono(
                         13,
@@ -1563,7 +1564,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
                             : (variance < 0 ? t.dangerBg : t.warningBg),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(
+                      child: MoneyText(
                         variance.abs() < 0.01
                             ? '₹0 • Exact Match'
                             : variance < 0
@@ -1602,7 +1603,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
               Expanded(
                 child: InputDecorator(
                   decoration: _inputDec(t, 'Handover / Deposit (₹)'),
-                  child: Text(
+                  child: MoneyText(
                     formatInr(handover),
                     style: t.mono(14, weight: FontWeight.w700, color: t.brand),
                   ),
@@ -1789,7 +1790,7 @@ class _CashRegisterScreenState extends ConsumerState<CashRegisterScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
+        MoneyText(
           right,
           style: t.mono(
             fontSize,
@@ -1840,7 +1841,7 @@ class _BannerBox extends StatelessWidget {
               children: [
                 Text(title, style: t.body(13.5, weight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(body, style: t.body(12.5)),
+                MoneyText(body, style: t.body(12.5)),
               ],
             ),
           ),

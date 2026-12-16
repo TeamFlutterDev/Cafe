@@ -54,7 +54,8 @@ class CashCounterStore {
       ];
       final merged = <String, String>{
         for (final e
-            in (map['merged_tags'] as Map<String, dynamic>? ?? const {}).entries)
+            in (map['merged_tags'] as Map<String, dynamic>? ?? const {})
+                .entries)
           e.key: e.value.toString(),
       };
       final compVoid = <String, String>{
