@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/widgets/money_text.dart';
+
 /// Design tokens matching `employee_attendance_payroll_preview.html` in both
 /// Light and Dark themes.
 class HrPalette {
@@ -66,6 +68,79 @@ class HrPalette {
       : const Color(0xFFE6FAF7);
 }
 
+/// Sizes and shapes shared by every HR screen and pop-up: rectangular buttons
+/// with rounded corners, tall enough to read and tap (taller on phones).
+class HrTheme extends StatelessWidget {
+  const HrTheme({super.key, required this.child});
+
+  final Widget child;
+
+  static const double radius = 10;
+
+  static bool isPhone(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 720;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HrPalette.of(context);
+    final base = Theme.of(context);
+    final phone = isPhone(context);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+    );
+    final size = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(64, phone ? 46 : 40)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 14),
+      ),
+      shape: WidgetStatePropertyAll(shape),
+      textStyle: WidgetStatePropertyAll(
+        GoogleFonts.inter(
+          fontSize: phone ? 15 : 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      iconSize: const WidgetStatePropertyAll(18),
+      visualDensity: VisualDensity.standard,
+    );
+    // Outline buttons are neutral so only the main action is coloured.
+    final outlined = OutlinedButton.styleFrom(
+      foregroundColor: p.ink,
+      backgroundColor: p.card,
+      side: BorderSide(color: p.lineStrong),
+    ).merge(size);
+    return Theme(
+      data: base.copyWith(
+        visualDensity: VisualDensity.standard,
+        outlinedButtonTheme: OutlinedButtonThemeData(style: outlined),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: p.brand,
+            foregroundColor: Colors.white,
+          ).merge(size),
+        ),
+        chipTheme: base.chipTheme.copyWith(
+          labelStyle: base.chipTheme.labelStyle?.copyWith(fontSize: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          shape: shape,
+        ),
+        dataTableTheme: DataTableThemeData(
+          dataRowMinHeight: 66,
+          dataRowMaxHeight: 76,
+          columnSpacing: 16,
+          horizontalMargin: 14,
+          headingTextStyle: GoogleFonts.inter(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: p.mute,
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 TextStyle hrHeadingStyle(HrPalette p, {double size = 16}) =>
     GoogleFonts.spaceGrotesk(
       fontSize: size,
@@ -87,7 +162,7 @@ class HrPill extends StatelessWidget {
     required this.label,
     required this.fg,
     required this.bg,
-    this.fontSize = 11,
+    this.fontSize = 12.5,
   });
 
   final String label;
@@ -98,10 +173,10 @@ class HrPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         label,
@@ -122,7 +197,7 @@ class HrAvatar extends StatelessWidget {
     super.key,
     required this.initials,
     required this.accent,
-    this.size = 36,
+    this.size = 40,
   });
 
   final String initials;
@@ -245,7 +320,7 @@ class HrKpiCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 10.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
                         color: p.mute,
@@ -259,19 +334,21 @@ class HrKpiCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
+              MoneyText(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                fit: value.contains('₹'),
                 style: mono
                     ? hrMonoStyle(
                         p,
-                        size: 21,
+                        // MoneyText enlarges amounts, so they start smaller.
+                        size: value.contains('₹') ? 23 : 28,
                         color: valueColor ?? p.ink,
                         weight: FontWeight.w800,
                       )
                     : GoogleFonts.inter(
-                        fontSize: 18,
+                        fontSize: 21,
                         fontWeight: FontWeight.w800,
                         color: valueColor ?? p.ink,
                       ),
@@ -279,10 +356,10 @@ class HrKpiCard extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 sub,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: p.mute,
                 ),

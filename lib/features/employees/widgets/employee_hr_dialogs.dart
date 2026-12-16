@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/widgets/money_text.dart';
 import '../../../models/employee_hr.dart';
 import '../../../providers/employee_hr_provider.dart';
 import 'employee_hr_theme.dart';
@@ -66,7 +67,8 @@ class _ModalFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = HrPalette.of(context);
     final isCompact = MediaQuery.sizeOf(context).width < 640;
-    return Container(
+    return HrTheme(
+      child: Container(
       decoration: BoxDecoration(
         color: p.panel,
         borderRadius: isCompact
@@ -89,11 +91,11 @@ class _ModalFrame extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: hrHeadingStyle(p, size: 17)),
+                      Text(title, style: hrHeadingStyle(p, size: 19)),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: GoogleFonts.inter(fontSize: 12, color: p.mute),
+                        style: GoogleFonts.inter(fontSize: 14, color: p.mute),
                       ),
                     ],
                   ),
@@ -117,17 +119,16 @@ class _ModalFrame extends StatelessWidget {
               color: p.card,
               border: Border(top: BorderSide(color: p.line)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                for (var i = 0; i < footer.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  footer[i],
-                ],
-              ],
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              children: footer,
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -332,6 +333,7 @@ class _EmployeeFormModalState extends ConsumerState<_EmployeeFormModal> {
                 _drop('Weekly Off Day', _weeklyOff, _weekDays, (v) => setState(() => _weeklyOff = v)),
                 DropdownButtonFormField<bool>(
                   initialValue: _isActive,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Employment Status',
                     isDense: true,
@@ -389,6 +391,7 @@ class _EmployeeFormModalState extends ConsumerState<_EmployeeFormModal> {
               pair(
                 DropdownButtonFormField<EmployeePayType>(
                   initialValue: _payType,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Salary Basis *',
                     isDense: true,
@@ -412,6 +415,7 @@ class _EmployeeFormModalState extends ConsumerState<_EmployeeFormModal> {
               const SizedBox(height: 10),
               DropdownButtonFormField<bool>(
                 initialValue: _loginEnabled,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'POS App Login Access',
                   isDense: true,
@@ -437,7 +441,7 @@ class _EmployeeFormModalState extends ConsumerState<_EmployeeFormModal> {
         FilledButton.icon(
           onPressed: _submit,
           style: FilledButton.styleFrom(backgroundColor: p.brand),
-          icon: const Icon(Icons.save_rounded, size: 17),
+          icon: const Icon(Icons.save_rounded),
           label: const Text('Save Employee'),
         ),
       ],
@@ -452,7 +456,7 @@ class _EmployeeFormModalState extends ConsumerState<_EmployeeFormModal> {
     child: Text(
       text.toUpperCase(),
       style: GoogleFonts.inter(
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.7,
         color: p.brand,
@@ -471,7 +475,7 @@ class _EmployeeFormModalState extends ConsumerState<_EmployeeFormModal> {
     controller: ctrl,
     keyboardType: keyboard,
     textCapitalization: caps,
-    style: mono ? GoogleFonts.jetBrainsMono(fontSize: 13) : null,
+    style: mono ? GoogleFonts.jetBrainsMono(fontSize: 15) : null,
     decoration: InputDecoration(
       labelText: label,
       hintText: hint,
@@ -619,7 +623,7 @@ class _DocChip extends StatelessWidget {
             Text(
               uploaded ? '$label (Attached)' : 'Attach $label',
               style: GoogleFonts.inter(
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: uploaded ? p.green : p.ink2,
               ),
@@ -658,7 +662,7 @@ Future<void> showEmployeeDetailDialog(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('WORK & POS LOGIN', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: p.mute)),
+                    Text('WORK & POS LOGIN', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: p.mute)),
                     const SizedBox(height: 8),
                     _kv('Shift', emp.shift),
                     _kv('Weekly Off', emp.weeklyOff),
@@ -676,7 +680,7 @@ Future<void> showEmployeeDetailDialog(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('KYC, BANK & DOCS', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: p.mute)),
+                    Text('KYC, BANK & DOCS', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: p.mute)),
                     const SizedBox(height: 8),
                     _kv('Aadhaar', emp.aadhaar),
                     _kv('PAN', emp.pan),
@@ -691,19 +695,19 @@ Future<void> showEmployeeDetailDialog(
                           label: emp.hasPhotoDoc ? 'Photo Attached' : 'Photo Missing',
                           fg: emp.hasPhotoDoc ? p.green : p.amber,
                           bg: emp.hasPhotoDoc ? p.greenSoft : p.amberSoft,
-                          fontSize: 10,
+                          fontSize: 12.5,
                         ),
                         HrPill(
                           label: emp.hasAadhaarDoc ? 'Aadhaar Doc' : 'Aadhaar Missing',
                           fg: emp.hasAadhaarDoc ? p.green : p.amber,
                           bg: emp.hasAadhaarDoc ? p.greenSoft : p.amberSoft,
-                          fontSize: 10,
+                          fontSize: 12.5,
                         ),
                         HrPill(
                           label: emp.hasPanDoc ? 'PAN Doc' : 'PAN Missing',
                           fg: emp.hasPanDoc ? p.green : p.amber,
                           bg: emp.hasPanDoc ? p.greenSoft : p.amberSoft,
-                          fontSize: 10,
+                          fontSize: 12.5,
                         ),
                       ],
                     ),
@@ -732,11 +736,11 @@ Future<void> showEmployeeDetailDialog(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('PAY SUMMARY', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: p.mute)),
+                      Text('PAY SUMMARY', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: p.mute)),
                       const SizedBox(height: 4),
-                      Text(
+                      MoneyText(
                         'Rate: ${formatSalaryRate(emp)} · Advances: ${formatRupees(stats.advances)}',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: p.ink),
+                        style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink),
                       ),
                     ],
                   ),
@@ -744,10 +748,10 @@ Future<void> showEmployeeDetailDialog(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('NET BALANCE', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: p.mute)),
-                    Text(
+                    Text('NET BALANCE', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800, color: p.mute)),
+                    MoneyText(
                       formatRupees(stats.netBalance),
-                      style: hrMonoStyle(p, size: 19, color: p.green),
+                      style: hrMonoStyle(p, size: 22, color: p.green),
                     ),
                   ],
                 ),
@@ -781,7 +785,7 @@ Widget _kv(String k, String v) => Padding(
   padding: const EdgeInsets.only(bottom: 5),
   child: RichText(
     text: TextSpan(
-      style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF57534E)),
+      style: GoogleFonts.inter(fontSize: 14, color: const Color(0xFF57534E)),
       children: [
         TextSpan(text: '$k: ', style: const TextStyle(fontWeight: FontWeight.w700)),
         TextSpan(text: v),
@@ -850,6 +854,7 @@ class _ReviseSalaryModalState extends ConsumerState<_ReviseSalaryModal> {
         children: [
           DropdownButtonFormField<EmployeePayType>(
             initialValue: _payType,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Salary Type',
               isDense: true,
@@ -867,7 +872,7 @@ class _ReviseSalaryModalState extends ConsumerState<_ReviseSalaryModal> {
           TextField(
             controller: _amountCtrl,
             keyboardType: TextInputType.number,
-            style: hrMonoStyle(p, size: 15),
+            style: hrMonoStyle(p, size: 17),
             decoration: const InputDecoration(
               labelText: 'New Rate / Salary (₹) *',
               isDense: true,
@@ -914,7 +919,7 @@ class _ReviseSalaryModalState extends ConsumerState<_ReviseSalaryModal> {
             ),
             child: Text(
               'Old vs New rate, Effective Date, and Admin Name are permanently saved in the Activity Log.',
-              style: GoogleFonts.inter(fontSize: 12, color: p.ink),
+              style: GoogleFonts.inter(fontSize: 14, color: p.ink),
             ),
           ),
         ],
@@ -1018,6 +1023,7 @@ class _EditAttendanceModalState extends ConsumerState<_EditAttendanceModal> {
         children: [
           DropdownButtonFormField<AttendanceStatus>(
             initialValue: _status,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Status / Attendance Type',
               isDense: true,
@@ -1040,7 +1046,7 @@ class _EditAttendanceModalState extends ConsumerState<_EditAttendanceModal> {
               Expanded(
                 child: TextField(
                   controller: _inCtrl,
-                  style: hrMonoStyle(p, size: 13),
+                  style: hrMonoStyle(p, size: 15),
                   decoration: const InputDecoration(
                     labelText: 'Check-In Time',
                     hintText: '09:00 AM',
@@ -1053,7 +1059,7 @@ class _EditAttendanceModalState extends ConsumerState<_EditAttendanceModal> {
               Expanded(
                 child: TextField(
                   controller: _outCtrl,
-                  style: hrMonoStyle(p, size: 13),
+                  style: hrMonoStyle(p, size: 15),
                   decoration: const InputDecoration(
                     labelText: 'Check-Out Time',
                     hintText: '06:00 PM',
@@ -1244,6 +1250,7 @@ class _LedgerEntryModalState extends ConsumerState<_LedgerEntryModal> {
           const SizedBox(height: 12),
           DropdownButtonFormField<LedgerEntryType>(
             initialValue: _type,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Entry Type',
               isDense: true,
@@ -1271,7 +1278,7 @@ class _LedgerEntryModalState extends ConsumerState<_LedgerEntryModal> {
                 child: TextField(
                   controller: _amountCtrl,
                   keyboardType: TextInputType.number,
-                  style: hrMonoStyle(p, size: 14),
+                  style: hrMonoStyle(p, size: 15.5),
                   decoration: const InputDecoration(
                     labelText: 'Amount (₹) *',
                     isDense: true,
@@ -1306,6 +1313,7 @@ class _LedgerEntryModalState extends ConsumerState<_LedgerEntryModal> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _mode,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Payment Mode',
               isDense: true,
@@ -1336,7 +1344,7 @@ class _LedgerEntryModalState extends ConsumerState<_LedgerEntryModal> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: p.brand.withValues(alpha: 0.25)),
             ),
-            child: Text(hint, style: GoogleFonts.inter(fontSize: 12, color: p.ink)),
+            child: Text(hint, style: GoogleFonts.inter(fontSize: 14, color: p.ink)),
           ),
         ],
       ),
@@ -1364,7 +1372,7 @@ class _LedgerEntryModalState extends ConsumerState<_LedgerEntryModal> {
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(
+                  content: MoneyText(
                     res.cashLogged
                         ? 'Posted ${formatRupees(amt)} & Cash Out #${res.voucherId} logged!'
                         : 'Posted ${formatRupees(amt)} to ledger!',
@@ -1422,10 +1430,10 @@ Future<void> showPayslipDialog(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(companyName, style: hrHeadingStyle(p, size: 17)),
+                      Text(companyName, style: hrHeadingStyle(p, size: 19)),
                       Text(
                         'Salary & Advance Settlement Slip',
-                        style: GoogleFonts.inter(fontSize: 12, color: p.mute),
+                        style: GoogleFonts.inter(fontSize: 14, color: p.mute),
                       ),
                     ],
                   ),
@@ -1452,7 +1460,7 @@ Future<void> showPayslipDialog(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('EARNINGS (+)', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: p.green)),
+                  Text('EARNINGS (+)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: p.green)),
                   const SizedBox(height: 8),
                   _slipRow(p, 'Earned Salary (${settings.autoAttendanceSalary ? 'Attendance' : 'Fixed'})', formatRupees(stats.earnedSalary)),
                   _slipRow(p, 'Overtime & Bonus', formatRupees(stats.manualCredits)),
@@ -1467,7 +1475,7 @@ Future<void> showPayslipDialog(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('RECOVERIES & PAYOUTS (-)', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: p.red)),
+                  Text('RECOVERIES & PAYOUTS (-)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: p.red)),
                   const SizedBox(height: 8),
                   _slipRow(p, 'Advances Recovered', '-${formatRupees(stats.advanceDeducted)}'),
                   _slipRow(p, 'Penalties / Deductions', '-${formatRupees(stats.deductions)}'),
@@ -1489,12 +1497,12 @@ Future<void> showPayslipDialog(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('NET PAYABLE BALANCE', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: p.brand)),
-                        Text('Verified against Employee Passbook Ledger', style: GoogleFonts.inter(fontSize: 11, color: p.mute)),
+                        Text('NET PAYABLE BALANCE', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: p.brand)),
+                        Text('Verified against Employee Passbook Ledger', style: GoogleFonts.inter(fontSize: 13, color: p.mute)),
                       ],
                     ),
                   ),
-                  Text(formatRupees(stats.netBalance), style: hrMonoStyle(p, size: 22)),
+                  MoneyText(formatRupees(stats.netBalance), style: hrMonoStyle(p, size: 24)),
                 ],
               ),
             ),
@@ -1511,7 +1519,7 @@ Future<void> showPayslipDialog(
               );
             }
           },
-          icon: const Icon(Icons.copy_rounded, size: 16),
+          icon: const Icon(Icons.copy_rounded),
           label: const Text('Copy Summary'),
         ),
         FilledButton.icon(
@@ -1554,7 +1562,7 @@ Future<void> showPayslipDialog(
             );
           },
           style: FilledButton.styleFrom(backgroundColor: p.brand),
-          icon: const Icon(Icons.print_rounded, size: 16),
+          icon: const Icon(Icons.print_rounded),
           label: const Text('Print / PDF'),
         ),
       ],
@@ -1567,8 +1575,8 @@ Widget _slipMeta(HrPalette p, String k, String v) => SizedBox(
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(k.toUpperCase(), style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: p.mute)),
-      Text(v, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.ink)),
+      Text(k.toUpperCase(), style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.mute)),
+      Text(v, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink)),
     ],
   ),
 );
@@ -1587,12 +1595,12 @@ Widget _slipRow(
       Text(
         label,
         style: GoogleFonts.inter(
-          fontSize: 12.5,
+          fontSize: 14,
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
           color: p.ink,
         ),
       ),
-      Text(value, style: hrMonoStyle(p, size: 13, color: valueColor ?? p.ink)),
+      Text(value, style: hrMonoStyle(p, size: 15, color: valueColor ?? p.ink)),
     ],
   ),
 );

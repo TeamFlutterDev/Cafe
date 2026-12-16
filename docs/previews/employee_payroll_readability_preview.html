@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Employee &amp; Payroll: bigger text and buttons</title>
+<style>
+body{margin:0;background:#1c1917;font-family:Inter,"Segoe UI",sans-serif;color:#eee}
+.ctl{position:sticky;top:0;z-index:2;background:#1c1917;padding:10px 16px;display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid #44403c;font-size:14px}
+.ctl div{display:flex;gap:4px}
+.ctl button{font:600 14px inherit;font-family:inherit;padding:8px 14px;border-radius:8px;border:1px solid #57534e;background:none;color:#ddd;cursor:pointer}
+.ctl button.on{background:#ea580c;border-color:#ea580c;color:#fff}
+
+#app{--bg:#f3efe8;--panel:#faf8f4;--card:#fff;--soft:#efeae1;--line:#e0d8cc;--strong:#c9bfae;--ink:#1c1917;--mute:#6b625c;--brand:#ea580c;--bsoft:#fff1e6;--green:#15803d;--gsoft:#e9faef;--red:#dc2626;--rsoft:#feeaea;--blue:#2563eb;--usoft:#eaf1fe;--amber:#b45309;--asoft:#fef5dc;
+ margin:16px auto;max-width:1280px;background:var(--bg);color:var(--ink);border-radius:12px;overflow:hidden}
+#app.dark{--bg:#0e0c0b;--panel:#171412;--card:#201c19;--soft:#2a2521;--line:#362f29;--strong:#4a4139;--ink:#f7f3ed;--mute:#a8a096;--brand:#f97316;--bsoft:#f9731629;--green:#22c55e;--gsoft:#22c55e24;--red:#f87171;--rsoft:#f8717126;--blue:#60a5fa;--usoft:#60a5fa26;--amber:#fbbf24;--asoft:#fbbf2429}
+#app.phone{max-width:380px}
+
+/* NEW sizes */
+#app{--title:24px;--sub:14px;--body:15px;--small:13px;--head:12.5px;--kpil:13px;--kpiv:28px;--pill:12.5px;--bh:40px;--bf:14px;--br:10px;--bp:16px;--th:44px;--tf:14.5px}
+#app.phone{--title:21px;--bh:46px;--bf:15px}
+/* CURRENT sizes (approximate) */
+#app.old{--title:21px;--sub:11.5px;--body:12.8px;--small:10.8px;--head:11.5px;--kpil:10.5px;--kpiv:21px;--pill:10.5px;--bh:30px;--bf:11.5px;--br:999px;--bp:10px;--th:32px;--tf:12.5px}
+#app.old.phone{--title:18px;--bh:34px;--bf:13px}
+
+.top{background:var(--panel);border-bottom:1px solid var(--line);padding:16px 20px 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+h1{margin:0;font-size:var(--title)} .sub{font-size:var(--sub);color:var(--mute);margin-top:2px}
+.scroll{display:flex;gap:8px;overflow-x:auto;margin-top:12px}
+.tab{height:var(--th);padding:0 16px;font:600 var(--tf) inherit;font-family:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);white-space:nowrap;cursor:pointer}
+.old .tab{border-radius:11px;padding:0 12px}
+.tab.on{background:var(--bsoft);border-color:var(--brand);color:var(--brand);font-weight:700}
+.body{padding:18px 20px} .phone .body,.phone .top{padding:12px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.phone .kpis{grid-template-columns:1fr 1fr}
+.kpi,.box{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.kpi{padding:14px} .kpi .l{font-size:var(--kpil);font-weight:700;color:var(--mute);text-transform:uppercase}
+.kpi .v{font-size:var(--kpiv);font-weight:800;margin:4px 0;font-variant-numeric:tabular-nums} .kpi .s{font-size:var(--small);color:var(--mute)}
+.hd{padding:14px;border-bottom:1px solid var(--line)} .hd b{font-size:calc(var(--body) + 2px)}
+
+.b{height:var(--bh);padding:0 var(--bp);border-radius:var(--br);font:700 var(--bf) inherit;font-family:inherit;border:1px solid var(--strong);background:var(--card);color:var(--ink);white-space:nowrap;cursor:pointer}
+.b:hover{filter:brightness(.94)} .b:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.old .b{color:var(--brand);border-color:var(--brand)}
+.b.fill,.old .b.fill{background:var(--brand);border-color:var(--brand);color:#fff}
+.b.go,.old .b.go{background:#15803d;border-color:#15803d;color:#fff}
+.b.stop,.old .b.stop{color:var(--red);border-color:var(--red)}
+
+.pill{display:inline-block;font-size:var(--pill);font-weight:700;padding:4px 9px;border-radius:6px}
+.old .pill{border-radius:999px;padding:3px 9px}
+.g{background:var(--gsoft);color:var(--green)}.u{background:var(--usoft);color:var(--blue)}.a{background:var(--asoft);color:var(--amber)}.r{background:var(--rsoft);color:var(--red)}
+.wrap{overflow-x:auto} table{width:100%;border-collapse:collapse}
+th{background:var(--soft);font-size:var(--head);text-align:left;padding:12px 10px;color:var(--mute);white-space:nowrap}
+td{padding:12px 10px;border-top:1px solid var(--line);font-size:var(--body);white-space:nowrap}
+td small,.card small{display:block;font-size:var(--small);color:var(--mute);margin-top:2px}
+.money{font-weight:800;font-size:calc(var(--body) + 2px);font-variant-numeric:tabular-nums}
+.av{width:40px;height:40px;border-radius:10px;background:var(--bsoft);color:var(--brand);display:grid;place-items:center;font-weight:800;flex:none;font-size:14px}
+.card{padding:14px;border-top:1px solid var(--line);font-size:var(--body)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.note{max-width:1280px;margin:0 auto 24px;padding:0 16px;font-size:14px;line-height:1.6;color:#d6cfc6}
+</style></head><body>
+<div class="ctl">
+ <div data-k="old"><button data-v="1">Current</button><button data-v="" class="on">New</button></div>
+ <div data-k="phone"><button data-v="" class="on">Desktop</button><button data-v="1">Phone</button></div>
+ <div data-k="dark"><button data-v="" class="on">Light</button><button data-v="1">Dark</button></div>
+</div>
+<div id="app"></div>
+<div class="note">
+ <b>Proposed:</b> rectangular buttons with 10px corners, 40px high on desktop and 46px on phone (now 30px in tables), 14–15px bold labels. Tabs and filters use the same shape, 44px. Smallest text goes from 9.5px to 12.5px. Outline buttons become neutral so that only the main action is coloured. The same sizes apply to the tabs not drawn here, the pop-up forms and the staff check-in screen.
+</div>
+<script>
+const S={old:'',phone:'',dark:'',tab:0};
+const tabs=["Today's Board","Employees & KYC","Attendance Report","Salary & Ledger","Activity Log","Controls"];
+const staff=[['AK','Arun Kumar','EMP001','Head Barista','Morning','09:02 AM','—','4h 18m',['g','On Floor'],'₹18,000 /mo','₹2,500'],
+ ['PS','Priya S','EMP002','Cashier','Evening','08:55 AM','05:10 PM','8h 15m',['u','Checked Out'],'₹16,500 /mo','₹0'],
+ ['RM','Ravi M','EMP003','Kitchen Helper','Morning','—','—','—',['a','Not In'],'₹600 /day','₹1,000']];
+const b=(t,c='')=>`<button class="b ${c}">${t}</button>`;
+const who=s=>`<div class="row" style="flex-wrap:nowrap"><div class="av">${s[0]}</div><div><b>${s[1]}</b><small>${s[2]} · ${s[3]}</small></div></div>`;
+const pill=s=>`<span class="pill ${s[8][0]}">${s[8][1]}</span>`;
+const clock=s=>s[8][1]=='On Floor'?b('Force Out','stop'):b(s[8][1]=='Not In'?'Check In':'Split In','go');
+const table=(h,rows)=>`<div class="wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const kpis=a=>`<div class="kpis" style="${S.phone?'':'grid-template-columns:repeat('+a.length+',1fr)'}">${a.map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v" style="color:var(--${k[2]})">${k[1]}</div><div class="s">${k[3]}</div></div>`).join('')}</div>`;
+const chips=a=>`<div class="scroll" style="margin:0;padding:10px 14px">${a.map((c,i)=>`<button class="tab ${i?'':'on'}">${c}</button>`).join('')}</div>`;
+const card=(s,info,btns)=>`<div class="card"><div class="row between" style="flex-wrap:nowrap">${who(s)}${pill(s)}</div><div style="margin-top:10px">${info}</div><div class="btns">${btns}</div></div>`;
+const head=(t,s,acts)=>`<div class="hd row between"><div><b>${t}</b><div class="sub">${s}</div></div><div class="row">${acts}</div></div>`;
+const views={
+0:()=>kpis([['Active Staff','3','ink','On rolls'],['In, not out','1','green','On floor now'],['Checked Out','1','blue','Shift done'],['Not In / Off','1','amber','Pending'],['Advances','₹3,500','brand','Tap for ledger']])+
+ `<div class="box">${head('Check-In & Out · 2026-12-16','Tap Edit to fix missed punch-outs',b('📅 2026-12-16')+b('Today','fill')+b('Yesterday'))}${chips(['All (3)','In & Not Out (1)','Checked Out (1)','Not In / Off (1)'])}`+
+ (S.phone?staff.map(s=>card(s,`In <b>${s[5]}</b> · Out <b>${s[6]}</b> · ${s[7]}`,clock(s)+b('Edit Time')+b('Ledger'))).join('')
+ :table(['EMPLOYEE','SHIFT','CHECK-IN','CHECK-OUT','HOURS','STATUS','ACTIONS'],staff.map(s=>[who(s),s[4],s[5],s[6],s[7],pill(s),`<div class="row" style="flex-wrap:nowrap;gap:8px">${clock(s)}${b('Edit')}${b('Ledger')}</div>`])))+`</div>`,
+1:()=>`<div class="box">${head('Employees','3 active · 0 relieved',b('Show Aadhaar')+b('Sync Users')+b('+ Add Employee','fill'))}`+
+ (S.phone?staff.map(s=>card(s,`<span class="money">${s[9]}</span> · Advance <span class="money">${s[10]}</span>`,b('Edit')+b('Revise Pay')+b('KYC')+b('Ledger','fill'))).join('')
+ :table(['EMPLOYEE','PHONE / PIN','KYC','SALARY','ADVANCE','ACTIONS'],staff.map(s=>[who(s),'98400 12345<small>Kiosk PIN: 1234</small>','XXXX XXXX 4821<small>2/3 Docs</small>',`<span class="money">${s[9]}</span>`,`<span class="money">${s[10]}</span>`,`<div class="row" style="flex-wrap:nowrap;gap:8px">${b('Edit')}${b('Pay')}${b('KYC')}${b('Ledger','fill')}</div>`])))+`</div>`,
+3:()=>`<div class="row" style="margin-bottom:14px">${b('+ Advance')}${b('+ Bonus')}${b('Payslip')}${b('✓ Pay Salary','fill')}</div>`+
+ kpis([['Monthly Base','₹18,000','ink','Tap to revise'],['Earned + Bonus','₹9,600','blue','Auto attendance'],['Advances & Paid','₹2,500','red','Adv ₹2,500'],['Net Payable','₹7,100','green','After recovery']])+
+ `<div class="box">${head('Arun Kumar · Passbook','Bank/UPI: arun@upi',b('📅 2026-12-01')+b('📅 2026-12-16'))}`+
+ [['r','Advance','Festival advance','2026-12-08 · Cash','-₹2,500','Bal: -₹2,500','red'],['g','Earned','8P + 0H','2026-12-16 · Auto Attendance','+₹9,600','Bal: ₹7,100','green']].map(e=>`<div class="card row between" style="flex-wrap:nowrap"><div><span class="pill ${e[0]}">${e[1]}</span> <b>${e[2]}</b><small>${e[3]}</small></div><div style="text-align:right"><span class="money" style="color:var(--${e[6]})">${e[4]}</span><small>${e[5]}</small></div></div>`).join('')+`</div>`};
+function draw(){
+ const a=document.getElementById('app');
+ a.className=Object.entries({old:S.old,phone:S.phone,dark:S.dark}).filter(e=>e[1]).map(e=>e[0]).join(' ');
+ a.innerHTML=`<div class="top"><div class="row between"><div><h1>${tabs[S.tab]}</h1><div class="sub">Attendance, KYC, salary and advances</div></div>${S.phone?'':b('⏱ Quick Check In / Out','fill')}</div><div class="scroll">${tabs.map((t,i)=>`<button class="tab ${i==S.tab?'on':''}" data-t="${i}">${t}</button>`).join('')}</div></div><div class="body">${(views[S.tab]||(()=>'<div class="box hd">Same sizes and button style as the other tabs.</div>'))()}</div>`;
+}
+document.onclick=e=>{const x=e.target.closest('button');if(!x)return;
+ if(x.dataset.t){S.tab=+x.dataset.t;draw()}
+ else if(x.parentNode.dataset.k){S[x.parentNode.dataset.k]=x.dataset.v;[...x.parentNode.children].forEach(c=>c.classList.toggle('on',c==x));draw()}};
+const q=new URLSearchParams(location.search);S.tab=+q.get('tab')||0;S.phone=q.get('phone')||'';draw();
+</script></body></html>

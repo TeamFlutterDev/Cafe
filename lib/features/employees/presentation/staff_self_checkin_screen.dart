@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/widgets/money_text.dart';
 import '../../../core/widgets/shell_menu_button.dart';
 import '../../../models/employee_hr.dart';
 import '../../../models/models.dart';
@@ -41,7 +42,8 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
 
     final isMobile = MediaQuery.sizeOf(context).width < 640;
 
-    return Scaffold(
+    return HrTheme(
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
@@ -58,13 +60,13 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
                         showLedger
                             ? 'My Check-In & Personal Ledger'
                             : 'Employee Check-In / Check-Out',
-                        style: hrHeadingStyle(p, size: isMobile ? 18 : 22),
+                        style: hrHeadingStyle(p, size: isMobile ? 21 : 24),
                       ),
                       Text(
                         showLedger
                             ? 'Personal attendance + read-only passbook enabled by Admin'
                             : 'Staff login shows Today’s Check-In / Check-Out only',
-                        style: GoogleFonts.inter(fontSize: 12, color: p.mute),
+                        style: GoogleFonts.inter(fontSize: 14, color: p.mute),
                       ),
                     ],
                   ),
@@ -130,12 +132,12 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 "Today's Shift Session",
-                                style: hrHeadingStyle(p, size: 15.5),
+                                style: hrHeadingStyle(p, size: 17),
                               ),
                               Text(
                                 "Only today's Check-In / Check-Out status is shown to staff login",
                                 style: GoogleFonts.inter(
-                                  fontSize: 11.5,
+                                  fontSize: 13.5,
                                   color: p.mute,
                                 ),
                               ),
@@ -229,13 +231,13 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   'My Salary & Advance Ledger (Enabled by Admin)',
-                                  style: hrHeadingStyle(p, size: 15),
+                                  style: hrHeadingStyle(p, size: 17),
                                 ),
-                                Text(
+                                MoneyText(
                                   'Net Payable: ${formatRupees(stats.netBalance)}',
                                   style: hrMonoStyle(
                                     p,
-                                    size: 12.5,
+                                    size: 14,
                                     color: p.green,
                                   ),
                                 ),
@@ -263,7 +265,7 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
                                   Text(
                                     entry.title,
                                     style: GoogleFonts.inter(
-                                      fontSize: 13,
+                                      fontSize: 15,
                                       fontWeight: FontWeight.w600,
                                       color: p.ink,
                                     ),
@@ -272,7 +274,7 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
                                     '${entry.dateIso} · ${entry.mode}',
                                     style: hrMonoStyle(
                                       p,
-                                      size: 11,
+                                      size: 13,
                                       color: p.mute,
                                       weight: FontWeight.w500,
                                     ),
@@ -280,13 +282,13 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            Text(
+                            MoneyText(
                               entry.credit > 0
                                   ? '+${formatRupees(entry.credit)}'
                                   : '-${formatRupees(entry.debit)}',
                               style: hrMonoStyle(
                                 p,
-                                size: 13,
+                                size: 15,
                                 color: entry.credit > 0 ? p.green : p.red,
                               ),
                             ),
@@ -299,6 +301,7 @@ class StaffSelfCheckInScreen extends ConsumerWidget {
             ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -367,12 +370,12 @@ class _HeroIdentity extends StatelessWidget {
             children: [
               Text(
                 'Hello, ${user.fullName}',
-                style: hrHeadingStyle(p, size: 20),
+                style: hrHeadingStyle(p, size: 22),
               ),
               const SizedBox(height: 2),
               Text(
                 '${emp?.code ?? (user.employeeCode.isNotEmpty ? user.employeeCode : 'STAFF')} · ${emp?.designation ?? user.role.toUpperCase()}',
-                style: GoogleFonts.inter(fontSize: 12.5, color: p.mute),
+                style: GoogleFonts.inter(fontSize: 14, color: p.mute),
               ),
               const SizedBox(height: 8),
               HrPill(
@@ -409,23 +412,16 @@ class _HeroClockButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = HrPalette.of(context);
     return SizedBox(
-      height: 48,
+      height: 52,
       child: FilledButton.icon(
         onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: isIn ? p.red : p.green,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        icon: Icon(isIn ? Icons.logout_rounded : Icons.login_rounded, size: 18),
+        style: FilledButton.styleFrom(backgroundColor: isIn ? p.red : p.green, foregroundColor: Colors.white),
+        icon: Icon(isIn ? Icons.logout_rounded : Icons.login_rounded),
         label: Text(
           isIn
               ? 'Check Out Now'
               : (isOut ? 'Split Shift Check In' : 'Check In Now'),
-          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800),
         ),
       ),
     );

@@ -407,7 +407,8 @@ class _QuickKioskSheetState extends ConsumerState<_QuickKioskSheet> {
     final selected = active.where((e) => e.id == _selectedEmpId).firstOrNull ??
         (filtered.isNotEmpty ? filtered.first : active.firstOrNull);
 
-    return Container(
+    return HrTheme(
+      child: Container(
       decoration: BoxDecoration(
         color: p.panel,
         borderRadius: widget.isBottomSheet
@@ -444,12 +445,12 @@ class _QuickKioskSheetState extends ConsumerState<_QuickKioskSheet> {
                     children: [
                       Text(
                         'Quick Staff Check-In / Check-Out',
-                        style: hrHeadingStyle(p, size: 17),
+                        style: hrHeadingStyle(p, size: 19),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Choose employee name — automatically detects In or Out status',
-                        style: GoogleFonts.inter(fontSize: 12, color: p.mute),
+                        style: GoogleFonts.inter(fontSize: 14, color: p.mute),
                       ),
                     ],
                   ),
@@ -530,7 +531,7 @@ class _QuickKioskSheetState extends ConsumerState<_QuickKioskSheet> {
                       child: Text(
                         'No employees added yet.\nOpen Store & Admin -> Employees & Payroll to add staff.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(fontSize: 13, color: p.mute),
+                        style: GoogleFonts.inter(fontSize: 15, color: p.mute),
                       ),
                     ),
                   )
@@ -618,6 +619,7 @@ class _QuickKioskSheetState extends ConsumerState<_QuickKioskSheet> {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -682,7 +684,7 @@ class _KioskEmployeeTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 13,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
                       ),
@@ -691,13 +693,13 @@ class _KioskEmployeeTile extends StatelessWidget {
                       emp.designation,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(fontSize: 11, color: p.mute),
+                      style: GoogleFonts.inter(fontSize: 13, color: p.mute),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 6),
-              HrPill(label: pillLbl, fg: fg, bg: bg, fontSize: 10.5),
+              HrPill(label: pillLbl, fg: fg, bg: bg, fontSize: 13),
             ],
           ),
         ),
@@ -747,14 +749,14 @@ class _KioskActionCard extends StatelessWidget {
                     Text(
                       '${emp.name} (${emp.code})',
                       style: GoogleFonts.inter(
-                        fontSize: 14.5,
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: p.ink,
                       ),
                     ),
                     Text(
                       '${emp.designation} · ${emp.shift}',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: p.mute),
+                      style: GoogleFonts.inter(fontSize: 13.5, color: p.mute),
                     ),
                   ],
                 ),
@@ -770,7 +772,7 @@ class _KioskActionCard extends StatelessWidget {
                     : 'Not Checked In Today',
             fg: isIn ? p.green : (isOut ? p.blue : p.amber),
             bg: isIn ? p.greenSoft : (isOut ? p.blueSoft : p.amberSoft),
-            fontSize: 11.5,
+            fontSize: 13.5,
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -826,20 +828,14 @@ class _KioskActionCard extends StatelessWidget {
             isIn
                 ? 'Already checked in -> action automatically switched to Check Out.'
                 : 'Ready to record Check-In timestamp.',
-            style: GoogleFonts.inter(fontSize: 11.5, color: p.mute),
+            style: GoogleFonts.inter(fontSize: 13.5, color: p.mute),
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 44,
+            height: 52,
             child: FilledButton.icon(
               onPressed: () => onClock(!isIn),
-              style: FilledButton.styleFrom(
-                backgroundColor: isIn ? p.red : p.green,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
-                ),
-              ),
+              style: FilledButton.styleFrom(backgroundColor: isIn ? p.red : p.green, foregroundColor: Colors.white),
               icon: Icon(
                 isIn ? Icons.logout_rounded : Icons.check_circle_rounded,
                 size: 18,
@@ -851,7 +847,7 @@ class _KioskActionCard extends StatelessWidget {
                           ? 'Re-Check In (Split Shift · ${formatClockTime()})'
                           : 'Check In Now (${formatClockTime()})'),
                 style: GoogleFonts.inter(
-                  fontSize: 13.5,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
               ),
