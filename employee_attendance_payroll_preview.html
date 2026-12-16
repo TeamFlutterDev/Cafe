@@ -1,0 +1,3143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CafePOS — Employee Attendance, KYC &amp; Salary/Advance Ledger Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F3EFE8;
+    --panel: #FAF8F4;
+    --card: #FFFFFF;
+    --soft: #EFEAE1;
+    --soft-2: #E6DFD3;
+    --line: #E0D8CC;
+    --line-strong: #C9BFAE;
+    --ink: #1C1917;
+    --ink-2: #44403C;
+    --mute: #78716C;
+
+    --espresso: #3E2723;
+    --brand: #EA580C;
+    --brand-2: #F97316;
+    --brand-lip: #9A3412;
+    --brand-soft: #FFF1E6;
+
+    --green: #16A34A;
+    --green-soft: #E9FAEF;
+    --red: #DC2626;
+    --red-soft: #FEEAEA;
+    --amber: #D97706;
+    --amber-soft: #FEF5DC;
+    --blue: #2563EB;
+    --blue-soft: #EAF1FE;
+    --purple: #7C3AED;
+    --purple-soft: #F2ECFE;
+    --teal: #0D9488;
+    --teal-soft: #E6FAF7;
+
+    --shadow-sm: 0 2px 6px rgba(28, 25, 23, 0.05);
+    --shadow-md: 0 12px 28px -8px rgba(28, 25, 23, 0.12), 0 4px 10px -4px rgba(28, 25, 23, 0.05);
+    --shadow-lg: 0 24px 48px -12px rgba(28, 25, 23, 0.24);
+  }
+
+  body.dark {
+    --bg: #0E0C0B;
+    --panel: #171412;
+    --card: #201C19;
+    --soft: #2A2521;
+    --soft-2: #342E29;
+    --line: #362F29;
+    --line-strong: #4A4139;
+    --ink: #F7F3ED;
+    --ink-2: #D6CFC6;
+    --mute: #9A9086;
+
+    --espresso: #F5E6D3;
+    --brand: #F97316;
+    --brand-2: #FB923C;
+    --brand-lip: #7C2D12;
+    --brand-soft: rgba(249, 115, 22, 0.16);
+
+    --green: #22C55E;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --red: #F87171;
+    --red-soft: rgba(248, 113, 113, 0.15);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.16);
+    --blue: #60A5FA;
+    --blue-soft: rgba(96, 165, 250, 0.15);
+    --purple: #A78BFA;
+    --purple-soft: rgba(167, 139, 250, 0.16);
+    --teal: #2DD4BF;
+    --teal-soft: rgba(45, 212, 191, 0.15);
+
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 28px 60px -12px rgba(0, 0, 0, 0.8);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+  .head-font { font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+
+  button, input, select, textarea { font-family: inherit; }
+
+  /* APP SHELL */
+  .app-shell {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 268px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 30;
+  }
+  .side-brand {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .logo-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(155deg, #FB923C, var(--brand));
+    border-bottom: 3px solid var(--brand-lip);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    box-shadow: 0 6px 14px rgba(234,88,12,0.28);
+    flex-shrink: 0;
+  }
+  .side-brand-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; }
+  .side-brand-sub { font-size: 11px; color: var(--mute); font-weight: 600; margin-top: 1px; }
+
+  .side-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .nav-group-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--mute);
+    padding: 0 10px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-list { display: flex; flex-direction: column; gap: 3px; }
+  .nav-item {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 9px 11px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    text-align: left;
+  }
+  .nav-item-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .nav-item:hover { background: var(--soft); color: var(--ink); }
+  .nav-item.active {
+    background: var(--brand-soft);
+    border-color: color-mix(in srgb, var(--brand) 30%, transparent);
+    color: var(--brand);
+    font-weight: 700;
+  }
+  .nav-item.muted-item { opacity: 0.55; }
+  .nav-badge {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--soft-2);
+    color: var(--ink-2);
+  }
+  .nav-badge.green { background: var(--green-soft); color: var(--green); }
+  .nav-badge.amber { background: var(--amber-soft); color: var(--amber); }
+
+  .side-footer {
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--soft) 45%, var(--panel));
+  }
+  .user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+  }
+  .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .avatar.lg { width: 44px; height: 44px; border-radius: 13px; font-size: 15px; }
+
+  /* MAIN AREA */
+  .main-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* TOP BAR — WHERE QUICK CHECK-IN / CHECK-OUT LIVES */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .page-crumb {
+    display: flex;
+    flex-direction: column;
+  }
+  .page-crumb-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .page-crumb-sub {
+    font-size: 11.5px;
+    color: var(--mute);
+    font-weight: 500;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+
+  /* DEMO ROLE SWITCHER */
+  .role-switch {
+    display: inline-flex;
+    align-items: center;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .role-btn {
+    border: none;
+    background: transparent;
+    color: var(--mute);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .role-btn.active {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* HERO TOP-BAR ATTENDANCE WIDGET */
+  .top-clock-widget {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px 5px 12px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1.5px solid color-mix(in srgb, var(--brand) 38%, var(--line));
+    box-shadow: 0 4px 14px rgba(234, 88, 12, 0.12);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.14s ease;
+  }
+  .top-clock-widget:hover {
+    transform: translateY(-1px);
+    border-color: var(--brand);
+  }
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5);
+    animation: pulse 1.8s infinite;
+  }
+  .pulse-dot.out { background: var(--amber); animation: none; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); }
+    70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+  }
+  .clock-cta {
+    background: linear-gradient(180deg, var(--brand-2), var(--brand));
+    color: #fff;
+    border: none;
+    border-bottom: 2.5px solid var(--brand-lip);
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .clock-cta.is-out {
+    background: linear-gradient(180deg, #EF4444, #DC2626);
+    border-bottom-color: #991B1B;
+  }
+  .clock-cta.is-in {
+    background: linear-gradient(180deg, #22C55E, #16A34A);
+    border-bottom-color: #14532D;
+  }
+
+  /* BUTTONS & INPUTS */
+  .btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.12s ease;
+  }
+  .btn:hover { background: var(--soft); }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn.primary {
+    background: linear-gradient(180deg, var(--brand-2), var(--brand));
+    border-color: var(--brand);
+    border-bottom: 2.5px solid var(--brand-lip);
+    color: #fff;
+  }
+  .btn.primary:hover { filter: brightness(1.05); }
+  .btn.green {
+    background: linear-gradient(180deg, #22C55E, #16A34A);
+    border-color: #16A34A;
+    border-bottom: 2.5px solid #14532D;
+    color: #fff;
+  }
+  .btn.red-soft {
+    background: var(--red-soft);
+    border-color: color-mix(in srgb, var(--red) 28%, transparent);
+    color: var(--red);
+  }
+  .btn.amber-soft {
+    background: var(--amber-soft);
+    border-color: color-mix(in srgb, var(--amber) 30%, transparent);
+    color: var(--amber);
+  }
+  .btn.icon-only { width: 36px; padding: 0; }
+
+  .input, .select {
+    height: 37px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    width: 100%;
+  }
+  .input:focus, .select:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 15%, transparent);
+  }
+  .field-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--mute);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 5px;
+  }
+
+  /* CONTENT WORKSPACE */
+  .workspace {
+    padding: 20px 22px 44px;
+    max-width: 1460px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* KPI GRID */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 1220px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.14s ease;
+  }
+  .kpi-card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; }
+  .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi-val { font-size: 24px; font-weight: 800; line-height: 1.1; }
+  .kpi-sub { font-size: 11.5px; color: var(--mute); font-weight: 600; }
+
+  /* CARDS & PANELS */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .card-title { font-family: 'Space Grotesk', sans-serif; font-size: 15.5px; font-weight: 700; }
+  .card-sub { font-size: 12px; color: var(--mute); margin-top: 2px; }
+  .card-body { padding: 18px; }
+
+  /* PILLS & TAGS */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill.green { background: var(--green-soft); color: var(--green); }
+  .pill.red { background: var(--red-soft); color: var(--red); }
+  .pill.amber { background: var(--amber-soft); color: var(--amber); }
+  .pill.blue { background: var(--blue-soft); color: var(--blue); }
+  .pill.purple { background: var(--purple-soft); color: var(--purple); }
+  .pill.teal { background: var(--teal-soft); color: var(--teal); }
+  .pill.brand { background: var(--brand-soft); color: var(--brand); }
+  .pill.neutral { background: var(--soft); color: var(--ink-2); }
+
+  /* TABS */
+  .tabs {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: var(--soft);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--mute);
+    padding: 7px 12px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.14s ease;
+  }
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+  }
+  .tab-count {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--ink-2);
+  }
+  .tab-btn.active .tab-count {
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+
+  /* TABLES */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left;
+    padding: 11px 14px;
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--mute);
+    background: color-mix(in srgb, var(--soft) 60%, var(--card));
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: color-mix(in srgb, var(--soft) 35%, transparent); }
+
+  .emp-cell { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+  .emp-name { font-weight: 700; color: var(--ink); }
+  .emp-meta { font-size: 11px; color: var(--mute); margin-top: 1px; }
+
+  /* SPLIT LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+  .grid-equal { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1020px) {
+    .grid-2, .grid-equal { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  /* EMPLOYEE LIST SIDEBAR INSIDE LEDGER/MASTER */
+  .emp-pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 540px; overflow-y: auto; padding: 12px; }
+  .emp-pick-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.13s ease;
+  }
+  .emp-pick-item:hover { border-color: var(--line-strong); background: var(--soft); }
+  .emp-pick-item.active {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+
+  /* MODALS */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 10, 9, 0.62);
+    backdrop-filter: blur(5px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 620px;
+    max-height: 90vh;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: popIn 0.16s ease-out;
+  }
+  .modal.wide { max-width: 760px; }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .modal-body {
+    padding: 18px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .modal-foot {
+    padding: 14px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* KIOSK EMPLOYEE GRID */
+  .kiosk-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 560px) { .kiosk-grid { grid-template-columns: 1fr; } }
+  .kiosk-card {
+    padding: 12px;
+    border-radius: 14px;
+    border: 1.5px solid var(--line);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    text-align: left;
+  }
+  .kiosk-card:hover { border-color: var(--brand); transform: translateY(-1px); }
+  .kiosk-card.selected {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
+  }
+
+  .kiosk-action-box {
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* FORM GRID */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 580px) { .form-grid { grid-template-columns: 1fr; } }
+  .span-2 { grid-column: 1 / -1; }
+  .section-sep {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--brand);
+    padding-top: 6px;
+    border-top: 1px dashed var(--line);
+  }
+
+  /* MOBILE NAV BAR */
+  .mobile-tabs {
+    display: none;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  @media (max-width: 1020px) { .mobile-tabs { display: flex; } }
+
+  /* ARCHITECTURE FLOW DIAGRAM */
+  .flow-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 1020px) { .flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .flow-steps { grid-template-columns: 1fr; } }
+  .flow-step {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-top: 3.5px solid var(--brand);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .flow-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 800;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    z-index: 200;
+    background: #1C1917;
+    color: #FAF8F4;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transform: translateY(20px);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  body.dark .toast { background: #FAF8F4; color: #1C1917; }
+
+  .banner-info {
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: linear-gradient(90deg, var(--brand-soft), color-mix(in srgb, var(--amber-soft) 50%, var(--card)));
+    border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+  }
+
+  /* TOGGLE SWITCHES & SETTINGS */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .switch-btn {
+    width: 48px;
+    height: 27px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--soft-2);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.16s ease;
+  }
+  .switch-btn::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.22);
+    transition: transform 0.16s ease;
+  }
+  .switch-btn.on {
+    background: var(--green);
+    border-color: var(--green);
+  }
+  .switch-btn.on::after {
+    transform: translateX(21px);
+  }
+
+  /* ACTIVITY TIMELINE */
+  .log-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .log-row:last-child { border-bottom: none; }
+  .log-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+
+  /* DOC CHIPS & PAYSLIP */
+  .doc-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 11px;
+    border: 1px dashed var(--line-strong);
+    background: var(--soft);
+    font-size: 12px;
+  }
+  .doc-chip.uploaded {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--green) 40%, var(--line));
+    background: var(--green-soft);
+  }
+  .payslip-paper {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- LEFT SIDEBAR (Matches CafePOS home_shell.dart structure) -->
+  <aside class="sidebar">
+    <div class="side-brand">
+      <div class="logo-mark">C</div>
+      <div>
+        <div class="side-brand-title">CafePOS</div>
+        <div class="side-brand-sub">Brew &amp; Bean · Main Outlet</div>
+      </div>
+    </div>
+
+    <div class="side-scroll" id="sidebarNav">
+      <div>
+        <div class="nav-group-label"><span>POS &amp; Service</span></div>
+        <div class="nav-list">
+          <button class="nav-item muted-item" onclick="showToast('POS Terminal stays untouched — Top Bar Check-In works right on top of it!')">
+            <span class="nav-item-left"><span>☕</span><span>POS Terminal</span></span>
+          </button>
+          <button class="nav-item muted-item" onclick="showToast('Tables & KOT — Staff can check in from the Top Bar without leaving Tables!')">
+            <span class="nav-item-left"><span>🪑</span><span>Tables &amp; KOT</span></span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-group-label"><span>Staff, HR &amp; Payroll</span><span class="pill brand" style="font-size:9.5px;padding:1px 6px;">NEW</span></div>
+        <div class="nav-list" id="hrNavList">
+          <!-- Populated dynamically based on Admin vs Employee Login Mode -->
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-group-label"><span>Store &amp; Admin</span></div>
+        <div class="nav-list">
+          <button class="nav-item muted-item" onclick="showToast('Cash Register links automatically when Advance or Salary is paid in Cash.')">
+            <span class="nav-item-left"><span>💵</span><span>Cash Register</span></span>
+          </button>
+          <button class="nav-item muted-item" onclick="showToast('Roles & Access gets new keys: emp.view, emp.edit, att.kiosk, pay.ledger')">
+            <span class="nav-item-left"><span>🛡️</span><span>Roles &amp; Access</span></span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-group-label"><span>Architecture</span></div>
+        <div class="nav-list">
+          <button class="nav-item" data-view="flow" onclick="switchView('flow')">
+            <span class="nav-item-left"><span>🧭</span><span>App Flow &amp; Schema</span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-footer">
+      <div class="user-card" id="sidebarUserCard"></div>
+    </div>
+  </aside>
+
+  <!-- MAIN COLUMN -->
+  <div class="main-col">
+    <!-- TOP BAR WITH QUICK CHECK-IN / CHECK-OUT -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="page-crumb">
+          <div class="page-crumb-title" id="pageTitle">Today's Live Attendance</div>
+          <div class="page-crumb-sub" id="pageSub">Real-time staff check-in, check-out &amp; on-floor status</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Role Mode Switcher (Admin vs Employee Self-Login) -->
+        <div class="role-switch" title="Preview as Store Admin or as an Employee logged in">
+          <button class="role-btn active" id="modeAdminBtn" onclick="setActorMode('admin')">👑 Admin Panel</button>
+          <button class="role-btn" id="modeStaffBtn" onclick="setActorMode('staff')">👤 Staff Login (Arjun)</button>
+        </div>
+
+        <!-- TOP BAR CHECK-IN / CHECK-OUT WIDGET (Always accessible from POS/Tables/Admin) -->
+        <div id="topClockMount"></div>
+
+        <button class="btn icon-only" onclick="toggleTheme()" title="Toggle Light / Dark Theme" id="themeBtn">🌙</button>
+      </div>
+    </header>
+
+    <!-- MOBILE QUICK NAV -->
+    <div class="mobile-tabs" id="mobileNavTabs"></div>
+
+    <!-- WORKSPACE -->
+    <main class="workspace" id="workspace"></main>
+  </div>
+</div>
+
+<!-- 1. TOP-BAR QUICK CHECK-IN / CHECK-OUT KIOSK MODAL -->
+<div class="modal-backdrop" id="kioskModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="head-font" style="font-size:17px;font-weight:700;">⏱ Quick Staff Check-In / Check-Out</div>
+        <div style="font-size:12px;color:var(--mute);margin-top:2px;">Choose employee name — automatically detects In or Out status</div>
+      </div>
+      <button class="btn sm" onclick="closeModal('kioskModal')">✕ Close</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <input class="input" id="kioskSearch" placeholder="Search employee by name, code or designation..." oninput="renderKioskGrid()" style="flex:1;min-width:200px;" />
+        <select class="select" id="kioskFilter" onchange="renderKioskGrid()" style="width:160px;">
+          <option value="all">All Staff</option>
+          <option value="out">Not Checked In</option>
+          <option value="in">Currently Checked In</option>
+        </select>
+      </div>
+
+      <div class="kiosk-grid" id="kioskGrid"></div>
+
+      <div class="kiosk-action-box" id="kioskActionBox"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. ADD / EDIT EMPLOYEE MODAL (Name, Designation, Aadhaar, PAN, Bank, Salary) -->
+<div class="modal-backdrop" id="empModal">
+  <div class="modal wide">
+    <div class="modal-head">
+      <div>
+        <div class="head-font" style="font-size:17px;font-weight:700;" id="empModalTitle">Add New Employee</div>
+        <div style="font-size:12px;color:var(--mute);">Profile, KYC (Aadhaar / PAN), POS Login &amp; Monthly Salary Setup</div>
+      </div>
+      <button class="btn sm" onclick="closeModal('empModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="span-2 section-sep">1. Basic Identity &amp; Role</div>
+        <div>
+          <label class="field-lbl">Full Name *</label>
+          <input class="input" id="fName" placeholder="e.g. Priya Nair" />
+        </div>
+        <div>
+          <label class="field-lbl">Employee Code *</label>
+          <input class="input mono" id="fCode" placeholder="EMP-007" />
+        </div>
+        <div>
+          <label class="field-lbl">Designation *</label>
+          <select class="select" id="fDesig">
+            <option>Head Barista</option>
+            <option>Barista</option>
+            <option>Head Chef</option>
+            <option>Kitchen Helper</option>
+            <option>Waiter / Steward</option>
+            <option>Cashier</option>
+            <option>Store Manager</option>
+            <option>Housekeeping</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Department</label>
+          <select class="select" id="fDept">
+            <option>Beverage Bar</option>
+            <option>Kitchen</option>
+            <option>Floor Service</option>
+            <option>Cash Counter</option>
+            <option>Management</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Phone / WhatsApp *</label>
+          <input class="input mono" id="fPhone" placeholder="98765 43210" />
+        </div>
+        <div>
+          <label class="field-lbl">Shift Timing</label>
+          <select class="select" id="fShift">
+            <option>Morning (08:00 – 16:00)</option>
+            <option>General (09:00 – 18:00)</option>
+            <option>Evening (14:00 – 22:30)</option>
+            <option>Full Shift (10:00 – 21:00)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Weekly Off Day</label>
+          <select class="select" id="fWeeklyOff">
+            <option>None</option>
+            <option>Monday</option>
+            <option>Tuesday</option>
+            <option>Wednesday</option>
+            <option>Thursday</option>
+            <option>Friday</option>
+            <option>Saturday</option>
+            <option>Sunday</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Employment Status</label>
+          <select class="select" id="fActiveStatus">
+            <option value="active">Active (On Rolls)</option>
+            <option value="inactive">Inactive / Relieved</option>
+          </select>
+        </div>
+        <input type="hidden" id="fEditEmpId" value="" />
+
+        <div class="span-2 section-sep">2. KYC, Compliance &amp; Document Uploads</div>
+        <div>
+          <label class="field-lbl">Aadhaar Number (12 Digits)</label>
+          <input class="input mono" id="fAadhaar" placeholder="4512 8890 1234" maxlength="14" />
+        </div>
+        <div>
+          <label class="field-lbl">PAN Number</label>
+          <input class="input mono" id="fPan" placeholder="ABCDE1234F" maxlength="10" style="text-transform:uppercase;" />
+        </div>
+        <div>
+          <label class="field-lbl">Date of Joining</label>
+          <input class="input" type="date" id="fDoj" value="2026-06-01" />
+        </div>
+        <div>
+          <label class="field-lbl">Emergency Contact (Name &amp; Phone)</label>
+          <input class="input" id="fEmergency" placeholder="Ramesh (Father) · 98450 11223" />
+        </div>
+        <div class="span-2" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+          <label class="doc-chip" id="docChipPhoto" style="cursor:pointer;">
+            <span>📷 Staff Photo</span>
+            <input type="checkbox" id="fDocPhoto" onchange="syncDocChips()" />
+          </label>
+          <label class="doc-chip" id="docChipAadhaar" style="cursor:pointer;">
+            <span>🪪 Aadhaar Scan</span>
+            <input type="checkbox" id="fDocAadhaar" onchange="syncDocChips()" />
+          </label>
+          <label class="doc-chip" id="docChipPan" style="cursor:pointer;">
+            <span>💳 PAN Scan</span>
+            <input type="checkbox" id="fDocPan" onchange="syncDocChips()" />
+          </label>
+        </div>
+
+        <div class="span-2 section-sep">3. Salary (Daily / Monthly), Bank &amp; POS Login Link</div>
+        <div>
+          <label class="field-lbl">Salary Basis *</label>
+          <select class="select" id="fPayType">
+            <option value="monthly">Monthly Fixed (₹ / Month)</option>
+            <option value="daily">Daily Wage (₹ / Day)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Base Rate / Salary (₹) *</label>
+          <input class="input mono" type="number" id="fSalary" placeholder="18000" />
+        </div>
+        <div>
+          <label class="field-lbl">4-Digit Quick Check-In PIN</label>
+          <input class="input mono" id="fPin" placeholder="1234" maxlength="4" />
+        </div>
+        <div>
+          <label class="field-lbl">Bank A/C &amp; IFSC (or UPI ID)</label>
+          <input class="input mono" id="fBank" placeholder="HDFC ···4412 / priya@okaxis" />
+        </div>
+        <div>
+          <label class="field-lbl">POS App Login Access</label>
+          <select class="select" id="fLoginAccess">
+            <option value="yes">Enabled (Can Login &amp; Self Check-In)</option>
+            <option value="no">Kiosk Only (Top-Bar Name Check-In)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('empModal')">Cancel</button>
+      <button class="btn primary" onclick="saveEmployee()">💾 Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. GIVE ADVANCE / BONUS / SETTLE SALARY MODAL -->
+<div class="modal-backdrop" id="ledgerModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="head-font" style="font-size:17px;font-weight:700;" id="ledgerModalTitle">Record Advance / Adjustment</div>
+        <div style="font-size:12px;color:var(--mute);" id="ledgerModalSub">Updates employee passbook ledger immediately</div>
+      </div>
+      <button class="btn sm" onclick="closeModal('ledgerModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="span-2">
+          <label class="field-lbl">Employee</label>
+          <select class="select" id="lEmpId"></select>
+        </div>
+        <div>
+          <label class="field-lbl">Entry Type</label>
+          <select class="select" id="lType" onchange="syncLedgerModalHint()">
+            <option value="advance">Advance Given (Debit)</option>
+            <option value="bonus">Overtime / Bonus (Credit)</option>
+            <option value="deduction">Penalty / Damage Deduction (Debit)</option>
+            <option value="salary_paid">Salary Payout / Settlement (Debit)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Amount (₹) *</label>
+          <input class="input mono" type="number" id="lAmount" placeholder="2000" />
+        </div>
+        <div>
+          <label class="field-lbl">Payment Mode</label>
+          <select class="select" id="lMode">
+            <option>Cash (Register)</option>
+            <option>UPI</option>
+            <option>Bank Transfer (NEFT/IMPS)</option>
+            <option>Payroll Adjustment</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Date</label>
+          <input class="input" type="date" id="lDate" value="2026-12-16" />
+        </div>
+        <div class="span-2">
+          <label class="field-lbl">Note / Particulars</label>
+          <input class="input" id="lNote" placeholder="e.g. Mid-month cash advance / Overtime 4 hrs" />
+        </div>
+      </div>
+      <div class="banner-info" id="ledgerModalHint" style="font-size:12px;">
+        💡 Cash Advances automatically create a Cash Out voucher in today's Cash Register.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('ledgerModal')">Cancel</button>
+      <button class="btn primary" onclick="submitLedgerEntry()">✓ Post to Ledger</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. EMPLOYEE DETAIL / KYC DRAWER MODAL -->
+<div class="modal-backdrop" id="empDetailModal">
+  <div class="modal wide">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="avatar lg" id="detAvatar" style="background:var(--brand-soft);color:var(--brand);">AK</div>
+        <div>
+          <div class="head-font" style="font-size:17px;font-weight:700;" id="detName">Arjun Kumar</div>
+          <div style="font-size:12px;color:var(--mute);" id="detMeta">EMP-001 · Head Barista</div>
+        </div>
+      </div>
+      <button class="btn sm" onclick="closeModal('empDetailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="detBody"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('empDetailModal')">Close</button>
+      <button class="btn primary" id="detLedgerBtn">📒 Open Salary Ledger</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. UPDATE / INCREASE SALARY MODAL (Daily or Monthly + Activity Log) -->
+<div class="modal-backdrop" id="salaryModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="head-font" style="font-size:17px;font-weight:700;">📈 Update / Increase Salary</div>
+        <div style="font-size:12px;color:var(--mute);" id="salModalSub">Switch Daily/Monthly basis or revise rate — logged in Activity Log</div>
+      </div>
+      <button class="btn sm" onclick="closeModal('salaryModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="span-2">
+          <label class="field-lbl">Employee</label>
+          <input class="input" id="sEmpLabel" disabled />
+          <input type="hidden" id="sEmpId" />
+        </div>
+        <div>
+          <label class="field-lbl">Salary Type</label>
+          <select class="select" id="sPayType">
+            <option value="monthly">Monthly Salary (₹/mo)</option>
+            <option value="daily">Daily Wage (₹/day)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">New Amount (₹) *</label>
+          <input class="input mono" type="number" id="sNewAmount" />
+        </div>
+        <div>
+          <label class="field-lbl">Effective From</label>
+          <input class="input" type="date" id="sEffDate" value="2026-12-16" />
+        </div>
+        <div>
+          <label class="field-lbl">Revision Reason *</label>
+          <input class="input" id="sReason" placeholder="e.g. Annual increment / Promoted to Head Barista" />
+        </div>
+      </div>
+      <div class="banner-info" style="font-size:12px;">
+        📝 Old vs New rate, Effective Date, and Admin Name are permanently saved in the <strong>Activity Log</strong>.
+      </div>
+    </div>
+      <div class="modal-foot">
+      <button class="btn" onclick="closeModal('salaryModal')">Cancel</button>
+      <button class="btn primary" onclick="saveSalaryRevision()">✓ Update Salary &amp; Log</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6. EDIT ATTENDANCE TIME / WEEKLY OFF / PAID LEAVE MODAL -->
+<div class="modal-backdrop" id="attEditModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="head-font" style="font-size:17px;font-weight:700;">✏️ Edit Punch Time / Mark Leave</div>
+        <div style="font-size:12px;color:var(--mute);" id="attEditSub">Fix missed check-out, mark Paid Leave or Weekly Off</div>
+      </div>
+      <button class="btn sm" onclick="closeModal('attEditModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="aEditEmpId" />
+      <div class="form-grid">
+        <div class="span-2">
+          <label class="field-lbl">Status / Attendance Type</label>
+          <select class="select" id="aEditStatus">
+            <option value="in">Checked In (Still On Floor)</option>
+            <option value="out">Checked Out (Shift Complete)</option>
+            <option value="weekly_off">Weekly Off (Paid — No Salary Cut)</option>
+            <option value="paid_leave">Paid Leave (Approved — No Salary Cut)</option>
+            <option value="not_in">Absent / Not Checked In</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Check-In Time</label>
+          <input class="input mono" id="aEditIn" placeholder="08:54 AM" />
+        </div>
+        <div>
+          <label class="field-lbl">Check-Out Time</label>
+          <input class="input mono" id="aEditOut" placeholder="05:15 PM" />
+        </div>
+        <div class="span-2">
+          <label class="field-lbl">Admin Remark / Reason</label>
+          <input class="input" id="aEditNote" placeholder="e.g. Forgot to punch out yesterday / Approved weekly off" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('attEditModal')">Cancel</button>
+      <button class="btn primary" onclick="saveAttendanceEdit()">✓ Save &amp; Log Edit</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7. PRINTABLE MONTHLY PAYSLIP MODAL -->
+<div class="modal-backdrop" id="payslipModal">
+  <div class="modal wide">
+    <div class="modal-head">
+      <div>
+        <div class="head-font" style="font-size:17px;font-weight:700;">🧾 Monthly Salary Slip Preview</div>
+        <div style="font-size:12px;color:var(--mute);">Print or copy WhatsApp-ready salary summary</div>
+      </div>
+      <button class="btn sm" onclick="closeModal('payslipModal')">✕</button>
+    </div>
+    <div class="modal-body" id="payslipBody"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="copyPayslipText()">📋 Copy WhatsApp Summary</button>
+      <button class="btn primary" onclick="window.print()">🖨️ Print / Save PDF</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── SAMPLE DATA (Realistic Indian Cafe Staff) ─────────────────────────────────
+const state = {
+  actorMode: 'admin', // 'admin' | 'staff'
+  loggedStaffId: 'e1', // Arjun Kumar
+  activeView: 'today', // 'today' | 'employees' | 'reports' | 'ledger' | 'activity' | 'settings' | 'self' | 'flow'
+  empStatusFilter: 'active', // 'active' | 'inactive' | 'all'
+  todayFilter: 'all', // 'all' | 'in_not_out' | 'checked_out' | 'not_in'
+  todayDate: '2026-12-16',
+  reportFrom: '2026-12-01',
+  reportTo: '2026-12-16',
+  ledgerFrom: '2026-12-01',
+  ledgerTo: '2026-12-16',
+  activityDate: '',
+  activityFilter: 'all', // 'all' | 'salary' | 'attendance' | 'ledger' | 'settings'
+  selectedKioskEmpId: 'e5',
+  selectedLedgerEmpId: 'e1',
+  selectedReportEmpId: 'e1',
+  ledgerSubTab: 'passbook', // 'passbook' | 'payroll'
+  maskKyc: true,
+  settings: {
+    autoAttendanceSalary: true,
+    autoDeductAdvance: true,
+    autoLogCashRegister: true,
+    topBarKioskEnabled: true,
+    staffCanViewLedger: false // OFF by default: employee login shows ONLY check-in/out!
+  },
+  cashRegisterVouchers: [
+    { id: 'CR-804', date: '2026-12-12', emp: 'Arjun Kumar', kind: 'Advance (Cash Out)', amount: 1500 },
+    { id: 'CR-798', date: '2026-12-09', emp: 'Karthik Raj', kind: 'Advance (Cash Out)', amount: 1000 },
+    { id: 'CR-791', date: '2026-12-06', emp: 'Rohan Das', kind: 'Advance (Cash Out)', amount: 2500 }
+  ],
+  activityLog: [
+    { id: 'a1', date: '2026-12-16', time: '16 Dec · 09:14 AM', cat: 'attendance', actor: 'Sana Fatima (Self Login)', title: 'Self Check-In recorded', detail: 'Shift: General (09:00 – 18:00) · Marked 14m late' },
+    { id: 'a2', date: '2026-12-16', time: '16 Dec · 08:54 AM', cat: 'attendance', actor: 'Arjun Kumar (Self Login)', title: 'Self Check-In recorded', detail: 'Opening bar prep' },
+    { id: 'a3', date: '2026-12-12', time: '12 Dec · 04:20 PM', cat: 'ledger', actor: 'Store Admin', title: 'Cash Advance ₹1,500 → Arjun Kumar', detail: 'Bike repair · Auto-logged Cash Out #CR-804 in Cash Register' },
+    { id: 'a4', date: '2026-12-01', time: '01 Dec · 10:00 AM', cat: 'salary', actor: 'Store Admin', title: 'Salary Increased: Arjun Kumar', detail: 'Monthly ₹20,000 → ₹22,000 (+10% · Annual barista increment)' },
+    { id: 'a5', date: '2026-12-01', time: '01 Dec · 09:45 AM', cat: 'salary', actor: 'Store Admin', title: 'Daily Rate Updated: Rohan Das', detail: 'Daily Wage ₹420/day → ₹480/day (Kitchen prep upgrade)' }
+  ],
+  employees: [
+    {
+      id: 'e1', code: 'EMP-001', name: 'Arjun Kumar', initials: 'AK', color: ['#FFF1E6','#EA580C'],
+      designation: 'Head Barista', dept: 'Beverage Bar', phone: '98450 22101',
+      shift: 'Morning (08:00 – 16:00)', weeklyOff: 'Tuesday', doj: '2024-03-15', active: true, leftDate: null,
+      aadhaar: '4512 8890 4821', pan: 'BGLPK4821M', kycVerified: true,
+      docs: { photo: true, aadhaar: true, pan: true },
+      bank: 'HDFC ····4412 · arjun@okhdfc', emergency: 'Lakshmi (Mother) · 98450 22109',
+      payType: 'monthly', salary: 22000, pin: '1122', loginEnabled: true, username: 'arjun.barista',
+      today: { status: 'in', checkIn: '08:54 AM', checkOut: null, duration: '4h 31m', source: 'Self Login', note: 'Opening bar prep', sessions: [{ in: '08:54 AM', out: null }] },
+      attendanceMonth: { present: 14, half: 1, paidLeave: 0, weeklyOff: 2, absent: 0, late: 1, hours: 122.5, ot: 4.5 }
+    },
+    {
+      id: 'e2', code: 'EMP-002', name: 'Meera Iyer', initials: 'MI', color: ['#EAF1FE','#2563EB'],
+      designation: 'Cashier', dept: 'Cash Counter', phone: '98451 77412',
+      shift: 'General (09:00 – 18:00)', weeklyOff: 'Monday', doj: '2024-07-01', active: true, leftDate: null,
+      aadhaar: '7721 3340 9012', pan: 'AWPMI9012K', kycVerified: true,
+      docs: { photo: true, aadhaar: true, pan: true },
+      bank: 'ICICI ····8102 · meera@ybl', emergency: 'Suresh (Husband) · 98451 77400',
+      payType: 'monthly', salary: 18500, pin: '2233', loginEnabled: true, username: 'meera.cash',
+      today: { status: 'in', checkIn: '09:02 AM', checkOut: null, duration: '4h 23m', source: 'Top-Bar Kiosk', note: '', sessions: [{ in: '09:02 AM', out: null }] },
+      attendanceMonth: { present: 15, half: 0, paidLeave: 0, weeklyOff: 2, absent: 0, late: 0, hours: 126.0, ot: 2.0 }
+    },
+    {
+      id: 'e3', code: 'EMP-003', name: 'Vikram Singh', initials: 'VS', color: ['#F2ECFE','#7C3AED'],
+      designation: 'Head Chef', dept: 'Kitchen', phone: '99001 44520',
+      shift: 'Morning (08:00 – 16:00)', weeklyOff: 'Wednesday', doj: '2023-11-10', active: true, leftDate: null,
+      aadhaar: '6190 2218 7734', pan: 'CDFPS7734A', kycVerified: true,
+      docs: { photo: true, aadhaar: true, pan: true },
+      bank: 'SBI ····1190 · vikram@sbi', emergency: 'Anita (Wife) · 99001 44521',
+      payType: 'monthly', salary: 28000, pin: '3344', loginEnabled: true, username: 'vikram.chef',
+      today: { status: 'in', checkIn: '07:48 AM', checkOut: null, duration: '5h 37m', source: 'Top-Bar Kiosk', note: 'Early bakery batch', sessions: [{ in: '07:48 AM', out: null }] },
+      attendanceMonth: { present: 14, half: 0, paidLeave: 1, weeklyOff: 1, absent: 0, late: 0, hours: 118.0, ot: 6.0 }
+    },
+    {
+      id: 'e4', code: 'EMP-004', name: 'Karthik Raj', initials: 'KR', color: ['#E6FAF7','#0D9488'],
+      designation: 'Waiter / Steward', dept: 'Floor Service', phone: '97412 88321',
+      shift: 'Morning (08:00 – 16:00)', weeklyOff: 'Thursday', doj: '2025-01-20', active: true, leftDate: null,
+      aadhaar: '8823 5510 3319', pan: 'ETOPR3319N', kycVerified: true,
+      docs: { photo: true, aadhaar: true, pan: false },
+      bank: 'Axis ····9920 · karthik@okaxis', emergency: 'Raju (Father) · 97412 88300',
+      payType: 'monthly', salary: 14500, pin: '4455', loginEnabled: true, username: 'karthik.waiter',
+      today: { status: 'out', checkIn: '07:55 AM', checkOut: '12:30 PM', duration: '4h 35m', source: 'Top-Bar Kiosk', note: 'Morning shift done (Split shift)', sessions: [{ in: '07:55 AM', out: '12:30 PM' }] },
+      attendanceMonth: { present: 13, half: 2, paidLeave: 0, weeklyOff: 2, absent: 0, late: 2, hours: 110.5, ot: 0 }
+    },
+    {
+      id: 'e5', code: 'EMP-005', name: 'Rohan Das', initials: 'RD', color: ['#FEF5DC','#D97706'],
+      designation: 'Kitchen Helper', dept: 'Kitchen', phone: '96112 33091',
+      shift: 'Evening (14:00 – 22:30)', weeklyOff: 'Monday', doj: '2025-08-05', active: true, leftDate: null,
+      aadhaar: '3349 7102 6618', pan: 'PENDING', kycVerified: false,
+      docs: { photo: false, aadhaar: true, pan: false },
+      bank: 'Canara ····2041 · rohan@paytm', emergency: 'Mina (Sister) · 96112 33099',
+      payType: 'daily', salary: 480, pin: '5566', loginEnabled: false, username: null,
+      today: { status: 'not_in', checkIn: null, checkOut: null, duration: '—', source: null, note: 'Evening shift starts 2:00 PM', sessions: [] },
+      attendanceMonth: { present: 13, half: 0, paidLeave: 0, weeklyOff: 2, absent: 1, late: 1, hours: 104.0, ot: 1.5 }
+    },
+    {
+      id: 'e6', code: 'EMP-006', name: 'Sana Fatima', initials: 'SF', color: ['#E9FAEF','#16A34A'],
+      designation: 'Waiter / Steward', dept: 'Floor Service', phone: '98860 55410',
+      shift: 'General (09:00 – 18:00)', weeklyOff: 'Wednesday', doj: '2025-04-12', active: true, leftDate: null,
+      aadhaar: '5510 9921 1104', pan: 'GHJPF1104R', kycVerified: true,
+      docs: { photo: true, aadhaar: true, pan: true },
+      bank: 'Kotak ····6712 · sana@okicici', emergency: 'Imran (Brother) · 98860 55411',
+      payType: 'monthly', salary: 15000, pin: '6677', loginEnabled: true, username: 'sana.waiter',
+      today: { status: 'weekly_off', checkIn: null, checkOut: null, duration: '—', source: 'Auto Roster', note: 'Weekly Off (Wednesday)', sessions: [] },
+      attendanceMonth: { present: 14, half: 0, paidLeave: 0, weeklyOff: 2, absent: 0, late: 3, hours: 112.0, ot: 0 }
+    },
+    {
+      id: 'e7', code: 'EMP-007', name: 'Deepak Verma', initials: 'DV', color: ['#FEEAEA','#DC2626'],
+      designation: 'Housekeeping', dept: 'Kitchen', phone: '95350 19820',
+      shift: 'Morning (08:00 – 16:00)', weeklyOff: 'Sunday', doj: '2025-10-01', active: true, leftDate: null,
+      aadhaar: '9104 4421 8872', pan: 'PENDING', kycVerified: false,
+      docs: { photo: true, aadhaar: true, pan: false },
+      bank: 'Cash / SBI ····3180', emergency: 'Sunil (Uncle) · 95350 19800',
+      payType: 'daily', salary: 420, pin: '7788', loginEnabled: false, username: null,
+      today: { status: 'not_in', checkIn: null, checkOut: null, duration: '—', source: null, note: 'Absent without info', sessions: [] },
+      attendanceMonth: { present: 11, half: 1, paidLeave: 0, weeklyOff: 2, absent: 2, late: 2, hours: 92.0, ot: 0 }
+    },
+    {
+      id: 'e8', code: 'EMP-000', name: 'Neha Sharma', initials: 'NS', color: ['#EFEAE1','#78716C'],
+      designation: 'Barista', dept: 'Beverage Bar', phone: '98201 55110',
+      shift: 'Morning (08:00 – 16:00)', weeklyOff: 'Sunday', doj: '2024-01-10', active: false, leftDate: '2026-11-30',
+      aadhaar: '2219 4481 7721', pan: 'LMNPS7721C', kycVerified: true,
+      docs: { photo: true, aadhaar: true, pan: true },
+      bank: 'SBI ····8811 · neha@sbi', emergency: 'Kiran · 98201 55112',
+      payType: 'monthly', salary: 17000, pin: '0000', loginEnabled: false, username: null,
+      today: { status: 'not_in', checkIn: null, checkOut: null, duration: '—', source: null, note: 'Relieved 30 Nov 2026', sessions: [] },
+      attendanceMonth: { present: 0, half: 0, paidLeave: 0, weeklyOff: 0, absent: 0, late: 0, hours: 0, ot: 0 }
+    }
+  ],
+  ledger: {
+    e1: [
+      { date: '2026-12-01', type: 'opening', title: 'Opening Balance (Nov Settled)', mode: '—', credit: 0, debit: 0 },
+      { date: '2026-12-05', type: 'advance', title: 'Salary Advance — Family medical', mode: 'UPI', credit: 0, debit: 3000 },
+      { date: '2026-12-10', type: 'bonus', title: 'Weekend Rush Overtime (4.5 hrs)', mode: 'Payroll', credit: 900, debit: 0 },
+      { date: '2026-12-12', type: 'advance', title: 'Cash Advance — Bike repair', mode: 'Cash (Register)', credit: 0, debit: 1500 },
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (15/30 days prorated)', mode: 'Auto Attendance', credit: 11000, debit: 0 }
+    ],
+    e2: [
+      { date: '2026-12-01', type: 'opening', title: 'Opening Balance', mode: '—', credit: 0, debit: 0 },
+      { date: '2026-12-08', type: 'advance', title: 'Mid-month Advance', mode: 'Bank Transfer', credit: 0, debit: 2000 },
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (15/30 days prorated)', mode: 'Auto Attendance', credit: 9250, debit: 0 }
+    ],
+    e3: [
+      { date: '2026-12-01', type: 'opening', title: 'Carry Forward Advance (Nov)', mode: '—', credit: 0, debit: 2000 },
+      { date: '2026-12-07', type: 'advance', title: 'Festival Advance', mode: 'UPI', credit: 0, debit: 5000 },
+      { date: '2026-12-14', type: 'bonus', title: 'Catering Event Bonus', mode: 'Payroll', credit: 1500, debit: 0 },
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (14/30 days)', mode: 'Auto Attendance', credit: 13067, debit: 0 }
+    ],
+    e4: [
+      { date: '2026-12-09', type: 'advance', title: 'Cash Advance', mode: 'Cash (Register)', credit: 0, debit: 1000 },
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (14/30 days)', mode: 'Auto Attendance', credit: 6767, debit: 0 }
+    ],
+    e5: [
+      { date: '2026-12-06', type: 'advance', title: 'Cash Advance — Room rent', mode: 'Cash (Register)', credit: 0, debit: 2500 },
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (13/30 days)', mode: 'Auto Attendance', credit: 5633, debit: 0 }
+    ],
+    e6: [
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (14/30 days)', mode: 'Auto Attendance', credit: 7000, debit: 0 }
+    ],
+    e7: [
+      { date: '2026-12-04', type: 'advance', title: 'Cash Advance', mode: 'Cash (Register)', credit: 0, debit: 1500 },
+      { date: '2026-12-11', type: 'deduction', title: 'Uninformed Absence Penalty', mode: 'Payroll', credit: 0, debit: 400 },
+      { date: '2026-12-16', type: 'accrual', title: 'Dec Salary Earned (11.5/30 days)', mode: 'Auto Attendance', credit: 4600, debit: 0 }
+    ],
+    e8: [
+      { date: '2026-11-01', type: 'opening', title: 'Nov Salary Earned (30/30)', mode: 'Auto Attendance', credit: 17000, debit: 0 },
+      { date: '2026-11-30', type: 'salary_paid', title: 'Full & Final Settlement (Relieved)', mode: 'Bank Transfer', credit: 0, debit: 17000 }
+    ]
+  },
+  dailyLogs: [
+    { isoDate: '2026-12-16', date: '16 Dec (Today)', shift: 'Morning', inTime: '08:54 AM', outTime: 'Still In', hours: '4h 31m*', method: 'Self Login', status: 'On Floor' },
+    { isoDate: '2026-12-15', date: '15 Dec', shift: 'Morning', inTime: '08:02 AM', outTime: '04:15 PM', hours: '8h 13m', method: 'Top-Bar Kiosk', status: 'Present' },
+    { isoDate: '2026-12-14', date: '14 Dec', shift: 'Morning', inTime: '07:58 AM', outTime: '05:30 PM', hours: '9h 32m', method: 'Self Login', status: 'Present + OT' },
+    { isoDate: '2026-12-13', date: '13 Dec', shift: 'Morning', inTime: '08:22 AM', outTime: '04:05 PM', hours: '7h 43m', method: 'Top-Bar Kiosk', status: 'Late' },
+    { isoDate: '2026-12-12', date: '12 Dec', shift: 'Morning', inTime: '08:00 AM', outTime: '12:45 PM', hours: '4h 45m', method: 'Self Login', status: 'Half Day' },
+    { isoDate: '2026-12-11', date: '11 Dec', shift: 'Morning', inTime: '07:55 AM', outTime: '04:10 PM', hours: '8h 15m', method: 'Top-Bar Kiosk', status: 'Present' }
+  ]
+};
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+const fmtINR = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+const maskAadhaar = (val) => {
+  if (!val) return '—';
+  if (!state.maskKyc) return val;
+  const clean = val.replace(/\s+/g, '');
+  return clean.length >= 4 ? `XXXX XXXX ${clean.slice(-4)}` : val;
+};
+const currentTimeStr = () => {
+  const d = new Date();
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+};
+function addActivity(cat, actor, title, detail) {
+  state.activityLog.unshift({
+    id: 'a' + Date.now(),
+    date: '2026-12-16',
+    time: '16 Dec · ' + currentTimeStr(),
+    cat, actor, title, detail
+  });
+}
+
+function fmtSalaryRate(e) {
+  return e.payType === 'daily' ? `${fmtINR(e.salary)}/day` : `${fmtINR(e.salary)}/mo`;
+}
+
+function calcAttendanceEarned(e) {
+  if (!e.active) return 0;
+  const m = e.attendanceMonth;
+  const paidDays = m.present + (m.half * 0.5) + (m.paidLeave || 0) + (m.weeklyOff || 0);
+  if (!state.settings.autoAttendanceSalary) {
+    return e.payType === 'daily' ? Math.round(e.salary * 16) : e.salary;
+  }
+  return e.payType === 'daily' ? Math.round(e.salary * (m.present + m.half * 0.5)) : Math.round((e.salary / 30) * paidDays);
+}
+
+function calcLedgerStats(empId) {
+  const emp = state.employees.find(e => e.id === empId);
+  const entries = state.ledger[empId] || [];
+  let manualCredits = 0, advances = 0, deductions = 0, paid = 0;
+  entries.forEach(e => {
+    if (e.type !== 'accrual') manualCredits += e.credit || 0;
+    if (e.type === 'advance') advances += e.debit || 0;
+    else if (e.type === 'salary_paid') paid += e.debit || 0;
+    else deductions += e.debit || 0;
+  });
+  const earnedSalary = emp ? calcAttendanceEarned(emp) : 0;
+  const credits = earnedSalary + manualCredits;
+  const advanceDeducted = state.settings.autoDeductAdvance ? advances : 0;
+  const netBalance = credits - advanceDeducted - deductions - paid;
+  return { earnedSalary, manualCredits, credits, advances, advanceDeducted, deductions, paid, netBalance };
+}
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function toggleTheme() {
+  document.body.classList.toggle('dark');
+  document.getElementById('themeBtn').textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+}
+
+// ─── NAVIGATION & ACTOR MODE ──────────────────────────────────────────────────
+function setActorMode(mode) {
+  state.actorMode = mode;
+  document.getElementById('modeAdminBtn').classList.toggle('active', mode === 'admin');
+  document.getElementById('modeStaffBtn').classList.toggle('active', mode === 'staff');
+  if (mode === 'staff' && !['self', 'flow'].includes(state.activeView)) {
+    state.activeView = 'self';
+  } else if (mode === 'admin' && state.activeView === 'self') {
+    state.activeView = 'today';
+  }
+  renderAll();
+}
+
+function switchView(view) {
+  state.activeView = view;
+  renderAll();
+}
+
+function renderNavAndTopbar() {
+  const activeEmps = state.employees.filter(e => e.active);
+  const inCount = activeEmps.filter(e => e.today.status === 'in').length;
+  const outCount = activeEmps.filter(e => e.today.status === 'out').length;
+  const notInCount = activeEmps.filter(e => e.today.status === 'not_in').length;
+
+  const adminItems = [
+    { id: 'today', icon: '⏱', label: "Today's Check-In Board", badge: `${inCount} In`, badgeCls: 'green' },
+    { id: 'employees', icon: '👥', label: 'Employee Master & KYC', badge: `${activeEmps.length}`, badgeCls: '' },
+    { id: 'reports', icon: '📊', label: 'Employee-Wise Report', badge: '', badgeCls: '' },
+    { id: 'ledger', icon: '📒', label: 'Salary & Advance Ledger', badge: 'Dec', badgeCls: 'amber' },
+    { id: 'activity', icon: '📝', label: 'Activity Log', badge: `${state.activityLog.length}`, badgeCls: '' },
+    { id: 'settings', icon: '⚙️', label: 'HR & Payroll Controls', badge: '', badgeCls: '' }
+  ];
+  const staffItems = [
+    { id: 'self', icon: '🙋', label: state.settings.staffCanViewLedger ? 'My Check-In & Pay' : 'My Check-In Only', badge: 'Arjun', badgeCls: 'green' }
+  ];
+  const items = state.actorMode === 'admin' ? adminItems : staffItems;
+
+  document.getElementById('hrNavList').innerHTML = items.map(it => `
+    <button class="nav-item ${state.activeView === it.id ? 'active' : ''}" onclick="switchView('${it.id}')">
+      <span class="nav-item-left"><span>${it.icon}</span><span>${it.label}</span></span>
+      ${it.badge ? `<span class="nav-badge ${it.badgeCls}">${it.badge}</span>` : ''}
+    </button>
+  `).join('');
+
+  // Sync architecture button active state
+  document.querySelectorAll('[data-view="flow"]').forEach(b => b.classList.toggle('active', state.activeView === 'flow'));
+
+  // Mobile quick tabs
+  const allMob = [...items, { id: 'flow', icon: '🧭', label: 'App Flow' }];
+  document.getElementById('mobileNavTabs').innerHTML = allMob.map(it => `
+    <button class="tab-btn ${state.activeView === it.id ? 'active' : ''}" onclick="switchView('${it.id}')">${it.icon} ${it.label}</button>
+  `).join('');
+
+  // Sidebar footer user
+  const me = state.employees.find(e => e.id === state.loggedStaffId);
+  document.getElementById('sidebarUserCard').innerHTML = state.actorMode === 'admin'
+    ? `<div class="avatar" style="background:var(--brand-soft);color:var(--brand);">AD</div>
+       <div style="min-width:0;flex:1;">
+         <div style="font-size:12.5px;font-weight:700;">Store Admin</div>
+         <div style="font-size:11px;color:var(--mute);">Full HR &amp; Payroll Access</div>
+       </div>`
+    : `<div class="avatar" style="background:${me.color[0]};color:${me.color[1]};">${me.initials}</div>
+       <div style="min-width:0;flex:1;">
+         <div style="font-size:12.5px;font-weight:700;">${me.name}</div>
+         <div style="font-size:11px;color:var(--mute);">${me.designation} · Self View</div>
+       </div>`;
+
+  // TOP BAR WIDGET (Core requirement: Top bar option for employee check-in / check-out!)
+  const mount = document.getElementById('topClockMount');
+  if (state.actorMode === 'admin') {
+    mount.innerHTML = state.settings.topBarKioskEnabled ? `
+      <div class="top-clock-widget" onclick="openKioskModal()">
+        <span class="pulse-dot"></span>
+        <div style="text-align:left;line-height:1.15;">
+          <div style="font-size:11.5px;font-weight:800;">Staff Attendance</div>
+          <div style="font-size:10.5px;color:var(--mute);font-weight:600;">${inCount} In · ${outCount} Out · ${notInCount} Pending</div>
+        </div>
+        <button class="clock-cta" type="button">Check In / Out</button>
+      </div>
+    ` : `<span class="pill neutral">Top-Bar Kiosk Disabled</span>`;
+  } else {
+    const isIn = me.today.status === 'in';
+    mount.innerHTML = `
+      <div class="top-clock-widget" onclick="toggleSelfClock()">
+        <span class="pulse-dot ${isIn ? '' : 'out'}"></span>
+        <div style="text-align:left;line-height:1.15;">
+          <div style="font-size:11.5px;font-weight:800;">${me.name}</div>
+          <div style="font-size:10.5px;color:var(--mute);font-weight:600;">${isIn ? 'Checked In · ' + me.today.checkIn : (me.today.status === 'out' ? 'Checked Out · ' + me.today.checkOut : 'Not Checked In Today')}</div>
+        </div>
+        <button class="clock-cta ${isIn ? 'is-out' : 'is-in'}" type="button">${isIn ? 'Check Out' : 'Check In'}</button>
+      </div>
+    `;
+  }
+
+  // Page Title
+  const titles = {
+    today: ["Today's Live Attendance Board", "See who is Checked In & Not Checked Out, Checked Out, or Absent today"],
+    employees: ["Employee Master & KYC", "Name, Designation, Aadhaar, PAN, Bank & Daily/Monthly Salary revisions"],
+    reports: ["Employee-Wise Attendance Report", "Daily check-in / check-out logs, worked hours, late marks & overtime"],
+    ledger: ["Salary & Advance Ledger", "Auto-attendance pay, advance deduction & Cash Register sync controls"],
+    activity: ["HR, Salary & Attendance Activity Log", "Full audit trail of check-ins, daily/monthly salary increases, advances & toggles"],
+    settings: ["Attendance & Payroll Enable / Disable Controls", "Turn auto-attendance pay, auto advance deduction, Cash Register sync & staff ledger visibility ON/OFF"],
+    self: [state.settings.staffCanViewLedger ? "My Check-In & Personal Ledger" : "Employee Login — Check-In / Check-Out Only", state.settings.staffCanViewLedger ? "Personal attendance + read-only salary passbook enabled by Admin" : "Staff login shows Check-In / Check-Out only — salary & ledger are hidden"],
+    flow: ["CafePOS Integration Flow & Architecture", "How Top-Bar Check-In, Admin Panel, Controls & Activity Log attach into your Flutter app"]
+  };
+  document.getElementById('pageTitle').textContent = titles[state.activeView][0];
+  document.getElementById('pageSub').textContent = titles[state.activeView][1];
+}
+
+// ─── TOP-BAR KIOSK MODAL LOGIC ────────────────────────────────────────────────
+function openKioskModal(preselectId) {
+  if (preselectId) state.selectedKioskEmpId = preselectId;
+  document.getElementById('kioskSearch').value = '';
+  document.getElementById('kioskFilter').value = 'all';
+  renderKioskGrid();
+  openModal('kioskModal');
+}
+
+function renderKioskGrid() {
+  const q = document.getElementById('kioskSearch').value.trim().toLowerCase();
+  const f = document.getElementById('kioskFilter').value;
+  const list = state.employees.filter(e => {
+    if (!e.active) return false;
+    const matchQ = !q || e.name.toLowerCase().includes(q) || e.code.toLowerCase().includes(q) || e.designation.toLowerCase().includes(q);
+    const matchF = f === 'all' || (f === 'in' && e.today.status === 'in') || (f === 'out' && e.today.status !== 'in');
+    return matchQ && matchF;
+  });
+
+  document.getElementById('kioskGrid').innerHTML = list.map(e => {
+    const isIn = e.today.status === 'in';
+    const isOut = e.today.status === 'out';
+    const badge = isIn
+      ? `<span class="pill green">● In (${e.today.checkIn})</span>`
+      : isOut
+        ? `<span class="pill blue">✓ Out (${e.today.checkOut})</span>`
+        : `<span class="pill amber">Not In</span>`;
+    return `
+      <button class="kiosk-card ${state.selectedKioskEmpId === e.id ? 'selected' : ''}" onclick="selectKioskEmp('${e.id}')">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="avatar" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+          <div style="min-width:0;">
+            <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</div>
+            <div style="font-size:11px;color:var(--mute);">${e.designation}</div>
+          </div>
+        </div>
+        ${badge}
+      </button>
+    `;
+  }).join('') || `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--mute);">No matching employees.</div>`;
+
+  renderKioskActionBox();
+}
+
+function selectKioskEmp(id) {
+  state.selectedKioskEmpId = id;
+  renderKioskGrid();
+}
+
+function renderKioskActionBox() {
+  const e = state.employees.find(x => x.id === state.selectedKioskEmpId) || state.employees[0];
+  const box = document.getElementById('kioskActionBox');
+  const isIn = e.today.status === 'in';
+  const isOut = e.today.status === 'out';
+
+  box.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:11px;">
+        <div class="avatar lg" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+        <div>
+          <div style="font-weight:800;font-size:15px;">${e.name} <span class="mono" style="font-size:11.5px;color:var(--mute);">(${e.code})</span></div>
+          <div style="font-size:12px;color:var(--mute);">${e.designation} · ${e.shift}</div>
+        </div>
+      </div>
+      ${isIn
+        ? `<span class="pill green" style="font-size:12px;padding:5px 11px;">Already Checked In at ${e.today.checkIn} (${e.today.duration})</span>`
+        : isOut
+          ? `<span class="pill blue" style="font-size:12px;padding:5px 11px;">Checked Out at ${e.today.checkOut}</span>`
+          : `<span class="pill amber" style="font-size:12px;padding:5px 11px;">Not Checked In Today</span>`
+      }
+    </div>
+
+    <div style="display:grid;grid-template-columns:140px 1fr;gap:10px;">
+      <div>
+        <label class="field-lbl">PIN (Optional: ${e.pin})</label>
+        <input class="input mono" id="kioskPinInput" type="password" maxlength="4" placeholder="••••" />
+      </div>
+      <div>
+        <label class="field-lbl">Shift Note / Remark</label>
+        <input class="input" id="kioskNoteInput" placeholder="${isIn ? 'e.g. Shift completed / Half day' : 'e.g. On time / Counter duty'}" />
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <span style="font-size:11.5px;color:var(--mute);">
+        ${isIn ? '⚡ Already checked in → action automatically switched to Check Out.' : '⚡ Ready to record Check-In timestamp.'}
+      </span>
+      ${isIn
+        ? `<button class="btn red-soft" style="height:40px;padding:0 18px;font-weight:800;" onclick="performKioskClock('${e.id}','out')">🚪 Check Out Now (${currentTimeStr()})</button>`
+        : `<button class="btn green" style="height:40px;padding:0 18px;font-weight:800;" onclick="performKioskClock('${e.id}','in')">✅ ${isOut ? 'Re-Check In' : 'Check In Now'} (${currentTimeStr()})</button>`
+      }
+    </div>
+  `;
+}
+
+function performKioskClock(empId, action) {
+  const e = state.employees.find(x => x.id === empId);
+  const note = document.getElementById('kioskNoteInput')?.value.trim() || '';
+  const now = currentTimeStr();
+  const sessions = [...(e.today.sessions || [])];
+  if (action === 'in') {
+    sessions.push({ in: now, out: null });
+    const splitTxt = sessions.length > 1 ? ` (Split Shift #${sessions.length})` : '';
+    e.today = { status: 'in', checkIn: sessions[0].in, checkOut: null, duration: sessions.length > 1 ? '4h 36m+' : '0h 01m', source: 'Top-Bar Kiosk', note: note || (sessions.length > 1 ? `Split shift #${sessions.length}` : ''), sessions };
+    addActivity('attendance', 'Top-Bar Kiosk', `${e.name} Checked In${splitTxt}`, note || `${e.designation} · Punched in at ${now}`);
+    showToast(`✅ ${e.name} checked in${splitTxt} at ${now}`);
+  } else {
+    if (sessions.length) sessions[sessions.length - 1].out = now;
+    else sessions.push({ in: e.today.checkIn || '09:00 AM', out: now });
+    e.today = { status: 'out', checkIn: sessions[0].in, checkOut: now, duration: sessions.length > 1 ? '6h 15m' : '4h 35m', source: 'Top-Bar Kiosk', note: note || e.today.note, sessions };
+    addActivity('attendance', 'Top-Bar Kiosk', `${e.name} Checked Out`, note || `Session #${sessions.length} ended at ${now}`);
+    showToast(`🚪 ${e.name} checked out at ${now}`);
+  }
+  renderKioskGrid();
+  renderAll();
+}
+
+function toggleSelfClock() {
+  const me = state.employees.find(e => e.id === state.loggedStaffId);
+  const now = currentTimeStr();
+  if (me.today.status === 'in') {
+    me.today = { ...me.today, status: 'out', checkOut: now, source: 'Self Login' };
+    addActivity('attendance', `${me.name} (Self Login)`, 'Self Check-Out recorded', `Checked out at ${now}`);
+    showToast(`🚪 Checked Out at ${now}. Have a great evening, ${me.name}!`);
+  } else {
+    me.today = { status: 'in', checkIn: now, checkOut: null, duration: '0h 01m', source: 'Self Login', note: 'Self check-in' };
+    addActivity('attendance', `${me.name} (Self Login)`, 'Self Check-In recorded', `Checked in at ${now}`);
+    showToast(`✅ Checked In at ${now}, ${me.name}!`);
+  }
+  renderAll();
+}
+
+// ─── VIEW 1: TODAY'S LIVE ATTENDANCE BOARD ────────────────────────────────────
+function getBoardRowForDate(e) {
+  if (state.todayDate === '2026-12-16') return e.today;
+  // Deterministic historical snapshot when Admin switches the date filter
+  const idx = state.employees.indexOf(e);
+  if (idx === 6 && state.todayDate === '2026-12-15') {
+    return { status: 'not_in', checkIn: null, checkOut: null, duration: '—', source: null, note: 'Absent' };
+  }
+  return {
+    status: 'out',
+    checkIn: idx % 2 === 0 ? '08:02 AM' : '09:05 AM',
+    checkOut: idx % 2 === 0 ? '04:12 PM' : '06:08 PM',
+    duration: idx % 2 === 0 ? '8h 10m' : '9h 03m',
+    source: idx % 2 === 0 ? 'Top-Bar Kiosk' : 'Self Login',
+    note: 'Completed shift'
+  };
+}
+
+function renderTodayView() {
+  const isToday = state.todayDate === '2026-12-16';
+  const rows = state.employees.filter(e => e.active).map(e => ({ e, rec: getBoardRowForDate(e) }));
+  const total = rows.length;
+  const inList = rows.filter(x => x.rec.status === 'in');
+  const outList = rows.filter(x => x.rec.status === 'out');
+  const notInList = rows.filter(x => x.rec.status === 'not_in' || x.rec.status === 'weekly_off' || x.rec.status === 'paid_leave');
+  const totalAdv = state.employees.reduce((s, e) => s + calcLedgerStats(e.id).advances, 0);
+
+  const filtered = rows.filter(x => {
+    if (state.todayFilter === 'in_not_out') return x.rec.status === 'in';
+    if (state.todayFilter === 'checked_out') return x.rec.status === 'out';
+    if (state.todayFilter === 'not_in') return x.rec.status === 'not_in' || x.rec.status === 'weekly_off' || x.rec.status === 'paid_leave';
+    return true;
+  });
+
+  return `
+    <div class="banner-info">
+      <div>
+        <strong>✨ Top-Bar Quick Check-In Enabled:</strong> Staff don't need to open Admin! They tap <strong>"Check In / Out"</strong> in the top bar, pick their name, and check in (or check out if already checked in).
+      </div>
+      <button class="btn primary sm" onclick="openKioskModal()">⏱ Open Top-Bar Kiosk</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card" onclick="setTodayFilter('all')">
+        <div class="kpi-top"><span class="kpi-lbl">Total Active Staff</span><span>👥</span></div>
+        <div class="kpi-val mono">${total}</div>
+        <div class="kpi-sub">Across 5 departments</div>
+      </div>
+      <div class="kpi-card" onclick="setTodayFilter('in_not_out')" style="border-bottom:3.5px solid var(--green);">
+        <div class="kpi-top"><span class="kpi-lbl">In &amp; Not Checked Out</span><span class="pill green">${isToday ? 'LIVE' : state.todayDate}</span></div>
+        <div class="kpi-val mono" style="color:var(--green);">${inList.length}</div>
+        <div class="kpi-sub">Currently on floor</div>
+      </div>
+      <div class="kpi-card" onclick="setTodayFilter('checked_out')">
+        <div class="kpi-top"><span class="kpi-lbl">Checked Out</span><span>🚪</span></div>
+        <div class="kpi-val mono" style="color:var(--blue);">${outList.length}</div>
+        <div class="kpi-sub">Shift completed</div>
+      </div>
+      <div class="kpi-card" onclick="setTodayFilter('not_in')">
+        <div class="kpi-top"><span class="kpi-lbl">Not In / Off / Leave</span><span>⏳</span></div>
+        <div class="kpi-val mono" style="color:var(--amber);">${notInList.length}</div>
+        <div class="kpi-sub">Pending / Weekly Off</div>
+      </div>
+      <div class="kpi-card" onclick="switchView('ledger')">
+        <div class="kpi-top"><span class="kpi-lbl">Dec Advances Given</span><span>💸</span></div>
+        <div class="kpi-val mono" style="color:var(--brand);">${fmtINR(totalAdv)}</div>
+        <div class="kpi-sub">View salary ledger →</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Check-In &amp; Check-Out List · <span class="mono">${state.todayDate}</span> ${isToday ? '<span class="pill green" style="margin-left:6px;">Today</span>' : '<span class="pill neutral" style="margin-left:6px;">Past Date</span>'}</div>
+          <div class="card-sub">Filter by date or status tab — click <strong>✏️ Edit</strong> to fix missed punch-outs or mark Weekly Off / Paid Leave.</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <input type="date" class="input" style="width:150px;height:34px;" value="${state.todayDate}" onchange="state.todayDate=this.value;renderAll()" />
+          <button class="btn sm ${state.todayDate==='2026-12-16'?'primary':''}" onclick="state.todayDate='2026-12-16';renderAll()">Today</button>
+          <button class="btn sm ${state.todayDate==='2026-12-15'?'primary':''}" onclick="state.todayDate='2026-12-15';renderAll()">Yesterday</button>
+        </div>
+      </div>
+      <div style="padding:10px 18px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--soft) 40%, var(--card));">
+        <div class="tabs">
+          <button class="tab-btn ${state.todayFilter==='all'?'active':''}" onclick="setTodayFilter('all')">All Staff <span class="tab-count">${total}</span></button>
+          <button class="tab-btn ${state.todayFilter==='in_not_out'?'active':''}" onclick="setTodayFilter('in_not_out')">🟢 Checked In &amp; Not Out <span class="tab-count">${inList.length}</span></button>
+          <button class="tab-btn ${state.todayFilter==='checked_out'?'active':''}" onclick="setTodayFilter('checked_out')">🔵 Checked Out <span class="tab-count">${outList.length}</span></button>
+          <button class="tab-btn ${state.todayFilter==='not_in'?'active':''}" onclick="setTodayFilter('not_in')">🟠 Not In / Off <span class="tab-count">${notInList.length}</span></button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Designation / Shift</th>
+              <th>Check-In Time</th>
+              <th>Check-Out Time</th>
+              <th>Duration</th>
+              <th>Method</th>
+              <th>Status</th>
+              <th style="text-align:right;">Quick Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map(({ e, rec }) => {
+              const isIn = rec.status === 'in';
+              const isOut = rec.status === 'out';
+              const isOff = rec.status === 'weekly_off' || rec.status === 'paid_leave';
+              const sessCount = (rec.sessions && rec.sessions.length) || 0;
+              return `
+                <tr>
+                  <td>
+                    <div class="emp-cell">
+                      <div class="avatar" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+                      <div>
+                        <div class="emp-name">${e.name}</div>
+                        <div class="emp-meta mono">${e.code} · Off: ${e.weeklyOff || 'None'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="font-weight:600;">${e.designation}</div>
+                    <div class="emp-meta">${e.shift} ${sessCount > 1 ? `<span class="pill purple" style="font-size:9.5px;padding:1px 6px;">${sessCount} Split Punches</span>` : ''}</div>
+                  </td>
+                  <td class="mono" style="font-weight:700;">${rec.checkIn || '—'}</td>
+                  <td class="mono" style="font-weight:700;color:${isIn ? 'var(--amber)' : 'var(--ink)'};">
+                    ${isIn ? 'Not Checked Out' : (rec.checkOut || '—')}
+                  </td>
+                  <td class="mono">${rec.duration}</td>
+                  <td>${rec.source ? `<span class="pill neutral">${rec.source}</span>` : '<span style="color:var(--mute);">—</span>'}</td>
+                  <td>
+                    ${isIn ? '<span class="pill green">● On Floor (In)</span>' : isOut ? '<span class="pill blue">✓ Checked Out</span>' : rec.status === 'weekly_off' ? '<span class="pill purple">🌴 Weekly Off</span>' : rec.status === 'paid_leave' ? '<span class="pill teal">📅 Paid Leave</span>' : '<span class="pill amber">⏳ Not In</span>'}
+                  </td>
+                  <td style="text-align:right;white-space:nowrap;">
+                    ${isToday ? (isIn
+                      ? `<button class="btn sm red-soft" onclick="adminClockAction('${e.id}','out')">Force Out</button>`
+                      : !isOff ? `<button class="btn sm green" onclick="adminClockAction('${e.id}','in')">${isOut ? 'Split In' : 'Check In'}</button>` : '')
+                      : ''
+                    }
+                    <button class="btn sm" onclick="openAttEditModal('${e.id}')" title="Edit check-in/out time or mark Leave / Weekly Off">✏️ Edit</button>
+                    <button class="btn sm" onclick="openEmpLedger('${e.id}')">Ledger</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function setTodayFilter(f) {
+  state.todayFilter = f;
+  renderAll();
+}
+function adminClockAction(empId, action) {
+  const e = state.employees.find(x => x.id === empId);
+  const now = currentTimeStr();
+  const sessions = [...(e.today.sessions || [])];
+  if (action === 'in') {
+    sessions.push({ in: now, out: null });
+    e.today = { status: 'in', checkIn: sessions[0].in, checkOut: null, duration: sessions.length > 1 ? '4h 36m+' : '0h 01m', source: 'Admin Panel', note: sessions.length > 1 ? 'Split Shift' : 'Marked by Admin', sessions };
+    addActivity('attendance', 'Store Admin', `Admin Checked In ${e.name}`, `Manual check-in at ${now}`);
+    showToast(`✅ Marked ${e.name} Checked In at ${now}`);
+  } else {
+    if (sessions.length) sessions[sessions.length - 1].out = now;
+    e.today = { status: 'out', checkIn: e.today.checkIn || '09:00 AM', checkOut: now, duration: e.today.duration === '0h 01m' ? '0h 02m' : '4h 35m', source: 'Admin Panel', note: 'Admin check-out', sessions };
+    addActivity('attendance', 'Store Admin', `Admin Force Check-Out: ${e.name}`, `Checked out at ${now}`);
+    showToast(`🚪 Checked Out ${e.name} at ${now}`);
+  }
+  renderAll();
+}
+
+function openAttEditModal(empId) {
+  const e = state.employees.find(x => x.id === empId);
+  const rec = getBoardRowForDate(e);
+  document.getElementById('aEditEmpId').value = empId;
+  document.getElementById('attEditSub').textContent = `${e.name} (${e.code}) · Date: ${state.todayDate}`;
+  document.getElementById('aEditStatus').value = rec.status || 'not_in';
+  document.getElementById('aEditIn').value = rec.checkIn || '09:00 AM';
+  document.getElementById('aEditOut').value = rec.checkOut || '';
+  document.getElementById('aEditNote').value = rec.note || '';
+  openModal('attEditModal');
+}
+
+function saveAttendanceEdit() {
+  const empId = document.getElementById('aEditEmpId').value;
+  const e = state.employees.find(x => x.id === empId);
+  const status = document.getElementById('aEditStatus').value;
+  const checkIn = document.getElementById('aEditIn').value.trim();
+  const checkOut = document.getElementById('aEditOut').value.trim();
+  const note = document.getElementById('aEditNote').value.trim() || 'Admin edited';
+
+  if (status === 'weekly_off' || status === 'paid_leave' || status === 'not_in') {
+    e.today = { status, checkIn: null, checkOut: null, duration: '—', source: 'Admin Edit', note, sessions: [] };
+  } else {
+    e.today = {
+      status,
+      checkIn: checkIn || '09:00 AM',
+      checkOut: status === 'out' ? (checkOut || '06:00 PM') : null,
+      duration: status === 'out' ? '8h 30m' : '4h 30m',
+      source: 'Admin Edit',
+      note,
+      sessions: [{ in: checkIn || '09:00 AM', out: status === 'out' ? (checkOut || '06:00 PM') : null }]
+    };
+  }
+  addActivity('attendance', 'Store Admin', `Edited Attendance: ${e.name}`, `${state.todayDate} → ${status.replace('_',' ')} (${checkIn || '—'} – ${checkOut || '—'}) · ${note}`);
+  closeModal('attEditModal');
+  showToast(`✏️ Updated ${e.name}'s attendance & saved to Activity Log`);
+  renderAll();
+}
+
+// ─── VIEW 2: EMPLOYEE MASTER & KYC ────────────────────────────────────────────
+function renderEmployeesView() {
+  const activeCount = state.employees.filter(e => e.active).length;
+  const inactiveCount = state.employees.filter(e => !e.active).length;
+  const list = state.employees.filter(e => {
+    if (state.empStatusFilter === 'active') return e.active;
+    if (state.empStatusFilter === 'inactive') return !e.active;
+    return true;
+  });
+
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Employee Directory, KYC &amp; Daily/Monthly Pay</div>
+          <div class="card-sub">Edit profile, upload Aadhaar/PAN docs, set Weekly Off, or mark Inactive/Relieved</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <div class="tabs">
+            <button class="tab-btn ${state.empStatusFilter==='active'?'active':''}" onclick="state.empStatusFilter='active';renderAll()">Active (${activeCount})</button>
+            <button class="tab-btn ${state.empStatusFilter==='inactive'?'active':''}" onclick="state.empStatusFilter='inactive';renderAll()">Relieved (${inactiveCount})</button>
+            <button class="tab-btn ${state.empStatusFilter==='all'?'active':''}" onclick="state.empStatusFilter='all';renderAll()">All</button>
+          </div>
+          <button class="btn sm" onclick="state.maskKyc=!state.maskKyc;renderAll()">
+            ${state.maskKyc ? '👁 Show Aadhaar' : '🙈 Mask Aadhaar'}
+          </button>
+          <button class="btn primary sm" onclick="openAddEmpModal()">+ Add Employee</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Designation &amp; Off</th>
+              <th>Phone / Login</th>
+              <th>Aadhaar, PAN &amp; Docs</th>
+              <th>Salary Rate</th>
+              <th>Advance Taken</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(e => {
+              const st = calcLedgerStats(e.id);
+              const d = e.docs || { photo: false, aadhaar: false, pan: false };
+              const docCount = (d.photo?1:0) + (d.aadhaar?1:0) + (d.pan?1:0);
+              return `
+                <tr style="${!e.active ? 'opacity:0.72;' : ''}">
+                  <td>
+                    <div class="emp-cell">
+                      <div class="avatar" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+                      <div>
+                        <div class="emp-name">${e.name} ${!e.active ? '<span class="pill neutral" style="font-size:9.5px;">Relieved</span>' : ''}</div>
+                        <div class="emp-meta mono">${e.code} · ${e.active ? 'Joined ' + e.doj : 'Left ' + (e.leftDate || '')}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div style="font-weight:700;">${e.designation}</div>
+                    <div class="emp-meta">${e.dept} · Off: ${e.weeklyOff || 'None'}</div>
+                  </td>
+                  <td>
+                    <div class="mono" style="font-weight:600;">${e.phone}</div>
+                    <div style="margin-top:2px;">
+                      ${e.loginEnabled
+                        ? `<span class="pill green" style="font-size:10px;">POS Login: ${e.username}</span>`
+                        : `<span class="pill neutral" style="font-size:10px;">Kiosk Only (PIN: ${e.pin})</span>`}
+                    </div>
+                  </td>
+                  <td class="mono" style="font-size:11.5px;">
+                    <div>${maskAadhaar(e.aadhaar)}</div>
+                    <div style="margin-top:2px;display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                      ${e.pan === 'PENDING' ? '<span class="pill amber" style="font-size:10px;">PAN Pending</span>' : `<span>${e.pan}</span>`}
+                      <span class="pill ${docCount===3?'green':'amber'}" style="font-size:9.5px;">📎 ${docCount}/3 Docs</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="mono" style="font-weight:800;">${fmtSalaryRate(e)}</div>
+                    <span class="pill ${e.payType==='daily'?'purple':'blue'}" style="font-size:10px;margin-top:2px;">${e.payType==='daily'?'Daily Wage':'Monthly'}</span>
+                  </td>
+                  <td class="mono" style="font-weight:700;color:${st.advances>0?'var(--red)':'var(--mute)'};">${fmtINR(st.advances)}</td>
+                  <td style="text-align:right;white-space:nowrap;">
+                    <button class="btn sm" onclick="openEditEmpModal('${e.id}')">✏️ Edit</button>
+                    <button class="btn sm" onclick="openSalaryModal('${e.id}')">📈 Pay</button>
+                    <button class="btn sm" onclick="openEmpDetail('${e.id}')">KYC</button>
+                    <button class="btn sm primary" onclick="openEmpLedger('${e.id}')">Ledger</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function syncDocChips() {
+  const map = [['fDocPhoto','docChipPhoto'], ['fDocAadhaar','docChipAadhaar'], ['fDocPan','docChipPan']];
+  map.forEach(([chk, chip]) => {
+    const el = document.getElementById(chip);
+    if (el) el.classList.toggle('uploaded', document.getElementById(chk).checked);
+  });
+}
+
+function openAddEmpModal() {
+  document.getElementById('empModalTitle').textContent = 'Add New Employee';
+  document.getElementById('fEditEmpId').value = '';
+  document.getElementById('fCode').value = `EMP-00${state.employees.length + 1}`;
+  document.getElementById('fName').value = '';
+  document.getElementById('fPhone').value = '';
+  document.getElementById('fWeeklyOff').value = 'Tuesday';
+  document.getElementById('fActiveStatus').value = 'active';
+  document.getElementById('fAadhaar').value = '';
+  document.getElementById('fPan').value = '';
+  document.getElementById('fPayType').value = 'monthly';
+  document.getElementById('fSalary').value = '16000';
+  document.getElementById('fPin').value = '8899';
+  document.getElementById('fBank').value = '';
+  document.getElementById('fEmergency').value = '';
+  document.getElementById('fDocPhoto').checked = false;
+  document.getElementById('fDocAadhaar').checked = false;
+  document.getElementById('fDocPan').checked = false;
+  syncDocChips();
+  openModal('empModal');
+}
+
+function openEditEmpModal(empId) {
+  const e = state.employees.find(x => x.id === empId);
+  document.getElementById('empModalTitle').textContent = `Edit Employee — ${e.name}`;
+  document.getElementById('fEditEmpId').value = e.id;
+  document.getElementById('fCode').value = e.code;
+  document.getElementById('fName').value = e.name;
+  document.getElementById('fDesig').value = e.designation;
+  document.getElementById('fDept').value = e.dept;
+  document.getElementById('fPhone').value = e.phone;
+  document.getElementById('fShift').value = e.shift;
+  document.getElementById('fWeeklyOff').value = e.weeklyOff || 'None';
+  document.getElementById('fActiveStatus').value = e.active ? 'active' : 'inactive';
+  document.getElementById('fAadhaar').value = e.aadhaar === 'PENDING' ? '' : e.aadhaar;
+  document.getElementById('fPan').value = e.pan === 'PENDING' ? '' : e.pan;
+  document.getElementById('fDoj').value = e.doj;
+  document.getElementById('fEmergency').value = e.emergency;
+  document.getElementById('fPayType').value = e.payType;
+  document.getElementById('fSalary').value = e.salary;
+  document.getElementById('fPin').value = e.pin;
+  document.getElementById('fBank').value = e.bank;
+  document.getElementById('fLoginAccess').value = e.loginEnabled ? 'yes' : 'no';
+  const d = e.docs || {};
+  document.getElementById('fDocPhoto').checked = !!d.photo;
+  document.getElementById('fDocAadhaar').checked = !!d.aadhaar;
+  document.getElementById('fDocPan').checked = !!d.pan;
+  syncDocChips();
+  openModal('empModal');
+}
+
+function saveEmployee() {
+  const editId = document.getElementById('fEditEmpId').value;
+  const name = document.getElementById('fName').value.trim();
+  const code = document.getElementById('fCode').value.trim() || `EMP-00${state.employees.length + 1}`;
+  const payType = document.getElementById('fPayType').value;
+  const salary = Number(document.getElementById('fSalary').value) || (payType === 'daily' ? 500 : 15000);
+  if (!name) { showToast('⚠️ Please enter employee full name'); return; }
+  const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const loginEnabled = document.getElementById('fLoginAccess').value === 'yes';
+  const isActive = document.getElementById('fActiveStatus').value === 'active';
+  const docs = {
+    photo: document.getElementById('fDocPhoto').checked,
+    aadhaar: document.getElementById('fDocAadhaar').checked,
+    pan: document.getElementById('fDocPan').checked
+  };
+
+  if (editId) {
+    const existing = state.employees.find(x => x.id === editId);
+    const wasActive = existing.active;
+    Object.assign(existing, {
+      code, name, initials,
+      designation: document.getElementById('fDesig').value,
+      dept: document.getElementById('fDept').value,
+      phone: document.getElementById('fPhone').value.trim() || existing.phone,
+      shift: document.getElementById('fShift').value,
+      weeklyOff: document.getElementById('fWeeklyOff').value,
+      active: isActive,
+      leftDate: !isActive ? (existing.leftDate || '2026-12-16') : null,
+      doj: document.getElementById('fDoj').value || existing.doj,
+      aadhaar: document.getElementById('fAadhaar').value.trim() || 'PENDING',
+      pan: (document.getElementById('fPan').value.trim() || 'PENDING').toUpperCase(),
+      kycVerified: Boolean(document.getElementById('fAadhaar').value.trim()),
+      docs,
+      bank: document.getElementById('fBank').value.trim() || existing.bank,
+      emergency: document.getElementById('fEmergency').value.trim() || '—',
+      payType, salary,
+      pin: document.getElementById('fPin').value.trim() || existing.pin,
+      loginEnabled,
+      username: loginEnabled ? (existing.username || name.toLowerCase().split(' ')[0] + '.staff') : null
+    });
+    if (wasActive && !isActive) {
+      addActivity('salary', 'Store Admin', `Marked Inactive / Relieved: ${name}`, `Moved to Relieved list · Ledger & history preserved`);
+    } else {
+      addActivity('salary', 'Store Admin', `Updated Employee Profile: ${name}`, `${code} · Off: ${existing.weeklyOff} · Docs: ${(docs.photo?1:0)+(docs.aadhaar?1:0)+(docs.pan?1:0)}/3`);
+    }
+    closeModal('empModal');
+    showToast(`✅ Updated ${name}'s profile!`);
+    renderAll();
+    return;
+  }
+
+  const id = 'e' + (Date.now());
+  state.employees.unshift({
+    id, code, name, initials, color: ['#FFF1E6', '#EA580C'],
+    designation: document.getElementById('fDesig').value,
+    dept: document.getElementById('fDept').value,
+    phone: document.getElementById('fPhone').value.trim() || '98000 00000',
+    shift: document.getElementById('fShift').value,
+    weeklyOff: document.getElementById('fWeeklyOff').value,
+    active: isActive, leftDate: !isActive ? '2026-12-16' : null,
+    doj: document.getElementById('fDoj').value || '2026-12-16',
+    aadhaar: document.getElementById('fAadhaar').value.trim() || 'PENDING',
+    pan: (document.getElementById('fPan').value.trim() || 'PENDING').toUpperCase(),
+    kycVerified: Boolean(document.getElementById('fAadhaar').value.trim()),
+    docs,
+    bank: document.getElementById('fBank').value.trim() || 'Cash Payout',
+    emergency: document.getElementById('fEmergency').value.trim() || '—',
+    payType, salary,
+    pin: document.getElementById('fPin').value.trim() || '1234',
+    loginEnabled,
+    username: loginEnabled ? name.toLowerCase().split(' ')[0] + '.staff' : null,
+    today: { status: 'not_in', checkIn: null, checkOut: null, duration: '—', source: null, note: 'Newly added', sessions: [] },
+    attendanceMonth: { present: 0, half: 0, paidLeave: 0, weeklyOff: 0, absent: 0, late: 0, hours: 0, ot: 0 }
+  });
+  state.ledger[id] = [
+    { date: '2026-12-16', type: 'opening', title: 'Employee Profile Created', mode: '—', credit: 0, debit: 0 }
+  ];
+  addActivity('salary', 'Store Admin', `New Employee Added: ${name}`, `${code} · ${payType === 'daily' ? fmtINR(salary)+'/day' : fmtINR(salary)+'/mo'}`);
+  closeModal('empModal');
+  showToast(`🎉 Added ${name} (${code}) to Employee Master!`);
+  renderAll();
+}
+
+function openSalaryModal(empId) {
+  const e = state.employees.find(x => x.id === empId);
+  document.getElementById('sEmpId').value = e.id;
+  document.getElementById('sEmpLabel').value = `${e.name} (${e.code}) — Current: ${fmtSalaryRate(e)}`;
+  document.getElementById('sPayType').value = e.payType;
+  document.getElementById('sNewAmount').value = e.payType === 'daily' ? e.salary + 50 : e.salary + 2000;
+  document.getElementById('sReason').value = '';
+  openModal('salaryModal');
+}
+
+function saveSalaryRevision() {
+  const empId = document.getElementById('sEmpId').value;
+  const e = state.employees.find(x => x.id === empId);
+  const newType = document.getElementById('sPayType').value;
+  const newAmt = Number(document.getElementById('sNewAmount').value);
+  const effDate = document.getElementById('sEffDate').value || '2026-12-16';
+  const reason = document.getElementById('sReason').value.trim() || 'Salary increment / rate revision';
+  if (!newAmt || newAmt <= 0) { showToast('⚠️ Enter a valid salary amount'); return; }
+
+  const oldLabel = fmtSalaryRate(e);
+  e.payType = newType;
+  e.salary = newAmt;
+  const newLabel = fmtSalaryRate(e);
+
+  addActivity('salary', 'Store Admin', `Salary Revised: ${e.name}`, `${oldLabel} → ${newLabel} (Effective ${effDate}) · ${reason}`);
+  closeModal('salaryModal');
+  showToast(`📈 Updated ${e.name} salary to ${newLabel} & recorded in Activity Log`);
+  renderAll();
+}
+
+function openEmpDetail(empId) {
+  const e = state.employees.find(x => x.id === empId);
+  const st = calcLedgerStats(e.id);
+  const d = e.docs || {};
+  document.getElementById('detAvatar').textContent = e.initials;
+  document.getElementById('detAvatar').style.background = e.color[0];
+  document.getElementById('detAvatar').style.color = e.color[1];
+  document.getElementById('detName').textContent = e.name;
+  document.getElementById('detMeta').textContent = `${e.code} · ${e.designation} (${e.dept}) · ${e.active ? 'Active' : 'Relieved ' + (e.leftDate || '')}`;
+
+  document.getElementById('detBody').innerHTML = `
+    <div class="grid-equal">
+      <div class="card"><div class="card-body">
+        <div class="field-lbl">Work &amp; POS Login</div>
+        <div style="display:grid;gap:8px;font-size:12.5px;margin-top:8px;">
+          <div><strong>Shift:</strong> ${e.shift}</div>
+          <div><strong>Weekly Off:</strong> ${e.weeklyOff || 'None'}</div>
+          <div><strong>Phone:</strong> <span class="mono">${e.phone}</span></div>
+          <div><strong>Joined:</strong> <span class="mono">${e.doj}</span> ${!e.active ? `· <strong>Left:</strong> <span class="mono">${e.leftDate}</span>` : ''}</div>
+          <div><strong>POS Account:</strong> ${e.loginEnabled ? `<span class="pill green">${e.username} (Self Check-In)</span>` : '<span class="pill neutral">Kiosk Only</span>'}</div>
+          <div><strong>Quick Kiosk PIN:</strong> <span class="mono">${e.pin}</span></div>
+        </div>
+      </div></div>
+      <div class="card"><div class="card-body">
+        <div class="field-lbl">KYC, Bank &amp; Attached Docs</div>
+        <div style="display:grid;gap:8px;font-size:12.5px;margin-top:8px;">
+          <div><strong>Aadhaar:</strong> <span class="mono">${e.aadhaar}</span></div>
+          <div><strong>PAN:</strong> <span class="mono">${e.pan}</span></div>
+          <div><strong>Bank / UPI:</strong> <span class="mono">${e.bank}</span></div>
+          <div><strong>Emergency:</strong> ${e.emergency}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+            <span class="pill ${d.photo?'green':'amber'}">${d.photo?'✓ Photo':'Missing Photo'}</span>
+            <span class="pill ${d.aadhaar?'green':'amber'}">${d.aadhaar?'✓ Aadhaar Doc':'Missing Aadhaar'}</span>
+            <span class="pill ${d.pan?'green':'amber'}">${d.pan?'✓ PAN Doc':'Missing PAN'}</span>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="card"><div class="card-body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div class="field-lbl">December 2026 Pay Summary</div>
+        <div style="font-size:13px;">Rate: <strong class="mono">${fmtSalaryRate(e)}</strong> · Advances Taken: <strong class="mono" style="color:var(--red);">${fmtINR(st.advances)}</strong></div>
+      </div>
+      <div style="text-align:right;">
+        <div class="field-lbl">Accrued Net Balance</div>
+        <div class="mono" style="font-size:20px;font-weight:800;color:var(--green);">${fmtINR(st.netBalance)}</div>
+      </div>
+    </div></div>
+  `;
+  document.getElementById('detLedgerBtn').onclick = () => { closeModal('empDetailModal'); openEmpLedger(e.id); };
+  openModal('empDetailModal');
+}
+
+// ─── VIEW 3: EMPLOYEE-WISE ATTENDANCE REPORT ──────────────────────────────────
+function setReportPreset(preset) {
+  if (preset === 'today') { state.reportFrom = '2026-12-16'; state.reportTo = '2026-12-16'; }
+  else if (preset === '7d') { state.reportFrom = '2026-12-10'; state.reportTo = '2026-12-16'; }
+  else { state.reportFrom = '2026-12-01'; state.reportTo = '2026-12-16'; }
+  renderAll();
+}
+
+function renderReportsView() {
+  const emp = state.employees.find(e => e.id === state.selectedReportEmpId) || state.employees[0];
+  const m = emp.attendanceMonth;
+  const filteredLogs = state.dailyLogs.filter(r =>
+    (!state.reportFrom || r.isoDate >= state.reportFrom) &&
+    (!state.reportTo || r.isoDate <= state.reportTo)
+  );
+  return `
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Select Employee</div>
+            <div class="card-sub">Tap to view individual report</div>
+          </div>
+        </div>
+        <div class="emp-pick-list">
+          ${state.employees.map(e => `
+            <button class="emp-pick-item ${e.id===emp.id?'active':''}" onclick="state.selectedReportEmpId='${e.id}';renderAll()">
+              <div style="display:flex;align-items:center;gap:9px;">
+                <div class="avatar" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+                <div>
+                  <div style="font-weight:700;font-size:13px;">${e.name}</div>
+                  <div style="font-size:11px;color:var(--mute);">${e.designation}</div>
+                </div>
+              </div>
+              <span class="mono" style="font-size:11.5px;font-weight:700;">${e.attendanceMonth.present}d P</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:11px;">
+              <div class="avatar lg" style="background:${emp.color[0]};color:${emp.color[1]};">${emp.initials}</div>
+              <div>
+                <div class="card-title">${emp.name} — Attendance Report</div>
+                <div class="card-sub">${emp.code} · ${emp.designation} · ${emp.shift}</div>
+              </div>
+            </div>
+            <button class="btn sm" onclick="showToast('📄 Exported ${emp.name} Attendance Sheet (${state.reportFrom} to ${state.reportTo})')">⬇ Export Excel / PDF</button>
+          </div>
+          <div style="padding:12px 18px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--soft) 45%, var(--card));display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:11.5px;font-weight:700;color:var(--mute);">DATE RANGE:</span>
+              <input type="date" class="input" style="width:145px;height:32px;" value="${state.reportFrom}" onchange="state.reportFrom=this.value;renderAll()" />
+              <span style="color:var(--mute);">to</span>
+              <input type="date" class="input" style="width:145px;height:32px;" value="${state.reportTo}" onchange="state.reportTo=this.value;renderAll()" />
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn sm ${state.reportFrom==='2026-12-16'?'primary':''}" onclick="setReportPreset('today')">Today</button>
+              <button class="btn sm ${state.reportFrom==='2026-12-10'?'primary':''}" onclick="setReportPreset('7d')">Last 7 Days</button>
+              <button class="btn sm ${state.reportFrom==='2026-12-01'?'primary':''}" onclick="setReportPreset('month')">This Month</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="kpi-grid" style="grid-template-columns:repeat(5,minmax(0,1fr));">
+              <div class="kpi-card"><div class="kpi-lbl">Present</div><div class="kpi-val mono" style="color:var(--green);">${m.present}</div><div class="kpi-sub">Paid Off/Leave: ${(m.weeklyOff||0)+(m.paidLeave||0)}</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Half Days</div><div class="kpi-val mono" style="color:var(--blue);">${m.half}</div><div class="kpi-sub">0.5x day</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Absent</div><div class="kpi-val mono" style="color:var(--red);">${m.absent}</div><div class="kpi-sub">LOP days</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Late Marks</div><div class="kpi-val mono" style="color:var(--amber);">${m.late}</div><div class="kpi-sub">&gt;10m grace</div></div>
+              <div class="kpi-card"><div class="kpi-lbl">Total Hours</div><div class="kpi-val mono">${m.hours}h</div><div class="kpi-sub">OT: ${m.ot}h</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><div class="card-title">Day-by-Day Check-In / Check-Out Log</div></div>
+            <span class="pill neutral mono">${state.reportFrom} → ${state.reportTo} (${filteredLogs.length} days)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Shift</th>
+                  <th>Check-In</th>
+                  <th>Check-Out</th>
+                  <th>Worked Hrs</th>
+                  <th>Source</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredLogs.map((row) => {
+                  const isToday = row.isoDate === '2026-12-16';
+                  const inT = isToday ? (emp.today.checkIn || '—') : row.inTime;
+                  const outT = isToday ? (emp.today.status==='in' ? 'Not Checked Out' : (emp.today.checkOut || '—')) : row.outTime;
+                  const hrs = isToday ? emp.today.duration : row.hours;
+                  const st = isToday ? (emp.today.status==='in'?'On Floor':emp.today.status==='out'?'Checked Out':'Absent') : row.status;
+                  const stCls = st.includes('Floor')||st==='Present'||st.includes('OT') ? 'green' : st==='Half Day'||st==='Checked Out' ? 'blue' : st==='Late' ? 'amber' : 'red';
+                  return `
+                    <tr>
+                      <td style="font-weight:700;">${row.date}</td>
+                      <td>${row.shift}</td>
+                      <td class="mono">${inT}</td>
+                      <td class="mono" style="color:${outT==='Not Checked Out'?'var(--amber)':'inherit'};font-weight:700;">${outT}</td>
+                      <td class="mono">${hrs}</td>
+                      <td><span class="pill neutral">${isToday ? (emp.today.source || '—') : row.method}</span></td>
+                      <td><span class="pill ${stCls}">${st}</span></td>
+                    </tr>
+                  `;
+                }).join('') || `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--mute);">No attendance records in selected date range.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── VIEW 4: SALARY & ADVANCE LEDGER ──────────────────────────────────────────
+function openEmpLedger(empId) {
+  state.selectedLedgerEmpId = empId;
+  state.ledgerSubTab = 'passbook';
+  switchView('ledger');
+}
+
+function renderLedgerView() {
+  const emp = state.employees.find(e => e.id === state.selectedLedgerEmpId) || state.employees[0];
+  const stats = calcLedgerStats(emp.id);
+  const rawEntries = (state.ledger[emp.id] || []).filter(r => r.type !== 'accrual');
+  const earnedTitle = state.settings.autoAttendanceSalary
+    ? `Dec Earned (${emp.attendanceMonth.present}P + ${emp.attendanceMonth.half}H · ${emp.payType === 'daily' ? fmtINR(emp.salary)+'/day' : 'Prorated'})`
+    : `Dec Fixed Salary (${emp.payType === 'daily' ? fmtINR(emp.salary)+'/day × 16d' : 'Attendance auto-calc OFF'})`;
+  const allEntries = [
+    ...rawEntries,
+    { date: '2026-12-16', type: 'accrual', title: earnedTitle, mode: state.settings.autoAttendanceSalary ? 'Auto Attendance' : 'Fixed', credit: stats.earnedSalary, debit: 0 }
+  ];
+  const entries = allEntries.filter(r =>
+    (!state.ledgerFrom || r.date >= state.ledgerFrom) &&
+    (!state.ledgerTo || r.date <= state.ledgerTo)
+  );
+  let running = 0;
+
+  return `
+    <div class="banner-info">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="pill ${state.settings.autoAttendanceSalary?'green':'neutral'}">Auto Attendance Pay: ${state.settings.autoAttendanceSalary?'ON':'OFF'}</span>
+        <span class="pill ${state.settings.autoDeductAdvance?'green':'amber'}">Auto Deduct Advances: ${state.settings.autoDeductAdvance?'ON':'OFF'}</span>
+        <span class="pill ${state.settings.autoLogCashRegister?'green':'neutral'}">Cash Register Auto-Log: ${state.settings.autoLogCashRegister?'ON':'OFF'}</span>
+      </div>
+      <button class="btn sm" onclick="switchView('settings')">⚙️ Enable / Disable Controls</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div class="tabs">
+        <button class="tab-btn ${state.ledgerSubTab==='passbook'?'active':''}" onclick="state.ledgerSubTab='passbook';renderAll()">📒 Employee-Wise Passbook Ledger</button>
+        <button class="tab-btn ${state.ledgerSubTab==='payroll'?'active':''}" onclick="state.ledgerSubTab='payroll';renderAll()">🧾 All-Staff Monthly Payroll Sheet (Dec)</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn sm" onclick="openPayslipModal('${emp.id}')">🧾 Payslip</button>
+        <button class="btn sm" onclick="openSalaryModal('${emp.id}')">📈 Update / Increase Pay</button>
+        <button class="btn amber-soft sm" onclick="openLedgerModal('${emp.id}','advance')">💸 + Give Advance</button>
+        <button class="btn sm" onclick="openLedgerModal('${emp.id}','bonus')">⭐ + Bonus / Overtime</button>
+        <button class="btn primary sm" onclick="openLedgerModal('${emp.id}','salary_paid')">✅ Settle / Pay Salary</button>
+      </div>
+    </div>
+
+    ${state.ledgerSubTab === 'passbook' ? `
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div><div class="card-title">Employees</div><div class="card-sub">Select to inspect passbook</div></div>
+          </div>
+          <div class="emp-pick-list">
+            ${state.employees.map(e => {
+              const s = calcLedgerStats(e.id);
+              return `
+                <button class="emp-pick-item ${e.id===emp.id?'active':''}" onclick="state.selectedLedgerEmpId='${e.id}';renderAll()">
+                  <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                    <div class="avatar" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+                    <div style="min-width:0;">
+                      <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</div>
+                      <div style="font-size:11px;color:var(--mute);">${fmtSalaryRate(e)} · Adv: ${fmtINR(s.advances)}</div>
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div class="mono" style="font-size:12px;font-weight:800;color:${s.netBalance>=0?'var(--green)':'var(--red)'};">${fmtINR(s.netBalance)}</div>
+                    <div style="font-size:10px;color:var(--mute);">Net Due</div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+            <div class="kpi-card" onclick="openSalaryModal('${emp.id}')"><div class="kpi-lbl">${emp.payType==='daily'?'Daily Rate':'Monthly Base'}</div><div class="kpi-val mono">${fmtSalaryRate(emp)}</div><div class="kpi-sub">Click to update/increase →</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Earned + Bonus (Dec)</div><div class="kpi-val mono" style="color:var(--blue);">${fmtINR(stats.credits)}</div><div class="kpi-sub">${state.settings.autoAttendanceSalary?'Auto Attendance ON':'Auto Attendance OFF'}</div></div>
+            <div class="kpi-card"><div class="kpi-lbl">Advances &amp; Paid</div><div class="kpi-val mono" style="color:var(--red);">${fmtINR(stats.advances + stats.deductions + stats.paid)}</div><div class="kpi-sub">${state.settings.autoDeductAdvance ? 'Auto-deducted' : 'Auto-deduct OFF (separate)'}</div></div>
+            <div class="kpi-card" style="border-bottom:3.5px solid var(--green);"><div class="kpi-lbl">Net Payable Balance</div><div class="kpi-val mono" style="color:var(--green);">${fmtINR(stats.netBalance)}</div><div class="kpi-sub">${state.settings.autoDeductAdvance ? 'After advance recovery' : 'Advance not auto-deducted'}</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">${emp.name} — Salary &amp; Advance Passbook</div>
+                <div class="card-sub">Bank/UPI: <span class="mono">${emp.bank}</span> · ${state.settings.autoLogCashRegister ? 'Cash payouts auto-log to Cash Register' : 'Cash Register sync is OFF'}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="date" class="input" style="width:140px;height:32px;" value="${state.ledgerFrom}" onchange="state.ledgerFrom=this.value;renderAll()" />
+                <span style="color:var(--mute);font-size:12px;">to</span>
+                <input type="date" class="input" style="width:140px;height:32px;" value="${state.ledgerTo}" onchange="state.ledgerTo=this.value;renderAll()" />
+                <button class="btn sm" onclick="openLedgerModal('${emp.id}','advance')">+ Record Entry</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Particulars</th>
+                    <th>Mode</th>
+                    <th style="text-align:right;">Credit (+)</th>
+                    <th style="text-align:right;">Debit (-)</th>
+                    <th style="text-align:right;">Running Bal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${entries.map(row => {
+                    const effectiveDebit = (row.type === 'advance' && !state.settings.autoDeductAdvance) ? 0 : (row.debit || 0);
+                    running += (row.credit || 0) - effectiveDebit;
+                    const badgeMap = {
+                      opening: ['neutral','Opening'],
+                      advance: ['red','Advance'],
+                      bonus: ['teal','Bonus/OT'],
+                      deduction: ['amber','Deduction'],
+                      accrual: ['blue','Salary Earned'],
+                      salary_paid: ['green','Salary Paid']
+                    };
+                    const [cls, lbl] = badgeMap[row.type] || ['neutral', row.type];
+                    return `
+                      <tr>
+                        <td class="mono">${row.date}</td>
+                        <td><span class="pill ${cls}">${lbl}</span></td>
+                        <td style="font-weight:600;">${row.title} ${row.type==='advance'&&!state.settings.autoDeductAdvance?'<span class="pill neutral" style="font-size:10px;">Not auto-deducted</span>':''}</td>
+                        <td><span class="pill neutral">${row.mode}</span></td>
+                        <td class="mono" style="text-align:right;color:var(--green);font-weight:700;">${row.credit ? '+'+fmtINR(row.credit) : '—'}</td>
+                        <td class="mono" style="text-align:right;color:var(--red);font-weight:700;">${row.debit ? '-'+fmtINR(row.debit) : '—'}</td>
+                        <td class="mono" style="text-align:right;font-weight:800;">${fmtINR(running)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    ` : `
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Monthly Payroll Sheet · December 2026 (Till 16 Dec)</div>
+            <div class="card-sub">Supports Monthly &amp; Daily Wage staff · Auto-Attendance (${state.settings.autoAttendanceSalary?'ON':'OFF'}) · Auto-Deduct Advances (${state.settings.autoDeductAdvance?'ON':'OFF'})</div>
+          </div>
+          <button class="btn sm" onclick="showToast('📊 Downloaded Dec 2026 Payroll Summary Excel')">⬇ Export Payroll Sheet</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Days (P / H / A)</th>
+                <th style="text-align:right;">Base Rate</th>
+                <th style="text-align:right;">Earned + OT</th>
+                <th style="text-align:right;">Advances / Ded.</th>
+                <th style="text-align:right;">Net Payable</th>
+                <th style="text-align:right;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.employees.map(e => {
+                const s = calcLedgerStats(e.id);
+                const m = e.attendanceMonth;
+                return `
+                  <tr>
+                    <td>
+                      <div class="emp-cell">
+                        <div class="avatar" style="background:${e.color[0]};color:${e.color[1]};">${e.initials}</div>
+                        <div><div class="emp-name">${e.name}</div><div class="emp-meta">${e.designation}</div></div>
+                      </div>
+                    </td>
+                    <td class="mono">${m.present}P · ${m.half}H · ${m.absent}A</td>
+                    <td class="mono" style="text-align:right;">${fmtSalaryRate(e)}</td>
+                    <td class="mono" style="text-align:right;color:var(--blue);font-weight:700;">${fmtINR(s.credits)}</td>
+                    <td class="mono" style="text-align:right;color:var(--red);font-weight:700;">-${fmtINR(s.advanceDeducted + s.deductions)}</td>
+                    <td class="mono" style="text-align:right;font-weight:800;color:${s.netBalance>=0?'var(--green)':'var(--red)'};">${fmtINR(s.netBalance)}</td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <button class="btn sm" onclick="openPayslipModal('${e.id}')">🧾 Slip</button>
+                      <button class="btn sm" onclick="openEmpLedger('${e.id}')">Passbook</button>
+                      <button class="btn sm primary" onclick="openLedgerModal('${e.id}','salary_paid')">Pay</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function openPayslipModal(empId) {
+  const e = state.employees.find(x => x.id === empId);
+  const st = calcLedgerStats(e.id);
+  const m = e.attendanceMonth;
+  window._lastPayslipText =
+    `CafePOS Payslip — Dec 2026\n` +
+    `Name: ${e.name} (${e.code})\n` +
+    `Designation: ${e.designation}\n` +
+    `Attendance: ${m.present}P, ${m.half}H, ${(m.weeklyOff||0)+(m.paidLeave||0)} Off/Leave, ${m.absent}A\n` +
+    `Earned Salary: ${fmtINR(st.earnedSalary)}\n` +
+    `Bonus / OT: ${fmtINR(st.manualCredits)}\n` +
+    `Advances Deducted: -${fmtINR(st.advanceDeducted)}\n` +
+    `Other Deductions: -${fmtINR(st.deductions)}\n` +
+    `Already Paid: -${fmtINR(st.paid)}\n` +
+    `Net Payable: ${fmtINR(st.netBalance)}`;
+
+  document.getElementById('payslipBody').innerHTML = `
+    <div class="payslip-paper">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:12px;gap:12px;flex-wrap:wrap;">
+        <div>
+          <div class="head-font" style="font-size:18px;font-weight:700;">Brew &amp; Bean Cafe · Main Outlet</div>
+          <div style="font-size:12px;color:var(--mute);">Monthly Salary &amp; Advance Settlement Slip · December 2026</div>
+        </div>
+        <span class="pill brand">PAYSLIP #DEC-${e.code}</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:12.5px;">
+        <div><div class="field-lbl">Employee</div><strong>${e.name}</strong> (${e.code})</div>
+        <div><div class="field-lbl">Designation</div>${e.designation} · ${e.dept}</div>
+        <div><div class="field-lbl">Bank / UPI</div><span class="mono">${e.bank}</span></div>
+        <div><div class="field-lbl">Pay Rate</div><span class="mono">${fmtSalaryRate(e)}</span></div>
+        <div><div class="field-lbl">Attendance</div><span class="mono">${m.present}P · ${m.half}H · ${(m.weeklyOff||0)+(m.paidLeave||0)} Off · ${m.absent}A</span></div>
+        <div><div class="field-lbl">PAN / A/C</div><span class="mono">${e.pan}</span></div>
+      </div>
+
+      <div class="grid-equal">
+        <div class="card"><div class="card-body">
+          <div class="field-lbl" style="color:var(--green);">Earnings (+)</div>
+          <div style="display:grid;gap:8px;font-size:13px;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;"><span>Earned Salary (${state.settings.autoAttendanceSalary?'Attendance':'Fixed'})</span><strong class="mono">${fmtINR(st.earnedSalary)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Overtime &amp; Bonus</span><strong class="mono">${fmtINR(st.manualCredits)}</strong></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px;"><strong>Total Earnings</strong><strong class="mono" style="color:var(--green);">${fmtINR(st.credits)}</strong></div>
+          </div>
+        </div></div>
+        <div class="card"><div class="card-body">
+          <div class="field-lbl" style="color:var(--red);">Recoveries &amp; Payouts (-)</div>
+          <div style="display:grid;gap:8px;font-size:13px;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;"><span>Advances Recovered ${state.settings.autoDeductAdvance?'':'(Manual/OFF)'}</span><strong class="mono">-${fmtINR(st.advanceDeducted)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Penalties / Deductions</span><strong class="mono">-${fmtINR(st.deductions)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Salary Already Paid</span><strong class="mono">-${fmtINR(st.paid)}</strong></div>
+          </div>
+        </div></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:12px;background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 30%, var(--line));">
+        <div>
+          <div style="font-size:11.5px;font-weight:800;color:var(--brand);text-transform:uppercase;">Net Payable Balance</div>
+          <div style="font-size:11.5px;color:var(--mute);">Verified against Employee Passbook Ledger</div>
+        </div>
+        <div class="mono" style="font-size:24px;font-weight:800;color:var(--ink);">${fmtINR(st.netBalance)}</div>
+      </div>
+    </div>
+  `;
+  openModal('payslipModal');
+}
+
+function copyPayslipText() {
+  if (navigator.clipboard && window._lastPayslipText) {
+    navigator.clipboard.writeText(window._lastPayslipText).catch(() => {});
+  }
+  showToast('📋 Copied WhatsApp salary slip summary to clipboard!');
+}
+
+function openLedgerModal(empId, type) {
+  const sel = document.getElementById('lEmpId');
+  sel.innerHTML = state.employees.map(e => `<option value="${e.id}" ${e.id===empId?'selected':''}>${e.name} (${e.designation})</option>`).join('');
+  document.getElementById('lType').value = type || 'advance';
+  const st = calcLedgerStats(empId);
+  document.getElementById('lAmount').value = type === 'salary_paid' ? Math.max(0, st.netBalance) : (type === 'bonus' ? 500 : 2000);
+  document.getElementById('lNote').value = type === 'salary_paid' ? 'December Salary Settlement' : '';
+  syncLedgerModalHint();
+  openModal('ledgerModal');
+}
+
+function syncLedgerModalHint() {
+  const t = document.getElementById('lType').value;
+  const hint = document.getElementById('ledgerModalHint');
+  if (t === 'advance') hint.textContent = '💡 Advances deduct from Net Payable automatically and log to Cash Register if paid by Cash.';
+  else if (t === 'bonus') hint.textContent = '⭐ Overtime / Bonus credits (+) the employee ledger and increases Net Payable.';
+  else if (t === 'salary_paid') hint.textContent = '✅ Paying Salary posts a Debit settlement entry and zeros out the pending salary balance.';
+  else hint.textContent = '⚠️ Deductions debit (-) the employee ledger with reason visible on their salary slip.';
+}
+
+function submitLedgerEntry() {
+  const empId = document.getElementById('lEmpId').value;
+  const type = document.getElementById('lType').value;
+  const amount = Number(document.getElementById('lAmount').value);
+  const mode = document.getElementById('lMode').value;
+  const date = document.getElementById('lDate').value || '2026-12-16';
+  const note = document.getElementById('lNote').value.trim() || (type === 'advance' ? 'Salary Advance' : 'Ledger Adjustment');
+  if (!amount || amount <= 0) { showToast('⚠️ Enter a valid amount'); return; }
+
+  const isCredit = type === 'bonus';
+  state.ledger[empId] = state.ledger[empId] || [];
+  state.ledger[empId].push({
+    date, type, title: note, mode,
+    credit: isCredit ? amount : 0,
+    debit: isCredit ? 0 : amount
+  });
+
+  const emp = state.employees.find(e => e.id === empId);
+  let cashMsg = '';
+  if (!isCredit && mode === 'Cash (Register)' && state.settings.autoLogCashRegister) {
+    const vId = 'CR-' + Math.floor(810 + Math.random() * 90);
+    state.cashRegisterVouchers.unshift({
+      id: vId, date, emp: emp.name,
+      kind: type === 'salary_paid' ? 'Salary (Cash Out)' : 'Advance (Cash Out)',
+      amount
+    });
+    cashMsg = ` · Auto-logged Cash Out #${vId} in Cash Register`;
+  }
+  addActivity('ledger', 'Store Admin', `${type.replace('_',' ')} ${fmtINR(amount)} → ${emp.name}`, `${note} (${mode})${cashMsg}`);
+  state.selectedLedgerEmpId = empId;
+  closeModal('ledgerModal');
+  showToast(`📒 Posted ${fmtINR(amount)} to ${emp.name}'s ledger${cashMsg}`);
+  renderAll();
+}
+
+// ─── VIEW 5: STAFF SELF-LOGIN VIEW ("Check-In Only" by default!) ───────────────
+function renderSelfView() {
+  const me = state.employees.find(e => e.id === state.loggedStaffId);
+  const isIn = me.today.status === 'in';
+  const showLedger = state.settings.staffCanViewLedger;
+  const st = calcLedgerStats(me.id);
+  const entries = (state.ledger[me.id] || []).filter(r => r.type !== 'accrual');
+  let running = 0;
+
+  return `
+    <div class="banner-info">
+      <div>
+        <strong>👤 Staff Login Mode (${me.name}):</strong>
+        ${showLedger
+          ? 'Personal Ledger visibility is currently <strong>ENABLED</strong> by Admin.'
+          : 'Shows <strong>ONLY Check-In / Check-Out &amp; Shift Status</strong> — Salary &amp; Advance Ledger is hidden from staff login.'}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn sm" onclick="setActorMode('admin');switchView('settings')">⚙️ Toggle Ledger Visibility</button>
+        <button class="btn sm primary" onclick="setActorMode('admin')">Switch to Admin</button>
+      </div>
+    </div>
+
+    <div class="card" style="background:linear-gradient(135deg, var(--card), var(--brand-soft));">
+      <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div class="avatar lg" style="width:60px;height:60px;font-size:20px;background:${me.color[0]};color:${me.color[1]};">${me.initials}</div>
+          <div>
+            <div class="head-font" style="font-size:21px;font-weight:700;">Hello, ${me.name}</div>
+            <div style="font-size:12.5px;color:var(--mute);margin-top:2px;">${me.code} · ${me.designation} · ${me.shift}</div>
+            <div style="margin-top:8px;">
+              ${isIn
+                ? `<span class="pill green" style="font-size:12px;padding:4px 10px;">● Checked In since ${me.today.checkIn}</span>`
+                : me.today.status === 'out'
+                  ? `<span class="pill blue" style="font-size:12px;padding:4px 10px;">✓ Checked Out at ${me.today.checkOut}</span>`
+                  : `<span class="pill amber" style="font-size:12px;padding:4px 10px;">⏳ Not Checked In Yet Today</span>`}
+            </div>
+          </div>
+        </div>
+        <button class="btn ${isIn?'red-soft':'green'}" style="height:48px;padding:0 24px;font-size:14.5px;font-weight:800;" onclick="toggleSelfClock()">
+          ${isIn ? '🚪 Check Out Now' : '✅ Check In Now'}
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Today's Shift Session</div>
+          <div class="card-sub">Only today's Check-In / Check-Out status is shown to staff login</div>
+        </div>
+        <span class="pill ${isIn?'green':me.today.status==='out'?'blue':'amber'}">
+          ${isIn ? '● Checked In' : me.today.status === 'out' ? '✓ Checked Out' : '⏳ Not Checked In'}
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+          <div class="kpi-card"><div class="kpi-lbl">Shift</div><div class="kpi-val" style="font-size:16px;">${me.shift.split(' ')[0]}</div><div class="kpi-sub">${me.shift}</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Today Check-In</div><div class="kpi-val mono" style="font-size:19px;">${me.today.checkIn || '—'}</div><div class="kpi-sub">${me.today.source || 'Waiting'}</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Today Check-Out</div><div class="kpi-val mono" style="font-size:19px;color:${isIn?'var(--amber)':'inherit'};">${isIn ? 'Active' : (me.today.checkOut || '—')}</div><div class="kpi-sub">${isIn ? 'Tap Check Out when leaving' : 'Completed'}</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Duration</div><div class="kpi-val mono" style="font-size:19px;">${me.today.duration}</div><div class="kpi-sub">${me.today.note || 'Today'}</div></div>
+        </div>
+      </div>
+    </div>
+
+    ${showLedger ? `
+      <div class="card">
+        <div class="card-head">
+          <div><div class="card-title">My Salary &amp; Advance Ledger (Enabled by Admin)</div><div class="card-sub">Net Payable: <strong class="mono">${fmtINR(st.netBalance)}</strong></div></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Type</th><th>Particulars</th><th style="text-align:right;">Credit</th><th style="text-align:right;">Debit</th><th style="text-align:right;">Balance</th></tr></thead>
+            <tbody>
+              ${[...entries, { date: '2026-12-16', type: 'accrual', title: 'Dec Earned Salary', credit: st.earnedSalary, debit: 0 }].map(r => {
+                running += (r.credit||0) - (r.debit||0);
+                return `<tr><td class="mono">${r.date}</td><td><span class="pill neutral">${r.type}</span></td><td>${r.title}</td><td class="mono" style="text-align:right;color:var(--green);">${r.credit?'+'+fmtINR(r.credit):'—'}</td><td class="mono" style="text-align:right;color:var(--red);">${r.debit?'-'+fmtINR(r.debit):'—'}</td><td class="mono" style="text-align:right;font-weight:800;">${fmtINR(running)}</td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : ''}
+  `;
+}
+
+// ─── VIEW 6: ACTIVITY LOG (Salary Revisions, Attendance, Cash & Settings) ──────
+function renderActivityView() {
+  const list = state.activityLog.filter(a =>
+    (state.activityFilter === 'all' || a.cat === state.activityFilter) &&
+    (!state.activityDate || a.date === state.activityDate)
+  );
+  const iconMap = {
+    salary: ['📈', 'var(--purple-soft)', 'var(--purple)', 'Salary Revision'],
+    attendance: ['⏱', 'var(--green-soft)', 'var(--green)', 'Attendance'],
+    ledger: ['💸', 'var(--brand-soft)', 'var(--brand)', 'Ledger / Cash'],
+    settings: ['⚙️', 'var(--blue-soft)', 'var(--blue)', 'Controls']
+  };
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Audit &amp; Activity Log</div>
+          <div class="card-sub">Tracks every Daily/Monthly salary increase, Check-In/Out, Advance, Cash Register log &amp; Settings toggle</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <input type="date" class="input" style="width:145px;height:32px;" value="${state.activityDate}" onchange="state.activityDate=this.value;renderAll()" />
+          ${state.activityDate ? `<button class="btn sm" onclick="state.activityDate='';renderAll()">All Dates</button>` : ''}
+        </div>
+      </div>
+      <div style="padding:10px 18px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--soft) 40%, var(--card));">
+        <div class="tabs">
+          <button class="tab-btn ${state.activityFilter==='all'?'active':''}" onclick="state.activityFilter='all';renderAll()">All (${state.activityLog.length})</button>
+          <button class="tab-btn ${state.activityFilter==='salary'?'active':''}" onclick="state.activityFilter='salary';renderAll()">📈 Salary Increments</button>
+          <button class="tab-btn ${state.activityFilter==='attendance'?'active':''}" onclick="state.activityFilter='attendance';renderAll()">⏱ Check-In / Out</button>
+          <button class="tab-btn ${state.activityFilter==='ledger'?'active':''}" onclick="state.activityFilter='ledger';renderAll()">💸 Advances &amp; Pay</button>
+          <button class="tab-btn ${state.activityFilter==='settings'?'active':''}" onclick="state.activityFilter='settings';renderAll()">⚙️ Settings</button>
+        </div>
+      </div>
+      <div>
+        ${list.map(a => {
+          const [ico, bg, fg, lbl] = iconMap[a.cat] || ['📝', 'var(--soft)', 'var(--ink)', a.cat];
+          return `
+            <div class="log-row">
+              <div style="display:flex;gap:12px;align-items:flex-start;">
+                <div class="log-icon" style="background:${bg};color:${fg};">${ico}</div>
+                <div>
+                  <div style="font-weight:700;font-size:13.5px;">${a.title} <span class="pill neutral" style="font-size:10px;margin-left:4px;">${lbl}</span></div>
+                  <div style="font-size:12px;color:var(--mute);margin-top:2px;">${a.detail}</div>
+                </div>
+              </div>
+              <div style="text-align:right;flex-shrink:0;">
+                <div class="mono" style="font-size:11px;font-weight:700;">${a.time}</div>
+                <div style="font-size:11px;color:var(--mute);">${a.actor}</div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div style="padding:28px;text-align:center;color:var(--mute);">No activity entries in this filter.</div>'}
+      </div>
+    </div>
+  `;
+}
+
+// ─── VIEW 7: ENABLE / DISABLE HR & PAYROLL CONTROLS ───────────────────────────
+function toggleSetting(key, label) {
+  state.settings[key] = !state.settings[key];
+  const on = state.settings[key];
+  addActivity('settings', 'Store Admin', `${label} ${on ? 'ENABLED' : 'DISABLED'}`, `Updated from HR & Payroll Controls`);
+  showToast(`${on ? '✅ Enabled' : '⏸ Disabled'}: ${label}`);
+  renderAll();
+}
+
+function renderSettingsView() {
+  const s = state.settings;
+  const rows = [
+    {
+      key: 'autoAttendanceSalary',
+      title: 'Auto-Calculate Salary from Attendance (Daily / Monthly)',
+      desc: 'When ON: Automatically computes earned pay from Check-In/Out days (Present + Half-Day). When OFF: Uses fixed base salary without attendance deduction.',
+      val: s.autoAttendanceSalary
+    },
+    {
+      key: 'autoDeductAdvance',
+      title: 'Auto-Deduct Advances from Net Payable',
+      desc: 'When ON: Outstanding advances are automatically deducted from Net Payable in the Ledger & Monthly Payroll Sheet. When OFF: Advances remain separate until manually adjusted.',
+      val: s.autoDeductAdvance
+    },
+    {
+      key: 'autoLogCashRegister',
+      title: 'Auto-Log Cash Advances & Salary Payouts to Cash Register',
+      desc: 'When ON: Paying an Advance or Salary via Cash (Register) automatically posts a Cash Out voucher to today’s Cash Register till. When OFF: Posts to Employee Ledger only.',
+      val: s.autoLogCashRegister
+    },
+    {
+      key: 'topBarKioskEnabled',
+      title: 'Enable Top-Bar Quick Check-In / Check-Out Kiosk',
+      desc: 'Shows the "Staff Attendance · Check In / Out" button in the top bar across POS, Tables & Admin so staff can pick their name and clock in/out.',
+      val: s.topBarKioskEnabled
+    },
+    {
+      key: 'staffCanViewLedger',
+      title: 'Allow Employee Self-Login to View Their Own Salary & Advance Ledger',
+      desc: 'Recommended OFF: When OFF, an employee logging in ONLY sees Check-In / Check-Out & shift timestamps (salary & advance ledger stay Admin-only).',
+      val: s.staffCanViewLedger
+    }
+  ];
+
+  return `
+    <div class="grid-equal" style="align-items:start;">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Automation &amp; Visibility Toggles (Enable / Disable)</div>
+            <div class="card-sub">Every toggle changes Ledger &amp; Staff Login behavior immediately — try toggling and checking Ledger or Staff Login!</div>
+          </div>
+        </div>
+        <div>
+          ${rows.map(r => `
+            <div class="setting-row">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">${r.title}</div>
+                <div style="font-size:12px;color:var(--mute);margin-top:3px;line-height:1.45;">${r.desc}</div>
+              </div>
+              <button class="switch-btn ${r.val?'on':''}" onclick="toggleSetting('${r.key}','${r.title.replace(/'/g,'')}')" aria-label="${r.title}"></button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Cash Register Auto-Sync Feed</div>
+            <div class="card-sub">Vouchers auto-created when Advances / Salaries are paid by Cash (${s.autoLogCashRegister ? 'Active' : 'Paused'})</div>
+          </div>
+          <span class="pill ${s.autoLogCashRegister?'green':'amber'}">${s.autoLogCashRegister?'Sync ON':'Sync OFF'}</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Voucher</th><th>Date</th><th>Employee</th><th>Type</th><th style="text-align:right;">Cash Out</th></tr></thead>
+            <tbody>
+              ${state.cashRegisterVouchers.map(v => `
+                <tr>
+                  <td class="mono" style="font-weight:700;">${v.id}</td>
+                  <td class="mono">${v.date}</td>
+                  <td style="font-weight:600;">${v.emp}</td>
+                  <td><span class="pill red">${v.kind}</span></td>
+                  <td class="mono" style="text-align:right;font-weight:800;color:var(--red);">-${fmtINR(v.amount)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── VIEW 6: INTEGRATION FLOW & ARCHITECTURE BLUEPRINT ────────────────────────
+function renderFlowView() {
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">How This Attaches Into Your CafePOS Flutter App</div>
+          <div class="card-sub">Designed to plug cleanly into home_shell.dart, UserProfile, Access RBAC, Cash Register &amp; SQLite/Supabase</div>
+        </div>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:18px;">
+        <div class="flow-steps">
+          <div class="flow-step">
+            <div class="flow-num">1</div>
+            <div style="font-weight:800;font-size:13.5px;">Top-Bar Attendance Pill</div>
+            <div style="font-size:12px;color:var(--mute);line-height:1.5;">
+              Add a compact widget in <strong>home_shell.dart</strong> AppBar. Works on POS, Tables &amp; Cash Counter:
+              <br>• <strong>Shared Kiosk:</strong> Pick Name (+ optional PIN) → auto-shows <em>Check In</em> or <em>Check Out</em> if already in.
+              <br>• <strong>Self Login:</strong> 1-tap Check-In / Check-Out for the signed-in user.
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num">2</div>
+            <div style="font-weight:800;font-size:13.5px;">Employee Master &amp; KYC</div>
+            <div style="font-size:12px;color:var(--mute);line-height:1.5;">
+              Extends <strong>UserMasterScreen</strong> (or adds <em>Employees &amp; HR</em> under Store &amp; Admin):
+              <br>• Code, Name, Designation, Dept, Shift, DOJ, Phone, Emergency Contact
+              <br>• <strong>Aadhaar, PAN, Bank/UPI</strong>
+              <br>• Monthly Salary &amp; optional link to <code>users</code> login account.
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num">3</div>
+            <div style="font-weight:800;font-size:13.5px;">Admin Live Board &amp; Reports</div>
+            <div style="font-size:12px;color:var(--mute);line-height:1.5;">
+              Admin Panel shows:
+              <br>• <strong>Today's Live Tabs:</strong> All / <em>Checked In &amp; Not Out</em> / Checked Out / Not Checked In
+              <br>• Admin override (Force Check-Out if someone forgot)
+              <br>• <strong>Employee-Wise Report:</strong> Monthly P/H/A, Late marks &amp; total hours.
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="flow-num">4</div>
+            <div style="font-weight:800;font-size:13.5px;">Salary &amp; Advance Ledger</div>
+            <div style="font-size:12px;color:var(--mute);line-height:1.5;">
+              Passbook-style <strong>Employee Ledger</strong>:
+              <br>• Credit (+): Pro-rata Earned Salary, Overtime, Bonus
+              <br>• Debit (−): Cash/UPI Advances, Penalties, Salary Paid
+              <br>• Cash payouts optionally create a <strong>Cash Out</strong> entry in <code>CashRegisterScreen</code>.
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-equal">
+          <div class="card"><div class="card-body">
+            <div class="field-lbl">Proposed Database Tables (Supabase + Offline SQLite)</div>
+            <div style="font-size:12px;line-height:1.65;margin-top:8px;">
+              <div><strong>1. <code>employees</code></strong> — id, company_id, user_id (nullable FK), emp_code, full_name, designation, department, phone, shift_start, shift_end, doj, aadhaar_no, pan_no, bank_account, ifsc, upi_id, emergency_contact, salary_type (<code>monthly</code> | <code>daily</code>), base_salary, checkin_pin, is_active</div>
+              <div style="margin-top:6px;"><strong>2. <code>employee_attendance</code></strong> — id, company_id, employee_id, work_date, check_in_at, check_out_at, duration_mins, source (<code>top_kiosk</code> | <code>self_login</code> | <code>admin</code>), status (<code>present</code> | <code>half_day</code> | <code>absent</code>), note</div>
+              <div style="margin-top:6px;"><strong>3. <code>employee_ledger</code></strong> — id, company_id, employee_id, entry_date, entry_type (<code>salary_accrual</code> | <code>advance</code> | <code>bonus</code> | <code>deduction</code> | <code>salary_paid</code>), amount, direction (<code>credit</code> | <code>debit</code>), pay_mode, cash_register_tx_id, note, created_by</div>
+              <div style="margin-top:6px;"><strong>4. <code>employee_activity_log</code></strong> — id, company_id, employee_id, category (<code>salary_revision</code> | <code>attendance</code> | <code>ledger</code> | <code>settings</code>), old_value, new_value, reason, actor_name, created_at</div>
+              <div style="margin-top:6px;"><strong>5. <code>hr_payroll_settings</code></strong> — company_id, auto_attendance_salary, auto_deduct_advance, auto_log_cash_register, top_bar_kiosk_enabled, staff_can_view_ledger (default <code>false</code>)</div>
+            </div>
+          </div></div>
+
+          <div class="card"><div class="card-body">
+            <div class="field-lbl">New RBAC Permissions (lib/models/access.dart)</div>
+            <div style="font-size:12px;line-height:1.75;margin-top:8px;">
+              <div>• <code>att.kiosk</code> — Use Top-Bar Check-In / Check-Out kiosk on shared terminal</div>
+              <div>• <code>att.self</code> — Self check-in/out ONLY (ledger hidden unless Admin turns on <code>staff_can_view_ledger</code>)</div>
+              <div>• <code>att.admin</code> — View Today's Check-In Board, Force Check-Out &amp; Reports</div>
+              <div>• <code>emp.view</code> / <code>emp.edit</code> — View &amp; edit Employee Master, Aadhaar/PAN &amp; Daily/Monthly Salary revisions</div>
+              <div>• <code>pay.ledger</code> — Give Advances, post Bonus/Deductions, Settle Salaries &amp; view Activity Log</div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── MAIN RENDER ──────────────────────────────────────────────────────────────
+function renderAll() {
+  renderNavAndTopbar();
+  const ws = document.getElementById('workspace');
+  if (state.activeView === 'today') ws.innerHTML = renderTodayView();
+  else if (state.activeView === 'employees') ws.innerHTML = renderEmployeesView();
+  else if (state.activeView === 'reports') ws.innerHTML = renderReportsView();
+  else if (state.activeView === 'ledger') ws.innerHTML = renderLedgerView();
+  else if (state.activeView === 'activity') ws.innerHTML = renderActivityView();
+  else if (state.activeView === 'settings') ws.innerHTML = renderSettingsView();
+  else if (state.activeView === 'self') ws.innerHTML = renderSelfView();
+  else if (state.activeView === 'flow') ws.innerHTML = renderFlowView();
+}
+
+renderAll();
+</script>
+</body>
+</html>

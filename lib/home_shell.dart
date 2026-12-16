@@ -59,6 +59,9 @@ import 'features/printing/ui/print_queue_banner.dart';
 import 'features/kitchen/kitchen_screen.dart';
 import 'features/admin/presentation/my_profile_screen.dart';
 import 'features/admin/presentation/stock/stock_dashboard_screen.dart';
+import 'features/employees/presentation/employee_hr_hub_screen.dart';
+import 'features/employees/presentation/staff_self_checkin_screen.dart';
+import 'features/employees/widgets/top_attendance_bar.dart';
 
 /// The signed-in app shell (POS/Tables/Bills + admin nav) — rendered by the
 /// `/` route once `AppRouter`'s redirect confirms a non-owner, authenticated
@@ -421,7 +424,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
       label: 'My Profile',
       screen: MyProfileScreen(user: user),
     );
-    final resolved = _resolveSelection(groups, profileItem);
+    final selfCheckInItem = _NavItem(
+      id: 'staff-checkin',
+      icon: Icons.access_time_filled_rounded,
+      label: 'My Check-In',
+      screen: StaffSelfCheckInScreen(user: user),
+    );
+    final resolved = _resolveSelection(groups, profileItem, selfCheckInItem);
 
     return NotificationListener<CollapseLeftNavNotification>(
       onNotification: (_) {
@@ -602,6 +611,14 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                 message:
                     'Editing items, prices, users or tables needs the server connection.',
               ),
+            if (item.id != 'no-access')
+              EmployeeAttendanceTopBar(
+                user: widget.user,
+                onOpenHrHub: ref.read(currentAccessProvider).can('hr.view')
+                    ? () => open('employees-hr', groupId: 'store-admin')
+                    : null,
+                onOpenSelfCheckIn: () => open('staff-checkin'),
+              ),
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,
@@ -624,9 +641,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   ({ _NavItem item, String? groupId }) _resolveSelection(
     List<_NavGroup> groups,
     _NavItem profileItem,
+    _NavItem selfCheckInItem,
   ) {
     if (_selectedId == profileItem.id) {
       return (item: profileItem, groupId: null);
+    }
+    if (_selectedId == selfCheckInItem.id) {
+      return (item: selfCheckInItem, groupId: null);
     }
     for (final g in groups) {
       for (final it in g.items) {
@@ -830,6 +851,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
               label: 'User Master',
               screen: UserMasterScreen(),
               isMaster: true,
+            ),
+          if (access.can('hr.view'))
+            _NavItem(
+              id: 'employees-hr',
+              icon: Icons.badge_rounded,
+              label: 'Employees & Payroll',
+              screen: EmployeeHrHubScreen(user: user),
             ),
           if (access.can('usr.access'))
             _NavItem(
