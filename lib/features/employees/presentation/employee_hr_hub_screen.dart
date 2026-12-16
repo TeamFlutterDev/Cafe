@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/widgets/money_text.dart';
 import '../../../core/widgets/shell_menu_button.dart';
 import '../../../models/employee_hr.dart';
 import '../../../models/models.dart';
@@ -91,7 +92,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
     final access = ref.watch(currentAccessProvider);
     final isMobile = MediaQuery.sizeOf(context).width < 720;
 
-    return Scaffold(
+    return HrTheme(
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
@@ -120,14 +122,14 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                           children: [
                             Text(
                               _tab.label,
-                              style: hrHeadingStyle(p, size: isMobile ? 18 : 21),
+                              style: hrHeadingStyle(p, size: isMobile ? 21 : 24),
                             ),
                             Text(
                               _subtitleFor(_tab),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                fontSize: 11.5,
+                                fontSize: 13.5,
                                 color: p.mute,
                               ),
                             ),
@@ -141,11 +143,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                             ref: ref,
                             user: widget.user,
                           ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: p.brand,
-                            foregroundColor: Colors.white,
-                          ),
-                          icon: const Icon(Icons.access_time_filled_rounded, size: 16),
+                          style: FilledButton.styleFrom(backgroundColor: p.brand, foregroundColor: Colors.white),
+                          icon: const Icon(Icons.access_time_filled_rounded),
                           label: const Text('Quick Check In / Out'),
                         ),
                     ],
@@ -193,6 +192,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -271,7 +271,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                 SizedBox(
                   width: w,
                   child: HrKpiCard(
-                    label: 'In & Not Checked Out',
+                    label: 'On Floor',
                     value: '${inList.length}',
                     valueColor: p.green,
                     sub: 'Currently on floor',
@@ -280,7 +280,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       label: isToday ? 'LIVE' : _todayDate,
                       fg: p.green,
                       bg: p.greenSoft,
-                      fontSize: 9.5,
+                      fontSize: 12.5,
                     ),
                     onTap: () => setState(() => _todayFilter = 'in_not_out'),
                   ),
@@ -346,7 +346,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                           children: [
                             Text(
                               'Check-In & Out · $_todayDate',
-                              style: hrHeadingStyle(p, size: 15.5),
+                              style: hrHeadingStyle(p, size: 17),
                             ),
                             HrPill(
                               label: isToday ? 'Today' : 'Selected Date',
@@ -358,7 +358,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Tap Edit to fix missed punch-outs or mark Weekly Off / Paid Leave',
-                          style: GoogleFonts.inter(fontSize: 11.5, color: p.mute),
+                          style: GoogleFonts.inter(fontSize: 13.5, color: p.mute),
                         ),
                       ],
                     ),
@@ -371,8 +371,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                             final d = await _pickDate(_todayDate);
                             if (d != null) setState(() => _todayDate = d);
                           },
-                          icon: const Icon(Icons.calendar_today_rounded, size: 14),
-                          label: Text(_todayDate, style: hrMonoStyle(p, size: 12)),
+                          icon: const Icon(Icons.calendar_today_rounded),
+                          label: Text(_todayDate, style: hrMonoStyle(p, size: 14)),
                         ),
                         ChoiceChip(
                           label: const Text('Today'),
@@ -432,7 +432,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       active.isEmpty
                           ? 'No employees yet. Go to Employees & KYC to add staff.'
                           : 'No employees match this filter on $_todayDate.',
-                      style: GoogleFonts.inter(fontSize: 13, color: p.mute),
+                      style: GoogleFonts.inter(fontSize: 15, color: p.mute),
                     ),
                   ),
                 )
@@ -507,14 +507,14 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
         DataCell(
           Row(
             children: [
-              HrAvatar(initials: emp.initials, accent: emp.accentColor, size: 32),
+              HrAvatar(initials: emp.initials, accent: emp.accentColor, size: 40),
               const SizedBox(width: 10),
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(emp.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
-                  Text('${emp.code} · Off: ${emp.weeklyOff}', style: hrMonoStyle(p, size: 10.5, color: p.mute, weight: FontWeight.w500)),
+                  Text(emp.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text('${emp.code} · Off: ${emp.weeklyOff}', style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w500)),
                 ],
               ),
             ],
@@ -525,22 +525,22 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(emp.designation, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12.5)),
+              Text(emp.designation, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
               Text(
                 '${emp.shift}${rec.sessions.length > 1 ? ' · ${rec.sessions.length} Split' : ''}',
-                style: GoogleFonts.inter(fontSize: 11, color: p.mute),
+                style: GoogleFonts.inter(fontSize: 13, color: p.mute),
               ),
             ],
           ),
         ),
-        DataCell(Text(rec.checkIn ?? '—', style: hrMonoStyle(p, size: 12.5))),
+        DataCell(Text(rec.checkIn ?? '—', style: hrMonoStyle(p, size: 14))),
         DataCell(
           Text(
             isIn ? 'Not Checked Out' : (rec.checkOut ?? '—'),
-            style: hrMonoStyle(p, size: 12.5, color: isIn ? p.amber : p.ink),
+            style: hrMonoStyle(p, size: 14, color: isIn ? p.amber : p.ink),
           ),
         ),
-        DataCell(Text(rec.duration, style: hrMonoStyle(p, size: 12.5))),
+        DataCell(Text(rec.duration, style: hrMonoStyle(p, size: 14))),
         DataCell(HrPill(label: lbl, fg: fg, bg: bg)),
         DataCell(
           Row(
@@ -557,12 +557,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                         actorName: widget.user.fullName,
                         dateIso: _todayDate,
                       ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: p.red,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    minimumSize: const Size(0, 30),
-                  ),
-                  child: const Text('Force Out', style: TextStyle(fontSize: 11.5)),
+                  style: OutlinedButton.styleFrom(foregroundColor: p.red, side: BorderSide(color: p.red)),
+                  child: const Text('Force Out'),
                 )
               else if (!isOff)
                 FilledButton(
@@ -575,12 +571,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                         actorName: widget.user.fullName,
                         dateIso: _todayDate,
                       ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: p.green,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    minimumSize: const Size(0, 30),
-                  ),
-                  child: Text(isOut ? 'Split In' : 'Check In', style: const TextStyle(fontSize: 11.5)),
+                  style: FilledButton.styleFrom(backgroundColor: p.green),
+                  child: Text(isOut ? 'Split In' : 'Check In'),
                 ),
               const SizedBox(width: 6),
               OutlinedButton(
@@ -591,20 +583,12 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                   current: rec,
                   actorName: widget.user.fullName,
                 ),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 30),
-                ),
-                child: const Text('Edit', style: TextStyle(fontSize: 11.5)),
+                child: const Text('Edit'),
               ),
               const SizedBox(width: 6),
               OutlinedButton(
                 onPressed: () => _openEmpLedger(emp.id),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 30),
-                ),
-                child: const Text('Ledger', style: TextStyle(fontSize: 11.5)),
+                child: const Text('Ledger'),
               ),
             ],
           ),
@@ -707,7 +691,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                                 );
                               }
                             },
-                            icon: const Icon(Icons.sync_rounded, size: 15),
+                            icon: const Icon(Icons.sync_rounded),
                             label: const Text('Sync Users'),
                           ),
                         if (canEdit)
@@ -719,7 +703,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                               actorName: widget.user.fullName,
                             ),
                             style: FilledButton.styleFrom(backgroundColor: p.brand),
-                            icon: const Icon(Icons.person_add_rounded, size: 16),
+                            icon: const Icon(Icons.person_add_rounded),
                             label: const Text('Add Employee'),
                           ),
                       ],
@@ -733,7 +717,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                   child: Center(
                     child: Text(
                       'No employees in this tab. Tap Add Employee or Sync Users.',
-                      style: GoogleFonts.inter(fontSize: 13, color: p.mute),
+                      style: GoogleFonts.inter(fontSize: 15, color: p.mute),
                     ),
                   ),
                 )
@@ -815,7 +799,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
         DataCell(
           Row(
             children: [
-              HrAvatar(initials: e.initials, accent: e.accentColor, size: 32),
+              HrAvatar(initials: e.initials, accent: e.accentColor, size: 40),
               const SizedBox(width: 10),
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -823,16 +807,16 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(e.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
+                      Text(e.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
                       if (!e.isActive) ...[
                         const SizedBox(width: 6),
-                        HrPill(label: 'Relieved', fg: p.mute, bg: p.soft, fontSize: 9.5),
+                        HrPill(label: 'Relieved', fg: p.mute, bg: p.soft, fontSize: 12.5),
                       ],
                     ],
                   ),
                   Text(
                     '${e.code} · ${e.isActive ? 'Joined ${e.doj}' : 'Left ${e.leftDate ?? ''}'}',
-                    style: hrMonoStyle(p, size: 10.5, color: p.mute, weight: FontWeight.w500),
+                    style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -844,8 +828,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(e.designation, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12.5)),
-              Text('${e.department} · Off: ${e.weeklyOff}', style: GoogleFonts.inter(fontSize: 11, color: p.mute)),
+              Text(e.designation, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14)),
+              Text('${e.department} · Off: ${e.weeklyOff}', style: GoogleFonts.inter(fontSize: 13, color: p.mute)),
             ],
           ),
         ),
@@ -854,12 +838,12 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(e.phone.isEmpty ? '—' : e.phone, style: hrMonoStyle(p, size: 12)),
+              Text(e.phone.isEmpty ? '—' : e.phone, style: hrMonoStyle(p, size: 14)),
               HrPill(
                 label: e.loginEnabled ? 'POS: ${e.linkedUsername ?? 'Yes'}' : 'Kiosk PIN: ${e.pin}',
                 fg: e.loginEnabled ? p.green : p.ink2,
                 bg: e.loginEnabled ? p.greenSoft : p.soft,
-                fontSize: 9.5,
+                fontSize: 12.5,
               ),
             ],
           ),
@@ -869,16 +853,16 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(maskAadhaarNumber(e.aadhaar, masked: _maskKyc), style: hrMonoStyle(p, size: 11.5)),
+              Text(maskAadhaarNumber(e.aadhaar, masked: _maskKyc), style: hrMonoStyle(p, size: 13.5)),
               Row(
                 children: [
-                  Text(e.pan, style: hrMonoStyle(p, size: 10.5, color: e.pan == 'PENDING' ? p.amber : p.mute)),
+                  Text(e.pan, style: hrMonoStyle(p, size: 13, color: e.pan == 'PENDING' ? p.amber : p.mute)),
                   const SizedBox(width: 6),
                   HrPill(
                     label: '${e.docsCount}/3 Docs',
                     fg: e.docsCount == 3 ? p.green : p.amber,
                     bg: e.docsCount == 3 ? p.greenSoft : p.amberSoft,
-                    fontSize: 9.5,
+                    fontSize: 12.5,
                   ),
                 ],
               ),
@@ -890,20 +874,20 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(formatSalaryRate(e), style: hrMonoStyle(p, size: 12.5)),
+              MoneyText(formatSalaryRate(e), style: hrMonoStyle(p, size: 14)),
               HrPill(
                 label: e.payType.label,
                 fg: e.payType == EmployeePayType.daily ? p.purple : p.blue,
                 bg: e.payType == EmployeePayType.daily ? p.purpleSoft : p.blueSoft,
-                fontSize: 9.5,
+                fontSize: 12.5,
               ),
             ],
           ),
         ),
         DataCell(
-          Text(
+          MoneyText(
             formatRupees(st.advances),
-            style: hrMonoStyle(p, size: 12.5, color: st.advances > 0 ? p.red : p.mute),
+            style: hrMonoStyle(p, size: 14, color: st.advances > 0 ? p.red : p.mute),
           ),
         ),
         DataCell(
@@ -919,8 +903,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                     actorName: widget.user.fullName,
                     existing: e,
                   ),
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 9), minimumSize: const Size(0, 30)),
-                  child: const Text('Edit', style: TextStyle(fontSize: 11.5)),
+                  child: const Text('Edit'),
                 ),
                 const SizedBox(width: 5),
                 OutlinedButton(
@@ -930,8 +913,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                     emp: e,
                     actorName: widget.user.fullName,
                   ),
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 9), minimumSize: const Size(0, 30)),
-                  child: const Text('Pay', style: TextStyle(fontSize: 11.5)),
+                  child: const Text('Pay'),
                 ),
                 const SizedBox(width: 5),
               ],
@@ -949,18 +931,13 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                     existing: e,
                   ),
                 ),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 9), minimumSize: const Size(0, 30)),
-                child: const Text('KYC', style: TextStyle(fontSize: 11.5)),
+                child: const Text('KYC'),
               ),
               const SizedBox(width: 5),
               FilledButton(
                 onPressed: () => _openEmpLedger(e.id),
-                style: FilledButton.styleFrom(
-                  backgroundColor: p.brand,
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                  minimumSize: const Size(0, 30),
-                ),
-                child: const Text('Ledger', style: TextStyle(fontSize: 11.5)),
+                style: FilledButton.styleFrom(backgroundColor: p.brand),
+                child: const Text('Ledger'),
               ),
             ],
           ),
@@ -1013,8 +990,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${emp.name} — Attendance Report', style: hrHeadingStyle(p, size: 16)),
-                          Text('${emp.code} · ${emp.designation} · ${emp.shift}', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                          Text('${emp.name} — Attendance Report', style: hrHeadingStyle(p, size: 18)),
+                          Text('${emp.code} · ${emp.designation} · ${emp.shift}', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                         ],
                       ),
                     ),
@@ -1037,17 +1014,17 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                         final d = await _pickDate(_reportFrom);
                         if (d != null) setState(() => _reportFrom = d);
                       },
-                      icon: const Icon(Icons.calendar_today_rounded, size: 13),
-                      label: Text(_reportFrom, style: hrMonoStyle(p, size: 11.5)),
+                      icon: const Icon(Icons.calendar_today_rounded),
+                      label: Text(_reportFrom, style: hrMonoStyle(p, size: 13.5)),
                     ),
-                    Text('to', style: GoogleFonts.inter(fontSize: 12, color: p.mute)),
+                    Text('to', style: GoogleFonts.inter(fontSize: 14, color: p.mute)),
                     OutlinedButton.icon(
                       onPressed: () async {
                         final d = await _pickDate(_reportTo);
                         if (d != null) setState(() => _reportTo = d);
                       },
-                      icon: const Icon(Icons.calendar_today_rounded, size: 13),
-                      label: Text(_reportTo, style: hrMonoStyle(p, size: 11.5)),
+                      icon: const Icon(Icons.calendar_today_rounded),
+                      label: Text(_reportTo, style: hrMonoStyle(p, size: 13.5)),
                     ),
                     ChoiceChip(
                       label: const Text('Today'),
@@ -1111,7 +1088,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('Day-by-Day Check-In / Out Log', style: hrHeadingStyle(p, size: 15)),
+                      child: Text('Day-by-Day Check-In / Out Log', style: hrHeadingStyle(p, size: 17)),
                     ),
                     HrPill(label: '${dayRecords.length} days', fg: p.ink2, bg: p.soft),
                   ],
@@ -1141,7 +1118,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 310,
+          width: 330,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 0, 20),
             child: _DesktopEmployeePicker(
@@ -1251,7 +1228,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
               ),
               OutlinedButton.icon(
                 onPressed: () => setState(() => _tab = _HrTab.settings),
-                icon: const Icon(Icons.tune_rounded, size: 15),
+                icon: const Icon(Icons.tune_rounded),
                 label: const Text('Controls'),
               ),
             ],
@@ -1293,7 +1270,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       settings: hr.settings,
                       companyName: companyName,
                     ),
-                    icon: const Icon(Icons.receipt_long_rounded, size: 15),
+                    icon: const Icon(Icons.receipt_long_rounded),
                     label: const Text('Payslip'),
                   ),
                   OutlinedButton.icon(
@@ -1305,7 +1282,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       initialType: LedgerEntryType.advance,
                       actorName: widget.user.fullName,
                     ),
-                    icon: const Icon(Icons.payments_rounded, size: 15),
+                    icon: const Icon(Icons.payments_rounded),
                     label: const Text('+ Advance'),
                   ),
                   OutlinedButton.icon(
@@ -1317,7 +1294,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       initialType: LedgerEntryType.bonus,
                       actorName: widget.user.fullName,
                     ),
-                    icon: const Icon(Icons.star_rounded, size: 15),
+                    icon: const Icon(Icons.star_rounded),
                     label: const Text('+ Bonus'),
                   ),
                   FilledButton.icon(
@@ -1330,7 +1307,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       actorName: widget.user.fullName,
                     ),
                     style: FilledButton.styleFrom(backgroundColor: p.brand),
-                    icon: const Icon(Icons.check_circle_rounded, size: 15),
+                    icon: const Icon(Icons.check_circle_rounded),
                     label: const Text('Pay Salary'),
                   ),
                 ],
@@ -1439,8 +1416,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${emp.name} — Passbook Ledger', style: hrHeadingStyle(p, size: 15.5)),
-                        Text('Bank/UPI: ${emp.bankOrUpi}', style: hrMonoStyle(p, size: 11, color: p.mute, weight: FontWeight.w500)),
+                        Text('${emp.name} — Passbook Ledger', style: hrHeadingStyle(p, size: 17)),
+                        Text('Bank/UPI: ${emp.bankOrUpi}', style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w500)),
                       ],
                     ),
                     Wrap(
@@ -1452,17 +1429,17 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                             final d = await _pickDate(_ledgerFrom);
                             if (d != null) setState(() => _ledgerFrom = d);
                           },
-                          icon: const Icon(Icons.calendar_today_rounded, size: 13),
-                          label: Text(_ledgerFrom, style: hrMonoStyle(p, size: 11)),
+                          icon: const Icon(Icons.calendar_today_rounded),
+                          label: Text(_ledgerFrom, style: hrMonoStyle(p, size: 13)),
                         ),
-                        Text('to', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                        Text('to', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                         OutlinedButton.icon(
                           onPressed: () async {
                             final d = await _pickDate(_ledgerTo);
                             if (d != null) setState(() => _ledgerTo = d);
                           },
-                          icon: const Icon(Icons.calendar_today_rounded, size: 13),
-                          label: Text(_ledgerTo, style: hrMonoStyle(p, size: 11)),
+                          icon: const Icon(Icons.calendar_today_rounded),
+                          label: Text(_ledgerTo, style: hrMonoStyle(p, size: 13)),
                         ),
                       ],
                     ),
@@ -1495,18 +1472,18 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                                       label: row.type.label,
                                       fg: row.credit > 0 ? p.green : p.red,
                                       bg: row.credit > 0 ? p.greenSoft : p.redSoft,
-                                      fontSize: 10,
+                                      fontSize: 12.5,
                                     ),
                                     Text(
                                       row.title,
-                                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: p.ink),
+                                      style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
                                   '${row.dateIso} · ${row.mode}${row.cashVoucherRef != null ? ' · #${row.cashVoucherRef}' : ''}',
-                                  style: hrMonoStyle(p, size: 11, color: p.mute, weight: FontWeight.w500),
+                                  style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w500),
                                 ),
                               ],
                             ),
@@ -1515,19 +1492,19 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(
+                              MoneyText(
                                 row.credit > 0
                                     ? '+${formatRupees(row.credit)}'
                                     : (row.debit > 0 ? '-${formatRupees(row.debit)}' : '—'),
                                 style: hrMonoStyle(
                                   p,
-                                  size: 13,
+                                  size: 15,
                                   color: row.credit > 0 ? p.green : p.red,
                                 ),
                               ),
-                              Text(
+                              MoneyText(
                                 'Bal: ${formatRupees(running)}',
-                                style: hrMonoStyle(p, size: 11, color: p.mute, weight: FontWeight.w600),
+                                style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -1547,7 +1524,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 300,
+          width: 320,
           child: _DesktopEmployeePicker(
             employees: hr.employees,
             selectedId: emp.id,
@@ -1585,10 +1562,10 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('All-Staff Monthly Payroll Sheet', style: hrHeadingStyle(p, size: 15.5)),
+                Text('All-Staff Monthly Payroll Sheet', style: hrHeadingStyle(p, size: 17)),
                 Text(
                   'Auto-Attendance (${hr.settings.autoAttendanceSalary ? 'ON' : 'OFF'}) · Auto-Deduct Advances (${hr.settings.autoDeductAdvance ? 'ON' : 'OFF'})',
-                  style: GoogleFonts.inter(fontSize: 11.5, color: p.mute),
+                  style: GoogleFonts.inter(fontSize: 13.5, color: p.mute),
                 ),
               ],
             ),
@@ -1615,8 +1592,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(e.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                              Text('${e.designation} · ${m.present}P ${m.half}H ${m.absent}A', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                              Text(e.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
+                              Text('${e.designation} · ${m.present}P ${m.half}H ${m.absent}A', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                             ],
                           ),
                         ],
@@ -1629,7 +1606,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('Net: ${formatRupees(s.netBalance)}', style: hrMonoStyle(p, size: 14, color: p.green)),
+                            MoneyText('Net: ${formatRupees(s.netBalance)}', style: hrMonoStyle(p, size: 15.5, color: p.green)),
                           ],
                         ),
                         OutlinedButton(
@@ -1640,13 +1617,11 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                             settings: hr.settings,
                             companyName: companyName,
                           ),
-                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 32)),
-                          child: const Text('Slip', style: TextStyle(fontSize: 11.5)),
+                          child: const Text('Slip'),
                         ),
                         OutlinedButton(
                           onPressed: () => _openEmpLedger(e.id),
-                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), minimumSize: const Size(0, 32)),
-                          child: const Text('Passbook', style: TextStyle(fontSize: 11.5)),
+                          child: const Text('Passbook'),
                         ),
                         if (canManageLedger)
                           FilledButton(
@@ -1658,12 +1633,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                               initialType: LedgerEntryType.salaryPaid,
                               actorName: widget.user.fullName,
                             ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: p.brand,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              minimumSize: const Size(0, 32),
-                            ),
-                            child: const Text('Pay', style: TextStyle(fontSize: 11.5)),
+                            style: FilledButton.styleFrom(backgroundColor: p.brand),
+                            child: const Text('Pay'),
                           ),
                       ],
                     ),
@@ -1705,8 +1676,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Audit & Activity Log', style: hrHeadingStyle(p, size: 15.5)),
-                        Text('Every salary increase, check-in/out, advance & setting change', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                        Text('Audit & Activity Log', style: hrHeadingStyle(p, size: 17)),
+                        Text('Every salary increase, check-in/out, advance & setting change', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                       ],
                     ),
                     Wrap(
@@ -1717,7 +1688,7 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                             final d = await _pickDate(_activityDate.isEmpty ? isoDateToday() : _activityDate);
                             if (d != null) setState(() => _activityDate = d);
                           },
-                          icon: const Icon(Icons.calendar_today_rounded, size: 13),
+                          icon: const Icon(Icons.calendar_today_rounded),
                           label: Text(_activityDate.isEmpty ? 'Filter Date' : _activityDate),
                         ),
                         if (_activityDate.isNotEmpty)
@@ -1771,11 +1742,11 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(a.title, style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink)),
+                              Text(a.title, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink)),
                               const SizedBox(height: 2),
-                              Text(a.detail, style: GoogleFonts.inter(fontSize: 12, color: p.mute)),
+                              Text(a.detail, style: GoogleFonts.inter(fontSize: 14, color: p.mute)),
                               const SizedBox(height: 4),
-                              Text('${a.timeLabel} · ${a.actor}', style: hrMonoStyle(p, size: 10.5, color: p.mute, weight: FontWeight.w500)),
+                              Text('${a.timeLabel} · ${a.actor}', style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -1805,8 +1776,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Automation & Visibility Controls', style: hrHeadingStyle(p, size: 15.5)),
-                Text('Enable or disable rules — changes take effect immediately across Ledger & Staff Login', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                Text('Automation & Visibility Controls', style: hrHeadingStyle(p, size: 17)),
+                Text('Enable or disable rules — changes take effect immediately across Ledger & Staff Login', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
               ],
             ),
           ),
@@ -1882,8 +1853,8 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Cash Register Auto-Sync Feed', style: hrHeadingStyle(p, size: 15.5)),
-                      Text('Vouchers created on Cash Advances / Salary payouts', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                      Text('Cash Register Auto-Sync Feed', style: hrHeadingStyle(p, size: 17)),
+                      Text('Vouchers created on Cash Advances / Salary payouts', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                     ],
                   ),
                 ),
@@ -1913,12 +1884,12 @@ class _EmployeeHrHubScreenState extends ConsumerState<EmployeeHrHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${v.id} · ${v.employeeName}', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
-                          Text('${v.dateIso} · ${v.kind}', style: hrMonoStyle(p, size: 11, color: p.mute, weight: FontWeight.w500)),
+                          Text('${v.id} · ${v.employeeName}', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
+                          Text('${v.dateIso} · ${v.kind}', style: hrMonoStyle(p, size: 13, color: p.mute, weight: FontWeight.w500)),
                         ],
                       ),
                     ),
-                    Text('-${formatRupees(v.amount)}', style: hrMonoStyle(p, size: 13, color: p.red)),
+                    MoneyText('-${formatRupees(v.amount)}', style: hrMonoStyle(p, size: 15, color: p.red)),
                   ],
                 ),
               ),
@@ -1966,14 +1937,15 @@ class _TabPillButton extends StatelessWidget {
     final p = HrPalette.of(context);
     return Material(
       color: active ? p.brandSoft : p.card,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(HrTheme.radius),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(HrTheme.radius),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(HrTheme.radius),
             border: Border.all(
               color: active ? p.brand : p.line,
             ),
@@ -1981,12 +1953,12 @@ class _TabPillButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: active ? p.brand : p.mute),
+              Icon(icon, size: 18, color: active ? p.brand : p.mute),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: GoogleFonts.inter(
-                  fontSize: 12.5,
+                  fontSize: 14,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                   color: active ? p.brand : p.ink2,
                 ),
@@ -1997,12 +1969,12 @@ class _TabPillButton extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
                     color: active ? p.brand : p.soft2,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     badge!,
                     style: GoogleFonts.inter(
-                      fontSize: 10,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       color: active ? Colors.white : p.ink2,
                     ),
@@ -2033,23 +2005,29 @@ class _FilterChipTab extends StatelessWidget {
     final p = HrPalette.of(context);
     return Material(
       color: active ? p.card : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(HrTheme.radius),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(HrTheme.radius),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          height: HrTheme.isPhone(context) ? 46 : 40,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(HrTheme.radius),
             border: Border.all(color: active ? p.brand : p.line),
           ),
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: active ? p.brand : p.mute,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: active ? p.brand : p.mute,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -2099,8 +2077,8 @@ class _MobileAttendanceCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(emp.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14)),
-                    Text('${emp.designation} · ${emp.code}', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                    Text(emp.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                    Text('${emp.designation} · ${emp.code}', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                   ],
                 ),
               ),
@@ -2123,7 +2101,7 @@ class _MobileAttendanceCard extends StatelessWidget {
               if (isIn)
                 OutlinedButton(
                   onPressed: () => onClock(false),
-                  style: OutlinedButton.styleFrom(foregroundColor: p.red),
+                  style: OutlinedButton.styleFrom(foregroundColor: p.red, side: BorderSide(color: p.red)),
                   child: const Text('Force Out'),
                 )
               else if (!rec.isLeaveOrOff)
@@ -2144,8 +2122,8 @@ class _MobileAttendanceCard extends StatelessWidget {
   Widget _miniTime(HrPalette p, String k, String v, {Color? color}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(k.toUpperCase(), style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w700, color: p.mute)),
-      Text(v, style: hrMonoStyle(p, size: 12.5, color: color ?? p.ink)),
+      Text(k.toUpperCase(), style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.mute)),
+      Text(v, style: hrMonoStyle(p, size: 14, color: color ?? p.ink)),
     ],
   );
 }
@@ -2188,12 +2166,12 @@ class _MobileEmployeeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(emp.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14)),
-                    Text('${emp.designation} · Off: ${emp.weeklyOff}', style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                    Text(emp.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                    Text('${emp.designation} · Off: ${emp.weeklyOff}', style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
                   ],
                 ),
               ),
-              Text(formatSalaryRate(emp), style: hrMonoStyle(p, size: 13)),
+              MoneyText(formatSalaryRate(emp), style: hrMonoStyle(p, size: 15)),
             ],
           ),
           const SizedBox(height: 8),
@@ -2201,10 +2179,10 @@ class _MobileEmployeeCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              HrPill(label: 'Aadhaar: ${maskAadhaarNumber(emp.aadhaar, masked: maskKyc)}', fg: p.ink2, bg: p.soft, fontSize: 10),
-              HrPill(label: 'PAN: ${emp.pan}', fg: emp.pan == 'PENDING' ? p.amber : p.ink2, bg: emp.pan == 'PENDING' ? p.amberSoft : p.soft, fontSize: 10),
-              HrPill(label: '${emp.docsCount}/3 Docs', fg: emp.docsCount == 3 ? p.green : p.amber, bg: emp.docsCount == 3 ? p.greenSoft : p.amberSoft, fontSize: 10),
-              HrPill(label: 'Adv: ${formatRupees(stats.advances)}', fg: p.red, bg: p.redSoft, fontSize: 10),
+              HrPill(label: 'Aadhaar: ${maskAadhaarNumber(emp.aadhaar, masked: maskKyc)}', fg: p.ink2, bg: p.soft, fontSize: 12.5),
+              HrPill(label: 'PAN: ${emp.pan}', fg: emp.pan == 'PENDING' ? p.amber : p.ink2, bg: emp.pan == 'PENDING' ? p.amberSoft : p.soft, fontSize: 12.5),
+              HrPill(label: '${emp.docsCount}/3 Docs', fg: emp.docsCount == 3 ? p.green : p.amber, bg: emp.docsCount == 3 ? p.greenSoft : p.amberSoft, fontSize: 12.5),
+              HrPill(label: 'Adv: ${formatRupees(stats.advances)}', fg: p.red, bg: p.redSoft, fontSize: 12.5),
             ],
           ),
           const SizedBox(height: 10),
@@ -2254,7 +2232,7 @@ class _DesktopEmployeePicker extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
-            child: Text('Select Employee', style: hrHeadingStyle(p, size: 15)),
+            child: Text('Select Employee', style: hrHeadingStyle(p, size: 17)),
           ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 540),
@@ -2279,18 +2257,18 @@ class _DesktopEmployeePicker extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              HrAvatar(initials: e.initials, accent: e.accentColor, size: 32),
+                              HrAvatar(initials: e.initials, accent: e.accentColor, size: 40),
                               const SizedBox(width: 9),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
-                                    Text(subtitleOf(e), maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 11, color: p.mute)),
+                                    Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
+                                    Text(subtitleOf(e), maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 13, color: p.mute)),
                                   ],
                                 ),
                               ),
-                              Text(trailingOf(e), style: hrMonoStyle(p, size: 11.5)),
+                              MoneyText(trailingOf(e), style: hrMonoStyle(p, size: 13.5)),
                             ],
                           ),
                         ),
@@ -2377,15 +2355,15 @@ class _ReportDayTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(dateIso, style: hrMonoStyle(p, size: 12.5)),
+                Text(dateIso, style: hrMonoStyle(p, size: 14)),
                 Text(
                   'In: ${rec.checkIn ?? '—'} · Out: ${rec.isCheckedIn ? 'Still In' : (rec.checkOut ?? '—')} · ${rec.duration}',
-                  style: GoogleFonts.inter(fontSize: 11.5, color: p.mute),
+                  style: GoogleFonts.inter(fontSize: 13.5, color: p.mute),
                 ),
               ],
             ),
           ),
-          HrPill(label: lbl, fg: fg, bg: bg, fontSize: 10.5),
+          HrPill(label: lbl, fg: fg, bg: bg, fontSize: 13),
           const SizedBox(width: 8),
           IconButton(
             onPressed: onEdit,
@@ -2445,9 +2423,9 @@ class _SettingSwitchRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink)),
+                Text(title, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: p.ink)),
                 const SizedBox(height: 3),
-                Text(subtitle, style: GoogleFonts.inter(fontSize: 11.5, color: p.mute)),
+                Text(subtitle, style: GoogleFonts.inter(fontSize: 13.5, color: p.mute)),
               ],
             ),
           ),
