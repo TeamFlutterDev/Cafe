@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../models/cash_register.dart';
 import '../../reports/widgets/bills_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// 80mm thermal paper preview of a register's Z-Report / Day-End Slip.
 class ZReportSlipCard extends StatelessWidget {
@@ -40,7 +41,7 @@ class ZReportSlipCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
+                child: MoneyText(
                   left,
                   style: t.mono(
                     11.5,
@@ -49,7 +50,7 @@ class ZReportSlipCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
+              MoneyText(
                 right,
                 style: t.mono(
                   11.5,

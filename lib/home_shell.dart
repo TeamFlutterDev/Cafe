@@ -100,6 +100,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   final ValueNotifier<bool> _openSchemaUpdateRequest = ValueNotifier<bool>(false);
   final ValueNotifier<String?> _openRecipeVariantRequest =
       ValueNotifier<String?>(null);
+
+  /// A mouse over the collapsed rail opens the full menu on top of the page.
+  bool _navPeek = false;
+  Timer? _navPeekTimer;
+  static const Duration _navPeekOpenDelay = Duration(milliseconds: 120);
+  static const Duration _navPeekCloseDelay = Duration(milliseconds: 250);
+  bool get _showNavRail => _navCollapsed && !_navPeek;
   static const _navCollapsedKey = 'nav_collapsed';
   static const double _navExpandedWidth = 300;
   static const double _navCollapsedWidth = 88;
@@ -261,7 +268,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   void _setNavCollapsed(bool collapsed) {
     _navChangedLocally = true;
     _flyoutCloseTimer?.cancel();
+    _navPeekTimer?.cancel();
     setState(() {
+      _navPeek = false;
       _navCollapsed = collapsed;
       _openFlyoutGroupId = null;
     });
@@ -280,7 +289,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
       _scaffoldKey.currentState?.closeDrawer();
     }
-    if (!_navCollapsed) {
+    if (!_showNavRail) {
       _setNavCollapsed(true);
     }
   }
@@ -289,6 +298,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
   void dispose() {
     _sessionTimer?.cancel();
     _flyoutCloseTimer?.cancel();
+    _navPeekTimer?.cancel();
     _openSchemaUpdateRequest.dispose();
     _openRecipeVariantRequest.dispose();
     AppBootstrap.syncEngineNotifier.removeListener(_bindSyncEngine);
@@ -334,19 +344,16 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     });
   }
 
-  void _openFlyout(String groupId) {
-    _flyoutCloseTimer?.cancel();
-    if (_openFlyoutGroupId != groupId) {
-      setState(() => _openFlyoutGroupId = groupId);
-    }
-  }
-
-  void _scheduleCloseFlyout() {
-    _flyoutCloseTimer?.cancel();
-    _flyoutCloseTimer = Timer(const Duration(milliseconds: 160), () {
-      if (mounted && _openFlyoutGroupId != null) {
-        setState(() => _openFlyoutGroupId = null);
-      }
+  void _scheduleNavPeek(bool open) {
+    _navPeekTimer?.cancel();
+    if (!_navCollapsed || _navPeek == open) return;
+    _navPeekTimer = Timer(open ? _navPeekOpenDelay : _navPeekCloseDelay, () {
+      if (!mounted) return;
+      _flyoutCloseTimer?.cancel();
+      setState(() {
+        _navPeek = open;
+        _openFlyoutGroupId = null;
+      });
     });
   }
 
@@ -392,6 +399,11 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     final access = ref.watch(currentAccessProvider);
 
     final isWide = context.isWideWindow;
+    // A narrow window drops the rail without a mouse-exit event.
+    if (!isWide) {
+      _navPeekTimer?.cancel();
+      _navPeek = false;
+    }
 
     // Watching it here keeps the guide's choices until sign-out.
     _guide = user.role == 'admin'
@@ -513,11 +525,13 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     String? activeGroupId,
     List<_NavGroup> groups,
   ) {
-    final target = _navCollapsed ? _navCollapsedWidth : _navExpandedWidth;
+    // The page only moves when the menu is pinned; a peek floats over it.
+    final inset = _navCollapsed ? _navCollapsedWidth : _navExpandedWidth;
+    final target = _showNavRail ? _navCollapsedWidth : _navExpandedWidth;
     return Stack(
       children: [
         Positioned.fill(
-          left: target,
+          left: inset,
           child: DatabaseUpdateBar(
             onPressed: _updateDatabase,
             child: LocalSyncShellBar(
@@ -539,13 +553,17 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
             curve: Curves.easeOutCubic,
             builder: (context, width, child) =>
                 SizedBox(width: width, child: child),
-            child: _buildNavPanel(
-              context,
-              isDark,
-              activeItem.id,
-              activeGroupId,
-              groups,
-              isPermanent: true,
+            child: MouseRegion(
+              onEnter: (_) => _scheduleNavPeek(true),
+              onExit: (_) => _scheduleNavPeek(false),
+              child: _buildNavPanel(
+                context,
+                isDark,
+                activeItem.id,
+                activeGroupId,
+                groups,
+                isPermanent: true,
+              ),
             ),
           ),
         ),
@@ -904,7 +922,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
+              color: Colors.black.withValues(
+                alpha: isPermanent && _navPeek ? 0.28 : 0.15,
+              ),
               blurRadius: 30,
               offset: const Offset(5, 5),
             ),
@@ -941,19 +961,19 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                       // Each layout keeps its final width while the panel
                       // animates, so nothing reflows or wraps mid-slide.
                       child: OverflowBox(
-                        key: ValueKey(_navCollapsed),
+                        key: ValueKey(_showNavRail),
                         alignment: Alignment.topLeft,
                         minWidth:
-                            (_navCollapsed
+                            (_showNavRail
                                 ? _navCollapsedWidth
                                 : _navExpandedWidth) -
                             24,
                         maxWidth:
-                            (_navCollapsed
+                            (_showNavRail
                                 ? _navCollapsedWidth
                                 : _navExpandedWidth) -
                             24,
-                        child: _navCollapsed
+                        child: _showNavRail
                             ? _buildNavRail(
                                 isDark,
                                 selectedId,
@@ -1378,7 +1398,7 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     };
   }
 
-  /// Collapsed nav ("diexpand"): 4 module icons with hover/tap flyout popovers,
+  /// Collapsed nav ("diexpand"): 4 module icons with tap flyout popovers,
   /// plus pinned profile avatar and logout button at the bottom.
   Widget _buildNavRail(
     bool isDark,
@@ -1421,8 +1441,6 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
                   isDark: isDark,
                   railWidth: _navCollapsedWidth,
                   showSyncBadge: g.id == 'store-admin',
-                  onHoverEnter: () => _openFlyout(g.id),
-                  onHoverExit: _scheduleCloseFlyout,
                   onTap: () => _toggleFlyoutTap(g.id),
                   onSelectItem: (itemId) =>
                       _selectNavItem(itemId, groupId: g.id),
@@ -1704,7 +1722,9 @@ class AuthenticatedShellState extends ConsumerState<AuthenticatedShell>
     final accent = isDark ? AppColors.primaryAmber : AppColors.primaryOrange;
     final radius = BorderRadius.circular(10);
     return Tooltip(
-      message: _navCollapsed ? 'Expand menu' : 'Collapse menu',
+      message: _navPeek
+          ? 'Keep menu open'
+          : (_navCollapsed ? 'Expand menu' : 'Collapse menu'),
       child: Material(
         color: accent.withValues(alpha: 0.1),
         shape: RoundedRectangleBorder(
@@ -1839,8 +1859,6 @@ class _RailModuleButton extends StatefulWidget {
     required this.selectedId,
     required this.isDark,
     required this.railWidth,
-    required this.onHoverEnter,
-    required this.onHoverExit,
     required this.onTap,
     required this.onSelectItem,
     required this.onDismiss,
@@ -1853,8 +1871,6 @@ class _RailModuleButton extends StatefulWidget {
   final String selectedId;
   final bool isDark;
   final double railWidth;
-  final VoidCallback onHoverEnter;
-  final VoidCallback onHoverExit;
   final VoidCallback onTap;
   final ValueChanged<String> onSelectItem;
   final VoidCallback onDismiss;
@@ -1912,130 +1928,126 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
       overlayChildBuilder: _buildFlyoutOverlay,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: MouseRegion(
-          onEnter: (_) => widget.onHoverEnter(),
-          onExit: (_) => widget.onHoverExit(),
-          child: CompositedTransformTarget(
-            link: _layerLink,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (widget.hasActive)
-                  Positioned(
-                    left: 0,
-                    top: 12,
-                    bottom: 12,
-                    child: Container(
-                      width: 3.5,
-                      decoration: BoxDecoration(
-                        color: activeColor,
-                        borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
-                Center(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: widget.onTap,
-                      borderRadius: BorderRadius.circular(15),
-                      hoverColor: activeColor.withValues(alpha: 0.08),
-                      splashColor: activeColor.withValues(alpha: 0.14),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 54,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(15),
-                          color: highlighted
-                              ? activeColor.withValues(alpha: 0.12)
-                              : Colors.transparent,
-                          border: Border.all(
-                            color: widget.isFlyoutOpen
-                                ? activeColor.withValues(alpha: 0.35)
-                                : Colors.transparent,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(widget.group.icon, size: 20, color: fg),
-                            const SizedBox(height: 3),
-                            Text(
-                              widget.group.shortLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: fg,
-                                height: 1,
-                              ),
-                            ),
-                          ],
-                        ),
+        child: CompositedTransformTarget(
+          link: _layerLink,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (widget.hasActive)
+                Positioned(
+                  left: 0,
+                  top: 12,
+                  bottom: 12,
+                  child: Container(
+                    width: 3.5,
+                    decoration: BoxDecoration(
+                      color: activeColor,
+                      borderRadius: const BorderRadius.horizontal(
+                        right: Radius.circular(4),
                       ),
                     ),
                   ),
                 ),
-                if (widget.showSyncBadge)
-                  Positioned(
-                    top: 3,
-                    right: 7,
-                    child: _LocalSyncListener(
-                      builder: (context, engine, snap) {
-                        final badgeText = snap.failedCount > 0
-                            ? (snap.failedCount > 99
-                                ? '99+'
-                                : '${snap.failedCount}')
-                            : (snap.isOffline || snap.schemaMismatch
-                                ? '!'
-                                : (snap.waitingCount > 0
-                                    ? '${snap.waitingCount}'
-                                    : null));
-                        if (badgeText == null) return const SizedBox.shrink();
-                        final badgeColor =
-                            (snap.failedCount > 0 ||
-                                snap.isOffline ||
-                                snap.schemaMismatch)
-                            ? AppColors.error
-                            : AppColors.warning;
-                        return IgnorePointer(
-                          child: Container(
-                            constraints: const BoxConstraints(
-                              minWidth: 16,
-                              minHeight: 16,
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: badgeColor,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: widget.isDark
-                                    ? const Color(0xFF181818)
-                                    : Colors.white,
-                                width: 1.5,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              badgeText,
-                              style: GoogleFonts.inter(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                height: 1,
-                              ),
+              Center(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: widget.onTap,
+                    borderRadius: BorderRadius.circular(15),
+                    hoverColor: activeColor.withValues(alpha: 0.08),
+                    splashColor: activeColor.withValues(alpha: 0.14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 54,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        color: highlighted
+                            ? activeColor.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        border: Border.all(
+                          color: widget.isFlyoutOpen
+                              ? activeColor.withValues(alpha: 0.35)
+                              : Colors.transparent,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(widget.group.icon, size: 20, color: fg),
+                          const SizedBox(height: 3),
+                          Text(
+                            widget.group.shortLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                              height: 1,
                             ),
                           ),
-                        );
-                      },
+                        ],
+                      ),
                     ),
                   ),
-              ],
-            ),
+                ),
+              ),
+              if (widget.showSyncBadge)
+                Positioned(
+                  top: 3,
+                  right: 7,
+                  child: _LocalSyncListener(
+                    builder: (context, engine, snap) {
+                      final badgeText = snap.failedCount > 0
+                          ? (snap.failedCount > 99
+                              ? '99+'
+                              : '${snap.failedCount}')
+                          : (snap.isOffline || snap.schemaMismatch
+                              ? '!'
+                              : (snap.waitingCount > 0
+                                  ? '${snap.waitingCount}'
+                                  : null));
+                      if (badgeText == null) return const SizedBox.shrink();
+                      final badgeColor =
+                          (snap.failedCount > 0 ||
+                              snap.isOffline ||
+                              snap.schemaMismatch)
+                          ? AppColors.error
+                          : AppColors.warning;
+                      return IgnorePointer(
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: badgeColor,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: widget.isDark
+                                  ? const Color(0xFF181818)
+                                  : Colors.white,
+                              width: 1.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            badgeText,
+                            style: GoogleFonts.inter(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -2082,209 +2094,205 @@ class _RailModuleButtonState extends State<_RailModuleButton> {
               ? Alignment.bottomLeft
               : Alignment.topLeft,
           offset: Offset(0, openUpward ? 4 : -4),
-          child: MouseRegion(
-            onEnter: (_) => widget.onHoverEnter(),
-            onExit: (_) => widget.onHoverExit(),
-            // Left padding acts as an invisible hover bridge across the gap.
-            child: Padding(
-              padding: const EdgeInsets.only(left: 12),
-              child: Material(
-                color: Colors.transparent,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: 248,
-                    maxWidth: 248,
-                    maxHeight: screenH - 32,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: borderColor),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: widget.isDark ? 0.55 : 0.18,
-                          ),
-                          blurRadius: 34,
-                          offset: const Offset(0, 12),
+          // Left padding keeps the card clear of the rail.
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Material(
+              color: Colors.transparent,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: 248,
+                  maxWidth: 248,
+                  maxHeight: screenH - 32,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: borderColor),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: widget.isDark ? 0.55 : 0.18,
                         ),
-                      ],
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.group.name,
-                                        style: GoogleFonts.spaceGrotesk(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: widget.isDark
-                                              ? Colors.white
-                                              : AppColors.textDark,
-                                        ),
+                        blurRadius: 34,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      widget.group.name,
+                                      style: GoogleFonts.spaceGrotesk(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: widget.isDark
+                                            ? Colors.white
+                                            : AppColors.textDark,
                                       ),
-                                      const SizedBox(height: 1),
-                                      Text(
-                                        widget.group.subtitle,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 12,
-                                          color: widget.isDark
-                                              ? AppColors.textWhiteMuted
-                                              : AppColors.textDarkMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '${widget.group.items.length}',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: accent,
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, thickness: 1, color: borderColor),
-                          const SizedBox(height: 6),
-                          for (final item in widget.group.items)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: InkWell(
-                                onTap: () => widget.onSelectItem(item.id),
-                                borderRadius: BorderRadius.circular(12),
-                                hoverColor: accent.withValues(alpha: 0.06),
-                                splashColor: accent.withValues(alpha: 0.1),
-                                highlightColor: accent.withValues(alpha: 0.08),
-                                focusColor: accent.withValues(alpha: 0.06),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: widget.selectedId == item.id
-                                        ? selectedBg
-                                        : selectedBg.withValues(alpha: 0),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Stack(
-                                    children: [
-                                      if (widget.selectedId == item.id)
-                                        Positioned(
-                                          left: 0,
-                                          top: 8,
-                                          bottom: 8,
-                                          child: Container(
-                                            width: 3,
-                                            decoration: BoxDecoration(
-                                              color: accent,
-                                              borderRadius:
-                                                  const BorderRadius.horizontal(
-                                                    right: Radius.circular(4),
-                                                  ),
-                                            ),
-                                          ),
-                                        ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 9,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              item.icon,
-                                              size: 17,
-                                              color: widget.selectedId == item.id
-                                                  ? accent
-                                                  : (widget.isDark
-                                                        ? AppColors
-                                                              .textWhiteMuted
-                                                        : AppColors
-                                                              .textDarkMuted),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Text(
-                                                item.label,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 14,
-                                                  fontWeight:
-                                                      widget.selectedId ==
-                                                          item.id
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w500,
-                                                  color:
-                                                      widget.selectedId ==
-                                                          item.id
-                                                      ? accent
-                                                      : (widget.isDark
-                                                            ? AppColors
-                                                                  .textWhiteMuted
-                                                            : AppColors
-                                                                  .textDarkMuted),
-                                                ),
-                                              ),
-                                            ),
-                                            if (item.isLocalOnly)
-                                              Container(
-                                                margin: const EdgeInsets.only(
-                                                  left: 6,
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 5,
-                                                      vertical: 2,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.info
-                                                      .withValues(alpha: 0.12),
-                                                  borderRadius:
-                                                      BorderRadius.circular(5),
-                                                ),
-                                                child: Text(
-                                                  'LOCAL',
-                                                  style: GoogleFonts.inter(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: AppColors.info,
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      widget.group.subtitle,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: widget.isDark
+                                            ? AppColors.textWhiteMuted
+                                            : AppColors.textDarkMuted,
                                       ),
-                                    ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${widget.group.items.length}',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: accent,
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        Divider(height: 1, thickness: 1, color: borderColor),
+                        const SizedBox(height: 6),
+                        for (final item in widget.group.items)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: InkWell(
+                              onTap: () => widget.onSelectItem(item.id),
+                              borderRadius: BorderRadius.circular(12),
+                              hoverColor: accent.withValues(alpha: 0.06),
+                              splashColor: accent.withValues(alpha: 0.1),
+                              highlightColor: accent.withValues(alpha: 0.08),
+                              focusColor: accent.withValues(alpha: 0.06),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: widget.selectedId == item.id
+                                      ? selectedBg
+                                      : selectedBg.withValues(alpha: 0),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Stack(
+                                  children: [
+                                    if (widget.selectedId == item.id)
+                                      Positioned(
+                                        left: 0,
+                                        top: 8,
+                                        bottom: 8,
+                                        child: Container(
+                                          width: 3,
+                                          decoration: BoxDecoration(
+                                            color: accent,
+                                            borderRadius:
+                                                const BorderRadius.horizontal(
+                                                  right: Radius.circular(4),
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 9,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            item.icon,
+                                            size: 17,
+                                            color: widget.selectedId == item.id
+                                                ? accent
+                                                : (widget.isDark
+                                                      ? AppColors
+                                                            .textWhiteMuted
+                                                      : AppColors
+                                                            .textDarkMuted),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              item.label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.inter(
+                                                fontSize: 14,
+                                                fontWeight:
+                                                    widget.selectedId ==
+                                                        item.id
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w500,
+                                                color:
+                                                    widget.selectedId ==
+                                                        item.id
+                                                    ? accent
+                                                    : (widget.isDark
+                                                          ? AppColors
+                                                                .textWhiteMuted
+                                                          : AppColors
+                                                                .textDarkMuted),
+                                              ),
+                                            ),
+                                          ),
+                                          if (item.isLocalOnly)
+                                            Container(
+                                              margin: const EdgeInsets.only(
+                                                left: 6,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 5,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.info
+                                                    .withValues(alpha: 0.12),
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                              ),
+                                              child: Text(
+                                                'LOCAL',
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.info,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                   ),
                 ),

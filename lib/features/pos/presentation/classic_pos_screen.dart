@@ -19,6 +19,7 @@ import '../../printing/bill_printing.dart';
 import '../../../models/counter_billing.dart';
 import '../models/pos_terminal_state.dart';
 import '../widgets/menu_timing_chip.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Classic POS Screen — Traditional list-based UI
 /// Left: Scrollable item list with groups | Right: Cart & bill
@@ -510,7 +511,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              MoneyText(
                 '₹${item.rate.toStringAsFixed(0)}',
                 style: GoogleFonts.inter(
                   fontSize: 14,
@@ -691,7 +692,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                       ),
                   ],
                 ),
-                trailing: Text(
+                trailing: MoneyText(
                   '₹${item.effectiveRateFor(v).toStringAsFixed(0)}',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w700,
@@ -836,7 +837,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Subtotal', style: GoogleFonts.inter(fontSize: 13)),
-                    Text(
+                    MoneyText(
                       '₹${subtotal.toStringAsFixed(0)}',
                       style: GoogleFonts.inter(
                         fontSize: 13,
@@ -852,7 +853,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('GST', style: GoogleFonts.inter(fontSize: 13)),
-                      Text(
+                      MoneyText(
                         '₹${(total - subtotal + discountAmount).toStringAsFixed(2)}',
                         style: GoogleFonts.inter(
                           fontSize: 13,
@@ -873,7 +874,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
+                    MoneyText(
                       '₹${total.toStringAsFixed(0)}',
                       style: GoogleFonts.inter(
                         fontSize: 20,
@@ -970,7 +971,7 @@ class _ClassicPosScreenState extends ConsumerState<ClassicPosScreen> {
       ),
       child: Row(
         children: [
-          Text(
+          MoneyText(
             '$count items • ₹${total.toStringAsFixed(0)}',
             style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
           ),

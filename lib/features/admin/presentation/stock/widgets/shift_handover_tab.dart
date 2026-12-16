@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 5: Station Shift Handover — multi-item station sheet that posts ONLY
 /// Net Variance (`actualClosing - expectedClosing`), fixing the double-deduction bug.
@@ -251,7 +252,7 @@ class _ShiftHandoverTabState extends State<ShiftHandoverTab> {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    MoneyText(
                       changedCount == 0
                           ? 'All counts match Expected Closing (0 variance).'
                           : '$changedCount item(s) have variance totaling ${netCostImpact >= 0 ? '+' : '−'}₹${netCostImpact.abs().toStringAsFixed(2)}. Only net variance will post.',

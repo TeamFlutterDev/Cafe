@@ -6,6 +6,7 @@ import 'counter_style.dart';
 import 'table_merge_widgets.dart';
 import 'tables_floor.dart';
 import 'tables_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// The main-system floor from the preview. Admins also get the status filters
 /// and the day's figures above it ([adminExtras]).
@@ -372,7 +373,7 @@ class CounterFloor extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(value, style: s.head(22)),
+                  MoneyText(value, style: s.head(22)),
                   Text(label, style: s.body(12, color: s.muted)),
                 ],
               ),
@@ -687,7 +688,7 @@ class CounterFloor extends StatelessWidget {
                           ),
                         ),
                         if (busy)
-                          Text(
+                          MoneyText(
                             rupees(t.activeOrderTotal),
                             style: s.mono(xs ? 11 : 12, color: s.muted),
                           ),

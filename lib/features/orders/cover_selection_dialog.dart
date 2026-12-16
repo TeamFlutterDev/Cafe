@@ -8,6 +8,7 @@ import '../../models/company_settings.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../core/access/access_guard.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Returned when a user picks a cover to order for or add a new cover.
 class CoverSelectionResult {
@@ -481,7 +482,7 @@ class _CoverCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
+                MoneyText(
                   total > 0 ? '₹${total.toStringAsFixed(0)}' : 'No orders yet',
                   style: GoogleFonts.inter(
                     fontSize: 12,
@@ -599,7 +600,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          MoneyText(
             '₹${widget.total.toStringAsFixed(0)}',
             style: GoogleFonts.inter(
               fontSize: 36,

@@ -5,6 +5,7 @@ import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../../../../../models/models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 3: Unified Recipes & COGS Studio — shows Menu Recipe Coverage,
 /// unmapped-variant leak alerts, COGS %, Gross Margin, Max Makeable Portions,
@@ -249,7 +250,7 @@ class _RecipesCogsTabState extends State<RecipesCogsTab> {
                     style: t.body(13.5, weight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  MoneyText(
                     '${pair.group.itemName} • Sell ${fmtStockInr(price)} • Cost ₹${metrics.cogs.toStringAsFixed(1)}',
                     style: t.body(11.5, color: t.muted),
                   ),
@@ -492,9 +493,9 @@ class _RecipesCogsTabState extends State<RecipesCogsTab> {
           ),
         ),
         const SizedBox(height: 3),
-        Text(value, style: t.mono(17, weight: FontWeight.w700, color: valColor)),
+        MoneyText(value, style: t.mono(17, weight: FontWeight.w700, color: valColor)),
         const SizedBox(height: 2),
-        Text(
+        MoneyText(
           sub,
           style: t.body(11, color: t.muted),
           overflow: TextOverflow.ellipsis,
@@ -604,7 +605,7 @@ class _RecipeIngredientRowState extends State<_RecipeIngredientRow> {
           ),
           SizedBox(
             width: 68,
-            child: Text(
+            child: MoneyText(
               '₹${lineCost.toStringAsFixed(2)}',
               textAlign: TextAlign.right,
               style: t.mono(12.5),

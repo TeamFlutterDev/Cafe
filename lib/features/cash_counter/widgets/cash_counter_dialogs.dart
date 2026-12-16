@@ -13,6 +13,7 @@ import '../../printing/receipt_layouts.dart';
 import '../../printing/receipt_pdf.dart';
 import '../../printing/ui/receipt_preview.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class TakeawayCartDraftLine {
   const TakeawayCartDraftLine({
@@ -183,7 +184,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                       v.variantName,
                       style: s.body(13, weight: FontWeight.w700),
                     ),
-                    trailing: Text(
+                    trailing: MoneyText(
                       formatCounterRs(v.baseRate),
                       style: s.mono(13),
                     ),
@@ -365,7 +366,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                             ),
                                             Row(
                                               children: [
-                                                Text(
+                                                MoneyText(
                                                   formatCounterRs(
                                                     item.baseRate,
                                                   ),
@@ -489,7 +490,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                                       weight: FontWeight.w700,
                                                     ),
                                                   ),
-                                                  Text(
+                                                  MoneyText(
                                                     '${formatCounterRs(line.rate)} each',
                                                     style: s.body(
                                                       10.5,
@@ -528,7 +529,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                             ),
                                             SizedBox(
                                               width: 60,
-                                              child: Text(
+                                              child: MoneyText(
                                                 formatCounterRs(
                                                   line.rate * line.qty,
                                                 ),
@@ -552,7 +553,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                   () => _includePacking = v ?? false,
                                 ),
                               ),
-                              Text(
+                              MoneyText(
                                 'Parcel Packing Charge (+₹${_packingRate.round()})',
                                 style: s.body(11.5, weight: FontWeight.w600),
                               ),
@@ -611,7 +612,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
+                                MoneyText(
                                   'Change: ${formatCounterRs(change)}',
                                   style: s.mono(
                                     11.5,
@@ -636,11 +637,11 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
+                                MoneyText(
                                   'Sub ${formatCounterRs(totals.subtotal)} · Tax ${formatCounterRs(totals.tax)}',
                                   style: s.body(11, color: s.muted),
                                 ),
-                                Text(
+                                MoneyText(
                                   'Total ${formatCounterRs(totals.total)}',
                                   style: s.head(
                                     15,
@@ -684,7 +685,7 @@ class _TakeawayCollectDialogState extends ConsumerState<TakeawayCollectDialog> {
                               Icons.check_circle_rounded,
                               size: 18,
                             ),
-                            label: Text(
+                            label: MoneyText(
                               paymentMode == null
                                   ? 'Select payment mode'
                                   : 'Collect ${formatCounterRs(totals.total)}, Print Bill & Fire KOT',
@@ -897,7 +898,7 @@ class CounterUpiQrDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
+            MoneyText(
               formatCounterRs(amount),
               style: s.mono(
                 26,
@@ -1221,7 +1222,7 @@ class CounterShiftSummaryDialog extends ConsumerWidget {
               color: bold ? s.ink : s.muted,
             ),
           ),
-          Text(value, style: s.mono(bold ? 13 : 12, weight: FontWeight.w800)),
+          MoneyText(value, style: s.mono(bold ? 13 : 12, weight: FontWeight.w800)),
         ],
       ),
     );

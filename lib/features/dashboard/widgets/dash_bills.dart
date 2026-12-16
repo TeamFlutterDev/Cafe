@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../models/dashboard.dart';
 import '../../reports/widgets/bills_style.dart' show formatInr;
 import '../dash_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 String billTime(DashBill b) =>
     b.date == null ? '' : DateFormat('HH:mm').format(b.date!.toLocal());
@@ -112,7 +113,7 @@ class _DashBillsState extends State<DashBills> {
                         ),
                         Pill(b.cancelled ? 'VOID' : b.mode.toUpperCase(), tone),
                         const SizedBox(width: 8),
-                        Text(
+                        MoneyText(
                           formatInr(b.total),
                           style:
                               mono(
@@ -146,8 +147,8 @@ Future<void> showDashReceipt(
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(child: Text(left, style: mono(11.5, ink, w))),
-          Text(right, style: mono(11.5, ink, w)),
+          Flexible(child: MoneyText(left, style: mono(11.5, ink, w))),
+          MoneyText(right, style: mono(11.5, ink, w)),
         ],
       );
   return showDialog<void>(

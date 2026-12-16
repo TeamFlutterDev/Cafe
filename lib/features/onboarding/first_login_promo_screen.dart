@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// 15-second (6 × 2.5s) Light-UI product promo shown once after the very first
 /// Admin login on a freshly created local restaurant DB (and replayable anytime
@@ -685,7 +686,7 @@ class _FirstLoginPromoOverlayState extends State<FirstLoginPromoOverlay>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    MoneyText(
                       clicked ? 'Printed Bill ✓  ₹326' : 'Settle & Print  ₹326',
                       style: const TextStyle(
                         color: Colors.white,
@@ -1001,7 +1002,7 @@ class _MiniRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
-            child: Text(
+            child: MoneyText(
               left,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -1012,7 +1013,7 @@ class _MiniRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Text(
+          MoneyText(
             right,
             style: const TextStyle(
               fontSize: 9.8,
@@ -1059,7 +1060,7 @@ class _MiniTableTile extends StatelessWidget {
             code,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
           ),
-          Text(
+          MoneyText(
             status,
             style: TextStyle(
               fontSize: 9.5,
@@ -1161,7 +1162,7 @@ class _MiniStat extends StatelessWidget {
             label,
             style: const TextStyle(fontSize: 9.5, color: Color(0xFF78716C)),
           ),
-          Text(
+          MoneyText(
             value,
             style: const TextStyle(
               fontSize: 13,
@@ -1207,7 +1208,7 @@ class _ProgressReportRow extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              Text(
+              MoneyText(
                 '₹${(amount * (ratio / 0.86).clamp(0.0, 1.0)).round()}',
                 style: const TextStyle(
                   fontSize: 10.5,

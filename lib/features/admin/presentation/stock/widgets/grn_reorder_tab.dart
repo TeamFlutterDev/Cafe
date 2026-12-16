@@ -4,6 +4,7 @@ import '../../../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 2: Stock-In (GRN) & Smart Reorder Queue — dual-unit pack receiving
 /// with moving weighted-average cost preview.
@@ -528,9 +529,9 @@ class _GrnReorderTabState extends State<GrnReorderTab> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: t.body(11, color: t.muted)),
+      MoneyText(label, style: t.body(11, color: t.muted)),
       const SizedBox(height: 2),
-      Text(value, style: t.mono(13.5, weight: FontWeight.w700, color: color)),
+      MoneyText(value, style: t.mono(13.5, weight: FontWeight.w700, color: color)),
     ],
   );
 }

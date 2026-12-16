@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../../../models/dashboard.dart';
 import '../../reports/widgets/bills_style.dart' show formatInr;
 import '../dash_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class DashTopBar extends StatelessWidget {
   const DashTopBar({
@@ -231,7 +232,7 @@ class DashKpis extends StatelessWidget {
                               style: sans(10.5, c.mute, FontWeight.w800),
                             ),
                             FittedBox(
-                              child: Text(
+                              child: MoneyText(
                                 k.value,
                                 style: mono(22, c.ink, FontWeight.w800),
                               ),
@@ -393,7 +394,7 @@ class DashOps extends StatelessWidget {
                 style: sans(11.5, c.ink),
               ),
             ),
-            Text(value, style: mono(11.5, color)),
+            MoneyText(value, style: mono(11.5, color)),
           ],
         ),
         ClipRRect(
@@ -437,7 +438,7 @@ class DashOps extends StatelessWidget {
           card([
             title(
               'Payment Split & Till',
-              Text(
+              MoneyText(
                 till == null ? 'Till closed' : 'Till ${formatInr(till!)}',
                 style: mono(13, c.free, FontWeight.w800),
               ),
@@ -466,7 +467,7 @@ class DashOps extends StatelessWidget {
                             style: sans(10, payColor(c, mode), FontWeight.w800),
                           ),
                           FittedBox(
-                            child: Text(
+                            child: MoneyText(
                               formatInr(s.payments[mode] ?? 0),
                               style: mono(13, c.ink, FontWeight.w800),
                             ),

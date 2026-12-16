@@ -13,6 +13,7 @@ import '../theme/app_colors.dart';
 import '../utils/api_helper.dart';
 import '../../features/admin/presentation/widgets/admin_ui.dart';
 import '../../features/printing/receipt_rasterizer.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// "Congratulations" flash + printable slip, shown after something is saved.
 ///
@@ -346,7 +347,7 @@ class _SavedDialogState extends State<_SavedDialog>
         for (var c = 1; c < cells.length; c++)
           SizedBox(
             width: c == 1 ? 32 : 64,
-            child: Text(cells[c], textAlign: TextAlign.right, style: style),
+            child: MoneyText(cells[c], textAlign: TextAlign.right, style: style),
           ),
       ],
     );
@@ -369,7 +370,7 @@ class _SavedDialogState extends State<_SavedDialog>
       children: [
         Expanded(child: Text(a, style: style)),
         const SizedBox(width: 12),
-        Text(b, style: style),
+        MoneyText(b, style: style),
       ],
     );
     return ColoredBox(

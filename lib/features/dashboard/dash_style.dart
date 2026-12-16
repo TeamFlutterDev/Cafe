@@ -6,6 +6,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class DashColors {
   const DashColors({
@@ -195,7 +196,7 @@ class Pill extends StatelessWidget {
       color: context.dash.tint(color),
       borderRadius: BorderRadius.circular(99),
     ),
-    child: Text(text, style: sans(size, color, FontWeight.w800)),
+    child: MoneyText(text, style: sans(size, color, FontWeight.w800)),
   );
 }
 
@@ -246,7 +247,7 @@ class Chip3d extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (swatch != null) ...[Dot(swatch!), const SizedBox(width: 5)],
-              Text(label, style: sans(11.5, fg)),
+              MoneyText(label, style: sans(11.5, fg)),
             ],
           ),
         ),
@@ -290,7 +291,7 @@ class Segments<T> extends StatelessWidget {
                   color: e.key == value ? c.card : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Text(
+                child: MoneyText(
                   e.value,
                   style: sans(
                     11,

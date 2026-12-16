@@ -1,6 +1,7 @@
 import 'package:cafe/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class PaymentDialog extends StatefulWidget {
   final double total;
@@ -37,7 +38,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          MoneyText(
             '₹${widget.total.toStringAsFixed(0)}',
             style: GoogleFonts.inter(
               fontSize: 36,

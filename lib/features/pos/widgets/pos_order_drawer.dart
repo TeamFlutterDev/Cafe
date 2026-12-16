@@ -5,11 +5,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../core/widgets/pos_widgets.dart';
+import '../../../core/widgets/window_class.dart';
 import '../../../models/company_settings.dart';
 import '../../../models/counter_billing.dart';
 import '../../../models/models.dart';
 import '../models/pos_terminal_state.dart';
 import 'menu_timing_chip.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum _HeaderSheetTab { none, options, discount }
 
@@ -29,7 +31,7 @@ class PosOrderDrawer extends ConsumerStatefulWidget {
     required this.totals,
     required this.settings,
     required this.timing,
-    required this.tables,
+    required this.freeTables,
     required this.tokenNumber,
     required this.orderType,
     required this.selectedTable,
@@ -78,7 +80,9 @@ class PosOrderDrawer extends ConsumerStatefulWidget {
   final CompanySettings settings;
   final MenuTimingView timing;
   final Set<String> closedItemIds;
-  final List<CafeTable> tables;
+
+  /// Free tables only; occupied ones are managed from the Tables screen.
+  final List<CafeTable> freeTables;
   final int tokenNumber;
   final PosOrderType orderType;
   final CafeTable? selectedTable;
@@ -199,6 +203,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             final ci = widget.cart[i];
                             return CartItemRow(
                               cartItem: ci,
+                              largeText: true,
                               isOutOfTime: widget.timing.isOutOfTime(
                                 ci.item.id,
                               ),
@@ -296,7 +301,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                           TextSpan(
                             text: 'Quick Order ',
                             style: GoogleFonts.inter(
-                              fontSize: 14.5,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
                               color: isDark ? Colors.white : AppColors.textDark,
@@ -305,7 +310,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                           TextSpan(
                             text: tokenLabel,
                             style: GoogleFonts.jetBrainsMono(
-                              fontSize: 11.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: accent,
                             ),
@@ -320,7 +325,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 10.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: muted,
                       ),
@@ -338,7 +343,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                 }),
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  height: 28,
+                  height: 32,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
                     color: optOpen
@@ -369,21 +374,24 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                                         ? Colors.white
                                         : AppColors.textDark)),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        optLabel,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: optOpen
-                              ? Colors.white
-                              : (widget.autoPrintBill
-                                    ? AppColors.success
-                                    : (isDark
-                                          ? Colors.white
-                                          : AppColors.textDark)),
+                      // Phones: icon only, so the title and table number fit.
+                      if (!context.isCompactWindow) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          optLabel,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: optOpen
+                                ? Colors.white
+                                : (widget.autoPrintBill
+                                      ? AppColors.success
+                                      : (isDark
+                                            ? Colors.white
+                                            : AppColors.textDark)),
+                          ),
                         ),
-                      ),
+                      ],
                       const SizedBox(width: 2),
                       Icon(
                         Icons.arrow_drop_down_rounded,
@@ -404,7 +412,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                   onTap: widget.onClearCart,
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    height: 28,
+                    height: 32,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
@@ -414,7 +422,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     child: Text(
                       'Clear',
                       style: GoogleFonts.inter(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.error,
                       ),
@@ -430,8 +438,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     onTap: widget.onCollapse,
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      width: 28,
-                      height: 28,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
@@ -489,49 +497,60 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
           const SizedBox(height: 8),
 
           // Context Strip: Tables (for Dine-In) + Customer/Note + Optional Discount
-          if (widget.orderType == PosOrderType.dinein &&
-              widget.tables.isNotEmpty) ...[
+          if (widget.orderType == PosOrderType.dinein) ...[
             SizedBox(
-              height: 28,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final t in widget.tables) ...[
-                    InkWell(
-                      onTap: () => widget.onTableSelected(t),
-                      borderRadius: BorderRadius.circular(7),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: widget.selectedTable?.id == t.id
-                              ? accent
-                              : soft,
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: widget.selectedTable?.id == t.id
-                                ? accent
-                                : (t.isOccupied ? AppColors.warning : border),
-                          ),
-                        ),
-                        child: Text(
-                          t.isOccupied ? '${t.tableNumber} •' : t.tableNumber,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: widget.selectedTable?.id == t.id
-                                ? Colors.white
-                                : (t.isOccupied ? AppColors.warning : null),
-                          ),
+              height: 32,
+              child: widget.freeTables.isEmpty
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'No free tables',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
                         ),
                       ),
+                    )
+                  : ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final t in widget.freeTables) ...[
+                          InkWell(
+                            onTap: () => widget.onTableSelected(t),
+                            borderRadius: BorderRadius.circular(7),
+                            child: Container(
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                              ),
+                              decoration: BoxDecoration(
+                                color: widget.selectedTable?.id == t.id
+                                    ? accent
+                                    : soft,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: widget.selectedTable?.id == t.id
+                                      ? accent
+                                      : border,
+                                ),
+                              ),
+                              child: Text(
+                                t.tableNumber,
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: widget.selectedTable?.id == t.id
+                                      ? Colors.white
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: 5),
-                  ],
-                ],
-              ),
             ),
             const SizedBox(height: 6),
           ],
@@ -572,7 +591,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                       Text(
                         '${widget.pax}',
                         style: GoogleFonts.inter(
-                          fontSize: 11.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -619,7 +638,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                         ? '👤 ${widget.customerName}'
                         : '+ Customer / Note',
                     style: GoogleFonts.inter(
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color:
                           (widget.customerName.isNotEmpty ||
@@ -655,12 +674,12 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             : border,
                       ),
                     ),
-                    child: Text(
+                    child: MoneyText(
                       widget.totals.discountAmount > 0
                           ? '🏷️ −₹${widget.totals.discountAmount.toStringAsFixed(0)} ▾'
                           : '🏷️ Discount ▾',
                       style: GoogleFonts.inter(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: widget.totals.discountAmount > 0
                             ? AppColors.success
@@ -682,9 +701,10 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     textCapitalization: TextCapitalization.sentences,
                     inputFormatters: const [FirstLetterCapsFormatter()],
                     onChanged: widget.onCustomerChanged,
-                    style: GoogleFonts.inter(fontSize: 11.5),
+                    style: GoogleFonts.inter(fontSize: 13),
                     decoration: InputDecoration(
                       hintText: 'Customer / Phone',
+                      hintStyle: GoogleFonts.inter(fontSize: 13),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 9,
@@ -703,9 +723,10 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     textCapitalization: TextCapitalization.sentences,
                     inputFormatters: const [FirstLetterCapsFormatter()],
                     onChanged: widget.onOrderNoteChanged,
-                    style: GoogleFonts.inter(fontSize: 11.5),
+                    style: GoogleFonts.inter(fontSize: 13),
                     decoration: InputDecoration(
                       hintText: 'Order note…',
+                      hintStyle: GoogleFonts.inter(fontSize: 13),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 9,
@@ -742,7 +763,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             Text(
               'Start an Order',
               style: GoogleFonts.inter(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -750,7 +771,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             Text(
               'Tap any dish or press / to search and Enter to add.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 12, color: muted),
+              style: GoogleFonts.inter(fontSize: 13.5, color: muted),
             ),
           ],
         ),
@@ -808,7 +829,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             Text(
               'PRINT & ORDER OPTIONS',
               style: GoogleFonts.inter(
-                fontSize: 10.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: muted,
@@ -907,7 +928,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
             Text(
               'DISCOUNT (MAX ${maxPct.toStringAsFixed(0)}%)',
               style: GoogleFonts.inter(
-                fontSize: 10.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: muted,
@@ -960,7 +981,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                 showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: DiscountKind.percent, label: Text('%')),
-                  ButtonSegment(value: DiscountKind.flat, label: Text('₹')),
+                  ButtonSegment(value: DiscountKind.flat, label: MoneyText('₹')),
                 ],
                 selected: {widget.discountKind},
                 onSelectionChanged: (s) =>
@@ -1018,7 +1039,7 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                   child: Text(
                     'Over ${maxPct.toStringAsFixed(0)}% limit — Manager approval needed',
                     style: GoogleFonts.inter(
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.warning,
                     ),
@@ -1147,14 +1168,14 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
               Text(
                 'Payable Total',
                 style: GoogleFonts.inter(
-                  fontSize: 15,
+                  fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Text(
+              MoneyText(
                 '₹${t.total.toStringAsFixed(0)}',
                 style: GoogleFonts.jetBrainsMono(
-                  fontSize: 19,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: accent,
                 ),
@@ -1281,10 +1302,10 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                             color: tendered == amt ? accent : border,
                           ),
                         ),
-                        child: Text(
+                        child: MoneyText(
                           amt == total.ceil() ? 'Exact ₹$amt' : '₹$amt',
                           style: GoogleFonts.inter(
-                            fontSize: 10.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: tendered == amt ? Colors.white : null,
                           ),
@@ -1294,8 +1315,8 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                     const SizedBox(width: 4),
                   ],
                   SizedBox(
-                    width: 68,
-                    height: 26,
+                    width: 84,
+                    height: 32,
                     child: TextField(
                       controller: _cashCtrl,
                       onChanged: (_) => setState(() {}),
@@ -1303,11 +1324,12 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                         decimal: true,
                       ),
                       style: GoogleFonts.jetBrainsMono(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Cash ₹',
+                        hintStyle: GoogleFonts.inter(fontSize: 12.5),
                         isDense: true,
                         filled: true,
                         fillColor: isDark
@@ -1337,14 +1359,14 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                       .withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(7),
             ),
-            child: Text(
+            child: MoneyText(
               !hasInput
                   ? 'Change ₹0'
                   : (diff >= 0
                         ? 'Return ₹${diff.toStringAsFixed(0)}'
                         : 'Short ₹${diff.abs().toStringAsFixed(0)}'),
               style: GoogleFonts.inter(
-                fontSize: 10.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: !hasInput || diff >= 0
                     ? AppColors.success
@@ -1371,17 +1393,17 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
-                fontSize: 12,
+                fontSize: 13.5,
                 fontWeight: color != null ? FontWeight.w600 : FontWeight.w500,
                 color: c,
               ),
             ),
           ),
           const SizedBox(width: 8),
-          Text(
+          MoneyText(
             val,
             style: GoogleFonts.jetBrainsMono(
-              fontSize: 12,
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
               color: color ?? (isDark ? Colors.white : AppColors.textDark),
             ),
@@ -1429,11 +1451,11 @@ class _PosOrderDrawerState extends ConsumerState<PosOrderDrawer> {
                 ),
               )
             : Icon(icon, size: 15),
-        label: Text(
+        label: MoneyText(
           loading ? 'Saving…' : label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800),
+          style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w800),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
@@ -1506,7 +1528,7 @@ class _OrderTypeTab extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 11,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: selected
                         ? (isDark ? Colors.white : AppColors.textDark)
@@ -1545,17 +1567,17 @@ class _OptSwitchRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                MoneyText(
                   title,
                   style: GoogleFonts.inter(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   subtitle,
                   style: GoogleFonts.inter(
-                    fontSize: 10.5,
+                    fontSize: 12,
                     color: Theme.of(context).brightness == Brightness.dark
                         ? AppColors.textWhiteMuted
                         : AppColors.textDarkMuted,

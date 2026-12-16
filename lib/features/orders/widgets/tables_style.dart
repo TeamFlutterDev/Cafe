@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Colours and text shared by the Tables & KOT screens.
 class TablesStyle {
@@ -120,7 +121,7 @@ class TablesButton extends StatelessWidget {
                       color: foreground,
                     ),
                   )
-                : Text(
+                : MoneyText(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -155,7 +156,7 @@ class BuffetTag extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Text(
+      child: MoneyText(
         'B',
         style: TextStyle(
           color: Colors.white,

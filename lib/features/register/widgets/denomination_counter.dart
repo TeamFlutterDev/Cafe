@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../models/cash_register.dart';
 import '../../reports/widgets/bills_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Interactive INR note & coin counter used in both Opening and Closing flows.
 class DenominationCounter extends StatelessWidget {
@@ -106,7 +107,7 @@ class _DenomRowState extends State<_DenomRow> {
         children: [
           SizedBox(
             width: 52,
-            child: Text(
+            child: MoneyText(
               label,
               style: t.mono(13, weight: FontWeight.w700),
             ),
@@ -168,7 +169,7 @@ class _DenomRowState extends State<_DenomRow> {
           ),
           SizedBox(
             width: 74,
-            child: Text(
+            child: MoneyText(
               formatInr(subtotal),
               textAlign: TextAlign.right,
               style: t.mono(13, weight: FontWeight.w700),

@@ -13,6 +13,7 @@ import '../../../models/buffet_session.dart';
 import '../../../models/menu_timing.dart';
 import '../../../providers/providers.dart';
 import 'widgets/admin_ui.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 const _buffetColors = [
   '#D97706',
@@ -710,7 +711,7 @@ class _SessionCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          MoneyText(
                             _fmtPrice(vegAdultRate),
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 17,
@@ -718,7 +719,7 @@ class _SessionCard extends StatelessWidget {
                               color: t.text,
                             ),
                           ),
-                          Text(
+                          MoneyText(
                             vegChildRate > 0
                                 ? 'Child: ${_fmtPrice(vegChildRate)}'
                                 : (session.kidsUnder5Free ? '<5y Free' : 'No child'),
@@ -759,7 +760,7 @@ class _SessionCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          MoneyText(
                             _fmtPrice(nvAdultRate),
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 17,
@@ -767,7 +768,7 @@ class _SessionCard extends StatelessWidget {
                               color: t.text,
                             ),
                           ),
-                          Text(
+                          MoneyText(
                             nvChildRate > 0
                                 ? 'Child: ${_fmtPrice(nvChildRate)}'
                                 : (session.kidsUnder5Free ? '<5y Free' : 'No child'),
@@ -819,7 +820,7 @@ class _SessionCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          MoneyText(
                             _fmtPrice(vegAdultRate),
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 17,
@@ -827,7 +828,7 @@ class _SessionCard extends StatelessWidget {
                               color: AdminTokens.primary,
                             ),
                           ),
-                          Text(
+                          MoneyText(
                             session.weekendAdultRate > 0
                                 ? (isWeekend
                                     ? 'Wkday: ${_fmtPrice(session.ratePerPerson)}'
@@ -869,7 +870,7 @@ class _SessionCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          MoneyText(
                             vegChildRate > 0 ? _fmtPrice(vegChildRate) : 'Same',
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 17,

@@ -5,6 +5,7 @@ import '../../../models/sales_report.dart';
 import '../report_data.dart';
 import 'bills_style.dart';
 import 'sales_report_parts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum FloorMeasure {
   guests('Guests'),
@@ -138,7 +139,7 @@ class _TableReportViewState extends State<TableReportView> {
           onTap: row == null ? null : () => _open(row.key, table.tableNumber),
           child: Container(
             width: 96,
-            height: 86,
+            height: 90,
             padding: const EdgeInsets.all(10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,7 +161,7 @@ class _TableReportViewState extends State<TableReportView> {
                   style: TextStyle(fontSize: 11, color: ink),
                 ),
                 const Spacer(),
-                Text(
+                MoneyText(
                   value,
                   maxLines: 1,
                   style: TextStyle(

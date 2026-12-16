@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/models.dart';
 import '../cash_counter_models.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class TakeawayBoardPane extends StatelessWidget {
   const TakeawayBoardPane({
@@ -572,7 +573,7 @@ class TakeawayBoardPane extends StatelessWidget {
                       ),
                       SizedBox(
                         width: 76,
-                        child: Text(
+                        child: MoneyText(
                           formatCounterRs(t.total),
                           textAlign: TextAlign.right,
                           style: s.mono(12, weight: FontWeight.w800),
@@ -982,7 +983,7 @@ class _TakeawayTokenCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
+                        MoneyText(
                           formatCounterRs(ticket.total),
                           style: s.mono(12.5, weight: FontWeight.w800),
                         ),

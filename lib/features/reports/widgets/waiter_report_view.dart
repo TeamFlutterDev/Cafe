@@ -8,6 +8,7 @@ import '../../../models/sales_report.dart';
 import '../report_data.dart';
 import 'bills_style.dart';
 import 'sales_report_parts.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum _Measure { sales, guests, perGuest }
 
@@ -168,7 +169,7 @@ class _WaiterReportViewState extends State<WaiterReportView> {
                     const SizedBox(width: 8),
                     SizedBox(
                       width: 76,
-                      child: Text(
+                      child: MoneyText(
                         _bar == _Measure.guests
                             ? count(value(r))
                             : money(value(r)),
@@ -280,7 +281,7 @@ class _WaiterReportViewState extends State<WaiterReportView> {
                             interval: top / 4,
                             getTitlesWidget: (v, meta) => SideTitleWidget(
                               meta: meta,
-                              child: Text(format(v), style: axis),
+                              child: MoneyText(format(v), style: axis),
                             ),
                           ),
                         ),
@@ -299,7 +300,7 @@ class _WaiterReportViewState extends State<WaiterReportView> {
                               }
                               return SideTitleWidget(
                                 meta: meta,
-                                child: Text(label(i), style: axis),
+                                child: MoneyText(label(i), style: axis),
                               );
                             },
                           ),

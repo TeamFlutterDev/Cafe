@@ -13,6 +13,7 @@ import '../../../models/models.dart';
 import '../../../models/session_item_closure.dart';
 import '../../../providers/providers.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 const List<String> kDefaultSessionCloseReasons = [
   'Sold out / Finished',
@@ -461,7 +462,7 @@ class _SessionItemClosurePaneState
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: MoneyText(msg),
         backgroundColor: isError ? Colors.red.shade700 : null,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
@@ -1239,7 +1240,7 @@ class _SessionItemClosurePaneState
                           style: s.body(13, weight: FontWeight.w700),
                         ),
                         const SizedBox(height: 3),
-                        Text(
+                        MoneyText(
                           '₹${group.rate.toStringAsFixed(0)} · ${catNameOf(group)}'
                           '${hasNamed ? ' · ${activeVariants.isNotEmpty ? '${activeVariants.length} variants' : 'Variants'}' : ''}'
                           '${isAllDay ? ' · All-Day' : ''}',
@@ -1452,7 +1453,7 @@ class _SessionItemClosurePaneState
                       ],
                     ),
                     const SizedBox(height: 3),
-                    Text(
+                    MoneyText(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

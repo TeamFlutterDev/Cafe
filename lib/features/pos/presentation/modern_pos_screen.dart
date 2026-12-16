@@ -32,11 +32,13 @@ import '../../printing/bill_printing.dart';
 import '../../printing/kot_routing.dart';
 import '../../printing/print_coordinator.dart';
 import '../../printing/printing_providers.dart';
+import '../../orders/widgets/menu_highlight.dart';
 import '../../printing/receipt_layouts.dart';
 import '../models/pos_terminal_state.dart';
 import '../widgets/menu_timing_chip.dart';
 import '../widgets/pos_order_drawer.dart';
 import '../widgets/pos_top_bar.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Main POS Terminal (`ModernPosScreen`)
 /// Left: Top command bar (with Morning/Afternoon/Dinner chooser) + responsive
@@ -52,6 +54,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _terminalFocusNode = FocusNode();
+  late final _highlight = MenuHighlight(_searchController);
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   String _searchQuery = '';
@@ -90,6 +93,10 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     null,
   );
 
+  // The phone order sheet is its own route, so this screen's setState does not
+  // rebuild it. Bumped on every setState to keep the open sheet live.
+  final ValueNotifier<int> _sheetRevision = ValueNotifier<int>(0);
+
   // Memoized catalog & visible-grid cache so cart +/- taps don't re-sort 400+ items.
   List<Item>? _cachedSourceItems;
   List<ItemCategory>? _cachedCategories;
@@ -109,6 +116,12 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
   bool _isVoiceAIEnabled = false;
   String _lastWords = '';
   final _localParser = LocalParserService();
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _sheetRevision.value++;
+  }
 
   @override
   void initState() {
@@ -131,7 +144,9 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     _terminalFocusNode.dispose();
+    _highlight.dispose();
     _processingPayment.dispose();
+    _sheetRevision.dispose();
     _speechToText.cancel();
     super.dispose();
   }
@@ -406,13 +421,42 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     _collapseLeftNav();
   }
 
-  void _addFirstSearchMatch(List<PosSellableEntry> visible) {
-    if (_searchQuery.trim().isEmpty || visible.isEmpty) return;
-    final openMatch = visible.where((e) => e.isAvailable).firstOrNull;
-    if (openMatch != null) {
-      _addEntry(openMatch);
+  /// Position of the match Enter adds, or -1 when nothing is searched. It
+  /// starts on the first open match until the arrow keys move it.
+  int _highlightIndex(List<PosSellableEntry> visible) {
+    final blocked = {
+      for (final e in visible)
+        if (e.isSessionClosed || !e.isAvailable)
+          menuEntryKey(e.item, e.variant),
+    };
+    _highlight.isClosed = (item, [variant]) =>
+        blocked.contains(menuEntryKey(item, variant));
+    return _highlight.indexIn(_menuEntries(visible));
+  }
+
+  List<MenuEntry> _menuEntries(List<PosSellableEntry> visible) => [
+    for (final e in visible) (e.item, e.variant),
+  ];
+
+  KeyEventResult _onSearchKey(KeyEvent event, List<PosSellableEntry> visible) {
+    if (!_searchFocusNode.hasFocus ||
+        !_highlight.handleKey(event, _menuEntries(visible))) {
+      return KeyEventResult.ignored;
+    }
+    setState(() {});
+    return KeyEventResult.handled;
+  }
+
+  /// Enter adds the highlighted match and selects the text, so the next item
+  /// can be typed over it (Enter again adds one more).
+  void _addHighlighted(List<PosSellableEntry> visible) {
+    final index = _highlightIndex(visible);
+    if (index < 0) return;
+    final entry = visible[index];
+    if (entry.isAvailable || entry.isSessionClosed) {
+      _addEntry(entry);
     } else {
-      _showClosedEntryMessage(visible.first);
+      _showClosedEntryMessage(entry);
     }
     _searchFocusNode.requestFocus();
     _searchController.selection = TextSelection(
@@ -506,8 +550,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
               const <BuffetSession>[])
         : const <BuffetSession>[];
 
-    final resolvedTable =
-        _selectedTable ?? (tables.isNotEmpty ? tables.first : null);
+    final freeTables = tables.where((t) => t.isFree).toList();
+    final resolvedTable = _resolveTable(freeTables);
     final totals = computePosTotals(
       cart: cart,
       settings: settings,
@@ -633,7 +677,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                         totals: totals,
                         settings: settings,
                         timing: timing,
-                        tables: tables,
+                        freeTables: freeTables,
                         resolvedTable: resolvedTable,
                         tokenNumber: tokenNumber,
                         canDiscount: canDiscount,
@@ -674,7 +718,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 totals: totals,
                 settings: settings,
                 timing: timing,
-                tables: tables,
+                freeTables: freeTables,
                 resolvedTable: resolvedTable,
                 tokenNumber: tokenNumber,
                 canDiscount: canDiscount,
@@ -692,8 +736,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       user,
                       settings,
                       timing,
-                      tables,
-                      tokenNumber,
                       canDiscount,
                       company?.companyName ?? 'Rasabhojan',
                     )
@@ -804,33 +846,43 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                     }
                   },
                 ),
-                PosMenuToolbar(
-                  isDark: isDark,
-                  groupView: _groupView,
-                  groups: timingGroups,
-                  selectedGroupId: _selectedGroupId,
-                  groupItemCounts: groupCounts,
-                  groupColors: groupColors,
-                  totalItemCount: totalDietCount,
-                  timing: timing,
-                  searchController: _searchController,
-                  searchFocusNode: _searchFocusNode,
-                  searchQuery: _searchQuery,
-                  dietFilter: _dietFilter,
-                  isVoiceEnabled: _isVoiceAIEnabled,
-                  isListening: _isListening,
-                  onSelectGroup: (gid) =>
-                      setState(() => _selectedGroupId = gid),
-                  onSearchChanged: (v) =>
-                      setState(() => _searchQuery = v.toLowerCase()),
-                  onSearchSubmitted: () => _addFirstSearchMatch(visibleEntries),
-                  onClearSearch: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                    _terminalFocusNode.requestFocus();
-                  },
-                  onToggleMic: _isListening ? _stopListening : _startListening,
-                  onSelectDiet: (d) => setState(() => _dietFilter = d),
+                // Arrow keys in the search box choose the match Enter adds.
+                Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, event) => _onSearchKey(event, visibleEntries),
+                  child: PosMenuToolbar(
+                    isDark: isDark,
+                    groupView: _groupView,
+                    groups: timingGroups,
+                    selectedGroupId: _selectedGroupId,
+                    groupItemCounts: groupCounts,
+                    groupColors: groupColors,
+                    totalItemCount: totalDietCount,
+                    timing: timing,
+                    searchController: _searchController,
+                    searchFocusNode: _searchFocusNode,
+                    searchQuery: _searchQuery,
+                    dietFilter: _dietFilter,
+                    isVoiceEnabled: _isVoiceAIEnabled,
+                    isListening: _isListening,
+                    onSelectGroup: (gid) =>
+                        setState(() => _selectedGroupId = gid),
+                    onSearchChanged: (v) => setState(() {
+                      _searchQuery = v.toLowerCase();
+                      _highlight.reset();
+                    }),
+                    onSearchSubmitted: () => _addHighlighted(visibleEntries),
+                    onClearSearch: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                      _terminalFocusNode.requestFocus();
+                    },
+                    onToggleMic: _isListening
+                        ? _stopListening
+                        : _startListening,
+                    onSelectDiet: (d) => setState(() => _dietFilter = d),
+                  ),
                 ),
                 if (!isCompactMobile || _searchQuery.trim().isNotEmpty)
                   _buildGridMetaBar(
@@ -966,8 +1018,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
 
     final String label;
     if (_searchQuery.trim().isNotEmpty) {
-      label =
-          'Search: "${_searchQuery.trim()}" · Press Enter to add first match';
+      label = 'Search: "${_searchQuery.trim()}" · Arrows choose, Enter adds';
     } else if (!timing.isConfigured || timing.isShowingAll) {
       label = 'Showing Full Menu';
     } else if (pickedSession != null) {
@@ -1060,7 +1111,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     List<CartItem> cart,
     PosGridDensity density,
   ) {
-    final searching = _searchQuery.trim().isNotEmpty;
+    final highlighted = _highlightIndex(entries);
     final cartQtyByKey = <String, int>{};
     for (final ci in cart) {
       final key = '${ci.item.id}:${ci.variant?.id ?? 'default'}';
@@ -1088,53 +1139,71 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       ),
     };
 
-    return GridView.builder(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-      padding: _gridPadding(cart),
-      gridDelegate: delegate,
-      itemCount: entries.length,
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        final qty = cartQtyByKey[entry.key] ?? 0;
-        final isEnterTarget = searching && index == 0 && !entry.isSessionClosed;
+    final padding = _gridPadding(cart);
 
-        if (density == PosGridDensity.textOnly) {
-          return CompactVariantTile(
-            key: ValueKey(entry.key),
-            name: entry.displayName,
-            price: entry.rate,
-            foodType: entry.foodType,
-            cartCount: qty,
-            isAvailable: entry.isAvailable,
-            isSessionClosed: entry.isSessionClosed,
-            closedSessionLabel: entry.closedSessionLabel,
-            isOutOfTime: entry.isOutOfTime,
-            isEnterTarget: isEnterTarget,
-            onTap: () => _addEntry(entry),
-            onClosedTap: () => _showClosedEntryMessage(entry),
-          );
-        }
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The column count the delegate lays out.
+        _highlight.setGrid(
+          columns:
+              ((box.maxWidth - padding.horizontal) /
+                      (delegate.maxCrossAxisExtent + delegate.crossAxisSpacing))
+                  .ceil()
+                  .clamp(1, 100),
+          tileHeight: delegate.mainAxisExtent ?? 0,
+          spacing: delegate.mainAxisSpacing,
+          topPadding: padding.top,
+        );
+        return GridView.builder(
+          controller: _highlight.scroll,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          padding: padding,
+          gridDelegate: delegate,
+          itemCount: entries.length,
+          itemBuilder: (context, index) {
+            final entry = entries[index];
+            final qty = cartQtyByKey[entry.key] ?? 0;
+            final isEnterTarget = index == highlighted;
 
-        return SimpleVariantTile(
-          key: ValueKey(entry.key),
-          name: entry.displayName,
-          price: entry.rate,
-          foodType: entry.foodType,
-          imageUrl: entry.imageUrl,
-          cartCount: qty,
-          isAvailable: entry.isAvailable,
-          isSessionClosed: entry.isSessionClosed,
-          closedSessionLabel: entry.closedSessionLabel,
-          isOutOfTime: entry.isOutOfTime,
-          showAllDayTag: entry.isAllDay && !entry.isOutOfTime,
-          isEnterTarget: isEnterTarget,
-          dense: density == PosGridDensity.densePhoto,
-          onTap: () => _addEntry(entry),
-          onClosedTap: () => _showClosedEntryMessage(entry),
-          onRemove: () => ref
-              .read(cartProvider(null).notifier)
-              .decrementQty(entry.item.id, entry.variant?.id),
+            if (density == PosGridDensity.textOnly) {
+              return CompactVariantTile(
+                key: ValueKey(entry.key),
+                name: entry.displayName,
+                price: entry.rate,
+                foodType: entry.foodType,
+                cartCount: qty,
+                isAvailable: entry.isAvailable,
+                isSessionClosed: entry.isSessionClosed,
+                closedSessionLabel: entry.closedSessionLabel,
+                isOutOfTime: entry.isOutOfTime,
+                isEnterTarget: isEnterTarget,
+                onTap: () => _addEntry(entry),
+                onClosedTap: () => _showClosedEntryMessage(entry),
+              );
+            }
+
+            return SimpleVariantTile(
+              key: ValueKey(entry.key),
+              name: entry.displayName,
+              price: entry.rate,
+              foodType: entry.foodType,
+              imageUrl: entry.imageUrl,
+              cartCount: qty,
+              isAvailable: entry.isAvailable,
+              isSessionClosed: entry.isSessionClosed,
+              closedSessionLabel: entry.closedSessionLabel,
+              isOutOfTime: entry.isOutOfTime,
+              showAllDayTag: entry.isAllDay && !entry.isOutOfTime,
+              isEnterTarget: isEnterTarget,
+              dense: density == PosGridDensity.densePhoto,
+              onTap: () => _addEntry(entry),
+              onClosedTap: () => _showClosedEntryMessage(entry),
+              onRemove: () => ref
+                  .read(cartProvider(null).notifier)
+                  .decrementQty(entry.item.id, entry.variant?.id),
+            );
+          },
         );
       },
     );
@@ -1155,7 +1224,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required PosTotals totals,
     required CompanySettings settings,
     required MenuTimingView timing,
-    required List<CafeTable> tables,
+    required List<CafeTable> freeTables,
     required CafeTable? resolvedTable,
     required int tokenNumber,
     required bool canDiscount,
@@ -1225,7 +1294,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       totals: totals,
                       settings: settings,
                       timing: timing,
-                      tables: tables,
+                      freeTables: freeTables,
                       resolvedTable: resolvedTable,
                       tokenNumber: tokenNumber,
                       canDiscount: canDiscount,
@@ -1305,7 +1374,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                           fontSize: 13,
                         ),
                       ),
-                      Text(
+                      MoneyText(
                         '₹${totals.total.toStringAsFixed(0)}',
                         style: GoogleFonts.jetBrainsMono(
                           color: Colors.white.withValues(alpha: 0.9),
@@ -1329,7 +1398,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     required PosTotals totals,
     required CompanySettings settings,
     required MenuTimingView timing,
-    required List<CafeTable> tables,
+    required List<CafeTable> freeTables,
     required CafeTable? resolvedTable,
     required int tokenNumber,
     required bool canDiscount,
@@ -1344,7 +1413,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       totals: totals,
       settings: settings,
       timing: timing,
-      tables: tables,
+      freeTables: freeTables,
       closedItemIds: closedItemIds,
       tokenNumber: tokenNumber,
       orderType: _orderType,
@@ -1602,7 +1671,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                                         fontSize: 13,
                                       ),
                                     ),
-                                    Text(
+                                    MoneyText(
                                       '$itemQty items · ₹${h.rawSubtotal.toStringAsFixed(0)}',
                                       style: GoogleFonts.inter(fontSize: 11.5),
                                     ),
@@ -1668,7 +1737,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     if (table == null) {
       AppFeedback.warn(
         context,
-        'No table available. Select Quick Bill or Takeaway.',
+        'Select a free table, or use Quick Bill / Takeaway.',
       );
       return;
     }
@@ -1719,6 +1788,8 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       ref.invalidate(activeKotsProvider(user.companyId));
 
       if (mounted) {
+        // This table is occupied now; let the next order pick a free one.
+        setState(() => _selectedTable = null);
         final nav = Navigator.of(context);
         if (nav.canPop()) nav.pop();
         AppFeedback.success(
@@ -1993,8 +2064,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     UserProfile user,
     CompanySettings settings,
     MenuTimingView timing,
-    List<CafeTable> tables,
-    int tokenNumber,
     bool canDiscount,
     String companyName,
   ) {
@@ -2048,7 +2117,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       color: const Color(0xFFD6D3D1),
                     ),
                   ),
-                  Text(
+                  MoneyText(
                     '₹${totals.total.toStringAsFixed(0)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2068,9 +2137,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 totals: totals,
                 settings: settings,
                 timing: timing,
-                tables: tables,
-                resolvedTable: resolvedTable,
-                tokenNumber: tokenNumber,
                 canDiscount: canDiscount,
                 user: user,
                 companyName: companyName,
@@ -2138,7 +2204,7 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                       color: muted,
                     ),
                   ),
-                  Text(
+                  MoneyText(
                     '₹${totals.total.toStringAsFixed(0)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2158,9 +2224,6 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
                 totals: totals,
                 settings: settings,
                 timing: timing,
-                tables: tables,
-                resolvedTable: resolvedTable,
-                tokenNumber: tokenNumber,
                 canDiscount: canDiscount,
                 user: user,
                 companyName: companyName,
@@ -2422,14 +2485,20 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
     );
   }
 
+  /// Defaults to the first free table, but never swaps out one the cashier
+  /// picked: if it got occupied meanwhile they must choose again.
+  CafeTable? _resolveTable(List<CafeTable> freeTables) {
+    final pickedId = _selectedTable?.id;
+    return pickedId == null
+        ? freeTables.firstOrNull
+        : freeTables.where((t) => t.id == pickedId).firstOrNull;
+  }
+
   void _showMobileSheet({
     required List<CartItem> cart,
     required PosTotals totals,
     required CompanySettings settings,
     required MenuTimingView timing,
-    required List<CafeTable> tables,
-    required CafeTable? resolvedTable,
-    required int tokenNumber,
     required bool canDiscount,
     required UserProfile user,
     required String companyName,
@@ -2439,61 +2508,69 @@ class _ModernPosScreenState extends ConsumerState<ModernPosScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => Consumer(
-        builder: (context, ref, _) {
-          final liveCart = ref.watch(cartProvider(null));
-          final liveClosures = watchSessionClosures(ref, user.companyId);
-          final liveClosedIds = {
-            for (final ci in liveCart)
-              if (!ci.isBuffet &&
-                  liveClosures.isItemClosed(
-                    ci.item.id,
-                    variantId: ci.variant?.id,
-                  ))
-                '${ci.item.id}|${ci.variant?.id ?? ''}',
-          };
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final mq = MediaQuery.of(context);
-          final liveTotals = computePosTotals(
-            cart: liveCart,
-            settings: settings,
-            discountKind: _discountKind,
-            discountValue: _discountValue,
-            allowDiscount: canDiscount && _orderType != PosOrderType.quick,
-            packingEnabled: _packingEnabled,
-            serviceEnabled: _serviceEnabled,
-          );
-          return Container(
-            height: mq.size.height * 0.9,
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+      builder: (_) => ValueListenableBuilder<int>(
+        valueListenable: _sheetRevision,
+        builder: (_, _, _) => Consumer(
+          builder: (context, ref, _) {
+            final liveCart = ref.watch(cartProvider(null));
+            final freeTables =
+                (ref.watch(tablesProvider(user.companyId)).value ??
+                        const <CafeTable>[])
+                    .where((t) => t.isFree)
+                    .toList();
+            final liveClosures = watchSessionClosures(ref, user.companyId);
+            final liveClosedIds = {
+              for (final ci in liveCart)
+                if (!ci.isBuffet &&
+                    liveClosures.isItemClosed(
+                      ci.item.id,
+                      variantId: ci.variant?.id,
+                    ))
+                  '${ci.item.id}|${ci.variant?.id ?? ''}',
+            };
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final mq = MediaQuery.of(context);
+            final liveTotals = computePosTotals(
+              cart: liveCart,
+              settings: settings,
+              discountKind: _discountKind,
+              discountValue: _discountValue,
+              allowDiscount: canDiscount && _orderType != PosOrderType.quick,
+              packingEnabled: _packingEnabled,
+              serviceEnabled: _serviceEnabled,
+            );
+            return Container(
+              height: mq.size.height * 0.9,
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
               ),
-            ),
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                child: _buildOrderDrawer(
+                  cart: liveCart,
+                  totals: liveTotals,
+                  settings: settings,
+                  timing: timing,
+                  freeTables: freeTables,
+                  resolvedTable: _resolveTable(freeTables),
+                  tokenNumber: ref.watch(quickOrderTokenProvider),
+                  canDiscount: canDiscount,
+                  user: user,
+                  companyName: companyName,
+                  closedItemIds: liveClosedIds.isNotEmpty
+                      ? liveClosedIds
+                      : closedItemIds,
+                  onCollapse: () => Navigator.of(context).pop(),
+                ),
               ),
-              child: _buildOrderDrawer(
-                cart: liveCart,
-                totals: liveTotals,
-                settings: settings,
-                timing: timing,
-                tables: tables,
-                resolvedTable: resolvedTable,
-                tokenNumber: tokenNumber,
-                canDiscount: canDiscount,
-                user: user,
-                companyName: companyName,
-                closedItemIds: liveClosedIds.isNotEmpty
-                    ? liveClosedIds
-                    : closedItemIds,
-                onCollapse: () => Navigator.of(context).pop(),
-              ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

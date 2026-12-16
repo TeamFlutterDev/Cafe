@@ -17,6 +17,7 @@ import '../../printing/bill_printing.dart';
 import '../../../models/counter_billing.dart';
 import '../models/pos_terminal_state.dart';
 import '../widgets/menu_timing_chip.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Quick Bill Screen — tea shops, fast billing
 /// Minimal UI — just a grid of items and instant billing
@@ -117,7 +118,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                             : AppColors.primaryOrange.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(
+                      child: MoneyText(
                         '₹${total.toStringAsFixed(0)}',
                         style: GoogleFonts.inter(
                           fontSize: 16,
@@ -331,7 +332,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                     // Total + Pay
                     Row(
                       children: [
-                        Text(
+                        MoneyText(
                           'Total: ₹${total.toStringAsFixed(0)}',
                           style: GoogleFonts.inter(
                             fontSize: 20,
@@ -614,7 +615,7 @@ class _QuickBillScreenState extends ConsumerState<QuickBillScreen> {
                       ),
                   ],
                 ),
-                trailing: Text(
+                trailing: MoneyText(
                   '₹${item.effectiveRateFor(v).toStringAsFixed(0)}',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w700,
@@ -728,7 +729,7 @@ class _QuickItemTile extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text(
+                        MoneyText(
                           '₹${item.rate.toStringAsFixed(0)}',
                           style: GoogleFonts.inter(
                             fontSize: 14,

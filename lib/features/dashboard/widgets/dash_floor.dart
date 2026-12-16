@@ -9,6 +9,7 @@ import '../../../models/dashboard.dart';
 import '../../../models/models.dart';
 import '../../reports/widgets/bills_style.dart' show formatInr;
 import '../dash_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 typedef TableWaiter = ({String name, Color color});
 
@@ -91,7 +92,7 @@ class _DashFloorState extends State<DashFloor> {
                     c.free,
                   ),
                   const Spacer(),
-                  Text(
+                  MoneyText(
                     revenue > 0 ? formatInr(revenue) : '—',
                     style: mono(12, c.ink2, FontWeight.w800),
                   ),
@@ -299,7 +300,7 @@ class _TablePodState extends State<_TablePod> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(
-                      child: Text(
+                      child: MoneyText(
                         t.isFree
                             ? '${t.seatingCapacity}s'
                             : formatInr(t.activeOrderTotal),

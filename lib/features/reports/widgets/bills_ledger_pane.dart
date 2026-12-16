@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/utils/first_letter_caps_formatter.dart';
 import '../../../models/models.dart';
 import 'bills_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum BillSortColumn { billNo, time, amount }
 
@@ -591,7 +592,7 @@ class _BillsLedgerPaneState extends State<BillsLedgerPane> {
         cell(PaymentModePill(mode: bill.paymentMode)),
         cell(BillStatusPill(bill: bill)),
         cell(
-          Text(
+          MoneyText(
             formatInr(bill.totalAmount, decimals: 2),
             style: t.body(
               13,
@@ -875,7 +876,7 @@ class _MobileBillCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
+                    MoneyText(
                       formatInr(bill.totalAmount),
                       style: t.body(
                         15.5,

@@ -8,6 +8,7 @@ import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
 import '../../../models/gst_rule.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// The always-visible cart: unsent items, what the kitchen has, and totals.
 class CartPane extends StatelessWidget {
@@ -358,7 +359,7 @@ class CartPane extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          Text(rupees(value), style: style),
+          MoneyText(rupees(value), style: style),
         ],
       ),
     );
@@ -457,7 +458,7 @@ class CartPane extends StatelessWidget {
                       ),
                   ],
                 ),
-                Text(
+                MoneyText(
                   ci.isBuffet
                       ? (ci.buffetSelection != null &&
                                 !ci.buffetSelection!.breakdown.isSimpleAdultOnly
@@ -499,7 +500,7 @@ class CartPane extends StatelessWidget {
           ),
           SizedBox(
             width: 62,
-            child: Text(
+            child: MoneyText(
               rupees(ci.total),
               textAlign: TextAlign.right,
               style: s.text(14, weight: FontWeight.w700),
@@ -619,7 +620,7 @@ class CartPane extends StatelessWidget {
             ),
             SizedBox(
               width: 70,
-              child: Text(
+              child: MoneyText(
                 rupees(targetQty * l.rate),
                 textAlign: TextAlign.right,
                 style: s.text(13, color: s.mute),
@@ -652,7 +653,7 @@ class CartPane extends StatelessWidget {
                             : null,
                       ),
                 ),
-                Text(
+                MoneyText(
                   diff == 0
                       ? '${rupees(l.rate)} each'
                       : (targetQty == 0

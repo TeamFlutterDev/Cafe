@@ -10,6 +10,7 @@ import '../../../models/models.dart';
 import 'bills_style.dart';
 import '../../../core/access/access_guard.dart';
 import '../../printing/receipt_rasterizer.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Right-hand sticky receipt inspector (or modal sheet on narrow screens).
 class BillReceiptInspector extends StatefulWidget {
@@ -407,7 +408,7 @@ class _BillReceiptInspectorState extends State<BillReceiptInspector> {
                 item.itemName ?? 'Item',
                 style: t.body(13, weight: FontWeight.w600),
               ),
-              Text(
+              MoneyText(
                 '${formatInr(item.rate)} each${item.taxPercentage > 0 ? ' · ${item.taxPercentage.toStringAsFixed(item.taxPercentage % 1 == 0 ? 0 : 1)}% GST' : ''}',
                 style: t.body(11, color: t.muted, tabular: true),
               ),
@@ -415,7 +416,7 @@ class _BillReceiptInspectorState extends State<BillReceiptInspector> {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
+        MoneyText(
           formatInr(item.total, decimals: 2),
           style: t.body(13, weight: FontWeight.w700, tabular: true),
         ),
@@ -433,7 +434,7 @@ class _BillReceiptInspectorState extends State<BillReceiptInspector> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: t.body(12.5, color: t.muted)),
-        Text(
+        MoneyText(
           value,
           style: t.body(12.5, weight: FontWeight.w600, color: valueColor ?? t.ink, tabular: true),
         ),
@@ -471,7 +472,7 @@ class _BillReceiptInspectorState extends State<BillReceiptInspector> {
               ),
             )
           : Icon(icon, size: 16),
-      label: Text(
+      label: MoneyText(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -799,7 +800,7 @@ Future<void> showThermalReceiptPreview(
                                 'TOTAL',
                                 style: t.mono(13, weight: FontWeight.w700, color: const Color(0xFF111827)),
                               ),
-                              Text(
+                              MoneyText(
                                 formatInr(bill.totalAmount, decimals: 2),
                                 style: t.mono(13, weight: FontWeight.w700, color: const Color(0xFF111827)),
                               ),
@@ -924,7 +925,7 @@ Future<void> confirmAndCancelBill(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
+                MoneyText(
                   'Bill #$billNo (${formatInr(bill.totalAmount, decimals: 2)}) will be marked CANCELLED and excluded from revenue totals. It stays visible in the audit ledger.',
                   style: t.body(13, color: t.muted),
                 ),
@@ -1248,7 +1249,7 @@ class _BillEditDialogBodyState extends State<_BillEditDialogBody> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(it.itemName ?? 'Item', style: t.body(13.5, weight: FontWeight.w600)),
-              Text('${formatInr(it.rate)} each', style: t.body(11.5, color: t.muted, tabular: true)),
+              MoneyText('${formatInr(it.rate)} each', style: t.body(11.5, color: t.muted, tabular: true)),
             ],
           ),
         ),
@@ -1313,7 +1314,7 @@ class _BillEditDialogBodyState extends State<_BillEditDialogBody> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: t.body(12.5, color: t.muted)),
-        Text(val, style: t.body(12.5, weight: FontWeight.w600, color: color ?? t.ink, tabular: true)),
+        MoneyText(val, style: t.body(12.5, weight: FontWeight.w600, color: color ?? t.ink, tabular: true)),
       ],
     );
   }
@@ -1355,7 +1356,7 @@ class _HighlightedTotalBox extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: Text(
+              child: MoneyText(
                 amountText,
                 style: t.heading(amountFontSize, color: t.brand).copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],

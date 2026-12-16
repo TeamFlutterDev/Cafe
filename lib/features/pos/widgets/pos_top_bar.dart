@@ -10,6 +10,7 @@ import '../../../models/models.dart';
 import '../../sync/sync_widgets.dart';
 import '../models/pos_terminal_state.dart';
 import 'menu_timing_chip.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Single-row (responsive) top command bar for the Main POS Terminal:
 /// Store clock + Morning/Afternoon/Dinner chooser + Held / Groups / Controls / Order toggle.
@@ -371,7 +372,7 @@ class _TopActionPill extends StatelessWidget {
                 Icon(icon, size: 15, color: fg),
                 if (label != null) ...[
                   const SizedBox(width: 4),
-                  Text(
+                  MoneyText(
                     label!,
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
@@ -389,7 +390,7 @@ class _TopActionPill extends StatelessWidget {
   }
 }
 
-/// Group chips + search pill (`/` focus, `Enter` adds first match) + dietary filters.
+/// Group chips + search pill (`/` focus, arrows choose, `Enter` adds) + dietary filters.
 class PosMenuToolbar extends StatelessWidget {
   const PosMenuToolbar({
     super.key,
@@ -718,7 +719,7 @@ class _SearchPill extends StatelessWidget {
                 color: isDark ? Colors.white : AppColors.textDark,
               ),
               decoration: InputDecoration(
-                hintText: 'Search ( / ) · Enter = add',
+                hintText: 'Search ( / ) · Arrows, Enter = add',
                 hintStyle: GoogleFonts.inter(fontSize: 13, color: muted),
                 isDense: true,
                 border: InputBorder.none,

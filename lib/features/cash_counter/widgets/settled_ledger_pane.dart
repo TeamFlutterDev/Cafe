@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/models.dart';
 import '../cash_counter_models.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class SettledLedgerPane extends StatelessWidget {
   const SettledLedgerPane({
@@ -163,7 +164,7 @@ class SettledLedgerPane extends StatelessWidget {
               color: s.successBg,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(
+            child: MoneyText(
               '$count bills · ${formatCounterRs(total)}',
               style: s.mono(11.5, weight: FontWeight.w800, color: s.success),
             ),
@@ -399,7 +400,7 @@ class SettledLedgerPane extends StatelessWidget {
             ),
             SizedBox(
               width: 82,
-              child: Text(
+              child: MoneyText(
                 isVoid || isComp ? '₹0' : formatCounterRs(bill.totalAmount),
                 textAlign: TextAlign.right,
                 style: s.mono(

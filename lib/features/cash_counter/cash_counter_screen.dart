@@ -29,6 +29,7 @@ import 'widgets/settled_ledger_pane.dart';
 import 'widgets/settlement_inspector_pane.dart';
 import 'widgets/table_bills_pane.dart';
 import 'widgets/takeaway_board_pane.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class CashCounterScreen extends ConsumerStatefulWidget {
   const CashCounterScreen({super.key, required this.companyId});
@@ -1880,11 +1881,11 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       ),
       child: Row(
         children: [
-          Text(
+          MoneyText(
             '$label ',
             style: s.body(10.5, weight: FontWeight.w700, color: fg),
           ),
-          Text(
+          MoneyText(
             formatCounterRs(amount),
             style: s.mono(11.5, weight: FontWeight.w800, color: fg),
           ),
@@ -1912,7 +1913,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
         ),
         child: Row(
           children: [
-            Text(
+            MoneyText(
               label,
               style: s.body(
                 12,

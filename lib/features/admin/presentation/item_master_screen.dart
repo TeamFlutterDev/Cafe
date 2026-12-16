@@ -17,6 +17,7 @@ import 'widgets/admin_ui.dart';
 import 'widgets/hsn_form_dialog.dart';
 import '../../../core/access/access_guard.dart';
 import '../../../core/widgets/app_image.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Item Group management.
 ///
@@ -1021,7 +1022,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
                 ),
                 Expanded(
                   flex: 2,
-                  child: Text(
+                  child: MoneyText(
                     _money(i.baseRate),
                     textAlign: TextAlign.right,
                     style: GoogleFonts.spaceGrotesk(
@@ -1088,7 +1089,7 @@ class _ItemMasterScreenState extends ConsumerState<ItemMasterScreen> {
                                 ),
                               ),
                             ),
-                            Text(
+                            MoneyText(
                               _money(i.baseRate),
                               style: GoogleFonts.spaceGrotesk(
                                 fontSize: 15,

@@ -4,6 +4,7 @@ import 'package:cafe/features/orders/widgets/counter_style.dart';
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// A dish (or variant) on the order page; shows a badge once in the cart.
 class MenuTile extends StatelessWidget {
@@ -171,7 +172,7 @@ class MenuTile extends StatelessWidget {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: Text(
+                                child: MoneyText(
                                   rupees(item.effectiveRateFor(variant)),
                                   style: s.text(
                                     13,

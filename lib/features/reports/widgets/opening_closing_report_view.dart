@@ -14,6 +14,7 @@ import '../../../providers/providers.dart';
 import '../../register/widgets/register_print_helper.dart';
 import '../../register/widgets/z_report_slip_card.dart';
 import 'bills_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum RegisterReportRange {
   today('Today'),
@@ -409,12 +410,12 @@ class _OpeningClosingReportViewState
             style: t.body(11, weight: FontWeight.w700, color: const Color(0xFFD6D3D1)),
           ),
           const SizedBox(height: 6),
-          Text(
+          MoneyText(
             formatInr(totalSales),
             style: t.heading(26, weight: FontWeight.w800, color: Colors.white),
           ),
           const SizedBox(height: 4),
-          Text(
+          MoneyText(
             'Cash ${formatInr(totalCash)} · UPI ${formatInr(totalUpi)} · Card ${formatInr(totalCard)}',
             style: t.body(11.5, color: const Color(0xFFA8A29E)),
           ),
@@ -545,7 +546,7 @@ class _OpeningClosingReportViewState
             const SizedBox(width: 10),
             SizedBox(
               width: 90,
-              child: Text(
+              child: MoneyText(
                 '$prefix${formatInr(val)}',
                 textAlign: TextAlign.right,
                 style: t.mono(
@@ -624,11 +625,11 @@ class _OpeningClosingReportViewState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: t.body(12.5, weight: FontWeight.w700)),
-                    Text(sub, style: t.body(11.5, color: t.muted)),
+                    MoneyText(sub, style: t.body(11.5, color: t.muted)),
                   ],
                 ),
               ),
-              Text(
+              MoneyText(
                 val,
                 style: t.mono(13.5, weight: FontWeight.w700, color: valColor ?? t.ink),
               ),
@@ -781,16 +782,16 @@ class _OpeningClosingReportViewState
                           ],
                         ),
                       ),
-                      DataCell(Text(formatInr(r.openingFloat), style: t.mono(12.5))),
+                      DataCell(MoneyText(formatInr(r.openingFloat), style: t.mono(12.5))),
                       DataCell(
-                        Text(
+                        MoneyText(
                           '+${formatInr(r.cashSales)}',
                           style: t.mono(12.5, color: t.success),
                         ),
                       ),
-                      DataCell(Text(formatInr(r.digitalSales), style: t.mono(12.5))),
+                      DataCell(MoneyText(formatInr(r.digitalSales), style: t.mono(12.5))),
                       DataCell(
-                        Text(
+                        MoneyText(
                           '${r.netMovements >= 0 ? '+' : '−'}${formatInr(r.netMovements.abs())}',
                           style: t.mono(
                             12.5,
@@ -801,10 +802,10 @@ class _OpeningClosingReportViewState
                         ),
                       ),
                       DataCell(
-                        Text(formatInr(r.expectedDrawerCash), style: t.mono(12.5)),
+                        MoneyText(formatInr(r.expectedDrawerCash), style: t.mono(12.5)),
                       ),
                       DataCell(
-                        Text(
+                        MoneyText(
                           r.actualClosing == null
                               ? 'Live'
                               : formatInr(r.actualClosing!),
@@ -828,7 +829,7 @@ class _OpeningClosingReportViewState
                               ),
                       ),
                       DataCell(
-                        Text(
+                        MoneyText(
                           r.retainedNext == null
                               ? '—'
                               : formatInr(r.retainedNext!),
@@ -888,12 +889,12 @@ class _KpiTile extends StatelessWidget {
             style: t.body(11, weight: FontWeight.w700, color: t.muted),
           ),
           const SizedBox(height: 6),
-          Text(
+          MoneyText(
             value,
             style: t.heading(22, weight: FontWeight.w800, color: valueColor ?? t.ink),
           ),
           const SizedBox(height: 4),
-          Text(sub, style: t.body(11.5, color: t.muted)),
+          MoneyText(sub, style: t.body(11.5, color: t.muted)),
         ],
       ),
     );
@@ -1020,7 +1021,7 @@ class _RegisterInspectorSheet extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            Text(
+                            MoneyText(
                               '${m.kind.isInflow ? '+' : '−'}${formatInr(m.amount)}',
                               style: t.mono(
                                 13,

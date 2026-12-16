@@ -1,6 +1,7 @@
 import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:flutter/material.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 const Color kMergeColor = Color(0xFF7C3AED);
 
@@ -630,7 +631,7 @@ Future<List<String>?> showTableMergePickerDialog(
                                                 weight: FontWeight.w700,
                                               ),
                                             ),
-                                            Text(
+                                            MoneyText(
                                               [
                                                 if (t.section?.isNotEmpty ??
                                                     false)

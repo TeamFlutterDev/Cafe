@@ -12,6 +12,7 @@ import '../../../../models/inventory_models.dart';
 import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
 import '../../../../core/access/access_guard.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// BOM (Bill of Materials) editor for a single item variant. Edits are held
 /// locally and written together by "Save recipe". Reached from the Item Variant
@@ -296,7 +297,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                     dense: true,
                     enabled: !added && !_saving,
                     title: Text(m.name),
-                    subtitle: Text(
+                    subtitle: MoneyText(
                       '₹${m.costPerUnit.toStringAsFixed(2)} per ${m.unit}',
                     ),
                     trailing: Icon(
@@ -347,7 +348,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
         child: Row(
           children: [
             const Expanded(child: Text('Material cost per unit')),
-            Text(
+            MoneyText(
               '₹${total.toStringAsFixed(2)}',
               style: GoogleFonts.inter(
                 fontSize: 22,
@@ -455,7 +456,7 @@ class _RecipeLineTileState extends State<_RecipeLineTile> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
+              MoneyText(
                 '₹${cost.toStringAsFixed(2)}',
                 style: GoogleFonts.inter(fontWeight: FontWeight.w600),
               ),

@@ -12,6 +12,7 @@ import '../../../../providers/providers.dart';
 import '../../../../providers/inventory_providers.dart';
 import '../../../../core/widgets/shell_menu_button.dart';
 import '../../../../core/access/access_guard.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Raw materials list + add/edit. Mirrors the Item Group admin screen:
 /// gradient app bar, card list, FAB, and a soft-delete flow. Add/edit uses a
@@ -298,7 +299,7 @@ class _MaterialCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(
+                      MoneyText(
                         'Current: ${_fmt(current)} ${material.unit}  •  '
                         'Reorder: ${_fmt(material.reorderLevel)}  •  '
                         '₹${_fmt(material.costPerUnit)}/${material.unit}',

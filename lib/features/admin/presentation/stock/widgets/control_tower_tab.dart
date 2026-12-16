@@ -4,6 +4,7 @@ import '../../../../../core/widgets/window_class.dart';
 import '../../../../../models/inventory_models.dart';
 import '../../../../../models/models.dart';
 import '../stock_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 /// Tab 1: Control Tower — Perpetual inventory equation strip, 4 KPI cards,
 /// unmapped-recipe leak banner, category/health/search filters, and visual
@@ -605,13 +606,13 @@ class _ControlTowerTabState extends State<ControlTowerTab> {
                     StockPill(label: pillLbl, color: pillColor, bgColor: pillBg),
                   ),
                   DataCell(
-                    Text(
+                    MoneyText(
                       '₹${m.costPerUnit.toStringAsFixed(m.costPerUnit < 1 ? 2 : 1)}/${m.unit}',
                       style: t.mono(12),
                     ),
                   ),
                   DataCell(
-                    Text(
+                    MoneyText(
                       fmtStockInr(item.stockValue),
                       style: t.mono(12.5, weight: FontWeight.w700),
                     ),
@@ -690,7 +691,7 @@ class _ControlTowerTabState extends State<ControlTowerTab> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
+                    MoneyText(
                       fmtStockInr(item.stockValue),
                       style: t.mono(12.5, weight: FontWeight.w700),
                     ),
@@ -832,7 +833,7 @@ class _FlowEquationStrip extends StatelessWidget {
             runSpacing: 4,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              Text(
+              MoneyText(
                 "⚡ LIVE PERPETUAL INVENTORY FLOW (IN ₹ VALUE)",
                 style: t.body(11, weight: FontWeight.w700, color: t.muted),
               ),
@@ -943,8 +944,8 @@ class _FlowNode extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 2),
-            Text(value, style: t.mono(16, weight: FontWeight.w700, color: color)),
-            Text(
+            MoneyText(value, style: t.mono(16, weight: FontWeight.w700, color: color), fit: true),
+            MoneyText(
               sub,
               style: t.body(10.5, color: t.subtle),
               overflow: TextOverflow.ellipsis,
@@ -1137,7 +1138,7 @@ class _KpiCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(value, style: t.heading(24, color: valueColor ?? t.ink)),
+          MoneyText(value, style: t.heading(24, color: valueColor ?? t.ink), fit: true),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -1145,7 +1146,7 @@ class _KpiCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               StockPill(label: pillText, color: pillColor, bgColor: pillBg),
-              Text(foot, style: t.body(11.5, color: t.muted)),
+              MoneyText(foot, style: t.body(11.5, color: t.muted)),
             ],
           ),
         ],

@@ -15,6 +15,7 @@ import 'table_panel.dart' show TableSeatBanner;
 import 'tables_style.dart';
 import 'waiter_picker_dialog.dart';
 import '../../../models/gst_rule.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class CounterMenu extends StatelessWidget {
   const CounterMenu({
@@ -356,7 +357,7 @@ class CounterMenu extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: MoneyText(
                             rupees(item.effectiveRateFor(variant)),
                             style: s.mono(
                               13,
@@ -673,7 +674,7 @@ class CounterTicket extends StatelessWidget {
                       isNewCover ? 'Total' : 'Cover total',
                       style: s.head(18),
                     ),
-                    Text(rupees(_total), style: s.mono(18)),
+                    MoneyText(rupees(_total), style: s.mono(18)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -741,7 +742,7 @@ class CounterTicket extends StatelessWidget {
 
   Widget _amount(CounterStyle s, double value) => SizedBox(
     width: 70,
-    child: Text(rupees(value), textAlign: TextAlign.right, style: s.mono(13)),
+    child: MoneyText(rupees(value), textAlign: TextAlign.right, style: s.mono(13)),
   );
 
   Widget _cartLine(CounterStyle s, CartItem ci) => _line(s, [
@@ -784,7 +785,7 @@ class CounterTicket extends StatelessWidget {
             ],
           ),
           if (ci.isBuffet)
-            Text(
+            MoneyText(
               ci.buffetSelection != null &&
                       !ci.buffetSelection!.breakdown.isSimpleAdultOnly
                   ? '${ci.buffetTotalCovers} covers · ${ci.buffetSelection!.breakdown.receiptSummary(session: ci.buffetSelection!.session, compReason: ci.buffetSelection!.compReason)}'

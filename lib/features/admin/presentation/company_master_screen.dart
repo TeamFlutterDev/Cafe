@@ -12,6 +12,7 @@ import '../../../providers/providers.dart';
 import '../../../models/models.dart';
 import 'widgets/admin_ui.dart';
 import '../../../core/access/access_guard.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 // ─── Validators ─────────────────────────────────────────────────────────────
 
@@ -1133,7 +1134,7 @@ class _BillPreview extends StatelessWidget {
       return Row(
         children: [
           Expanded(child: Text(l, style: st)),
-          Text(r, style: st),
+          MoneyText(r, style: st),
         ],
       );
     }

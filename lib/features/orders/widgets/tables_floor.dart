@@ -3,6 +3,7 @@ import 'package:cafe/features/orders/widgets/tables_style.dart';
 import 'package:cafe/models/models.dart';
 import 'package:cafe/models/waiter.dart';
 import 'package:flutter/material.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 enum TableFilter { all, occupied, free, seatsFree, merged }
 
@@ -465,7 +466,7 @@ class _TablesFloorState extends State<TablesFloor> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          MoneyText(
                             value,
                             maxLines: 1,
                             style: s.text(22, weight: FontWeight.w800),
@@ -631,7 +632,7 @@ class _TablesFloorState extends State<TablesFloor> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          MoneyText(
                             val,
                             style: s.mono(12.5, weight: FontWeight.w800),
                           ),
@@ -1635,7 +1636,7 @@ class _TableCard extends StatelessWidget {
                           ),
                         ),
                         if (busy)
-                          Text(
+                          MoneyText(
                             rupees(table.activeOrderTotal),
                             style: s.text(
                               xs ? 13 : (compact ? 15 : 18),

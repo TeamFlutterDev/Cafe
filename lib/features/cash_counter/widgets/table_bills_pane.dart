@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/models.dart';
 import '../cash_counter_models.dart';
 import '../cash_counter_style.dart';
+import 'package:cafe/core/widgets/money_text.dart';
 
 class TableBillsPane extends StatelessWidget {
   const TableBillsPane({
@@ -520,7 +521,7 @@ class _TableBillCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(formatCounterRs(bill.unpaidTotal), style: s.mono(15)),
+                    MoneyText(formatCounterRs(bill.unpaidTotal), style: s.mono(15)),
                     const SizedBox(width: 6),
                     if (isRunningView)
                       CounterPillBadge(
@@ -639,7 +640,7 @@ class _TableBillCard extends StatelessWidget {
                                     : s.borderStrong,
                               ),
                             ),
-                            child: Text(
+                            child: MoneyText(
                               '${isRunningView || !canMerge ? '' : (picked ? '☑ ' : '☐ ')}${c.shortLabel} · ${formatCounterRs(c.total)}',
                               style: s.body(
                                 10.5,
@@ -810,7 +811,7 @@ class _RunningHitBanner extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: MoneyText(
               '🔥 Running Table ${bill.table.displayTableName} · ${bill.waiterName} · ${formatCounterRs(bill.unpaidTotal)} · Waiter has not sent bill yet',
               style: s.body(12, weight: FontWeight.w700, color: s.brandInk),
             ),
