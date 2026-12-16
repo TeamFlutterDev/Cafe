@@ -5,6 +5,7 @@ import 'package:cafe/features/printing/printing_providers.dart';
 import 'package:cafe/features/printing/sample_receipts.dart';
 import 'package:cafe/features/printing/ui/layout_tab.dart';
 import 'package:cafe/features/printing/ui/printers_tab.dart';
+import 'package:cafe/features/printing/ui/receipt_preview.dart';
 import 'package:cafe/features/printing/ui/routing_tab.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/models/models.dart';
@@ -120,6 +121,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('Waiter: Priya'), findsOneWidget);
 
+      await t.tap(find.text('4. Bill No, Date, Table & Waiter'));
+      await t.pumpAndSettle();
+
       await t.tap(
         find.descendant(
           of: find.ancestor(
@@ -154,12 +158,42 @@ void main() {
 
       await t.tap(find.widgetWithText(ChoiceChip, 'KOT'));
       await t.pumpAndSettle();
-      expect(find.text('2 x M DOSA'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReceiptPreview),
+          matching: find.textContaining('M DOSA'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ReceiptPreview),
+          matching: find.textContaining('QTY'),
+        ),
+        findsOneWidget,
+      );
 
       await t.tap(find.widgetWithText(ChoiceChip, 'CANCEL slip'));
       await t.pumpAndSettle();
       expect(find.text('*** CANCEL ***'), findsOneWidget);
       expect(find.textContaining('Customer cancelled'), findsOneWidget);
+    });
+
+    testWidgets('Kitchen KOT designer configures item header and columns', (
+      t,
+    ) async {
+      _viewport(t);
+      await t.pumpWidget(host(const LayoutTab(companyId: 'co')));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Kitchen KOT'));
+      await t.pumpAndSettle();
+      expect(find.text('4. Kitchen Item Header & Values'), findsOneWidget);
+      expect(find.textContaining('KITCHEN ORDER (KOT)'), findsOneWidget);
+
+      await t.tap(find.text('S.No | Item | Qty'));
+      await t.pumpAndSettle();
+      expect(find.text('S.No'), findsOneWidget);
     });
 
     testWidgets('says when no UPI id is set', (t) async {

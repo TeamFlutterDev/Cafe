@@ -43,11 +43,17 @@ class ReceiptPreview extends StatelessWidget {
   }
 
   Widget _row(RenderedRow r) {
+    final rowAlignment = switch (r.align) {
+      ReceiptAlign.left => Alignment.centerLeft,
+      ReceiptAlign.center => Alignment.center,
+      ReceiptAlign.right => Alignment.centerRight,
+    };
     if (r.isLogo) {
       final url = (r.logoUrl == null || r.logoUrl!.trim().isEmpty)
           ? kDefaultLogoAsset
           : r.logoUrl!;
-      return Center(
+      return Align(
+        alignment: rowAlignment,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: ClipRRect(
@@ -71,7 +77,8 @@ class ReceiptPreview extends StatelessWidget {
       );
     }
     if (r.qr != null) {
-      return Center(
+      return Align(
+        alignment: rowAlignment,
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 6),
           width: 92,

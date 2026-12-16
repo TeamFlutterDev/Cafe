@@ -14,11 +14,17 @@ sealed class ReceiptLine {
 
 /// Restaurant logo shown at the top of a bill.
 final class LogoLine extends ReceiptLine {
-  const LogoLine({this.logoUrl, this.bytes, this.heightPx = 56});
+  const LogoLine({
+    this.logoUrl,
+    this.bytes,
+    this.heightPx = 56,
+    this.align = ReceiptAlign.center,
+  });
 
   final String? logoUrl;
   final Uint8List? bytes;
   final double heightPx;
+  final ReceiptAlign align;
 }
 
 /// Pre-rendered monochrome (1-bit ESC/POS `GS v 0`) + optional PNG raster row
@@ -70,12 +76,19 @@ final class TextLine extends ReceiptLine {
 
 /// Text on the left and text against the right edge ("Total        10.00").
 final class PairLine extends ReceiptLine {
-  const PairLine(this.left, this.right, {this.bold = false, this.size = 1});
+  const PairLine(
+    this.left,
+    this.right, {
+    this.bold = false,
+    this.size = 1,
+    this.invert = false,
+  });
 
   final String left;
   final String right;
   final bool bold;
   final int size;
+  final bool invert;
 }
 
 /// A dashed rule across the paper.
@@ -85,8 +98,50 @@ final class RuleLine extends ReceiptLine {
 }
 
 final class QrLine extends ReceiptLine {
-  const QrLine(this.data);
+  const QrLine(this.data, {this.align = ReceiptAlign.center});
   final String data;
+  final ReceiptAlign align;
+}
+
+/// One cell in a [ColumnsLine] row.
+class ReceiptCol {
+  const ReceiptCol(
+    this.text, {
+    this.align = ReceiptAlign.left,
+    this.width80,
+    this.width58,
+    this.flex = false,
+  });
+
+  final String text;
+  final ReceiptAlign align;
+
+  /// Fixed width in 1x character columns for 80 mm / 58 mm rolls when [flex] is false.
+  final int? width80;
+  final int? width58;
+
+  /// Expands to fill remaining width and word-wraps long text across lines.
+  final bool flex;
+}
+
+/// Multi-column table row (header or item values) aligned to paper columns.
+final class ColumnsLine extends ReceiptLine {
+  const ColumnsLine(
+    this.cols, {
+    this.bold = false,
+    this.size = 1,
+    this.invert = false,
+    this.matchDoubleWidth = false,
+  });
+
+  final List<ReceiptCol> cols;
+  final bool bold;
+  final int size;
+  final bool invert;
+
+  /// When true on a `size == 1` header row, aligns column widths to match a
+  /// `size == 2` data row below it.
+  final bool matchDoubleWidth;
 }
 
 final class BlankLine extends ReceiptLine {
@@ -139,4 +194,80 @@ String padPair(String left, String right, int width) {
   if (room < 1) return '$left $right';
   if (l.length > room) l = l.substring(0, room);
   return l + ' ' * (width - l.length - right.length) + right;
+}
+
+/// Pads/truncates [text] to exactly [width] columns according to [align].
+String alignText(String text, int width, ReceiptAlign align) {
+  if (width < 1) return '';
+  final s = text.length > width ? text.substring(0, width) : text;
+  final pad = width - s.length;
+  return switch (align) {
+    ReceiptAlign.left => s + ' ' * pad,
+    ReceiptAlign.right => ' ' * pad + s,
+    ReceiptAlign.center => ' ' * (pad ~/ 2) + s + ' ' * (pad - pad ~/ 2),
+  };
+}
+
+/// Formats [line] into one or more fixed-width strings for [columns] (32 or 48).
+List<String> formatColumnsLine(
+  ColumnsLine line,
+  int columns, {
+  String Function(String)? transform,
+}) {
+  if (line.cols.isEmpty) return const [''];
+  final t = transform ?? (String s) => s;
+  final doubleHeader = line.size == 1 && line.matchDoubleWidth;
+  final effCols = (line.size >= 2 || doubleHeader) ? columns ~/ 2 : columns;
+  final gap = doubleHeader ? 2 : 1;
+
+  // Compute widths in `effCols` units first (halving fixed widths when 2x).
+  final unitWidths = <int>[];
+  var fixedSum = 0;
+  var flexIdx = -1;
+  for (var i = 0; i < line.cols.length; i++) {
+    final c = line.cols[i];
+    if (c.flex && flexIdx == -1) {
+      flexIdx = i;
+      unitWidths.add(0);
+    } else {
+      final rawW = columns <= 32 ? (c.width58 ?? c.width80 ?? 4) : (c.width80 ?? 6);
+      final w = (line.size >= 2 || doubleHeader) ? (rawW ~/ 2).clamp(2, effCols) : rawW;
+      unitWidths.add(w);
+      fixedSum += w;
+    }
+  }
+
+  final gaps = line.cols.length - 1;
+  if (flexIdx >= 0) {
+    final rem = effCols - fixedSum - gaps;
+    unitWidths[flexIdx] = rem < 4 ? 4 : rem;
+  }
+
+  final finalWidths = doubleHeader
+      ? [for (final w in unitWidths) w * 2]
+      : unitWidths;
+  if (doubleHeader && flexIdx >= 0) {
+    final used = finalWidths.fold<int>(0, (a, b) => a + b) + gaps * gap;
+    finalWidths[flexIdx] = (finalWidths[flexIdx] + (columns - used)).clamp(4, columns);
+  }
+
+  final wrappedFlex = flexIdx >= 0
+      ? wrapText(t(line.cols[flexIdx].text), finalWidths[flexIdx])
+      : const <String>[];
+  final rowCount = wrappedFlex.isEmpty ? 1 : wrappedFlex.length;
+  final sep = ' ' * gap;
+
+  final out = <String>[];
+  for (var r = 0; r < rowCount; r++) {
+    final parts = <String>[];
+    for (var i = 0; i < line.cols.length; i++) {
+      final c = line.cols[i];
+      final cellText = i == flexIdx
+          ? wrappedFlex[r]
+          : (r == 0 ? t(c.text) : '');
+      parts.add(alignText(cellText, finalWidths[i], c.align));
+    }
+    out.add(parts.join(sep));
+  }
+  return out;
 }

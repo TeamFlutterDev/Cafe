@@ -1,3 +1,4 @@
+import 'package:cafe/features/printing/print_layout_design.dart';
 import 'package:cafe/features/printing/print_models.dart';
 import 'package:cafe/models/company_settings.dart';
 import 'package:cafe/features/printing/receipt_doc.dart';
@@ -45,6 +46,7 @@ String text(ReceiptDoc d) => d.lines
       (l) => switch (l) {
         TextLine(:final text) => text,
         PairLine(:final left, :final right) => '$left | $right',
+        ColumnsLine() => formatColumnsLine(l, 48).join('\n'),
         RuleLine() => '---',
         QrLine(:final data) => 'QR:$data',
         BlankLine() => '',
@@ -221,21 +223,24 @@ void main() {
       editedBy: 'Counter 1',
     );
 
-    test('shows the number, big table, kitchen names and notes', () {
+    test('shows the number, big table, item header, kitchen names and notes', () {
       final t = text(buildKotSlip(kot(), flags));
       expect(t, contains('KOT K0042'));
       expect(t, contains('T5 · Cover 1'));
-      expect(t, contains('2 x M DOSA'));
-      expect(t, contains('1 x Veg Biryani'));
+      expect(t, contains('ITEM'));
+      expect(t, contains('QTY'));
+      expect(t, contains('M DOSA'));
+      expect(t, contains('Veg Biryani'));
       expect(t, contains('>> less spicy'));
       expect(t, contains('Waiter: Priya'));
+      expect(t, contains('Items: 2 | Total Qty: 3'));
     });
 
     test('can use the full name instead of the kitchen name', () {
       final t = text(
         buildKotSlip(kot(), const PrintFlags(kotUseKitchenName: false)),
       );
-      expect(t, contains('2 x Masala Dosa'));
+      expect(t, contains('Masala Dosa'));
     });
 
     test('says which part of a split KOT this is', () {
@@ -263,9 +268,71 @@ void main() {
     test('a CANCEL slip is clearly marked with the reason', () {
       final t = text(buildKotSlip(kot(cancel: true), flags));
       expect(t, contains('CANCEL'));
-      expect(t, contains('- 2 x M DOSA'));
+      expect(t, contains('M DOSA'));
+      expect(t, contains('-2'));
       expect(t, contains('Reason: Customer cancelled'));
       expect(t, contains('By: Counter 1'));
+    });
+
+    test('bill supports tabular columns with S.No and aligned values', () {
+      final custom = PrintFlags(
+        design: PrintLayoutDesign(
+          bill: const BillLayoutDesign().applyPreset(
+            BillLayoutPreset.boldHeaderBar,
+          ),
+        ),
+      );
+      final t = text(buildBillReceipt(bill(), custom));
+      expect(t, contains('#'));
+      expect(t, contains('ITEM'));
+      expect(t, contains('QTY'));
+      expect(t, contains('RATE'));
+      expect(t, contains('AMT'));
+      expect(t, contains('180.00'));
+    });
+
+    test('KOT supports pass style with S.No, category grouping and x-qty', () {
+      final custom = PrintFlags(
+        design: PrintLayoutDesign(
+          kot: const KotLayoutDesign().applyPreset(KotLayoutPreset.passStyle),
+        ),
+      );
+      final k = KotPrintData(
+        kotNumber: 'K0099',
+        tableLabel: 'T2',
+        time: DateTime(2026, 12, 5, 19, 15),
+        items: const [
+          KotPrintItem(
+            name: 'Masala Dosa',
+            kitchenName: 'M DOSA',
+            qty: 2,
+            categoryKey: 'tiffin',
+          ),
+        ],
+      );
+      final t = text(buildKotSlip(k, custom));
+      expect(t, contains('NO'));
+      expect(t, contains('DISH'));
+      expect(t, contains('[ TIFFIN ]'));
+      expect(t, contains('2x'));
+    });
+
+    test('PrintLayoutDesign serializes and restores cleanly', () {
+      final orig = PrintLayoutDesign(
+        bill: const BillLayoutDesign()
+            .applyPreset(BillLayoutPreset.boldHeaderBar)
+            .copyWith(logoAlign: ReceiptAlign.right, feedLines: 2),
+        kot: const KotLayoutDesign()
+            .applyPreset(KotLayoutPreset.compactLeft)
+            .copyWith(customNote: 'Serve hot', uppercaseItems: true),
+      );
+      final restored = PrintLayoutDesign.fromJson(orig.toJson());
+      expect(restored.bill.logoAlign, ReceiptAlign.right);
+      expect(restored.bill.colSno.enabled, isTrue);
+      expect(restored.bill.feedLines, 2);
+      expect(restored.kot.colPreset, KotColPreset.qtyItem);
+      expect(restored.kot.customNote, 'Serve hot');
+      expect(restored.kot.uppercaseItems, isTrue);
     });
   });
 

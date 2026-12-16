@@ -2,23 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../core/access/access_guard.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/utils/api_helper.dart';
 import '../../../models/company_settings.dart';
 import '../../admin/presentation/widgets/admin_ui.dart';
+import '../print_layout_design.dart';
 import '../print_models.dart';
 import '../print_prefs.dart';
 import '../printing_providers.dart';
 import '../receipt_doc.dart';
 import '../receipt_layouts.dart';
 import '../sample_receipts.dart';
+import 'layout_designer_widgets.dart';
+import 'layout_sections.dart';
 import 'receipt_preview.dart';
-import '../../../core/access/access_guard.dart';
+
+enum _DesignerMode { bill, kot, rules }
 
 enum _PreviewKind { bill, unpaid, reprint, kot, cancel }
 
-/// Tab ④ — what is printed on bills and KOTs, with a live preview (locked
-/// preview: settings_config ④).
+/// Tab ④ — self-aligned Bill & Kitchen KOT layout designer with live preview.
 class LayoutTab extends ConsumerStatefulWidget {
   const LayoutTab({super.key, required this.companyId});
 
@@ -33,9 +37,12 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
   final _footer = TextEditingController();
   bool _dirty = false;
   bool _saving = false;
+  _DesignerMode _mode = _DesignerMode.bill;
   _PreviewKind _view = _PreviewKind.bill;
   GstType? _gst;
   int _paperMm = 80;
+  BillSectionId? _expandedBill = BillSectionId.items;
+  KotSectionId? _expandedKot = KotSectionId.items;
 
   @override
   void dispose() {
@@ -62,7 +69,10 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
         }),
         timeout: const Duration(seconds: 20),
       );
-      await PrintPrefs.setShowLogo(widget.companyId, _f.showLogo);
+      await Future.wait([
+        PrintPrefs.setShowLogo(widget.companyId, _f.showLogo),
+        PrintPrefs.setLayoutDesign(widget.companyId, _f.design),
+      ]);
       ref.invalidate(printSetupProvider(widget.companyId));
       if (mounted) {
         setState(() => _dirty = false);
@@ -73,6 +83,27 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  void _switchMode(_DesignerMode next) {
+    setState(() {
+      _mode = next;
+      if (next == _DesignerMode.kot &&
+          !(_view == _PreviewKind.kot || _view == _PreviewKind.cancel)) {
+        _view = _PreviewKind.kot;
+      } else if (next == _DesignerMode.bill &&
+          (_view == _PreviewKind.kot || _view == _PreviewKind.cancel)) {
+        _view = _PreviewKind.bill;
+      }
+    });
+  }
+
+  void _resetDefaults() {
+    setState(() {
+      _flags = const PrintFlags();
+      _footer.text = _flags!.footerText;
+      _dirty = true;
+    });
   }
 
   ReceiptDoc _previewDoc(PrintIdentity identity) {
@@ -122,142 +153,197 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
         identityAsync.value ??
         const PrintIdentity(company: PrintCompany(), gstType: GstType.regular);
 
-    final controls = _controls(t, identity);
+    final designer = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _designerBar(t),
+        const SizedBox(height: 16),
+        switch (_mode) {
+          _DesignerMode.bill => BillSectionsColumn(
+            flags: _f,
+            identity: identity,
+            footerController: _footer,
+            expandedSection: _expandedBill,
+            onToggleExpand: (id) => setState(
+              () => _expandedBill = _expandedBill == id ? null : id,
+            ),
+            onChange: _set,
+          ),
+          _DesignerMode.kot => KotSectionsColumn(
+            flags: _f,
+            expandedSection: _expandedKot,
+            onToggleExpand: (id) => setState(
+              () => _expandedKot = _expandedKot == id ? null : id,
+            ),
+            onChange: _set,
+          ),
+          _DesignerMode.rules => _rulesCard(t),
+        },
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            AdminButton(
+              label: 'Reset defaults',
+              icon: Icons.restart_alt_rounded,
+              onPressed: _saving ? null : _resetDefaults,
+            ),
+            const SizedBox(width: 10),
+            AdminButton(
+              label: 'Save layout',
+              primary: true,
+              loading: _saving,
+              onPressed: (_dirty && !_saving) ? _save : null,
+            ),
+          ],
+        ),
+      ],
+    );
+
     final preview = _previewCard(t, identity);
     return LayoutBuilder(
       builder: (context, c) => c.maxWidth >= 1000
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: controls),
+                Expanded(child: designer),
                 const SizedBox(width: 20),
                 SizedBox(width: 420, child: preview),
               ],
             )
-          : Column(children: [preview, const SizedBox(height: 16), controls]),
+          : Column(children: [preview, const SizedBox(height: 16), designer]),
     );
   }
 
-  Widget _controls(AdminTokens t, PrintIdentity identity) {
-    final f = _f;
-    Widget sw(String title, bool value, ValueChanged<bool> on, {String? sub}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: AdminSwitchTile(
-            title: title,
-            subtitle: sub,
+  Widget _designerBar(AdminTokens t) {
+    return AdminCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          DesignerSeg<_DesignerMode>(
+            options: const [
+              (_DesignerMode.bill, 'Bill Layout'),
+              (_DesignerMode.kot, 'Kitchen KOT'),
+              (_DesignerMode.rules, 'Print Rules'),
+            ],
+            value: _mode,
+            onChanged: _switchMode,
+          ),
+          if (_mode == _DesignerMode.bill)
+            _presetMenu<BillLayoutPreset>(
+              t,
+              hint: 'Apply Bill preset…',
+              items: const [
+                (BillLayoutPreset.tabularGst, 'Tabular GST (Header + columns)'),
+                (BillLayoutPreset.classicTwoLine, 'Classic 2-Line (Qty×Rate below)'),
+                (BillLayoutPreset.boldHeaderBar, 'Bold Inverted Header + S.No'),
+              ],
+              onPick: (p) => _set(
+                _f.copyWith(
+                  design: _f.design.copyWith(bill: _f.design.bill.applyPreset(p)),
+                ),
+              ),
+            )
+          else if (_mode == _DesignerMode.kot)
+            _presetMenu<KotLayoutPreset>(
+              t,
+              hint: 'Apply KOT preset…',
+              items: const [
+                (KotLayoutPreset.kitchenTable, 'Kitchen Table (Item | Qty)'),
+                (KotLayoutPreset.passStyle, 'Pass Style (S.No | Dish | Qty)'),
+                (KotLayoutPreset.compactLeft, 'Compact Left (58mm friendly)'),
+              ],
+              onPick: (p) => _set(
+                _f.copyWith(
+                  design: _f.design.copyWith(kot: _f.design.kot.applyPreset(p)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _presetMenu<T>(
+    AdminTokens t, {
+    required String hint,
+    required List<(T, String)> items,
+    required ValueChanged<T> onPick,
+  }) => SizedBox(
+    width: 260,
+    child: DropdownButtonFormField<T>(
+      initialValue: null,
+      isExpanded: true,
+      decoration: adminInputDecoration(t, hint: hint, compact: true),
+      items: [
+        for (final (value, label) in items)
+          DropdownMenuItem<T>(
             value: value,
-            onChanged: on,
+            child: Text(label, overflow: TextOverflow.ellipsis),
           ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AdminCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Bill print', style: adminHeadingStyle(t)),
-              const SizedBox(height: 4),
-              Text(
-                'Turn lines on or off — the sample on the right updates.',
-                style: GoogleFonts.inter(fontSize: 13, color: t.muted),
-              ),
-              const SizedBox(height: 12),
-              sw('Logo', f.showLogo, (v) => _set(f.copyWith(showLogo: v)),
-                  sub: 'Prints the restaurant mark at the top of bills'),
-              sw('GSTIN', f.showGstin, (v) => _set(f.copyWith(showGstin: v)),
-                  sub: 'Hidden automatically when the GST type is “No GST”'),
-              sw('FSSAI licence no.', f.showFssai, (v) => _set(f.copyWith(showFssai: v)),
-                  sub: 'Required on food bills in India'),
-              sw('HSN code per item', f.showHsn, (v) => _set(f.copyWith(showHsn: v))),
-              sw('Table & covers', f.showTable, (v) => _set(f.copyWith(showTable: v))),
-              sw('Waiter name', f.showWaiter, (v) => _set(f.copyWith(showWaiter: v))),
-              sw('Guests (pax)', f.showPax, (v) => _set(f.copyWith(showPax: v))),
-              sw('Tax breakup (CGST / SGST)', f.showTaxBreakup,
-                  (v) => _set(f.copyWith(showTaxBreakup: v))),
-              sw('UPI QR with bill amount', f.showUpiQr,
-                  (v) => _set(f.copyWith(showUpiQr: v)),
-                  sub: 'Customer scans and pays the exact amount'),
-              const SizedBox(height: 6),
-              AdminTextField(
-                label: 'Footer text',
-                controller: _footer,
-                onChanged: (v) => _set(f.copyWith(footerText: v)),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'FSSAI: ${identity.company.fssai ?? 'not set'}  ·  '
-                'UPI: ${identity.company.upiId ?? 'not set'}\n'
-                'Change these in Settings → Tax & other settings.',
-                style: GoogleFonts.inter(fontSize: 12, color: t.muted, height: 1.4),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        AdminCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('KOT print', style: adminHeadingStyle(t)),
-              const SizedBox(height: 12),
-              sw('Big table number', f.kotBigTable, (v) => _set(f.copyWith(kotBigTable: v))),
-              sw('Waiter name & time', f.kotShowWaiter, (v) => _set(f.copyWith(kotShowWaiter: v))),
-              sw('Item notes in bold', f.kotNotesBold, (v) => _set(f.copyWith(kotNotesBold: v)),
-                  sub: '“less spicy”, “no onion”'),
-              sw('Use short kitchen names', f.kotUseKitchenName,
-                  (v) => _set(f.copyWith(kotUseKitchenName: v)),
-                  sub: 'e.g. “M DOSA” instead of “Masala Dosa”'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        AdminCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('When to print', style: adminHeadingStyle(t)),
-              const SizedBox(height: 12),
-              sw('Print KOT automatically on Send', f.autoPrintKot,
-                  (v) => _set(f.copyWith(autoPrintKot: v)),
-                  sub: 'Needs a default KOT printer under KOT routing'),
-              sw('Print CANCEL slip in the kitchen', f.printCancelSlip,
-                  (v) => _set(f.copyWith(printCancelSlip: v)),
-                  sub: 'When sent items are reduced or removed'),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: AdminSwitchTile(
-                  title: 'Mark reprints “DUPLICATE”',
-                  subtitle: 'Always on — required for audit',
-                  value: true,
-                  onChanged: _noop,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(child: _copies(t, 'Bill copies', f.copiesBill,
-                      (v) => _set(f.copyWith(copiesBill: v)))),
-                  const SizedBox(width: 12),
-                  Expanded(child: _copies(t, 'KOT copies', f.copiesKot,
-                      (v) => _set(f.copyWith(copiesKot: v)))),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: AdminButton(
-                  label: 'Save layout',
-                  primary: true,
-                  loading: _saving,
-                  onPressed: (_dirty && !_saving) ? _save : null,
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
+      onChanged: (v) {
+        if (v != null) onPick(v);
+      },
+    ),
+  );
+
+  Widget _rulesCard(AdminTokens t) {
+    final f = _f;
+    return AdminCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('When to print & copies', style: adminHeadingStyle(t)),
+          const SizedBox(height: 12),
+          AdminSwitchTile(
+            title: 'Print KOT automatically on Send',
+            subtitle: 'Needs a default KOT printer under KOT routing',
+            value: f.autoPrintKot,
+            onChanged: (v) => _set(f.copyWith(autoPrintKot: v)),
+          ),
+          const SizedBox(height: 6),
+          AdminSwitchTile(
+            title: 'Print CANCEL slip in the kitchen',
+            subtitle: 'When sent items are reduced or removed',
+            value: f.printCancelSlip,
+            onChanged: (v) => _set(f.copyWith(printCancelSlip: v)),
+          ),
+          const SizedBox(height: 6),
+          const AdminSwitchTile(
+            title: 'Mark reprints “DUPLICATE”',
+            subtitle: 'Always on — required for audit',
+            value: true,
+            onChanged: _noop,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _copies(
+                  t,
+                  'Bill copies',
+                  f.copiesBill,
+                  (v) => _set(f.copyWith(copiesBill: v)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _copies(
+                  t,
+                  'KOT copies',
+                  f.copiesKot,
+                  (v) => _set(f.copyWith(copiesKot: v)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -329,6 +415,7 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text('Paper:', style: adminLabelStyle(t)),
               for (final mm in [80, 58])
@@ -337,6 +424,11 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
                   selected: _paperMm == mm,
                   onSelected: (_) => setState(() => _paperMm = mm),
                 ),
+              const SizedBox(width: 6),
+              Text(
+                '${paperColumns(_paperMm)} cols',
+                style: GoogleFonts.jetBrainsMono(fontSize: 11.5, color: t.muted),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -367,7 +459,7 @@ class _LayoutTabState extends ConsumerState<LayoutTab> {
                           'required line is printed.',
                     GstType.none => 'No GST: plain bill, no GSTIN or tax.',
                   }
-                : 'Shown like the kitchen sees it. Sample items only.',
+                : 'Kitchen KOT preview with aligned item header and values.',
             style: GoogleFonts.inter(fontSize: 12, color: t.muted),
           ),
           if (isBill && identity.company.upiId == null)

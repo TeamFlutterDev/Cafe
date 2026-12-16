@@ -81,6 +81,10 @@ class PrintService {
                 containsNonLatinScript(line.right))) {
           return true;
         }
+        if (line is ColumnsLine &&
+            line.cols.any((c) => containsNonLatinScript(c.text))) {
+          return true;
+        }
       }
     }
     return false;

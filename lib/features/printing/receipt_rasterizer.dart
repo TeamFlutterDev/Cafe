@@ -362,9 +362,25 @@ Future<ReceiptDoc> prepareReceiptDoc(
             maxHeightPx: line.heightPx * 1.6,
           );
           if (raster != null) {
-            out.add(raster);
+            out.add(
+              RasterLine(
+                widthPx: raster.widthPx,
+                heightPx: raster.heightPx,
+                monoBytes: raster.monoBytes,
+                pngBytes: raster.pngBytes,
+                align: line.align,
+                label: raster.label,
+              ),
+            );
           } else {
-            out.add(LogoLine(logoUrl: line.logoUrl, bytes: rawBytes, heightPx: line.heightPx));
+            out.add(
+              LogoLine(
+                logoUrl: line.logoUrl,
+                bytes: rawBytes,
+                heightPx: line.heightPx,
+                align: line.align,
+              ),
+            );
           }
         }
       case TextLine():
@@ -378,6 +394,26 @@ Future<ReceiptDoc> prepareReceiptDoc(
             (containsNonLatinScript(line.left) ||
                 containsNonLatinScript(line.right))) {
           out.add(await rasterizePairLine(line, paperMm: paperMm));
+        } else {
+          out.add(line);
+        }
+      case ColumnsLine():
+        if (rasterizeLocal &&
+            line.cols.any((c) => containsNonLatinScript(c.text))) {
+          final cols = paperColumns(paperMm);
+          for (final part in formatColumnsLine(line, cols)) {
+            out.add(
+              await rasterizeTextLine(
+                TextLine(
+                  part,
+                  bold: line.bold,
+                  size: line.size,
+                  invert: line.invert,
+                ),
+                paperMm: paperMm,
+              ),
+            );
+          }
         } else {
           out.add(line);
         }

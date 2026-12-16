@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RasaBhojan — Bill &amp; KOT Self-Align Layout Designer (HTML Preview)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F8F6F3;
+      --surface: #FFFFFF;
+      --subtle: #F1EDE8;
+      --tint: #FFF8F0;
+      --border: #EAE2D8;
+      --border-strong: #DCD1C4;
+      --ink: #1C1917;
+      --muted: #6B635B;
+      --primary: #C44500;
+      --primary-hover: #A33900;
+      --primary-soft: #FFF1E8;
+      --success: #2E7D32;
+      --success-bg: #DCFCE7;
+      --info: #1D4ED8;
+      --info-bg: #DBEAFE;
+      --warn: #B45309;
+      --warn-bg: #FEF3C7;
+      --danger: #B3261E;
+      --danger-bg: #FEE2E2;
+      --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
+      --shadow-md: 0 10px 28px -8px rgba(28, 25, 23, 0.12);
+      --r-m: 12px;
+      --r-l: 16px;
+    }
+    body.dark {
+      --bg: #141210;
+      --surface: #1D1A17;
+      --subtle: #26221E;
+      --tint: #2B2018;
+      --border: #332E29;
+      --border-strong: #463F38;
+      --ink: #F3EFE9;
+      --muted: #A8A29E;
+      --primary: #EA580C;
+      --primary-hover: #F97316;
+      --primary-soft: #3A2410;
+      --success: #4ADE80;
+      --success-bg: #142E1E;
+      --info: #60A5FA;
+      --info-bg: #0E2A3A;
+      --warn: #F59E0B;
+      --warn-bg: #3A2D10;
+      --danger: #F87171;
+      --danger-bg: #3B1818;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 500 14px/1.45 Inter, sans-serif;
+    }
+    h1, h2, h3, h4 { font-family: "Space Grotesk", sans-serif; margin: 0; }
+    button, input, select { font-family: inherit; color: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+
+    /* Top header matching AdminPageHeader + PrintingScreen */
+    .topbar {
+      padding: 20px 32px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--primary);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .topbar h1 { font-size: 24px; letter-spacing: -0.02em; }
+    .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+    .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* Module tabs (Printers / KOT routing / Bill & KOT layout) */
+    .mod-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 14px 32px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .mod-tab {
+      border: 0;
+      background: none;
+      padding: 11px 14px;
+      font: 700 14px Inter, sans-serif;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+    }
+    .mod-tab[aria-selected="true"] {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    /* Main workspace */
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 32px 60px;
+    }
+
+    /* Designer sub-navigation bar */
+    .designer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-l);
+      padding: 12px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .mode-pills {
+      display: inline-flex;
+      background: var(--subtle);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .mode-pill {
+      border: 0;
+      background: none;
+      padding: 8px 15px;
+      border-radius: 9px;
+      font: 700 13.5px Inter, sans-serif;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 140ms ease;
+    }
+    .mode-pill[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+    .preset-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .preset-wrap label { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+    /* Split layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 430px;
+      gap: 22px;
+      align-items: start;
+    }
+    .designer-col { display: grid; gap: 14px; }
+    .preview-col { position: sticky; top: 68px; display: grid; gap: 14px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font: 700 13px Inter, sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 130ms ease;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+    .btn.icon { padding: 4px 8px; font-size: 12px; min-width: 28px; justify-content: center; }
+
+    .input, select.input {
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      font: 600 13px Inter, sans-serif;
+      color: var(--ink);
+      width: 100%;
+    }
+    .input.mono { font-family: "JetBrains Mono", monospace; }
+
+    /* Switch */
+    .sw {
+      width: 40px;
+      height: 22px;
+      border-radius: 11px;
+      background: var(--border-strong);
+      border: 0;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 150ms ease;
+    }
+    .sw::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.25);
+      transition: transform 150ms ease;
+    }
+    .sw[aria-checked="true"] { background: var(--success); }
+    .sw[aria-checked="true"]::after { transform: translateX(18px); }
+
+    /* Cards & Block Designer */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-l);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .block-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-l);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .block-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .block-card.is-off { opacity: 0.65; }
+    .block-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--subtle);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .block-card.collapsed .block-head { border-bottom: 0; }
+    .block-card.collapsed .block-body { display: none; }
+    .block-order {
+      display: flex;
+      gap: 4px;
+    }
+    .block-title {
+      flex: 1;
+      min-width: 0;
+    }
+    .block-title b {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+    }
+    .block-title small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag.new { background: var(--primary-soft); color: var(--primary); }
+    .tag.pos { background: var(--info-bg); color: var(--info); }
+
+    .block-body {
+      padding: 14px 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    /* Alignment / Segmented control */
+    .seg {
+      display: inline-flex;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      border: 0;
+      background: none;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font: 700 12px Inter, sans-serif;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ctrl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px 14px;
+      align-items: end;
+    }
+    .ctrl-item { display: grid; gap: 5px; }
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .toggle-row .lbl { font-size: 13.5px; font-weight: 600; }
+    .toggle-row .lbl small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+
+    /* Column Table Builder (Item-wise header + value alignment) */
+    .col-builder {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .col-builder table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .col-builder th {
+      text-align: left;
+      padding: 8px 10px;
+      background: var(--subtle);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .col-builder td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      vertical-align: middle;
+    }
+    .col-builder tr:last-child td { border-bottom: 0; }
+    .col-builder .input { padding: 5px 8px; font-size: 12.5px; }
+
+    /* Preview Panel & Thermal Paper */
+    .chip {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font: 700 12.5px Inter, sans-serif;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .chip[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .preview-controls {
+      display: grid;
+      gap: 10px;
+    }
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .paper-stage {
+      background: repeating-linear-gradient(45deg, #EAE4DC 0 10px, #F1ECE5 10px 20px);
+      border-radius: var(--r-l);
+      padding: 20px 12px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+    }
+    body.dark .paper-stage {
+      background: repeating-linear-gradient(45deg, #211D19 0 10px, #27221D 10px 20px);
+    }
+    .paper-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .paper {
+      background: #FFFFFF;
+      color: #111111;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px;
+      line-height: 1.42;
+      padding: 16px 14px 20px;
+      box-shadow: 0 14px 30px -10px rgba(0,0,0,0.32);
+      position: relative;
+      white-space: pre;
+    }
+    .paper.w80 { width: 362px; } /* 48 monospace chars cleanly fit */
+    .paper.w58 { width: 254px; font-size: 11px; } /* 32 monospace chars cleanly fit */
+    .paper::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -8px;
+      height: 8px;
+      background:
+        linear-gradient(-45deg, transparent 6px, #fff 0) 0 0/12px 8px,
+        linear-gradient(45deg, transparent 6px, #fff 0) 0 0/12px 8px;
+    }
+
+    .p-zone {
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 120ms ease, outline 120ms ease;
+    }
+    .p-zone:hover { background: rgba(234, 88, 12, 0.08); }
+    .p-zone.hl {
+      background: rgba(234, 88, 12, 0.12);
+      outline: 1.5px dashed #EA580C;
+      outline-offset: 2px;
+    }
+    .p-line { display: block; min-height: 1em; }
+    .p-bold { font-weight: 800; }
+    .p-lg { font-size: 15.5px; line-height: 1.25; font-weight: 800; }
+    .p-xl { font-size: 20px; line-height: 1.2; font-weight: 800; }
+    .p-xxl { font-size: 25px; line-height: 1.15; font-weight: 800; }
+    .p-inv {
+      background: #111111;
+      color: #FFFFFF;
+      font-weight: 800;
+      padding: 2px 0;
+      margin: 2px 0;
+    }
+    .p-box {
+      border: 1.5px solid #111111;
+      padding: 4px 6px;
+      margin: 3px 0;
+    }
+    .p-muted { color: #555555; }
+    .p-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: #111;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font: 800 20px "Space Grotesk", sans-serif;
+      margin-bottom: 6px;
+    }
+    .p-logo.a-left { margin-right: auto; }
+    .p-logo.a-center { margin-inline: auto; }
+    .p-logo.a-right { margin-left: auto; }
+    .p-qr-wrap { display: flex; flex-direction: column; padding: 6px 0 2px; }
+    .p-qr-wrap.a-left { align-items: flex-start; }
+    .p-qr-wrap.a-center { align-items: center; }
+    .p-qr-wrap.a-right { align-items: flex-end; }
+    .p-qr {
+      width: 84px;
+      height: 84px;
+      border: 5px solid #111;
+      background: conic-gradient(from 90deg at 3px 3px, #111 25%, #fff 0) 0 0/10px 10px;
+      position: relative;
+    }
+    .p-qr::before {
+      content: "";
+      position: absolute;
+      inset: 24px;
+      background: #fff;
+      border: 4px solid #111;
+    }
+
+    .callout {
+      background: var(--tint);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 160px);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 12px;
+      font: 600 13.5px Inter, sans-serif;
+      box-shadow: var(--shadow-md);
+      transition: transform 220ms ease;
+      z-index: 60;
+    }
+    .toast.on { transform: translate(-50%, 0); }
+
+    @media (max-width: 1060px) {
+      .workspace { grid-template-columns: 1fr; }
+      .preview-col { position: static; order: -1; }
+    }
+    @media (max-width: 640px) {
+      .topbar, .mod-tabs, main { padding-inline: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">Admin Masters · Printing &amp; Routing</div>
+      <h1>Printing</h1>
+      <p>Printers, where KOTs print, and self-aligned Bill &amp; Kitchen KOT layout design.</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btn-theme">🌙 Dark mode</button>
+      <button class="btn" id="btn-reset">↺ Reset defaults</button>
+      <button class="btn primary" id="btn-save">✓ Save layout</button>
+    </div>
+  </header>
+
+  <nav class="mod-tabs" role="tablist">
+    <button class="mod-tab" role="tab" aria-selected="false" data-mod="printers">Printers</button>
+    <button class="mod-tab" role="tab" aria-selected="false" data-mod="routing">KOT routing</button>
+    <button class="mod-tab" role="tab" aria-selected="true" data-mod="layout">Bill &amp; KOT layout</button>
+  </nav>
+
+  <main>
+    <!-- Context placeholder tabs so user sees how it sits inside Printing & Routing -->
+    <section id="mod-printers" hidden>
+      <div class="card">
+        <h3>Printers (existing tab)</h3>
+        <p class="muted" style="margin:6px 0 12px">Configured printers used by Bill &amp; KOT routing: <b>Counter (LAN · 80mm)</b>, <b>Kitchen (LAN · 80mm)</b>, <b>Juice Counter (Bluetooth · 58mm)</b>.</p>
+        <button class="btn primary" onclick="switchMod('layout')">Go to Bill &amp; KOT layout designer →</button>
+      </div>
+    </section>
+
+    <section id="mod-routing" hidden>
+      <div class="card">
+        <h3>KOT routing (existing tab)</h3>
+        <p class="muted" style="margin:6px 0 12px">Category-to-printer routing rules remain unchanged. Each routed slip uses the <b>Kitchen KOT Layout</b> designed in the next tab.</p>
+        <button class="btn primary" onclick="switchMod('layout')">Go to Bill &amp; KOT layout designer →</button>
+      </div>
+    </section>
+
+    <!-- MAIN DESIGNER: BILL & KOT LAYOUT -->
+    <section id="mod-layout">
+      <div class="designer-bar">
+        <div class="mode-pills" role="group" aria-label="Layout designer target">
+          <button class="mode-pill" id="pill-bill" aria-pressed="true" onclick="setMode('bill')">🧾 Bill Layout Designer</button>
+          <button class="mode-pill" id="pill-kot" aria-pressed="false" onclick="setMode('kot')">🍳 Kitchen KOT Designer</button>
+          <button class="mode-pill" id="pill-rules" aria-pressed="false" onclick="setMode('rules')">⚙️ Print Rules &amp; Copies</button>
+        </div>
+
+        <div class="preset-wrap" id="preset-wrap">
+          <label for="preset-select">Quick preset:</label>
+          <select class="input" id="preset-select" style="width:auto;min-width:190px"></select>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <!-- LEFT: SELF-ALIGN DESIGNER -->
+        <div class="designer-col" id="designer-col"></div>
+
+        <!-- RIGHT: LIVE CHARACTER-ACCURATE THERMAL PAPER PREVIEW -->
+        <aside class="preview-col">
+          <div class="card preview-controls">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <h3 style="font-size:15.5px">Live thermal preview</h3>
+              <span class="mono muted" id="col-badge" style="font-size:12px">48 cols · 80 mm</span>
+            </div>
+
+            <div class="chip-row" id="preview-kind-row"></div>
+            <div class="chip-row" id="preview-gst-row"></div>
+            <div class="chip-row">
+              <span class="ctrl-label" style="margin-right:4px">Paper:</span>
+              <button class="chip" id="pw-80" aria-pressed="true" onclick="setPaper(80)">80 mm</button>
+              <button class="chip" id="pw-58" aria-pressed="false" onclick="setPaper(58)">58 mm</button>
+              <span style="flex:1"></span>
+              <button class="btn sm" onclick="toast('🧪 Sample slip sent to ' + (S.mode === 'kot' ? 'Kitchen (80mm)' : 'Counter (80mm)'))">🧪 Test print</button>
+            </div>
+
+            <div class="paper-stage">
+              <div class="paper-meta-bar">
+                <span>Tap any section on paper to edit</span>
+                <span class="mono" id="line-count-lbl"></span>
+              </div>
+              <div class="paper w80" id="paper"></div>
+            </div>
+
+            <div class="callout" id="preview-note"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // ================= STATE =================
+    const DEFAULT_STATE = () => ({
+      mode: 'bill', // 'bill' | 'kot' | 'rules'
+      view: 'bill', // 'bill' | 'unpaid' | 'reprint' | 'kot' | 'cancel'
+      paperMm: 80,
+      gstType: 'regular', // 'regular' | 'composition' | 'none'
+      activeBlock: 'bill_items',
+
+      // BILL DESIGNER STATE
+      billOrder: ['bill_brand', 'bill_compliance', 'bill_title', 'bill_meta', 'bill_items', 'bill_totals', 'bill_footer'],
+      billBlocks: {
+        bill_brand: {
+          enabled: true,
+          collapsed: false,
+          showLogo: true,
+          logoAlign: 'center',
+          nameAlign: 'center',
+          nameSize: 2,
+          addrAlign: 'center',
+          showPhone: true,
+        },
+        bill_compliance: {
+          enabled: true,
+          collapsed: true,
+          showGstin: true,
+          showFssai: true,
+          align: 'center',
+        },
+        bill_title: {
+          enabled: true,
+          collapsed: true,
+          align: 'center',
+          style: 'ruled', // 'plain' | 'ruled' | 'invert'
+          bold: true,
+        },
+        bill_meta: {
+          enabled: true,
+          collapsed: true,
+          layout: 'split', // 'split' | 'stacked' | 'center'
+          showTable: true,
+          showWaiter: true,
+          showPax: true,
+        },
+        bill_items: {
+          enabled: true,
+          collapsed: false,
+          rowMode: 'tabular', // 'tabular' | 'twoline'
+          showHeader: true,
+          headerRule: 'dash', // 'dash' | 'double' | 'invert' | 'none'
+          itemDivider: 'none', // 'none' | 'dot' | 'dash'
+          hsnMode: 'sub', // 'off' | 'sub'
+          cols: {
+            sno:  { on: false, label: '#',    align: 'left' },
+            name: { on: true,  label: 'ITEM', align: 'left' },
+            qty:  { on: true,  label: 'QTY',  align: 'center' },
+            rate: { on: true,  label: 'RATE', align: 'right' },
+            amt:  { on: true,  label: 'AMT',  align: 'right' },
+          },
+        },
+        bill_totals: {
+          enabled: true,
+          collapsed: true,
+          showTaxBreakup: true,
+          totalSize: 2,
+          totalStyle: 'plain', // 'plain' | 'invert'
+          showPayment: true,
+        },
+        bill_footer: {
+          enabled: true,
+          collapsed: true,
+          showUpiQr: true,
+          qrAlign: 'center',
+          footerText: 'Thank you! Visit again',
+          footerAlign: 'center',
+          feedLines: 1,
+        },
+      },
+
+      // KITCHEN KOT DESIGNER STATE
+      kotOrder: ['kot_banner', 'kot_table', 'kot_meta', 'kot_items', 'kot_footer'],
+      kotBlocks: {
+        kot_banner: {
+          enabled: true,
+          collapsed: false,
+          titleText: 'KITCHEN ORDER (KOT)',
+          titleAlign: 'center',
+          titleStyle: 'invert', // 'plain' | 'ruled' | 'invert'
+          titleSize: 1,
+          kotNoAlign: 'split', // 'left' | 'center' | 'right' | 'split'
+          kotNoSize: 1,
+          showOrderType: true,
+        },
+        kot_table: {
+          enabled: true,
+          collapsed: false,
+          align: 'center',
+          size: 2, // 1 | 2 | 3
+          style: 'box', // 'plain' | 'box' | 'invert'
+          showCover: true,
+        },
+        kot_meta: {
+          enabled: true,
+          collapsed: false,
+          layout: 'split', // 'split' | 'stacked' | 'center'
+          showWaiter: true,
+          showTime: true,
+          showPax: true,
+        },
+        kot_items: {
+          enabled: true,
+          collapsed: false,
+          showHeader: true,
+          headerRule: 'double', // 'dash' | 'double' | 'invert'
+          colPreset: 'item_qty', // 'qty_item' | 'item_qty' | 'sno_item_qty'
+          cols: {
+            sno:  { on: false, label: '#',    align: 'left' },
+            qty:  { on: true,  label: 'QTY',  align: 'right' },
+            name: { on: true,  label: 'ITEM', align: 'left' },
+          },
+          qtyFormat: 'num', // 'num' (2) | 'x_right' (2x) | 'x_left' (x 2)
+          itemSize: 2, // 1 | 2
+          itemBold: true,
+          useKitchenName: true,
+          uppercase: true,
+          groupByCategory: false,
+          itemDivider: 'dot', // 'none' | 'dot' | 'dash'
+          notePrefix: '>>',
+          notesBold: true,
+          notesInvert: false,
+        },
+        kot_footer: {
+          enabled: true,
+          collapsed: false,
+          showSummary: true,
+          summaryAlign: 'split', // 'left' | 'center' | 'right' | 'split'
+          showStation: true,
+          stationAlign: 'center',
+          customNote: '',
+          feedLines: 1,
+        },
+      },
+
+      rules: {
+        autoPrintKot: true,
+        printCancelSlip: true,
+        markDuplicate: true,
+        copiesBill: 1,
+        copiesKot: 1,
+      },
+    });
+
+    let S = DEFAULT_STATE();
+
+    // ================= SAMPLE DATA =================
+    const SAMPLE_BILL = {
+      company: 'RASABHOJAN CAFE',
+      address: '12, Gandhi Road, Coimbatore',
+      phone: 'Ph: 98430 12345',
+      gstin: '33ABCDE1234F1Z5',
+      fssai: '12422999000123',
+      billNo: 'CAFE/2026-27/000124',
+      dateTime: '05-12-2026  08:42 pm',
+      table: 'T5',
+      cover: 'Covers: 1, 2',
+      waiter: 'Priya',
+      pax: 4,
+      upiId: 'rasabhojan@okicici',
+      lines: [
+        { name: 'Masala Dosa', qty: 2, rate: 90, hsn: '996331' },
+        { name: 'Filter Coffee', qty: 2, rate: 30, hsn: '996331' },
+        { name: 'Veg Biryani', qty: 1, rate: 150, hsn: '996331' },
+      ],
+    };
+
+    const SAMPLE_KOT = {
+      kotNo: 'K0042',
+      orderType: 'DINE-IN',
+      table: 'T5',
+      cover: 'Cover 1',
+      waiter: 'Priya',
+      time: '08:42 PM',
+      pax: 4,
+      station: 'Kitchen',
+      part: '1 of 2',
+      items: [
+        { name: 'Masala Dosa', kname: 'M DOSA', cat: 'TIFFIN', qty: 2, note: 'less spicy, crisp' },
+        { name: 'Idli (2 pcs)', kname: 'IDLI 2PC', cat: 'TIFFIN', qty: 1, note: '' },
+        { name: 'Veg Biryani', kname: 'VEG BIRYANI', cat: 'MEALS', qty: 1, note: 'no onion raita' },
+      ],
+      cancelItems: [
+        { name: 'Masala Dosa', kname: 'M DOSA', cat: 'TIFFIN', qty: 1, note: '' },
+      ],
+    };
+
+    // ================= PRESETS =================
+    const BILL_PRESETS = {
+      tabular: {
+        name: 'Tabular GST (Header + aligned columns)',
+        apply: () => {
+          const b = S.billBlocks;
+          b.bill_brand.logoAlign = 'center'; b.bill_brand.nameAlign = 'center'; b.bill_brand.addrAlign = 'center';
+          b.bill_title.style = 'ruled'; b.bill_title.align = 'center';
+          b.bill_meta.layout = 'split';
+          b.bill_items.rowMode = 'tabular';
+          b.bill_items.showHeader = true;
+          b.bill_items.headerRule = 'dash';
+          b.bill_items.cols = {
+            sno:  { on: false, label: '#',    align: 'left' },
+            name: { on: true,  label: 'ITEM', align: 'left' },
+            qty:  { on: true,  label: 'QTY',  align: 'center' },
+            rate: { on: true,  label: 'RATE', align: 'right' },
+            amt:  { on: true,  label: 'AMT',  align: 'right' },
+          };
+          b.bill_totals.totalStyle = 'plain';
+        },
+      },
+      classic: {
+        name: 'Classic 2-Line (Item + Amt, Qty×Rate below)',
+        apply: () => {
+          const b = S.billBlocks;
+          b.bill_items.rowMode = 'twoline';
+          b.bill_items.showHeader = true;
+          b.bill_items.headerRule = 'dash';
+          b.bill_items.cols.name.align = 'left';
+          b.bill_items.cols.amt.align = 'right';
+        },
+      },
+      modern_bar: {
+        name: 'Bold Inverted Header Bar + S.No',
+        apply: () => {
+          const b = S.billBlocks;
+          b.bill_brand.logoAlign = 'left'; b.bill_brand.nameAlign = 'left'; b.bill_brand.addrAlign = 'left';
+          b.bill_title.style = 'invert';
+          b.bill_items.rowMode = 'tabular';
+          b.bill_items.showHeader = true;
+          b.bill_items.headerRule = 'invert';
+          b.bill_items.cols.sno.on = true;
+          b.bill_totals.totalStyle = 'invert';
+        },
+      },
+    };
+
+    const KOT_PRESETS = {
+      chef_table: {
+        name: 'Kitchen Table Header (Item | Qty aligned)',
+        apply: () => {
+          const k = S.kotBlocks;
+          k.kot_banner.titleStyle = 'invert'; k.kot_banner.kotNoAlign = 'split';
+          k.kot_table.style = 'box'; k.kot_table.size = 2; k.kot_table.align = 'center';
+          k.kot_items.showHeader = true;
+          k.kot_items.headerRule = 'double';
+          k.kot_items.colPreset = 'item_qty';
+          k.kot_items.cols = { sno: { on: false, label: '#', align: 'left' }, qty: { on: true, label: 'QTY', align: 'right' }, name: { on: true, label: 'ITEM', align: 'left' } };
+          k.kot_items.qtyFormat = 'num';
+          k.kot_items.itemSize = 2;
+          k.kot_items.itemDivider = 'dot';
+        },
+      },
+      qty_first: {
+        name: 'Pass Style (Qty | Item, S.No numbered)',
+        apply: () => {
+          const k = S.kotBlocks;
+          k.kot_banner.titleStyle = 'ruled'; k.kot_banner.kotNoAlign = 'center';
+          k.kot_table.style = 'invert'; k.kot_table.size = 3; k.kot_table.align = 'center';
+          k.kot_items.showHeader = true;
+          k.kot_items.headerRule = 'invert';
+          k.kot_items.colPreset = 'sno_item_qty';
+          k.kot_items.cols = { sno: { on: true, label: 'NO', align: 'left' }, qty: { on: true, label: 'QTY', align: 'right' }, name: { on: true, label: 'DISH', align: 'left' } };
+          k.kot_items.qtyFormat = 'x_right';
+          k.kot_items.itemSize = 1;
+          k.kot_items.groupByCategory = true;
+          k.kot_items.itemDivider = 'none';
+        },
+      },
+      left_compact: {
+        name: 'Compact Left-Aligned (58mm friendly)',
+        apply: () => {
+          const k = S.kotBlocks;
+          k.kot_banner.titleStyle = 'plain'; k.kot_banner.titleAlign = 'left'; k.kot_banner.kotNoAlign = 'left';
+          k.kot_table.align = 'left'; k.kot_table.style = 'plain'; k.kot_table.size = 2;
+          k.kot_meta.layout = 'stacked';
+          k.kot_items.showHeader = true;
+          k.kot_items.headerRule = 'dash';
+          k.kot_items.colPreset = 'qty_item';
+          k.kot_items.cols = { sno: { on: false, label: '#', align: 'left' }, qty: { on: true, label: 'QTY', align: 'left' }, name: { on: true, label: 'ITEM', align: 'left' } };
+          k.kot_items.itemSize = 1;
+          k.kot_items.itemDivider = 'none';
+        },
+      },
+    };
+
+    // ================= MONOSPACE ALIGNMENT ENGINE =================
+    function alignText(str, width, align) {
+      const s = String(str ?? '');
+      if (s.length >= width) return s.slice(0, width);
+      const pad = width - s.length;
+      if (align === 'right') return ' '.repeat(pad) + s;
+      if (align === 'center') {
+        const l = Math.floor(pad / 2);
+        return ' '.repeat(l) + s + ' '.repeat(pad - l);
+      }
+      return s + ' '.repeat(pad);
+    }
+
+    function splitPair(left, right, width) {
+      const l = String(left ?? ''), r = String(right ?? '');
+      const room = width - r.length - 1;
+      if (room < 1) return (l + ' ' + r).slice(0, width);
+      const ll = l.length > room ? l.slice(0, room) : l;
+      return ll + ' '.repeat(width - ll.length - r.length) + r;
+    }
+
+    function wrapLines(text, width) {
+      const words = String(text ?? '').split(/\s+/).filter(Boolean);
+      if (!words.length) return [''];
+      const out = [];
+      let cur = '';
+      for (const w of words) {
+        if (!cur) cur = w;
+        else if (cur.length + 1 + w.length <= width) cur += ' ' + w;
+        else { out.push(cur); cur = w; }
+      }
+      if (cur) out.push(cur);
+      return out;
+    }
+
+    function formatCells(cells, widths, aligns) {
+      // cells, widths, aligns are arrays of same length. Wraps first text cell if needed? Keeps single line cleanly for aligned columns, wraps long item names!
+      return cells.map((c, i) => alignText(c, widths[i], aligns[i])).join(' ');
+    }
+
+    function ruleStr(ch, cols) { return ch.repeat(cols); }
+
+    // ================= RENDER PAPER =================
+    function renderPaper() {
+      const cols = S.paperMm <= 58 ? 32 : 48;
+      $('col-badge').textContent = `${cols} cols · ${S.paperMm} mm`;
+      const P = $('paper');
+      P.className = 'paper w' + S.paperMm;
+      P.replaceChildren();
+
+      const isBill = ['bill', 'unpaid', 'reprint'].includes(S.view);
+      $('preview-gst-row').hidden = !isBill;
+
+      // Update kind chips
+      const kinds = S.mode === 'kot'
+        ? [['kot', 'KOT'], ['cancel', 'CANCEL slip']]
+        : [['bill', 'Bill'], ['unpaid', 'Print bill only'], ['reprint', 'Reprint'], ['kot', 'KOT'], ['cancel', 'CANCEL slip']];
+      $('preview-kind-row').replaceChildren(
+        ...kinds.map(([k, lab]) => mkChip(lab, S.view === k, () => { S.view = k; renderPaper(); }))
+      );
+      $('preview-gst-row').replaceChildren(
+        mkEl('span', { className: 'ctrl-label', style: 'margin-right:4px', textContent: 'GST:' }),
+        ...[['regular', 'Regular'], ['composition', 'Composition'], ['none', 'No GST']].map(([g, lab]) =>
+          mkChip(lab, S.gstType === g, () => { S.gstType = g; renderPaper(); })
+        )
+      );
+
+      let lineCount = 0;
+      const addZone = (blockId, builder) => {
+        const z = document.createElement('div');
+        z.className = 'p-zone' + (S.activeBlock === blockId ? ' hl' : '');
+        z.onclick = () => selectBlock(blockId);
+        builder(z);
+        if (z.childNodes.length) P.appendChild(z);
+      };
+      const addLine = (parent, text, cls = '', scale = 1) => {
+        lineCount++;
+        const w = scale >= 2 ? Math.floor(cols / 2) : cols;
+        const d = document.createElement('span');
+        d.className = 'p-line ' + cls;
+        d.textContent = text;
+        parent.appendChild(d);
+      };
+
+      if (isBill) {
+        if (S.view === 'reprint' && S.rules.markDuplicate) {
+          addZone('bill_title', z => addLine(z, alignText('*** DUPLICATE ***', cols, 'center'), 'p-inv'));
+        }
+        if (S.view === 'unpaid') {
+          addZone('bill_title', z => addLine(z, alignText('NOT PAID · CHECK BILL', cols, 'center'), 'p-inv'));
+        }
+
+        for (const id of S.billOrder) {
+          const b = S.billBlocks[id];
+          if (!b.enabled) continue;
+
+          if (id === 'bill_brand') {
+            addZone(id, z => {
+              if (b.showLogo) {
+                const logo = document.createElement('div');
+                logo.className = 'p-logo a-' + b.logoAlign;
+                logo.textContent = 'R';
+                z.appendChild(logo);
+              }
+              const w = b.nameSize >= 2 ? Math.floor(cols / 2) : cols;
+              addLine(z, alignText(SAMPLE_BILL.company, w, b.nameAlign), b.nameSize >= 2 ? 'p-xl' : 'p-bold');
+              addLine(z, alignText(SAMPLE_BILL.address, cols, b.addrAlign));
+              if (b.showPhone) addLine(z, alignText(SAMPLE_BILL.phone, cols, b.addrAlign));
+            });
+          }
+
+          if (id === 'bill_compliance') {
+            addZone(id, z => {
+              if (b.showGstin && S.gstType !== 'none') addLine(z, alignText('GSTIN: ' + SAMPLE_BILL.gstin, cols, b.align));
+              if (b.showFssai) addLine(z, alignText('FSSAI: ' + SAMPLE_BILL.fssai, cols, b.align));
+            });
+          }
+
+          if (id === 'bill_title') {
+            const title = S.gstType === 'regular' ? 'TAX INVOICE' : S.gstType === 'composition' ? 'BILL OF SUPPLY' : 'BILL';
+            addZone(id, z => {
+              if (b.style === 'ruled') addLine(z, ruleStr('-', cols));
+              addLine(z, alignText(title, cols, b.align), b.style === 'invert' ? 'p-inv' : (b.bold ? 'p-bold' : ''));
+              if (b.style === 'ruled') addLine(z, ruleStr('-', cols));
+            });
+          }
+
+          if (id === 'bill_meta') {
+            addZone(id, z => {
+              if (b.layout === 'split') {
+                addLine(z, splitPair('Bill: ' + SAMPLE_BILL.billNo, '', cols));
+                addLine(z, splitPair(SAMPLE_BILL.dateTime, b.showTable ? SAMPLE_BILL.table : '', cols));
+                const left = b.showWaiter ? 'Waiter: ' + SAMPLE_BILL.waiter : '';
+                const right = b.showPax ? 'Pax: ' + SAMPLE_BILL.pax : (b.showTable ? SAMPLE_BILL.cover : '');
+                if (left || right) addLine(z, splitPair(left, right, cols));
+              } else {
+                const a = b.layout === 'center' ? 'center' : 'left';
+                addLine(z, alignText('Bill: ' + SAMPLE_BILL.billNo, cols, a));
+                addLine(z, alignText(SAMPLE_BILL.dateTime, cols, a));
+                if (b.showTable) addLine(z, alignText(`Table: ${SAMPLE_BILL.table} · ${SAMPLE_BILL.cover}`, cols, a));
+                if (b.showWaiter || b.showPax) {
+                  const parts = [b.showWaiter ? 'Waiter: ' + SAMPLE_BILL.waiter : '', b.showPax ? 'Pax: ' + SAMPLE_BILL.pax : ''].filter(Boolean);
+                  addLine(z, alignText(parts.join(' · '), cols, a));
+                }
+              }
+            });
+          }
+
+          if (id === 'bill_items') {
+            addZone(id, z => {
+              const hr = b.headerRule === 'double' ? '=' : '-';
+              if (b.rowMode === 'tabular') {
+                const C = b.cols;
+                const active = [];
+                if (C.sno.on) active.push('sno');
+                active.push('name');
+                if (C.qty.on) active.push('qty');
+                if (C.rate.on) active.push('rate');
+                if (C.amt.on) active.push('amt');
+
+                // Fixed widths for numeric columns, remaining to item name
+                const fixedW = {
+                  sno: cols <= 32 ? 2 : 3,
+                  qty: cols <= 32 ? 3 : 4,
+                  rate: cols <= 32 ? 6 : 7,
+                  amt: cols <= 32 ? 6 : 8,
+                };
+                const gaps = active.length - 1;
+                const otherW = active.filter(k => k !== 'name').reduce((s, k) => s + fixedW[k], 0);
+                const nameW = Math.max(8, cols - otherW - gaps);
+                const widths = active.map(k => k === 'name' ? nameW : fixedW[k]);
+                const aligns = active.map(k => C[k].align);
+
+                if (b.showHeader) {
+                  if (b.headerRule === 'dash' || b.headerRule === 'double') addLine(z, ruleStr(hr, cols));
+                  const hdrCells = active.map(k => C[k].label);
+                  addLine(z, formatCells(hdrCells, widths, aligns), b.headerRule === 'invert' ? 'p-inv' : 'p-bold');
+                  if (b.headerRule === 'dash' || b.headerRule === 'double') addLine(z, ruleStr(hr, cols));
+                } else {
+                  addLine(z, ruleStr('-', cols));
+                }
+
+                SAMPLE_BILL.lines.forEach((it, idx) => {
+                  const wrappedName = wrapLines(it.name, nameW);
+                  wrappedName.forEach((chunk, wi) => {
+                    const rowCells = active.map(k => {
+                      if (k === 'name') return chunk;
+                      if (wi > 0) return '';
+                      if (k === 'sno') return String(idx + 1);
+                      if (k === 'qty') return String(it.qty);
+                      if (k === 'rate') return it.rate.toFixed(2);
+                      if (k === 'amt') return (it.qty * it.rate).toFixed(2);
+                      return '';
+                    });
+                    addLine(z, formatCells(rowCells, widths, aligns));
+                  });
+                  if (b.hsnMode === 'sub') {
+                    const indent = C.sno.on ? ' '.repeat(fixedW.sno + 1) : '  ';
+                    addLine(z, alignText(`${indent}HSN: ${it.hsn}`, cols, 'left'), 'p-muted');
+                  }
+                  if (b.itemDivider !== 'none' && idx < SAMPLE_BILL.lines.length - 1) {
+                    addLine(z, ruleStr(b.itemDivider === 'dot' ? '.' : '-', cols), 'p-muted');
+                  }
+                });
+              } else {
+                // 2-line detailed mode
+                if (b.showHeader) {
+                  if (b.headerRule === 'dash' || b.headerRule === 'double') addLine(z, ruleStr(hr, cols));
+                  const hdr = splitPair(b.cols.name.label + ' (Qty × Rate)', b.cols.amt.label, cols);
+                  addLine(z, hdr, b.headerRule === 'invert' ? 'p-inv' : 'p-bold');
+                  if (b.headerRule === 'dash' || b.headerRule === 'double') addLine(z, ruleStr(hr, cols));
+                } else {
+                  addLine(z, ruleStr('-', cols));
+                }
+                SAMPLE_BILL.lines.forEach((it, idx) => {
+                  const nm = (b.cols.sno.on ? `${idx + 1}. ` : '') + it.name;
+                  addLine(z, splitPair(nm, (it.qty * it.rate).toFixed(2), cols), 'p-bold');
+                  addLine(z, alignText(`  ${it.qty} x ${it.rate.toFixed(2)}${b.hsnMode === 'sub' ? '  HSN ' + it.hsn : ''}`, cols, 'left'), 'p-muted');
+                  if (b.itemDivider !== 'none' && idx < SAMPLE_BILL.lines.length - 1) {
+                    addLine(z, ruleStr(b.itemDivider === 'dot' ? '.' : '-', cols), 'p-muted');
+                  }
+                });
+              }
+            });
+          }
+
+          if (id === 'bill_totals') {
+            const sub = SAMPLE_BILL.lines.reduce((a, l) => a + l.qty * l.rate, 0);
+            const tax = S.gstType === 'regular' ? +(sub * 0.025).toFixed(2) : 0;
+            const raw = sub + tax * 2;
+            const tot = Math.round(raw);
+            const ro = +(tot - raw).toFixed(2);
+            addZone(id, z => {
+              addLine(z, ruleStr('-', cols));
+              addLine(z, splitPair('Subtotal', sub.toFixed(2), cols));
+              if (S.gstType === 'regular') {
+                if (b.showTaxBreakup) {
+                  addLine(z, splitPair('CGST 2.5%', tax.toFixed(2), cols));
+                  addLine(z, splitPair('SGST 2.5%', tax.toFixed(2), cols));
+                } else {
+                  addLine(z, splitPair('GST 5%', (tax * 2).toFixed(2), cols));
+                }
+              }
+              if (ro) addLine(z, splitPair('Round off', (ro > 0 ? '+' : '') + ro.toFixed(2), cols));
+              addLine(z, ruleStr('-', cols));
+              const tw = b.totalSize >= 2 ? Math.floor(cols / 2) : cols;
+              const tcls = (b.totalStyle === 'invert' ? 'p-inv ' : '') + (b.totalSize >= 2 ? 'p-xl' : 'p-bold');
+              addLine(z, splitPair('TOTAL', '₹' + tot.toFixed(2), tw), tcls);
+              addLine(z, ruleStr('-', cols));
+              if (S.gstType === 'composition') {
+                wrapLines('Composition taxable person, not eligible to collect tax on supplies', cols)
+                  .forEach(l => addLine(z, alignText(l, cols, 'center'), 'p-bold'));
+                addLine(z, ruleStr('-', cols));
+              }
+              if (b.showPayment && S.view === 'bill') {
+                addLine(z, splitPair('Paid: Cash', '₹500.00', cols));
+                addLine(z, splitPair('Change', '₹' + (500 - tot).toFixed(2), cols));
+              }
+            });
+          }
+
+          if (id === 'bill_footer') {
+            addZone(id, z => {
+              if (b.showUpiQr && S.view !== 'reprint') {
+                const qw = document.createElement('div');
+                qw.className = 'p-qr-wrap a-' + b.qrAlign;
+                const qr = document.createElement('div');
+                qr.className = 'p-qr';
+                qw.appendChild(qr);
+                z.appendChild(qw);
+                addLine(z, alignText(`Scan to pay · ${SAMPLE_BILL.upiId}`, cols, b.qrAlign));
+              }
+              if (b.footerText.trim()) {
+                addLine(z, ruleStr('-', cols));
+                wrapLines(b.footerText.trim(), cols).forEach(l => addLine(z, alignText(l, cols, b.footerAlign)));
+              }
+              for (let f = 0; f < b.feedLines; f++) addLine(z, ' ');
+            });
+          }
+        }
+      } else {
+        // ================= KITCHEN KOT RENDERING =================
+        const isCancel = S.view === 'cancel';
+        const items = isCancel ? SAMPLE_KOT.cancelItems : SAMPLE_KOT.items;
+
+        for (const id of S.kotOrder) {
+          const b = S.kotBlocks[id];
+          if (!b.enabled) continue;
+
+          if (id === 'kot_banner') {
+            addZone(id, z => {
+              const title = isCancel ? '*** CANCEL KOT ***' : (b.titleText.trim() || 'KOT');
+              const tw = b.titleSize >= 2 ? Math.floor(cols / 2) : cols;
+              if (b.titleStyle === 'ruled') addLine(z, ruleStr('=', cols));
+              addLine(
+                z,
+                alignText(title, tw, b.titleAlign),
+                (isCancel || b.titleStyle === 'invert' ? 'p-inv ' : 'p-bold ') + (b.titleSize >= 2 ? 'p-lg' : '')
+              );
+              if (b.titleStyle === 'ruled') addLine(z, ruleStr('=', cols));
+
+              const kw = b.kotNoSize >= 2 ? Math.floor(cols / 2) : cols;
+              const kStr = 'KOT #' + SAMPLE_KOT.kotNo;
+              const otStr = b.showOrderType ? `[${SAMPLE_KOT.orderType}]` : '';
+              const lineStr = b.kotNoAlign === 'split'
+                ? splitPair(kStr, otStr, kw)
+                : alignText([kStr, otStr].filter(Boolean).join('  '), kw, b.kotNoAlign);
+              addLine(z, lineStr, 'p-bold ' + (b.kotNoSize >= 2 ? 'p-lg' : ''));
+            });
+          }
+
+          if (id === 'kot_table') {
+            addZone(id, z => {
+              const tLabel = b.showCover ? `${SAMPLE_KOT.table} · ${SAMPLE_KOT.cover}` : SAMPLE_KOT.table;
+              const w = b.size >= 2 ? Math.floor(cols / (b.size === 3 ? 2.4 : 2)) : cols;
+              const cls = (b.style === 'invert' ? 'p-inv ' : 'p-bold ') + (b.size === 3 ? 'p-xxl' : b.size === 2 ? 'p-xl' : 'p-lg');
+              if (b.style === 'box') {
+                const box = document.createElement('div');
+                box.className = 'p-box';
+                addLine(box, alignText(tLabel, Math.max(8, w - 2), b.align), cls);
+                z.appendChild(box);
+              } else {
+                addLine(z, alignText(tLabel, w, b.align), cls);
+              }
+            });
+          }
+
+          if (id === 'kot_meta') {
+            addZone(id, z => {
+              const wStr = b.showWaiter ? 'Waiter: ' + SAMPLE_KOT.waiter : '';
+              const tStr = b.showTime ? SAMPLE_KOT.time : '';
+              const pStr = b.showPax ? 'Pax: ' + SAMPLE_KOT.pax : '';
+              if (b.layout === 'split') {
+                if (wStr || tStr) addLine(z, splitPair(wStr, tStr, cols));
+                if (pStr || isCancel) addLine(z, splitPair(pStr, isCancel ? 'Ref: ' + SAMPLE_KOT.kotNo : '', cols));
+              } else if (b.layout === 'stacked') {
+                [wStr, tStr, pStr, isCancel ? 'Ref KOT: ' + SAMPLE_KOT.kotNo : ''].filter(Boolean).forEach(s => addLine(z, alignText(s, cols, 'left')));
+              } else {
+                const all = [wStr, tStr, pStr].filter(Boolean).join(' · ');
+                if (all) addLine(z, alignText(all, cols, 'center'));
+                if (isCancel) addLine(z, alignText('Ref KOT: ' + SAMPLE_KOT.kotNo, cols, 'center'));
+              }
+            });
+          }
+
+          if (id === 'kot_items') {
+            addZone(id, z => {
+              const scale = b.itemSize >= 2 ? 2 : 1;
+              const effCols = scale >= 2 ? Math.floor(cols / 2) : cols;
+              const C = b.cols;
+              const active = b.colPreset === 'qty_item'
+                ? ['qty', 'name']
+                : b.colPreset === 'item_qty'
+                  ? ['name', 'qty']
+                  : ['sno', 'name', 'qty'];
+
+              const snoW = effCols <= 16 ? 2 : 3;
+              const qtyW = effCols <= 16 ? 3 : 4;
+              const otherW = (active.includes('sno') ? snoW + 1 : 0) + (active.includes('qty') ? qtyW + 1 : 0);
+              const nameW = Math.max(6, effCols - otherW);
+              const widths = active.map(k => k === 'sno' ? snoW : k === 'qty' ? qtyW : nameW);
+              const aligns = active.map(k => C[k].align);
+
+              // Header bar (drawn at 1x full width OR scaled cleanly? Wait: drawing header at 1x width when itemSize is 2x or matching exact columns!)
+              // Even better: compute header at 1x width with proportional columns OR matching item scale so header & values align pixel-for-pixel!
+              const hrChar = b.headerRule === 'double' ? '=' : '-';
+              if (b.showHeader) {
+                const hWidths = active.map(k => scale >= 2
+                  ? (k === 'sno' ? snoW * 2 : k === 'qty' ? qtyW * 2 : cols - (active.includes('sno') ? snoW * 2 + 2 : 0) - (active.includes('qty') ? qtyW * 2 + 2 : 0))
+                  : (k === 'sno' ? snoW : k === 'qty' ? qtyW : nameW));
+                // Better yet: match exact effCols widths and if scale===2 render header at scale 1 with doubled char widths, or scale 1 for compact clarity:
+                if (b.headerRule === 'dash' || b.headerRule === 'double') addLine(z, ruleStr(hrChar, cols));
+                const hdrCells = active.map(k => C[k].label);
+                if (scale >= 2) {
+                  // Align header labels into exact 2x column positions!
+                  const s2W = widths.map(w => w * 2);
+                  // adjust remainder into name column
+                  const totalUsed = s2W.reduce((a, v) => a + v, 0) + (active.length - 1) * 2;
+                  const diff = cols - totalUsed;
+                  const ni = active.indexOf('name');
+                  if (ni >= 0) s2W[ni] += diff;
+                  addLine(z, hdrCells.map((c, i) => alignText(c, s2W[i], aligns[i])).join('  '), b.headerRule === 'invert' ? 'p-inv' : 'p-bold');
+                } else {
+                  addLine(z, formatCells(hdrCells, widths, aligns), b.headerRule === 'invert' ? 'p-inv' : 'p-bold');
+                }
+                if (b.headerRule === 'dash' || b.headerRule === 'double') addLine(z, ruleStr(hrChar, cols));
+              } else {
+                addLine(z, ruleStr('-', cols));
+              }
+
+              const fmtQty = q => {
+                const base = isCancel ? '-' + q : String(q);
+                if (b.qtyFormat === 'x_right') return base + 'x';
+                if (b.qtyFormat === 'x_left') return 'x' + base;
+                return base;
+              };
+
+              let lastCat = null;
+              items.forEach((it, idx) => {
+                if (b.groupByCategory && it.cat !== lastCat) {
+                  lastCat = it.cat;
+                  addLine(z, alignText(`[ ${it.cat} ]`, cols, 'left'), 'p-bold p-muted');
+                }
+                let nm = b.useKitchenName ? it.kname : it.name;
+                if (b.uppercase) nm = nm.toUpperCase();
+                const wrapped = wrapLines(nm, nameW);
+                wrapped.forEach((chunk, wi) => {
+                  const rowCells = active.map(k => {
+                    if (k === 'name') return chunk;
+                    if (wi > 0) return '';
+                    if (k === 'sno') return String(idx + 1);
+                    if (k === 'qty') return fmtQty(it.qty);
+                    return '';
+                  });
+                  addLine(
+                    z,
+                    formatCells(rowCells, widths, aligns),
+                    (b.itemBold ? 'p-bold ' : '') + (scale >= 2 ? 'p-lg' : '')
+                  );
+                });
+                if (it.note) {
+                  const indent = active[0] === 'qty' ? ' '.repeat((qtyW + 1) * scale) : active[0] === 'sno' ? ' '.repeat((snoW + 1) * scale) : '  ';
+                  const noteStr = `${indent}${b.notePrefix} ${it.note}`;
+                  const ncls = (b.notesInvert ? 'p-inv ' : '') + (b.notesBold ? 'p-bold' : '');
+                  addLine(z, alignText(noteStr, cols, 'left'), ncls);
+                }
+                if (b.itemDivider !== 'none' && idx < items.length - 1) {
+                  addLine(z, ruleStr(b.itemDivider === 'dot' ? '.' : '-', cols), 'p-muted');
+                }
+              });
+
+              if (isCancel) {
+                addLine(z, ruleStr('-', cols));
+                addLine(z, 'Reason: Customer cancelled', 'p-bold');
+                addLine(z, 'By: Counter 1');
+              }
+            });
+          }
+
+          if (id === 'kot_footer') {
+            addZone(id, z => {
+              addLine(z, ruleStr('-', cols));
+              if (b.showSummary) {
+                const totQty = items.reduce((a, i) => a + i.qty, 0);
+                const l = `Items: ${items.length}`;
+                const r = `Total Qty: ${totQty}`;
+                addLine(z, b.summaryAlign === 'split' ? splitPair(l, r, cols) : alignText(`${l} · ${r}`, cols, b.summaryAlign), 'p-bold');
+              }
+              if (b.showStation) {
+                addLine(z, alignText(`${SAMPLE_KOT.station} · ${SAMPLE_KOT.part}`, cols, b.stationAlign));
+              }
+              if (b.customNote.trim()) {
+                addLine(z, alignText(b.customNote.trim(), cols, b.stationAlign));
+              }
+              for (let f = 0; f < b.feedLines; f++) addLine(z, ' ');
+            });
+          }
+        }
+      }
+
+      $('line-count-lbl').textContent = `${lineCount} lines`;
+      $('preview-note').innerHTML = S.mode === 'kot' || !isBill
+        ? `<b>Kitchen KOT alignment:</b> Column headers (e.g. <span class="mono">${S.kotBlocks.kot_items.cols.name.label}</span> &amp; <span class="mono">${S.kotBlocks.kot_items.cols.qty.label}</span>) align directly above item values below them on both 80 mm and 58 mm paper.`
+        : `<b>Bill item table:</b> Switch between <b>Tabular Columns</b> (header aligned above Qty / Rate / Amt) and <b>2-Line Detailed</b> anytime. Tap any block on the slip to jump to its alignment controls.`;
+    }
+
+    // ================= DESIGNER UI BUILDER =================
+    function mkEl(tag, props = {}, kids = []) {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'style') n.style.cssText = v;
+        else if (k.startsWith('aria-') || k === 'role') n.setAttribute(k, v);
+        else n[k] = v;
+      }
+      kids.forEach(k => k != null && n.append(k));
+      return n;
+    }
+    function mkChip(label, active, onClick) {
+      return mkEl('button', { className: 'chip', textContent: label, 'aria-pressed': String(active), onclick: onClick });
+    }
+    function mkSw(val, onChange) {
+      const b = mkEl('button', { className: 'sw', role: 'switch', 'aria-checked': String(val) });
+      b.onclick = e => { e.stopPropagation(); onChange(!val); renderAll(); };
+      return b;
+    }
+    function mkSeg(opts, cur, onPick) {
+      return mkEl('div', { className: 'seg' }, opts.map(([v, lab]) =>
+        mkEl('button', { textContent: lab, 'aria-pressed': String(cur === v), onclick: () => { onPick(v); renderAll(); } })
+      ));
+    }
+    function mkAlignSeg(cur, onPick) {
+      return mkSeg([['left', '◧ Left'], ['center', '◫ Center'], ['right', '◨ Right']], cur, onPick);
+    }
+    function mkToggleRow(title, sub, val, onChange) {
+      return mkEl('div', { className: 'toggle-row' }, [
+        mkEl('div', { className: 'lbl' }, [title, sub ? mkEl('small', { textContent: sub }) : null]),
+        mkSw(val, onChange),
+      ]);
+    }
+    function mkCtrl(label, control) {
+      return mkEl('div', { className: 'ctrl-item' }, [mkEl('span', { className: 'ctrl-label', textContent: label }), control]);
+    }
+
+    function moveOrder(list, idx, dir) {
+      const next = idx + dir;
+      if (next < 0 || next >= list.length) return;
+      [list[idx], list[next]] = [list[next], list[idx]];
+      renderAll();
+    }
+
+    function selectBlock(id) {
+      S.activeBlock = id;
+      const isKot = id.startsWith('kot_');
+      if (isKot && S.mode !== 'kot') { S.mode = 'kot'; S.view = S.view === 'cancel' ? 'cancel' : 'kot'; }
+      if (!isKot && S.mode !== 'bill') { S.mode = 'bill'; S.view = 'bill'; }
+      const blk = (isKot ? S.kotBlocks : S.billBlocks)[id];
+      if (blk) blk.collapsed = false;
+      renderAll();
+    }
+
+    function renderDesigner() {
+      const col = $('designer-col');
+      col.replaceChildren();
+
+      $('pill-bill').setAttribute('aria-pressed', String(S.mode === 'bill'));
+      $('pill-kot').setAttribute('aria-pressed', String(S.mode === 'kot'));
+      $('pill-rules').setAttribute('aria-pressed', String(S.mode === 'rules'));
+      $('preset-wrap').hidden = S.mode === 'rules';
+
+      // Populate presets dropdown
+      const ps = $('preset-select');
+      const presets = S.mode === 'kot' ? KOT_PRESETS : BILL_PRESETS;
+      ps.replaceChildren(
+        mkEl('option', { value: '', textContent: 'Choose a layout preset…' }),
+        ...Object.entries(presets).map(([k, v]) => mkEl('option', { value: k, textContent: v.name }))
+      );
+      ps.onchange = () => {
+        if (ps.value && presets[ps.value]) {
+          presets[ps.value].apply();
+          toast('Applied preset: ' + presets[ps.value].name);
+          renderAll();
+        }
+      };
+
+      if (S.mode === 'rules') {
+        col.append(mkEl('div', { className: 'card' }, [
+          mkEl('h3', { textContent: 'When to print & copies' }),
+          mkEl('p', { className: 'muted', style: 'margin:4px 0 12px', textContent: 'Global printing rules shared across Counter and Kitchen printers.' }),
+          mkToggleRow('Print KOT automatically on Send', 'Uses KOT routing rules', S.rules.autoPrintKot, v => S.rules.autoPrintKot = v),
+          mkToggleRow('Print CANCEL slip in the kitchen', 'When sent items are reduced or removed', S.rules.printCancelSlip, v => S.rules.printCancelSlip = v),
+          mkToggleRow('Mark reprints “DUPLICATE”', 'Always recommended for audit', S.rules.markDuplicate, v => S.rules.markDuplicate = v),
+          mkEl('div', { className: 'ctrl-grid', style: 'margin-top:14px' }, [
+            mkCtrl('Bill copies', mkSeg([[1, '1 copy'], [2, '2 copies'], [3, '3 copies']], S.rules.copiesBill, v => S.rules.copiesBill = v)),
+            mkCtrl('KOT copies', mkSeg([[1, '1 copy'], [2, '2 copies'], [3, '3 copies']], S.rules.copiesKot, v => S.rules.copiesKot = v)),
+          ]),
+        ]));
+        return;
+      }
+
+      const isKot = S.mode === 'kot';
+      const order = isKot ? S.kotOrder : S.billOrder;
+      const blocks = isKot ? S.kotBlocks : S.billBlocks;
+
+      const META = {
+        bill_brand:      ['1. Store Header & Logo', 'Logo alignment, restaurant name size & contact lines'],
+        bill_compliance: ['2. Tax & Licence Lines', 'GSTIN & FSSAI alignment'],
+        bill_title:      ['3. Document Title Bar', 'TAX INVOICE / BILL OF SUPPLY banner & alignment'],
+        bill_meta:       ['4. Bill No, Date, Table & Waiter', 'Stacked, centered, or 2-column split'],
+        bill_items:      ['5. Item-Wise Header & Values', 'Align header columns (Item, Qty, Rate, Amt) & rows below', 'new'],
+        bill_totals:     ['6. Totals & Tax Breakup', 'CGST/SGST, Grand Total size & payment lines'],
+        bill_footer:     ['7. UPI QR & Footer Note', 'QR placement, thank-you text & bottom feed'],
+
+        kot_banner:      ['1. KOT Title & Number', 'Banner style, KOT # alignment & order type badge'],
+        kot_table:       ['2. Table & Cover Highlight', 'Size, box/invert highlight & alignment for kitchen pass', 'pos'],
+        kot_meta:        ['3. Waiter, Time & Pax', 'Header metadata layout before the item list'],
+        kot_items:       ['4. Kitchen Item Header & Values', 'Item-wise header bar, Qty/Item columns, alignment & notes', 'new'],
+        kot_footer:      ['5. KOT Totals, Station & Tear Margin', 'Item/Qty summary, station footer & feed space'],
+      };
+
+      order.forEach((id, idx) => {
+        const b = blocks[id];
+        const [title, sub, badge] = META[id];
+        const card = mkEl('div', {
+          className: `block-card ${S.activeBlock === id ? 'active' : ''} ${!b.enabled ? 'is-off' : ''} ${b.collapsed ? 'collapsed' : ''}`,
+        });
+
+        const head = mkEl('div', {
+          className: 'block-head',
+          onclick: () => { S.activeBlock = id; b.collapsed = !b.collapsed; renderAll(); },
+        }, [
+          mkEl('div', { className: 'block-order', onclick: e => e.stopPropagation() }, [
+            mkEl('button', { className: 'btn icon', textContent: '↑', title: 'Move section up', disabled: idx === 0, onclick: () => moveOrder(order, idx, -1) }),
+            mkEl('button', { className: 'btn icon', textContent: '↓', title: 'Move section down', disabled: idx === order.length - 1, onclick: () => moveOrder(order, idx, 1) }),
+          ]),
+          mkEl('div', { className: 'block-title' }, [
+            mkEl('b', {}, [title, badge ? mkEl('span', { className: 'tag ' + badge, textContent: badge === 'new' ? 'Column Align' : 'High Vis' }) : null]),
+            mkEl('small', { textContent: sub }),
+          ]),
+          mkSw(b.enabled, v => b.enabled = v),
+          mkEl('span', { className: 'muted mono', style: 'font-size:13px;margin-left:4px', textContent: b.collapsed ? '▾' : '▴' }),
+        ]);
+
+        const body = mkEl('div', { className: 'block-body' });
+        populateBlockBody(id, b, body);
+        card.append(head, body);
+        col.append(card);
+      });
+    }
+
+    function populateBlockBody(id, b, body) {
+      if (id === 'bill_brand') {
+        body.append(
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Logo alignment', mkAlignSeg(b.logoAlign, v => b.logoAlign = v)),
+            mkCtrl('Store name alignment', mkAlignSeg(b.nameAlign, v => b.nameAlign = v)),
+            mkCtrl('Store name size', mkSeg([[1, '1x Normal'], [2, '2x Large']], b.nameSize, v => b.nameSize = v)),
+            mkCtrl('Address & phone align', mkAlignSeg(b.addrAlign, v => b.addrAlign = v)),
+          ]),
+          mkToggleRow('Show restaurant logo', 'Printed at top of bill', b.showLogo, v => b.showLogo = v),
+          mkToggleRow('Show phone number', null, b.showPhone, v => b.showPhone = v),
+        );
+      }
+
+      if (id === 'bill_compliance') {
+        body.append(
+          mkCtrl('Alignment', mkAlignSeg(b.align, v => b.align = v)),
+          mkToggleRow('Show GSTIN', 'Hidden automatically for No GST', b.showGstin, v => b.showGstin = v),
+          mkToggleRow('Show FSSAI licence no.', null, b.showFssai, v => b.showFssai = v),
+        );
+      }
+
+      if (id === 'bill_title') {
+        body.append(mkEl('div', { className: 'ctrl-grid' }, [
+          mkCtrl('Title alignment', mkAlignSeg(b.align, v => b.align = v)),
+          mkCtrl('Banner style', mkSeg([['plain', 'Plain'], ['ruled', 'Dashed rules'], ['invert', 'Black bar']], b.style, v => b.style = v)),
+        ]));
+      }
+
+      if (id === 'bill_meta') {
+        body.append(
+          mkCtrl('Metadata alignment', mkSeg([['split', 'Split L / R'], ['stacked', 'Left stacked'], ['center', 'Centered']], b.layout, v => b.layout = v)),
+          mkToggleRow('Table & covers', null, b.showTable, v => b.showTable = v),
+          mkToggleRow('Waiter name', null, b.showWaiter, v => b.showWaiter = v),
+          mkToggleRow('Guests (Pax)', null, b.showPax, v => b.showPax = v),
+        );
+      }
+
+      if (id === 'bill_items') {
+        body.append(
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Item row design', mkSeg([['tabular', 'Tabular columns'], ['twoline', '2-line (Qty×Rate below)']], b.rowMode, v => b.rowMode = v)),
+            mkCtrl('Header bar style', mkSeg([['dash', '--- Rule'], ['double', '=== Rule'], ['invert', 'Black bar'], ['none', 'None']], b.headerRule, v => b.headerRule = v)),
+            mkCtrl('Between items', mkSeg([['none', 'Tight'], ['dot', '··· Dot'], ['dash', '--- Dash']], b.itemDivider, v => b.itemDivider = v)),
+            mkCtrl('HSN code', mkSeg([['off', 'Hide'], ['sub', 'Below item']], b.hsnMode, v => b.hsnMode = v)),
+          ]),
+          mkToggleRow('Show item-wise column header', 'Aligns header labels directly above values below', b.showHeader, v => b.showHeader = v),
+          buildColumnEditor(b.cols, [
+            ['sno', 'S.No', true],
+            ['name', 'Item Name', false],
+            ['qty', 'Qty', true],
+            ['rate', 'Rate', true],
+            ['amt', 'Amount', false],
+          ])
+        );
+      }
+
+      if (id === 'bill_totals') {
+        body.append(
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Grand total size', mkSeg([[1, '1x Normal'], [2, '2x Large']], b.totalSize, v => b.totalSize = v)),
+            mkCtrl('Grand total style', mkSeg([['plain', 'Bold text'], ['invert', 'Black bar']], b.totalStyle, v => b.totalStyle = v)),
+          ]),
+          mkToggleRow('Tax breakup (CGST / SGST)', 'Uncheck for single combined GST line', b.showTaxBreakup, v => b.showTaxBreakup = v),
+          mkToggleRow('Show paid & change lines', null, b.showPayment, v => b.showPayment = v),
+        );
+      }
+
+      if (id === 'bill_footer') {
+        const inp = mkEl('input', { className: 'input', value: b.footerText });
+        inp.oninput = e => { b.footerText = e.target.value; renderPaper(); };
+        body.append(
+          mkToggleRow('UPI QR code with bill amount', null, b.showUpiQr, v => b.showUpiQr = v),
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('QR alignment', mkAlignSeg(b.qrAlign, v => b.qrAlign = v)),
+            mkCtrl('Footer alignment', mkAlignSeg(b.footerAlign, v => b.footerAlign = v)),
+            mkCtrl('Bottom tear margin', mkSeg([[0, '0'], [1, '1 line'], [2, '2 lines']], b.feedLines, v => b.feedLines = v)),
+          ]),
+          mkCtrl('Footer message', inp),
+        );
+      }
+
+      // KOT BLOCKS
+      if (id === 'kot_banner') {
+        const inp = mkEl('input', { className: 'input', value: b.titleText });
+        inp.oninput = e => { b.titleText = e.target.value; renderPaper(); };
+        body.append(
+          mkCtrl('KOT header text', inp),
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Title alignment', mkAlignSeg(b.titleAlign, v => b.titleAlign = v)),
+            mkCtrl('Title style', mkSeg([['plain', 'Plain'], ['ruled', '=== Box'], ['invert', 'Black bar']], b.titleStyle, v => b.titleStyle = v)),
+            mkCtrl('Title size', mkSeg([[1, '1x'], [2, '2x Big']], b.titleSize, v => b.titleSize = v)),
+            mkCtrl('KOT # alignment', mkSeg([['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['split', 'Split L/R']], b.kotNoAlign, v => b.kotNoAlign = v)),
+            mkCtrl('KOT # size', mkSeg([[1, '1x'], [2, '2x Big']], b.kotNoSize, v => b.kotNoSize = v)),
+          ]),
+          mkToggleRow('Show order type badge ([DINE-IN] / [TAKEAWAY])', null, b.showOrderType, v => b.showOrderType = v),
+        );
+      }
+
+      if (id === 'kot_table') {
+        body.append(
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Table alignment', mkAlignSeg(b.align, v => b.align = v)),
+            mkCtrl('Table text size', mkSeg([[1, '1x'], [2, '2x Large'], [3, '3x Huge']], b.size, v => b.size = v)),
+            mkCtrl('Highlight box', mkSeg([['plain', 'None'], ['box', 'Border box'], ['invert', 'Black bar']], b.style, v => b.style = v)),
+          ]),
+          mkToggleRow('Show cover label (e.g. T5 · Cover 1)', null, b.showCover, v => b.showCover = v),
+        );
+      }
+
+      if (id === 'kot_meta') {
+        body.append(
+          mkCtrl('Meta row layout', mkSeg([['split', 'Split L / R'], ['stacked', 'Stacked Left'], ['center', 'Centered']], b.layout, v => b.layout = v)),
+          mkToggleRow('Waiter name', null, b.showWaiter, v => b.showWaiter = v),
+          mkToggleRow('Order time', null, b.showTime, v => b.showTime = v),
+          mkToggleRow('Guests (Pax)', null, b.showPax, v => b.showPax = v),
+        );
+      }
+
+      if (id === 'kot_items') {
+        body.append(
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Column order', mkSeg([['qty_item', 'Qty | Item'], ['item_qty', 'Item | Qty'], ['sno_item_qty', 'S.No | Item | Qty']], b.colPreset, v => {
+              b.colPreset = v;
+              b.cols.sno.on = (v === 'sno_item_qty');
+            })),
+            mkCtrl('Header bar style', mkSeg([['dash', '--- Rule'], ['double', '=== Rule'], ['invert', 'Black bar']], b.headerRule, v => b.headerRule = v)),
+            mkCtrl('Qty format', mkSeg([['num', '2'], ['x_right', '2x'], ['x_left', 'x2']], b.qtyFormat, v => b.qtyFormat = v)),
+            mkCtrl('Item font size', mkSeg([[1, '1x Compact'], [2, '2x Kitchen']], b.itemSize, v => b.itemSize = v)),
+            mkCtrl('Between items', mkSeg([['none', 'Tight'], ['dot', '··· Dot'], ['dash', '--- Dash']], b.itemDivider, v => b.itemDivider = v)),
+            mkCtrl('Note prefix', mkSeg([['>>', '>> note'], ['*', '* note'], ['NOTE:', 'NOTE:']], b.notePrefix, v => b.notePrefix = v)),
+          ]),
+          mkToggleRow('Show item-wise header row (Header + aligned values below)', 'Prints column titles directly over kitchen items', b.showHeader, v => b.showHeader = v),
+          buildColumnEditor(b.cols, [
+            ...(b.colPreset === 'sno_item_qty' ? [['sno', 'S.No', false]] : []),
+            ...(b.colPreset === 'qty_item' ? [['qty', 'Qty', false], ['name', 'Item Name', false]] : [['name', 'Item Name', false], ['qty', 'Qty', false]]),
+          ]),
+          mkToggleRow('Use short kitchen names', 'e.g. “M DOSA” instead of “Masala Dosa”', b.useKitchenName, v => b.useKitchenName = v),
+          mkToggleRow('UPPERCASE item names', null, b.uppercase, v => b.uppercase = v),
+          mkToggleRow('Bold item rows', null, b.itemBold, v => b.itemBold = v),
+          mkToggleRow('Group items by category', 'e.g. [ TIFFIN ], [ MEALS ]', b.groupByCategory, v => b.groupByCategory = v),
+          mkToggleRow('Item notes in bold', '“less spicy”, “no onion raita”', b.notesBold, v => b.notesBold = v),
+          mkToggleRow('Invert notes (black highlight)', 'Makes special cooking notes impossible to miss', b.notesInvert, v => b.notesInvert = v),
+        );
+      }
+
+      if (id === 'kot_footer') {
+        const note = mkEl('input', { className: 'input', value: b.customNote, placeholder: 'Optional kitchen instruction (e.g. Serve hot)' });
+        note.oninput = e => { b.customNote = e.target.value; renderPaper(); };
+        body.append(
+          mkEl('div', { className: 'ctrl-grid' }, [
+            mkCtrl('Summary alignment', mkSeg([['split', 'Split L/R'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], b.summaryAlign, v => b.summaryAlign = v)),
+            mkCtrl('Station line align', mkAlignSeg(b.stationAlign, v => b.stationAlign = v)),
+            mkCtrl('Bottom tear margin', mkSeg([[0, '0'], [1, '1 line'], [2, '2 lines']], b.feedLines, v => b.feedLines = v)),
+          ]),
+          mkToggleRow('Show total items & total qty', null, b.showSummary, v => b.showSummary = v),
+          mkToggleRow('Show kitchen station & part (e.g. Kitchen · 1 of 2)', null, b.showStation, v => b.showStation = v),
+          mkCtrl('Custom footer note', note),
+        );
+      }
+    }
+
+    function buildColumnEditor(colsObj, defs) {
+      const wrap = mkEl('div', { className: 'col-builder' });
+      const tbl = mkEl('table');
+      tbl.append(mkEl('thead', {}, [
+        mkEl('tr', {}, [
+          mkEl('th', { textContent: 'Column' }),
+          mkEl('th', { textContent: 'Header Label' }),
+          mkEl('th', { textContent: 'Header & Value Alignment' }),
+          mkEl('th', { textContent: 'Show' }),
+        ]),
+      ]));
+      const tb = mkEl('tbody');
+      defs.forEach(([key, title, toggleable]) => {
+        const c = colsObj[key];
+        const lblInput = mkEl('input', { className: 'input mono', value: c.label, maxlength: 10 });
+        lblInput.oninput = e => { c.label = e.target.value; renderPaper(); };
+        tb.append(mkEl('tr', {}, [
+          mkEl('td', { style: 'font-weight:700', textContent: title }),
+          mkEl('td', {}, [lblInput]),
+          mkEl('td', {}, [mkAlignSeg(c.align, v => c.align = v)]),
+          mkEl('td', {}, [toggleable ? mkSw(c.on, v => c.on = v) : mkEl('span', { className: 'muted', style: 'font-size:11.5px', textContent: 'Always' })]),
+        ]));
+      });
+      tbl.append(tb);
+      wrap.append(tbl);
+      return wrap;
+    }
+
+    // ================= NAVIGATION & GLOBAL ACTIONS =================
+    function switchMod(mod) {
+      document.querySelectorAll('.mod-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mod === mod)));
+      ['printers', 'routing', 'layout'].forEach(m => $('mod-' + m).hidden = m !== mod);
+    }
+    document.querySelectorAll('.mod-tab').forEach(b => b.onclick = () => switchMod(b.dataset.mod));
+
+    function setMode(m) {
+      S.mode = m;
+      if (m === 'kot') {
+        if (!['kot', 'cancel'].includes(S.view)) S.view = 'kot';
+        S.activeBlock = 'kot_items';
+      } else if (m === 'bill') {
+        if (['kot', 'cancel'].includes(S.view)) S.view = 'bill';
+        S.activeBlock = 'bill_items';
+      }
+      renderAll();
+    }
+
+    function setPaper(mm) {
+      S.paperMm = mm;
+      $('pw-80').setAttribute('aria-pressed', String(mm === 80));
+      $('pw-58').setAttribute('aria-pressed', String(mm === 58));
+      renderPaper();
+    }
+
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('on');
+      clearTimeout(t._h);
+      t._h = setTimeout(() => t.classList.remove('on'), 2600);
+    }
+
+    $('btn-theme').onclick = () => {
+      const dark = document.body.classList.toggle('dark');
+      $('btn-theme').textContent = dark ? '☀️ Light mode' : '🌙 Dark mode';
+    };
+    $('btn-reset').onclick = () => {
+      const curMode = S.mode;
+      S = DEFAULT_STATE();
+      setMode(curMode);
+      setPaper(80);
+      toast('Reset Bill & KOT layout to defaults');
+    };
+    $('btn-save').onclick = () => toast('✓ Saved Bill & Kitchen KOT alignment layout');
+
+    function renderAll() {
+      renderDesigner();
+      renderPaper();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
