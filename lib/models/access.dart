@@ -160,6 +160,13 @@ const List<AccessScreen> kAccessScreens = [
     AccessAction('stk.count', 'Day-end count & shift handover'),
     AccessAction('stk.recipe', 'Edit recipes'),
   ]),
+  AccessScreen('ADMIN', 'Employees & Payroll', [
+    AccessAction('hr.view', 'Open Employees, Attendance & Ledger'),
+    AccessAction('hr.kiosk', 'Use Top-Bar Check-In / Check-Out kiosk'),
+    AccessAction('hr.edit', 'Add / edit employees, KYC & salary'),
+    AccessAction('hr.ledger', 'Give advances, bonuses & settle payroll'),
+    AccessAction('hr.settings', 'Change HR & payroll automation controls'),
+  ]),
 ];
 
 final Map<String, AccessAction> _actions = {
@@ -267,9 +274,13 @@ final List<AccessRole> kBuiltInRoles = [
     name: 'Manager',
     note: 'Runs the floor and the menu',
     baseRole: 'manager',
-    levels: _levels(
-      _area(['dash', 'pos', 'tab', 'cc', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'buf', 'itm', 'stk']),
-    ),
+    levels: _levels([
+      ..._area(['dash', 'pos', 'tab', 'cc', 'kit', 'bill', 'rep', 'tm', 'cat', 'mt', 'buf', 'itm', 'stk']),
+      'hr.view',
+      'hr.kiosk',
+      'hr.edit',
+      'hr.ledger',
+    ]),
   ),
   AccessRole(
     key: 'cashier',
@@ -302,6 +313,7 @@ final List<AccessRole> kBuiltInRoles = [
         'bill.view',
         'bill.print',
         'rep.view',
+        'hr.kiosk',
       ],
       ['tab.cancelItem', 'tab.discountMax', 'bill.cancel', 'cc.hold', 'cc.compVoid'],
     ),
