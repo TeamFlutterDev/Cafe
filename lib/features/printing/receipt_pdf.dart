@@ -54,7 +54,12 @@ Future<Uint8List> renderReceiptPdf(ReceiptDoc doc, {String paper = '80'}) async 
       if (bytes != null) {
         final box = pw.SizedBox(
           width: contentWidth,
-          child: pw.Center(
+          child: pw.Align(
+            alignment: switch (r.align) {
+              ReceiptAlign.left => pw.Alignment.centerLeft,
+              ReceiptAlign.center => pw.Alignment.center,
+              ReceiptAlign.right => pw.Alignment.centerRight,
+            },
             child: pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 6),
               child: pw.Image(
@@ -91,8 +96,14 @@ Future<Uint8List> renderReceiptPdf(ReceiptDoc doc, {String paper = '80'}) async 
       continue;
     }
     if (r.qr != null) {
-      widgets.add(
-        pw.Center(
+      final box = pw.SizedBox(
+        width: contentWidth,
+        child: pw.Align(
+          alignment: switch (r.align) {
+            ReceiptAlign.left => pw.Alignment.centerLeft,
+            ReceiptAlign.center => pw.Alignment.center,
+            ReceiptAlign.right => pw.Alignment.centerRight,
+          },
           child: pw.Padding(
             padding: const pw.EdgeInsets.symmetric(vertical: 4),
             child: pw.BarcodeWidget(
@@ -103,6 +114,9 @@ Future<Uint8List> renderReceiptPdf(ReceiptDoc doc, {String paper = '80'}) async 
             ),
           ),
         ),
+      );
+      widgets.add(
+        isRoll ? box : pw.Align(alignment: pw.Alignment.topCenter, child: box),
       );
       continue;
     }

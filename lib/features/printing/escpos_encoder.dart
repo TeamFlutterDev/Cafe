@@ -141,11 +141,26 @@ Uint8List encodeEscPos(
           align: ReceiptAlign.left,
           bold: l.bold,
           size: l.size,
-          invert: false,
+          invert: l.invert,
         );
         line(
           padPair(printableAscii(l.left), printableAscii(l.right), width).codeUnits,
         );
+        resetStyle();
+      case ColumnsLine():
+        style(
+          align: ReceiptAlign.left,
+          bold: l.bold,
+          size: l.size,
+          invert: l.invert,
+        );
+        for (final part in formatColumnsLine(
+          l,
+          columns,
+          transform: printableAscii,
+        )) {
+          line(part.codeUnits);
+        }
         resetStyle();
       case RuleLine():
         line((l.char * columns).codeUnits);
@@ -182,7 +197,7 @@ Uint8List encodeEscPos(
         resetStyle();
       case QrLine():
         style(
-          align: ReceiptAlign.center,
+          align: l.align,
           bold: false,
           size: 1,
           invert: false,

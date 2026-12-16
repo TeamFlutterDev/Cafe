@@ -1,10 +1,11 @@
-/// Builds the bill, KOT and CANCEL slips as [ReceiptDoc]s, following the
-/// approved Settings preview (docs/web-view/settings_config_preview.html).
+/// Builds the bill, KOT and CANCEL slips as [ReceiptDoc]s, using the
+/// restaurant's [PrintFlags] and self-aligned [PrintLayoutDesign].
 library;
 
 import 'package:intl/intl.dart';
 
 import '../../models/company_settings.dart';
+import 'print_layout_design.dart';
 import 'print_models.dart';
 import 'receipt_doc.dart';
 
@@ -109,8 +110,21 @@ String _pct(double v) =>
 
 bool _has(String? s) => s != null && s.trim().isNotEmpty;
 
+String? _ruleChar(LayoutRuleStyle style) => switch (style) {
+  LayoutRuleStyle.dash => '-',
+  LayoutRuleStyle.doubleRule => '=',
+  LayoutRuleStyle.invert || LayoutRuleStyle.none => null,
+};
+
+String? _dividerChar(LayoutDividerStyle style) => switch (style) {
+  LayoutDividerStyle.dot => '.',
+  LayoutDividerStyle.dash => '-',
+  LayoutDividerStyle.none => null,
+};
+
 ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
   final out = <ReceiptLine>[];
+  final b = f.design.bill;
 
   if (d.isDuplicate && f.markDuplicate) {
     out.add(
@@ -133,72 +147,244 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
     );
   }
 
-  if (f.showLogo) {
-    out.add(LogoLine(logoUrl: d.logoUrl));
+  for (final section in b.sectionOrder) {
+    if (!b.isVisible(section)) continue;
+    switch (section) {
+      case BillSectionId.brand:
+        _appendBillBrand(out, d, f, b);
+      case BillSectionId.compliance:
+        _appendBillCompliance(out, d, f, b);
+      case BillSectionId.title:
+        _appendBillTitle(out, d, b);
+      case BillSectionId.meta:
+        _appendBillMeta(out, d, f, b);
+      case BillSectionId.items:
+        _appendBillItems(out, d, f, b);
+      case BillSectionId.totals:
+        _appendBillTotals(out, d, f, b);
+      case BillSectionId.footer:
+        _appendBillFooter(out, d, f, b);
+    }
   }
+  return ReceiptDoc(out);
+}
 
+void _appendBillBrand(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  PrintFlags f,
+  BillLayoutDesign b,
+) {
+  if (f.showLogo) {
+    out.add(LogoLine(logoUrl: d.logoUrl, align: b.logoAlign));
+  }
   out.add(
     TextLine(
       d.companyName.toUpperCase(),
-      align: ReceiptAlign.center,
+      align: b.nameAlign,
       bold: true,
-      size: 2,
+      size: b.nameSize,
     ),
   );
   if (_has(d.address)) {
-    out.add(TextLine(d.address!.trim(), align: ReceiptAlign.center));
+    out.add(TextLine(d.address!.trim(), align: b.addressAlign));
   }
-  if (_has(d.phone)) {
-    out.add(TextLine('Ph: ${d.phone!.trim()}', align: ReceiptAlign.center));
+  if (b.showPhone && _has(d.phone)) {
+    out.add(TextLine('Ph: ${d.phone!.trim()}', align: b.addressAlign));
   }
+}
+
+void _appendBillCompliance(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  PrintFlags f,
+  BillLayoutDesign b,
+) {
   if (f.showGstin && d.gstType != GstType.none && _has(d.gstin)) {
-    out.add(TextLine('GSTIN: ${d.gstin!.trim()}', align: ReceiptAlign.center));
+    out.add(TextLine('GSTIN: ${d.gstin!.trim()}', align: b.complianceAlign));
   }
   if (f.showFssai && _has(d.fssai)) {
-    out.add(TextLine('FSSAI: ${d.fssai!.trim()}', align: ReceiptAlign.center));
+    out.add(TextLine('FSSAI: ${d.fssai!.trim()}', align: b.complianceAlign));
   }
+}
 
-  out.add(const RuleLine());
+void _appendBillTitle(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  BillLayoutDesign b,
+) {
+  final heading = switch (d.gstType) {
+    GstType.regular => 'TAX INVOICE',
+    GstType.composition => 'BILL OF SUPPLY',
+    GstType.none => 'BILL',
+  };
+  if (b.titleStyle == LayoutBannerStyle.ruled) {
+    out.add(const RuleLine());
+  }
   out.add(
     TextLine(
-      switch (d.gstType) {
-        GstType.regular => 'TAX INVOICE',
-        GstType.composition => 'BILL OF SUPPLY',
-        GstType.none => 'BILL',
-      },
-      align: ReceiptAlign.center,
+      heading,
+      align: b.titleAlign,
       bold: true,
+      invert: b.titleStyle == LayoutBannerStyle.invert,
     ),
   );
-  out.add(const RuleLine());
-
-  out.add(TextLine('Bill: ${d.billNo}'));
-  out.add(TextLine(DateFormat('dd-MM-yyyy  hh:mm a').format(d.dateTime)));
-  if (f.showTable && _has(d.tableLabel)) {
-    out.add(PairLine('Table: ${d.tableLabel}', d.coverLabel ?? ''));
+  if (b.titleStyle == LayoutBannerStyle.ruled) {
+    out.add(const RuleLine());
   }
+}
+
+void _appendBillMeta(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  PrintFlags f,
+  BillLayoutDesign b,
+) {
+  final dateStr = DateFormat('dd-MM-yyyy  hh:mm a').format(d.dateTime);
   final waiter = f.showWaiter && _has(d.waiterName)
       ? 'Waiter: ${d.waiterName}'
       : '';
   final guests = f.showPax && d.pax != null ? 'Guests: ${d.pax}' : '';
-  if (waiter.isNotEmpty || guests.isNotEmpty) {
-    out.add(PairLine(waiter, guests));
+  final hasTable = f.showTable && _has(d.tableLabel);
+
+  if (b.metaLayout == MetaRowLayout.split) {
+    out.add(TextLine('Bill: ${d.billNo}'));
+    out.add(TextLine(dateStr));
+    if (hasTable) {
+      out.add(PairLine('Table: ${d.tableLabel}', d.coverLabel ?? ''));
+    }
+    if (waiter.isNotEmpty || guests.isNotEmpty) {
+      out.add(PairLine(waiter, guests));
+    }
+    return;
   }
 
-  out
-    ..add(const RuleLine())
-    ..add(const PairLine('Item', 'Amount', bold: true))
-    ..add(const RuleLine());
-  for (final l in d.lines) {
-    out.add(PairLine(l.name, _money(l.amount)));
+  final align = b.metaLayout == MetaRowLayout.center
+      ? ReceiptAlign.center
+      : ReceiptAlign.left;
+  out.add(TextLine('Bill: ${d.billNo}', align: align));
+  out.add(TextLine(dateStr, align: align));
+  if (hasTable) {
+    final tbl = _has(d.coverLabel)
+        ? 'Table: ${d.tableLabel} · ${d.coverLabel}'
+        : 'Table: ${d.tableLabel}';
+    out.add(TextLine(tbl, align: align));
+  }
+  if (waiter.isNotEmpty || guests.isNotEmpty) {
+    final joined = [waiter, guests].where((s) => s.isNotEmpty).join(' · ');
+    out.add(TextLine(joined, align: align));
+  }
+}
+
+void _appendBillItems(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  PrintFlags f,
+  BillLayoutDesign b,
+) {
+  final rule = _ruleChar(b.itemHeaderRule);
+  final invertHeader = b.itemHeaderRule == LayoutRuleStyle.invert;
+  final divChar = _dividerChar(b.itemDivider);
+
+  if (b.itemRowMode == BillItemRowMode.tabular) {
+    List<ReceiptCol> colsFor(String sno, String name, String qty, String rate, String amt) {
+      final list = <ReceiptCol>[];
+      if (b.colSno.enabled) {
+        list.add(ReceiptCol(sno, align: b.colSno.align, width80: 3, width58: 2));
+      }
+      list.add(ReceiptCol(name, align: b.colName.align, flex: true));
+      if (b.colQty.enabled) {
+        list.add(ReceiptCol(qty, align: b.colQty.align, width80: 4, width58: 3));
+      }
+      if (b.colRate.enabled) {
+        list.add(ReceiptCol(rate, align: b.colRate.align, width80: 7, width58: 6));
+      }
+      if (b.colAmt.enabled) {
+        list.add(ReceiptCol(amt, align: b.colAmt.align, width80: 8, width58: 7));
+      }
+      return list;
+    }
+
+    if (b.showItemHeader) {
+      if (rule != null) out.add(RuleLine(rule));
+      out.add(
+        ColumnsLine(
+          colsFor(
+            b.colSno.label,
+            b.colName.label,
+            b.colQty.label,
+            b.colRate.label,
+            b.colAmt.label,
+          ),
+          bold: true,
+          invert: invertHeader,
+        ),
+      );
+      if (rule != null) out.add(RuleLine(rule));
+    } else {
+      out.add(const RuleLine());
+    }
+
+    for (var i = 0; i < d.lines.length; i++) {
+      final l = d.lines[i];
+      out.add(
+        ColumnsLine(
+          colsFor(
+            '${i + 1}',
+            l.name,
+            _qty(l.qty),
+            _money(l.rate),
+            _money(l.amount),
+          ),
+        ),
+      );
+      if (f.showHsn && _has(l.hsn)) {
+        out.add(TextLine('  HSN ${l.hsn}'));
+      }
+      if (divChar != null && i < d.lines.length - 1) {
+        out.add(RuleLine(divChar));
+      }
+    }
+    return;
+  }
+
+  // Two-line detailed mode.
+  if (b.showItemHeader) {
+    if (rule != null) out.add(RuleLine(rule));
+    out.add(
+      PairLine(
+        b.colName.label,
+        b.colAmt.label,
+        bold: true,
+        invert: invertHeader,
+      ),
+    );
+    if (rule != null) out.add(RuleLine(rule));
+  } else {
+    out.add(const RuleLine());
+  }
+  for (var i = 0; i < d.lines.length; i++) {
+    final l = d.lines[i];
+    final prefix = b.colSno.enabled ? '${i + 1}. ' : '';
+    out.add(PairLine('$prefix${l.name}', _money(l.amount)));
     out.add(
       TextLine(
         '  ${_qty(l.qty)} x ${_money(l.rate)}'
         '${f.showHsn && _has(l.hsn) ? '  HSN ${l.hsn}' : ''}',
       ),
     );
+    if (divChar != null && i < d.lines.length - 1) {
+      out.add(RuleLine(divChar));
+    }
   }
+}
 
+void _appendBillTotals(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  PrintFlags f,
+  BillLayoutDesign b,
+) {
   out
     ..add(const RuleLine())
     ..add(PairLine('Subtotal', _money(d.subtotal)));
@@ -232,7 +418,15 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
   }
   out
     ..add(const RuleLine())
-    ..add(PairLine('TOTAL', '₹${_money(d.total)}', bold: true, size: 2))
+    ..add(
+      PairLine(
+        'TOTAL',
+        '₹${_money(d.total)}',
+        bold: true,
+        size: b.totalSize,
+        invert: b.totalInvert,
+      ),
+    )
     ..add(const RuleLine());
 
   if (d.gstType == GstType.composition) {
@@ -247,7 +441,7 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
       ..add(const RuleLine());
   }
 
-  if (d.isPaid && _has(d.paymentMode)) {
+  if (b.showPayment && d.isPaid && _has(d.paymentMode)) {
     out.add(
       PairLine('Paid: ${d.paymentMode}', '₹${_money(d.received ?? d.total)}'),
     );
@@ -255,15 +449,27 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
       out.add(PairLine('Change', '₹${_money(d.change!)}'));
     }
   }
+}
 
+void _appendBillFooter(
+  List<ReceiptLine> out,
+  BillPrintData d,
+  PrintFlags f,
+  BillLayoutDesign b,
+) {
   if (f.showUpiQr && _has(d.upiId) && !d.isDuplicate) {
     out
       ..add(const BlankLine())
-      ..add(QrLine(upiPayUrl(d.upiId!.trim(), d.companyName, d.total)))
+      ..add(
+        QrLine(
+          upiPayUrl(d.upiId!.trim(), d.companyName, d.total),
+          align: b.qrAlign,
+        ),
+      )
       ..add(
         TextLine(
           'Scan to pay ₹${_money(d.total)} · ${d.upiId!.trim()}',
-          align: ReceiptAlign.center,
+          align: b.qrAlign,
         ),
       );
   }
@@ -271,9 +477,11 @@ ReceiptDoc buildBillReceipt(BillPrintData d, PrintFlags f) {
   if (_has(f.footerText)) {
     out
       ..add(const RuleLine())
-      ..add(TextLine(f.footerText.trim(), align: ReceiptAlign.center));
+      ..add(TextLine(f.footerText.trim(), align: b.footerAlign));
   }
-  return ReceiptDoc(out);
+  if (b.feedLines > 0) {
+    out.add(BlankLine(b.feedLines));
+  }
 }
 
 /// `upi://pay?...` link with the bill amount, for the QR on the bill.
@@ -312,6 +520,7 @@ class KotPrintData {
     this.tableLabel,
     this.coverLabel,
     this.waiterName,
+    this.pax,
     this.printerName,
     this.partIndex = 1,
     this.partTotal = 1,
@@ -327,6 +536,7 @@ class KotPrintData {
   final String? tableLabel;
   final String? coverLabel;
   final String? waiterName;
+  final int? pax;
 
   /// Which kitchen this slip is for ("Kitchen", "Juice counter").
   final String? printerName;
@@ -342,7 +552,27 @@ class KotPrintData {
 
 ReceiptDoc buildKotSlip(KotPrintData d, PrintFlags f) {
   final out = <ReceiptLine>[];
+  final k = f.design.kot;
 
+  for (final section in k.sectionOrder) {
+    if (!k.isVisible(section)) continue;
+    switch (section) {
+      case KotSectionId.banner:
+        _appendKotBanner(out, d, k);
+      case KotSectionId.table:
+        _appendKotTable(out, d, f, k);
+      case KotSectionId.meta:
+        _appendKotMeta(out, d, f, k);
+      case KotSectionId.items:
+        _appendKotItems(out, d, f, k);
+      case KotSectionId.footer:
+        _appendKotFooter(out, d, k);
+    }
+  }
+  return ReceiptDoc(out);
+}
+
+void _appendKotBanner(List<ReceiptLine> out, KotPrintData d, KotLayoutDesign k) {
   if (d.isCancel) {
     out.add(
       const TextLine(
@@ -353,53 +583,198 @@ ReceiptDoc buildKotSlip(KotPrintData d, PrintFlags f) {
         invert: true,
       ),
     );
+  } else {
+    final title = _has(k.titleText) ? k.titleText.trim() : 'KOT';
+    if (k.titleStyle == LayoutBannerStyle.ruled) {
+      out.add(const RuleLine('='));
+    }
+    out.add(
+      TextLine(
+        title,
+        align: k.titleAlign,
+        bold: true,
+        size: k.titleSize,
+        invert: k.titleStyle == LayoutBannerStyle.invert,
+      ),
+    );
+    if (k.titleStyle == LayoutBannerStyle.ruled) {
+      out.add(const RuleLine('='));
+    }
   }
-  out.add(
-    TextLine(
-      'KOT ${d.kotNumber}',
-      align: ReceiptAlign.center,
-      bold: !d.isCancel,
-    ),
-  );
 
+  final kotLabel = 'KOT ${d.kotNumber}';
+  final orderType = k.showOrderType
+      ? (_has(d.tableLabel) ? '[DINE-IN]' : '[TAKEAWAY]')
+      : '';
+  if (k.kotNoAlign == LinePlacement.split && orderType.isNotEmpty) {
+    out.add(PairLine(kotLabel, orderType, bold: !d.isCancel, size: k.kotNoSize));
+  } else {
+    final joined = [kotLabel, orderType].where((s) => s.isNotEmpty).join('  ');
+    out.add(
+      TextLine(
+        joined,
+        align: switch (k.kotNoAlign) {
+          LinePlacement.left || LinePlacement.split => ReceiptAlign.left,
+          LinePlacement.center => ReceiptAlign.center,
+          LinePlacement.right => ReceiptAlign.right,
+        },
+        bold: !d.isCancel,
+        size: k.kotNoSize,
+      ),
+    );
+  }
+}
+
+void _appendKotTable(
+  List<ReceiptLine> out,
+  KotPrintData d,
+  PrintFlags f,
+  KotLayoutDesign k,
+) {
   final table = _has(d.tableLabel)
-      ? (_has(d.coverLabel) ? '${d.tableLabel} · ${d.coverLabel}' : d.tableLabel!)
+      ? (k.showCover && _has(d.coverLabel)
+            ? '${d.tableLabel} · ${d.coverLabel}'
+            : d.tableLabel!)
       : 'TAKEAWAY';
+  final size = f.kotBigTable ? 2 : 1;
+  if (k.tableStyle == KotTableBoxStyle.box) {
+    out.add(const RuleLine('='));
+  }
   out.add(
     TextLine(
       table,
-      align: ReceiptAlign.center,
+      align: k.tableAlign,
       bold: true,
-      size: f.kotBigTable ? 2 : 1,
+      size: size,
+      invert: k.tableStyle == KotTableBoxStyle.invert,
     ),
   );
+  if (k.tableStyle == KotTableBoxStyle.box) {
+    out.add(const RuleLine('='));
+  }
+}
 
-  if (f.kotShowWaiter) {
+void _appendKotMeta(
+  List<ReceiptLine> out,
+  KotPrintData d,
+  PrintFlags f,
+  KotLayoutDesign k,
+) {
+  final waiter = f.kotShowWaiter && _has(d.waiterName)
+      ? 'Waiter: ${d.waiterName}'
+      : '';
+  final timeStr = k.showTime ? DateFormat('hh:mm a').format(d.time) : '';
+  final paxStr = k.showPax && d.pax != null ? 'Pax: ${d.pax}' : '';
+  final refStr = d.isCancel && _has(d.refKot) ? 'Ref KOT: ${d.refKot}' : '';
+
+  if (k.metaLayout == MetaRowLayout.split) {
+    if (waiter.isNotEmpty || timeStr.isNotEmpty) {
+      out.add(PairLine(waiter, timeStr));
+    }
+    if (paxStr.isNotEmpty || refStr.isNotEmpty) {
+      out.add(PairLine(paxStr, refStr));
+    }
+    return;
+  }
+
+  final align = k.metaLayout == MetaRowLayout.center
+      ? ReceiptAlign.center
+      : ReceiptAlign.left;
+  if (align == ReceiptAlign.center) {
+    final parts = [waiter, timeStr, paxStr].where((s) => s.isNotEmpty).join(' · ');
+    if (parts.isNotEmpty) out.add(TextLine(parts, align: align));
+    if (refStr.isNotEmpty) out.add(TextLine(refStr, align: align));
+  } else {
+    for (final line in [waiter, timeStr, paxStr, refStr]) {
+      if (line.isNotEmpty) out.add(TextLine(line, align: align));
+    }
+  }
+}
+
+void _appendKotItems(
+  List<ReceiptLine> out,
+  KotPrintData d,
+  PrintFlags f,
+  KotLayoutDesign k,
+) {
+  final rule = _ruleChar(k.itemHeaderRule);
+  final invertHeader = k.itemHeaderRule == LayoutRuleStyle.invert;
+  final divChar = _dividerChar(k.itemDivider);
+
+  List<ReceiptCol> colsFor(String sno, String name, String qty) =>
+      switch (k.colPreset) {
+        KotColPreset.qtyItem => [
+          ReceiptCol(qty, align: k.colQty.align, width80: 6, width58: 6),
+          ReceiptCol(name, align: k.colName.align, flex: true),
+        ],
+        KotColPreset.itemQty => [
+          ReceiptCol(name, align: k.colName.align, flex: true),
+          ReceiptCol(qty, align: k.colQty.align, width80: 6, width58: 6),
+        ],
+        KotColPreset.snoItemQty => [
+          ReceiptCol(sno, align: k.colSno.align, width80: 4, width58: 4),
+          ReceiptCol(name, align: k.colName.align, flex: true),
+          ReceiptCol(qty, align: k.colQty.align, width80: 6, width58: 6),
+        ],
+      };
+
+  if (k.showItemHeader) {
+    if (rule != null) out.add(RuleLine(rule));
     out.add(
-      PairLine(
-        _has(d.waiterName) ? 'Waiter: ${d.waiterName}' : '',
-        DateFormat('hh:mm a').format(d.time),
+      ColumnsLine(
+        colsFor(k.colSno.label, k.colName.label, k.colQty.label),
+        bold: true,
+        invert: invertHeader,
+        matchDoubleWidth: k.itemSize >= 2,
       ),
     );
+    if (rule != null) out.add(RuleLine(rule));
+  } else {
+    out.add(const RuleLine());
   }
-  if (d.isCancel && _has(d.refKot)) {
-    out.add(TextLine('Ref KOT: ${d.refKot}'));
-  }
-  out.add(const RuleLine());
 
-  for (final item in d.items) {
-    final name = f.kotUseKitchenName && _has(item.kitchenName)
+  String fmtQty(num q) {
+    final base = '${d.isCancel ? '-' : ''}${_qty(q)}';
+    return switch (k.qtyFormat) {
+      KotQtyFormat.num => base,
+      KotQtyFormat.xRight => '${base}x',
+      KotQtyFormat.xLeft => 'x$base',
+    };
+  }
+
+  String? lastCat;
+  for (var i = 0; i < d.items.length; i++) {
+    final item = d.items[i];
+    if (k.groupByCategory && _has(item.categoryKey)) {
+      final cat = item.categoryKey!.trim().toUpperCase();
+      if (cat != lastCat) {
+        lastCat = cat;
+        out.add(TextLine('[ $cat ]', bold: true));
+      }
+    }
+    var name = f.kotUseKitchenName && _has(item.kitchenName)
         ? item.kitchenName!.trim()
         : item.name;
+    if (k.uppercaseItems) name = name.toUpperCase();
     out.add(
-      TextLine(
-        '${d.isCancel ? '- ' : ''}${_qty(item.qty)} x $name',
-        bold: true,
-        size: 2,
+      ColumnsLine(
+        colsFor('${i + 1}', name, fmtQty(item.qty)),
+        bold: k.itemBold,
+        size: k.itemSize,
       ),
     );
     if (_has(item.notes)) {
-      out.add(TextLine('   >> ${item.notes!.trim()}', bold: f.kotNotesBold));
+      final prefix = _has(k.notePrefix) ? k.notePrefix.trim() : '>>';
+      out.add(
+        TextLine(
+          '   $prefix ${item.notes!.trim()}',
+          bold: f.kotNotesBold,
+          invert: k.notesInvert,
+        ),
+      );
+    }
+    if (divChar != null && i < d.items.length - 1) {
+      out.add(RuleLine(divChar));
     }
   }
 
@@ -409,13 +784,46 @@ ReceiptDoc buildKotSlip(KotPrintData d, PrintFlags f) {
       ..add(TextLine('Reason: ${d.cancelReason ?? 'Cancelled'}', bold: true));
     if (_has(d.editedBy)) out.add(TextLine('By: ${d.editedBy}'));
   }
+}
 
+void _appendKotFooter(List<ReceiptLine> out, KotPrintData d, KotLayoutDesign k) {
   out.add(const RuleLine());
-  final kitchen = _has(d.printerName) ? d.printerName!.trim() : null;
-  final part = d.partTotal > 1 ? '${d.partIndex} of ${d.partTotal}' : null;
-  final footer = [kitchen, part].whereType<String>().join(' · ');
-  if (footer.isNotEmpty) {
-    out.add(TextLine(footer, align: ReceiptAlign.center));
+
+  if (k.showSummary) {
+    final totalQty = d.items.fold<num>(0, (s, it) => s + it.qty);
+    final left = 'Items: ${d.items.length}';
+    final right = 'Total Qty: ${_qty(totalQty)}';
+    if (k.summaryAlign == LinePlacement.split) {
+      out.add(PairLine(left, right, bold: true));
+    } else {
+      out.add(
+        TextLine(
+          '$left · $right',
+          align: switch (k.summaryAlign) {
+            LinePlacement.left || LinePlacement.split => ReceiptAlign.left,
+            LinePlacement.center => ReceiptAlign.center,
+            LinePlacement.right => ReceiptAlign.right,
+          },
+          bold: true,
+        ),
+      );
+    }
   }
-  return ReceiptDoc(out);
+
+  if (k.showStation) {
+    final kitchen = _has(d.printerName) ? d.printerName!.trim() : null;
+    final part = d.partTotal > 1 ? '${d.partIndex} of ${d.partTotal}' : null;
+    final footer = [kitchen, part].whereType<String>().join(' · ');
+    if (footer.isNotEmpty) {
+      out.add(TextLine(footer, align: k.stationAlign));
+    }
+  }
+
+  if (_has(k.customNote)) {
+    out.add(TextLine(k.customNote.trim(), align: k.stationAlign));
+  }
+
+  if (k.feedLines > 0) {
+    out.add(BlankLine(k.feedLines));
+  }
 }

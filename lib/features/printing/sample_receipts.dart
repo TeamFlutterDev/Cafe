@@ -78,24 +78,45 @@ KotPrintData sampleKot({bool cancel = false}) => KotPrintData(
   tableLabel: 'T5',
   coverLabel: 'Cover 1',
   waiterName: 'Priya',
+  pax: 4,
   time: DateTime(2026, 12, 5, 20, 42),
   printerName: 'Kitchen',
+  partIndex: 1,
+  partTotal: 2,
   isCancel: cancel,
   cancelReason: cancel ? 'Customer cancelled' : null,
   editedBy: cancel ? 'Counter 1' : null,
   refKot: cancel ? 'K0042' : null,
   items: cancel
       ? const [
-          KotPrintItem(name: 'Masala Dosa', kitchenName: 'M DOSA', qty: 1),
+          KotPrintItem(
+            name: 'Masala Dosa',
+            kitchenName: 'M DOSA',
+            qty: 1,
+            categoryKey: 'tiffin',
+          ),
         ]
       : const [
           KotPrintItem(
             name: 'Masala Dosa',
             kitchenName: 'M DOSA',
             qty: 2,
-            notes: 'less spicy',
+            notes: 'less spicy, crisp',
+            categoryKey: 'tiffin',
           ),
-          KotPrintItem(name: 'Veg Biryani', kitchenName: 'VEG BIRY', qty: 1),
+          KotPrintItem(
+            name: 'Idli (2 pcs)',
+            kitchenName: 'IDLI 2PC',
+            qty: 1,
+            categoryKey: 'tiffin',
+          ),
+          KotPrintItem(
+            name: 'Veg Biryani',
+            kitchenName: 'VEG BIRY',
+            qty: 1,
+            notes: 'no onion raita',
+            categoryKey: 'meals',
+          ),
         ],
 );
 

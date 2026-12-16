@@ -1,6 +1,8 @@
 /// Printer and layout settings (tables `printer` and `company_print_config`).
 library;
 
+import 'print_layout_design.dart';
+
 enum PrinterConnection {
   /// Network printer reached by IP (raw ESC/POS on port 9100).
   lan('lan'),
@@ -155,6 +157,7 @@ class PrintFlags {
     this.markDuplicate = true,
     this.copiesBill = 1,
     this.copiesKot = 1,
+    this.design = const PrintLayoutDesign(),
   });
 
   final bool showLogo;
@@ -176,6 +179,7 @@ class PrintFlags {
   final bool markDuplicate;
   final int copiesBill;
   final int copiesKot;
+  final PrintLayoutDesign design;
 
   factory PrintFlags.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const PrintFlags();
@@ -249,6 +253,7 @@ class PrintFlags {
     bool? markDuplicate,
     int? copiesBill,
     int? copiesKot,
+    PrintLayoutDesign? design,
   }) => PrintFlags(
     showLogo: showLogo ?? this.showLogo,
     showGstin: showGstin ?? this.showGstin,
@@ -269,5 +274,6 @@ class PrintFlags {
     markDuplicate: markDuplicate ?? this.markDuplicate,
     copiesBill: copiesBill ?? this.copiesBill,
     copiesKot: copiesKot ?? this.copiesKot,
+    design: design ?? this.design,
   );
 }

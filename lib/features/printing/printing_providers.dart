@@ -6,6 +6,7 @@ import '../../models/master_lists.dart';
 import '../../providers/providers.dart';
 import 'kot_routing.dart';
 import 'print_coordinator.dart';
+import 'print_layout_design.dart';
 import 'print_models.dart';
 import 'print_prefs.dart';
 import 'print_service.dart';
@@ -74,13 +75,17 @@ final printSetupProvider = FutureProvider.family<PrintSetup, String>((
       Backend.getPrintConfig(companyId),
       Backend.getPrinterRoutes(companyId),
       PrintPrefs.getShowLogo(companyId),
+      PrintPrefs.getLayoutDesign(companyId),
     ]);
     final base = PrintSetup.fromRows(
       results[0] as Map<String, dynamic>?,
       results[1] as List<Map<String, dynamic>>,
     );
     return PrintSetup(
-      flags: base.flags.copyWith(showLogo: results[2] as bool),
+      flags: base.flags.copyWith(
+        showLogo: results[2] as bool,
+        design: results[3] as PrintLayoutDesign,
+      ),
       routing: base.routing,
     );
   } on Exception catch (e) {

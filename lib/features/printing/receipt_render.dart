@@ -20,9 +20,8 @@ class RenderedRow {
        logoUrl = null,
        imageBytes = null;
 
-  const RenderedRow.qr(this.qr)
+  const RenderedRow.qr(this.qr, {this.align = ReceiptAlign.center})
     : text = '',
-      align = ReceiptAlign.center,
       bold = false,
       size = 1,
       invert = false,
@@ -30,14 +29,16 @@ class RenderedRow {
       logoUrl = null,
       imageBytes = null;
 
-  const RenderedRow.logo({this.logoUrl, this.imageBytes})
-    : text = '',
-      align = ReceiptAlign.center,
-      bold = false,
-      size = 1,
-      invert = false,
-      qr = null,
-      isLogo = true;
+  const RenderedRow.logo({
+    this.logoUrl,
+    this.imageBytes,
+    this.align = ReceiptAlign.center,
+  }) : text = '',
+       bold = false,
+       size = 1,
+       invert = false,
+       qr = null,
+       isLogo = true;
 
   const RenderedRow.raster(this.imageBytes, {this.align = ReceiptAlign.center})
     : text = '',
@@ -96,8 +97,20 @@ List<RenderedRow> layoutReceipt(
             padPair(t(l.left), t(l.right), width),
             bold: l.bold,
             size: l.size,
+            invert: l.invert,
           ),
         );
+      case ColumnsLine():
+        for (final part in formatColumnsLine(l, columns, transform: t)) {
+          rows.add(
+            RenderedRow.text(
+              part,
+              bold: l.bold,
+              size: l.size,
+              invert: l.invert,
+            ),
+          );
+        }
       case RuleLine():
         rows.add(RenderedRow.text(l.char * columns));
       case BlankLine():
@@ -105,7 +118,13 @@ List<RenderedRow> layoutReceipt(
           rows.add(const RenderedRow.text(' '));
         }
       case LogoLine():
-        rows.add(RenderedRow.logo(logoUrl: l.logoUrl, imageBytes: l.bytes));
+        rows.add(
+          RenderedRow.logo(
+            logoUrl: l.logoUrl,
+            imageBytes: l.bytes,
+            align: l.align,
+          ),
+        );
       case RasterLine():
         if (l.pngBytes != null) {
           rows.add(RenderedRow.raster(l.pngBytes, align: l.align));
@@ -113,7 +132,7 @@ List<RenderedRow> layoutReceipt(
           rows.add(RenderedRow.text(t(l.label!), align: l.align));
         }
       case QrLine():
-        rows.add(RenderedRow.qr(l.data));
+        rows.add(RenderedRow.qr(l.data, align: l.align));
     }
   }
   return rows;
